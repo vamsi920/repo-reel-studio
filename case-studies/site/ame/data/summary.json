@@ -1,0 +1,103 @@
+{
+  "source": "AME-Three-Pricing-Models.pptx (3 slides, 2026-11-24)",
+  "provider_cost_per_1m_tokens": 2.84,
+  "token_tiers": [
+    {
+      "name": "Pay as you go",
+      "range": "up to 100M / month",
+      "rate": 7.1,
+      "discount": "list"
+    },
+    {
+      "name": "Growth",
+      "range": "100M to 500M",
+      "rate": 6.4,
+      "discount": "10%"
+    },
+    {
+      "name": "Scale",
+      "range": "500M to 2B",
+      "rate": 5.7,
+      "discount": "20%"
+    },
+    {
+      "name": "Enterprise",
+      "range": "above 2B",
+      "rate": 5.0,
+      "discount": "30%"
+    }
+  ],
+  "licence_tiers": [
+    {
+      "name": "Understand",
+      "annual": 48000,
+      "scope": "up to 2M LOC, unlimited users"
+    },
+    {
+      "name": "Modernize",
+      "annual": 150000,
+      "per_line_converted": 0.1
+    },
+    {
+      "name": "Enterprise",
+      "annual": "400000+",
+      "scope": "unlimited LOC, self-hosted"
+    }
+  ],
+  "saas_plans": [
+    {
+      "name": "Individual",
+      "monthly": 149,
+      "seats": 1,
+      "included_tokens_m": 7
+    },
+    {
+      "name": "Team",
+      "monthly_per_seat": 99,
+      "seats": "5-25",
+      "included_tokens_m_per_seat": 8,
+      "pooled": true
+    }
+  ],
+  "overage_per_1m": 7.1,
+  "estates": [
+    {
+      "estate": "CardDemo",
+      "loc": 48004,
+      "tokens_m": 311,
+      "provider_cost": 883,
+      "token_model": 2060,
+      "licence_model": 155683,
+      "saas_team": 2630,
+      "saas_seats": 5,
+      "saas_months": 2
+    },
+    {
+      "estate": "250K LOC",
+      "loc": 250000,
+      "tokens_m": 1600,
+      "provider_cost": 4543,
+      "token_model": 9540,
+      "licence_model": 179543,
+      "saas_team": 13892,
+      "saas_seats": 10,
+      "saas_months": 6
+    },
+    {
+      "estate": "1M LOC",
+      "loc": 1000000,
+      "tokens_m": 6500,
+      "provider_cost": 18455,
+      "token_model": 34320,
+      "licence_model": 268455,
+      "saas_team": 58810,
+      "saas_seats": 25,
+      "saas_months": 12
+    }
+  ],
+  "notes": [
+    "Prices are proposed list prices, not measured customer bills.",
+    "Larger-estate token counts are the deck's projections (about 6,400-6,500 tokens per line, the CardDemo ratio).",
+    "Our recomputation applies tiers marginally; the deck rounds Growth on CardDemo to $1,348 (exact $1,350)."
+  ]
+}

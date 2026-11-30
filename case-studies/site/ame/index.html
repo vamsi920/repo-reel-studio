@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing AME: three models, one mainframe app</title>
+<meta name="description" content="Three ways to price AME, our application modernization engine: pay per AI token, an annual licence on lines of code, or self-serve subscriptions. Each one costed on the same COBOL app, CardDemo, and on larger estates.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/case.css">
+<style>
+  .sc-row.four { grid-template-columns: minmax(170px, 1.3fr) repeat(3, minmax(110px, 1fr)); }
+  .sc-row.five { grid-template-columns: minmax(150px, 1.2fr) repeat(4, minmax(100px, 1fr)); }
+  .sc-row .cellnote { font: 400 0.9rem/1.45 var(--body); }
+  .sc-row .cellnote b { font: 600 0.82rem var(--display); display: block; margin-bottom: 2px; }
+  .num { font: 600 0.95rem var(--mono); }
+  .best { color: var(--v-correct); }
+  .worst { color: var(--v-wrong); }
+  .na { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  .models { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 28px; }
+  .model { background: var(--sheet); border: 1px solid var(--rule); border-radius: 12px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; }
+  .model h3 { font-size: 1.25rem; }
+  .model .tag { font: 600 0.72rem var(--mono); color: var(--neo); letter-spacing: 0.04em; text-transform: uppercase; }
+  .model p { margin: 0; font-size: 0.95rem; }
+  .tiers { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .tiers li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--rule); padding-top: 6px; font-size: 0.92rem; }
+  .tiers li b { font: 600 0.95rem var(--mono); white-space: nowrap; }
+  .tiers li span small { display: block; color: var(--muted); font-size: 0.8rem; }
+  .bill { background: var(--neo-soft); border-radius: 10px; padding: 14px 16px; }
+  .bill .total { font: 600 1.6rem var(--mono); display: block; }
+  .bill .what { font: 500 0.82rem var(--display); color: var(--muted); }
+  .bill ul { list-style: none; margin: 10px 0 0; padding: 0; font: 400 0.85rem var(--mono); }
+  .bill li { display: flex; justify-content: space-between; gap: 10px; }
+  .bars { display: grid; gap: 10px; margin-top: 18px; }
+  .bar-row { display: grid; grid-template-columns: 170px 1fr 90px; gap: 12px; align-items: center; font-size: 0.92rem; }
+  .bar-row .track { background: var(--rule); border-radius: 4px; height: 14px; overflow: hidden; }
+  .bar-row .fill { background: var(--neo); height: 100%; border-radius: 4px; }
+  .bar-row .fill.lic { background: var(--devin); }
+  .bar-row b { font: 600 0.9rem var(--mono); text-align: right; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  @media (max-width: 960px) { .models { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) {
+    .sc-row.four, .sc-row.five { min-width: 600px; }
+    .two-col { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 120px 1fr 80px; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to results</a>
+<header class="masthead">
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
+  <nav aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="plain" id="summary" aria-labelledby="summary-h">
+    <p class="eyebrow">AME pricing · November 2026</p>
+    <h1 id="summary-h">Three ways to charge for AME, priced on the same mainframe app.</h1>
+    <p class="lede">AME is our application modernization engine: it reads an old codebase, documents it, answers questions about it and converts it to new code. We drew up three ways to sell it and worked out what each would cost a customer for the same job: converting CardDemo, a 48,004-line COBOL credit-card app that used 311 million AI tokens. These are proposed list prices, not bills customers have paid.</p>
+    <ul class="big-numbers" aria-label="Key numbers">
+      <li><b>$2.1K</b><span>CardDemo on pay-per-token pricing</span></li>
+      <li><b>$2.6K</b><span>CardDemo on a 5-seat Team plan for 2 months</span></li>
+      <li><b>$156K</b><span>CardDemo in year one on the Modernize licence</span></li>
+      <li><b>$883</b><span>what the AI itself cost us for CardDemo</span></li>
+    </ul>
+    <h2>The three models</h2>
+    <ul class="simple">
+      <li><b>Pay per token.</b> Customers buy credits and every feature draws them down at one rate. The rate drops from $7.10 to $5.00 per million tokens as monthly use grows.</li>
+      <li><b>Annual licence.</b> Priced on how many lines of code the customer manages, with unlimited users. The customer pays for the AI with their own key. Modernize costs $150K a year plus 10 cents per converted line.</li>
+      <li><b>Self-serve subscriptions.</b> $149 a month for one person or $99 per seat for teams of 5 to 25. Each plan includes AI tokens; anything beyond is billed per token.</li>
+    </ul>
+    <h2>What the numbers say</h2>
+    <ul class="simple">
+      <li>For a single app the size of CardDemo, tokens and subscriptions cost about the same, around $2K to $3K. The licence costs about 75 times more.</li>
+      <li>The licence only starts to make sense for large estates. At a million lines it costs $268K against $34K on tokens, still about 8 times more, but it is a fixed, budgetable number and the AI runs on the customer's own account.</li>
+      <li>Pay-per-token keeps roughly half of every dollar after paying for the AI, from 57% on CardDemo down to 46% at a million lines as volume discounts apply.</li>
+      <li>Every model prices the work by tokens or by lines under management. None charges per user, so adding people never raises the bill on its own.</li>
+    </ul>
+    <div class="verdict"><p><b>Bottom line:</b> Pay-per-token is the cheapest and simplest for customers, and it still covers our AI costs at every volume. Subscriptions suit small teams who want a fixed monthly bill. The licence is for large enterprises who want a fixed yearly price and to keep the AI on their own account.</p></div>
+  </section>
+
+  <details class="tech" id="tech">
+    <summary>Full write-up, with every tier and calculation</summary>
+
+  <section id="models" aria-labelledby="models-h">
+    <h2 id="models-h">The three models, as proposed</h2>
+    <p class="section-lede">Each card shows the price list and what CardDemo (48,004 lines, 311M tokens) would cost on it. Figures are taken from the pricing deck; we re-did every sum and they agree to within 1%.</p>
+    <div class="models">
+      <article class="model" aria-labelledby="m1">
+        <span class="tag">Model 1 · Consumption</span>
+        <h3 id="m1">Pay for the AI you use</h3>
+        <p>Prepaid AME credits drawn down by tokens. One blended rate for every capability: indexing, documentation, ask-the-docs and code generation. Volume sets the price, features do not.</p>
+        <ul class="tiers" aria-label="Token tiers, dollars per million tokens">
+          <li><span>Pay as you go<small>up to 100M tokens / month · list</small></span><b>$7.10</b></li>
+          <li><span>Growth<small>100M to 500M · 10% off</small></span><b>$6.40</b></li>
+          <li><span>Scale<small>500M to 2B · 20% off</small></span><b>$5.70</b></li>
+          <li><span>Enterprise<small>above 2B · 30% off</small></span><b>$5.00</b></li>
+        </ul>
+        <div class="bill">
+          <span class="what">CardDemo, if used in one month</span>
+          <span class="total">$2.1K</span>
+          <ul>
+            <li><span>100M × $7.10</span><span>$710</span></li>
+            <li><span>211M × $6.40</span><span>$1,348</span></li>
+            <li><span>Platform fee</span><span>$0</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="model" aria-labelledby="m2">
+        <span class="tag">Model 2 · Product licence</span>
+        <h3 id="m2">Price the estate, not the seat</h3>
+        <p>An annual licence on lines of code under management, with unlimited users. The customer's own LLM key pays for the AI, so AME never marks it up.</p>
+        <ul class="tiers" aria-label="Annual licence tiers">
+          <li><span>Understand<small>up to 2M lines · docs, ask-the-docs, code graph, repo wiki</small></span><b>$48K/yr</b></li>
+          <li><span>Modernize<small>everything in Understand + code, frontend and database modernization · plus $0.10 per line converted</small></span><b>$150K/yr</b></li>
+          <li><span>Enterprise<small>unlimited lines, self-hosted, multi-tenancy, governance, dedicated indexer, SLA</small></span><b>$400K+/yr</b></li>
+        </ul>
+        <div class="bill">
+          <span class="what">CardDemo, year one on Modernize</span>
+          <span class="total">$156K</span>
+          <ul>
+            <li><span>Modernize licence</span><span>$150,000</span></li>
+            <li><span>48,004 lines × $0.10</span><span>$4,800</span></li>
+            <li><span>Customer's LLM, at cost</span><span>$883</span></li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="model" aria-labelledby="m3">
+        <span class="tag">Model 3 · SaaS</span>
+        <h3 id="m3">Individual and Team plans</h3>
+        <p>Monthly self-serve plans with AI tokens included. Usage beyond the allowance is billed per token, never per line of code.</p>
+        <ul class="tiers" aria-label="Self-serve plans">
+          <li><span>Individual<small>1 seat · 7M tokens a month · every capability · unlimited projects</small></span><b>$149/mo</b></li>
+          <li><span>Team<small>5 to 25 seats · 8M tokens per seat, pooled · shared budgets and spend reports</small></span><b>$99/seat/mo</b></li>
+          <li><span>Overage<small>beyond the allowance, or the consumption-tier rates on committed volume</small></span><b>$7.10 / 1M</b></li>
+        </ul>
+        <div class="bill">
+          <span class="what">CardDemo, Team of 5 for 2 months</span>
+          <span class="total">$2.6K</span>
+          <ul>
+            <li><span>5 × $99 × 2</span><span>$990</span></li>
+            <li><span>80M tokens included</span><span>$0</span></li>
+            <li><span>231M × $7.10</span><span>$1,638</span></li>
+          </ul>
+        </div>
+        <p>One person on Individual for one month: <b>$2.3K</b> ($149 plus 304M tokens of overage).</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="compare" aria-labelledby="compare-h">
+    <h2 id="compare-h">Side by side, as the estate grows</h2>
+    <p class="section-lede">The deck projects two larger estates at the same token use per line as CardDemo, about 6,500 tokens per line. "AI cost" is what the model provider charges at CardDemo's rate of $2.84 per million tokens. The Team plan uses the deck's seat counts and lengths for each size.</p>
+    <div class="scroll">
+    <div class="scorecard" role="table" aria-label="Cost to the customer by model and estate size">
+      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Estate</span><span role="columnheader">Pay per token</span><span role="columnheader">Team plan</span><span role="columnheader">Modernize licence</span><span role="columnheader">AI cost</span></div>
+      <div class="sc-row five" role="row"><span class="sc-metric" role="cell">CardDemo<small>48K lines · 311M tokens · Team: 5 seats, 2 months</small></span><span class="num best" role="cell">$2.1K</span><span class="num" role="cell">$2.6K</span><span class="num worst" role="cell">$156K</span><span class="num na" role="cell">$883</span></div>
+      <div class="sc-row five" role="row"><span class="sc-metric" role="cell">Mid-size estate<small>250K lines · 1.6B tokens · Team: 10 seats, 6 months</small></span><span class="num best" role="cell">$9.6K</span><span class="num" role="cell">$14.0K</span><span class="num worst" role="cell">$180K</span><span class="num na" role="cell">$4.5K</span></div>
+      <div class="sc-row five" role="row"><span class="sc-metric" role="cell">Large estate<small>1M lines · 6.5B tokens · Team: 25 seats, 12 months</small></span><span class="num best" role="cell">$34.2K</span><span class="num" role="cell">$58.6K</span><span class="num worst" role="cell">$268K</span><span class="num na" role="cell">$18.5K</span></div>
+    </div>
+    </div>
+
+    <h3 style="margin-top:36px">Cost per line converted, large estate (1M lines)</h3>
+    <div class="bars" aria-label="Cost per line on a one-million-line estate">
+      <div class="bar-row"><span>Pay per token</span><span class="track"><span class="fill" style="width:12.8%; display:block"></span></span><b>$0.034</b></div>
+      <div class="bar-row"><span>Team plan</span><span class="track"><span class="fill" style="width:21.9%; display:block"></span></span><b>$0.059</b></div>
+      <div class="bar-row"><span>Modernize licence</span><span class="track"><span class="fill lic" style="width:100%; display:block"></span></span><b>$0.268</b></div>
+    </div>
+    <p class="section-lede">On CardDemo the same figures are $0.043, $0.055 and $3.24 per line: the licence's fixed $150K is spread over very few lines.</p>
+  </section>
+
+  <section id="margin" aria-labelledby="margin-h">
+    <h2 id="margin-h">What we keep after paying for the AI</h2>
+    <div class="scroll">
+    <div class="scorecard" role="table" aria-label="Share of revenue left after AI cost">
+      <div class="sc-row four head" role="row"><span class="sc-metric" role="columnheader">Estate</span><span role="columnheader">Pay per token</span><span role="columnheader">Team plan</span><span role="columnheader">Modernize licence</span></div>
+      <div class="sc-row four" role="row"><span class="sc-metric" role="cell">CardDemo</span><span class="num" role="cell">57%</span><span class="num" role="cell">66%</span><span class="cellnote" role="cell"><b>AI paid by customer</b>All $154.8K of licence and conversion fees are ours.</span></div>
+      <div class="sc-row four" role="row"><span class="sc-metric" role="cell">250K lines</span><span class="num" role="cell">52%</span><span class="num" role="cell">67%</span><span class="cellnote" role="cell"><b>AI paid by customer</b>$175K of fees.</span></div>
+      <div class="sc-row four" role="row"><span class="sc-metric" role="cell">1M lines</span><span class="num" role="cell">46%</span><span class="num" role="cell">69%</span><span class="cellnote" role="cell"><b>AI paid by customer</b>$250K of fees.</span></div>
+    </div>
+    </div>
+    <p class="section-lede">Even the cheapest token tier, $5.00 per million, is 76% above the $2.84 the AI cost on CardDemo. The share falls as estates grow only because more of the volume lands in the discounted tiers. These shares cover the AI alone, not hosting, indexing or support.</p>
+  </section>
+
+  <section id="reading" aria-labelledby="reading-h">
+    <h2 id="reading-h">Which model fits which customer</h2>
+    <div class="two-col">
+      <div>
+        <h3>Strengths</h3>
+        <ul class="caveats">
+          <li><b>Pay per token:</b> cheapest at every size, no platform fee, one rate for every feature. Customers pay only when AME works.</li>
+          <li><b>Team plan:</b> a predictable monthly line item that a team lead can expense. Pooled tokens absorb uneven use across seats.</li>
+          <li><b>Licence:</b> a fixed annual number for procurement, unlimited users, and the AI stays on the customer's own provider account, which some regulated buyers require. Enterprise adds self-hosting.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Risks</h3>
+        <ul class="caveats">
+          <li><b>Pay per token:</b> the bill depends on how many tokens a job takes, which customers cannot predict before they start. Our margin depends on provider prices staying where they are.</li>
+          <li><b>Team plan:</b> on a conversion job the included tokens run out fast; 62% of the CardDemo Team bill is overage.</li>
+          <li><b>Licence:</b> about 75 times the token price for a single small app, so it only fits buyers with large estates or strict data rules.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="method" aria-labelledby="method-h">
+    <h2 id="method-h">Where these numbers come from</h2>
+    <ul class="method-list">
+      <li>Source: the three-slide deck <code>AME-Three-Pricing-Models.pptx</code> (November 2026). Every tier, plan and CardDemo figure on this page is from that deck.</li>
+      <li>CardDemo's 311M tokens and $883 AI cost are the deck's figures for converting the app. Its 48,004 lines are AWS's open-source CardDemo COBOL sample.</li>
+      <li>We recomputed every total. Token tiers are applied in bands, like tax brackets. Our sums match the deck to within 1%: for example the deck shows $1,348 for 211M × $6.40, which is $1,350 exactly, and $9.6K for the mid-size estate where we get $9.5K.</li>
+      <li>The margin table and the per-line figures are our own arithmetic on the deck's numbers.</li>
+    </ul>
+    <h3>What could skew this</h3>
+    <ul class="caveats">
+      <li>These are proposed list prices. No customer has been billed on any of them yet.</li>
+      <li>The larger estates are projections that assume every line costs as many tokens as CardDemo's. Bigger or messier codebases may need more.</li>
+      <li>The AI cost assumes the provider keeps charging about $2.84 per million tokens, the blended rate on CardDemo. A different model or provider changes every margin.</li>
+      <li>The token bill assumes all the work happens in one month. Spread over several months, more of it falls in the $7.10 tier and the bill goes up.</li>
+    </ul>
+  </section>
+
+  <section id="data" aria-labelledby="data-h">
+    <h2 id="data-h">Raw data</h2>
+    <ul class="downloads">
+      <li><a href="data/summary.json">summary.json<small>Every tier and plan, plus our recomputed bill for each model and estate size.</small></a></li>
+    </ul>
+  </section>
+  </details>
+</main>
+
+<footer class="foot">
+  <p>CardDemo is AWS's open-source mainframe sample application. Prices on this page are proposals for discussion.</p>
+</footer>
+<script>
+(function () {
+  function openTarget() {
+    var id = location.hash.slice(1);
+    var el = id && document.getElementById(id);
+    var box = el && el.closest("details.tech");
+    if (box && !box.open) { box.open = true; el.scrollIntoView(); }
+  }
+  addEventListener("hashchange", openTarget);
+  openTarget();
+})();
+</script>
+</body>
+</html>

@@ -46,5 +46,11 @@
     "title": "Moving old apps to new code",
     "state": "Published",
     "summary": "Neo ME moved a small Flask blog to Node with 34 of 37 steps the same, for $7.33. A medium Django API did not finish: we stopped it at $59 with 9 of 56 requests the same. The hard app was not run."
+  },
+  {
+    "href": "ame/",
+    "title": "Pricing AME",
+    "state": "Proposal",
+    "summary": "Three ways to charge for our modernization engine, priced on the same 48,000-line COBOL app. Paying per AI token costs about $2.1K and a team subscription $2.6K; an annual licence costs $156K but suits large estates that want a fixed price."
   }
 ]
