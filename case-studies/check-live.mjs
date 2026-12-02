@@ -12,7 +12,7 @@ import { resolve as resolveDns, resolveNs, resolve4, Resolver } from "node:dns/p
 
 const DEFAULT_URLS = [
   "https://case-studies.neodevx.com",
-  "https://neodevex-case-studies.netlify.app",
+  "https://neodevx-case-studies.netlify.app",
 ];
 const TIMEOUT_MS = 20_000;
 const ATTEMPTS = 3;
