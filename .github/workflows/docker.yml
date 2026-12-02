@@ -46,7 +46,7 @@ jobs:
     name: Build & Push (${{ matrix.arch }})
     # Skip fork PRs — they cannot authenticate to GHCR. The image is
     # ghcr.io/openhands/agent-canvas, so only the upstream repository can push
-    # it; forks (this NeoDevEx repo) deploy through fly-deploy.yml instead.
+    # it; forks (this NeoDevX repo) deploy through fly-deploy.yml instead.
     if: >
       github.repository == 'OpenHands/agent-canvas' && (
       github.event_name == 'push' ||

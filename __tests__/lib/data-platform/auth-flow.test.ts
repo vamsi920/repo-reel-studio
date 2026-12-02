@@ -66,14 +66,14 @@ describe("auth-flow", () => {
 
   describe("loadSignupDomainAllowlist", () => {
     it("normalises rows and caches them for later callers", async () => {
-      state.allowlistRows = [{ domain: " NeoDevEx.com " }, { domain: "" }];
+      state.allowlistRows = [{ domain: " neodevx.com " }, { domain: "" }];
       await expect(loadSignupDomainAllowlist()).resolves.toEqual([
-        "neodevex.com",
+        "neodevx.com",
       ]);
 
       state.allowlistRows = [{ domain: "other.example" }];
       await expect(loadSignupDomainAllowlist()).resolves.toEqual([
-        "neodevex.com",
+        "neodevx.com",
       ]);
     });
 
@@ -87,14 +87,14 @@ describe("auth-flow", () => {
       await expect(loadSignupDomainAllowlist()).resolves.toEqual([]);
 
       state.allowlistError = null;
-      state.allowlistRows = [{ domain: "neodevex.com" }];
+      state.allowlistRows = [{ domain: "neodevx.com" }];
       await expect(loadSignupDomainAllowlist()).resolves.toEqual([
-        "neodevex.com",
+        "neodevx.com",
       ]);
     });
 
     it("does not start a duplicate query for a caller landing anywhere in the window between the in-flight request settling and the result being cached", async () => {
-      state.allowlistRows = [{ domain: "neodevex.com" }];
+      state.allowlistRows = [{ domain: "neodevx.com" }];
 
       const first = loadSignupDomainAllowlist();
       const followups: Promise<string[]>[] = [];
@@ -116,12 +116,12 @@ describe("auth-flow", () => {
     it("allows everything when the list is empty and matches case-insensitively otherwise", () => {
       expect(isEmailInDomainAllowlist("anyone@anywhere.test", [])).toBe(true);
       expect(
-        isEmailInDomainAllowlist("Me@NeoDevEx.COM", ["neodevex.com"]),
+        isEmailInDomainAllowlist("Me@neodevx.COM", ["neodevx.com"]),
       ).toBe(true);
-      expect(isEmailInDomainAllowlist("me@other.test", ["neodevex.com"])).toBe(
+      expect(isEmailInDomainAllowlist("me@other.test", ["neodevx.com"])).toBe(
         false,
       );
-      expect(isEmailInDomainAllowlist("not-an-email", ["neodevex.com"])).toBe(
+      expect(isEmailInDomainAllowlist("not-an-email", ["neodevx.com"])).toBe(
         false,
       );
     });
@@ -133,10 +133,10 @@ describe("auth-flow", () => {
       state.updateUser.mockResolvedValue({ error: null });
 
       await expect(
-        signUpWithPassword("  me@neodevex.com ", "hunter22"),
+        signUpWithPassword("  me@neodevx.com ", "hunter22"),
       ).resolves.toEqual({ kind: "signed_in" });
       expect(state.updateUser).toHaveBeenCalledWith({
-        email: "me@neodevex.com",
+        email: "me@neodevx.com",
         password: "hunter22",
       });
       expect(state.signUp).not.toHaveBeenCalled();
@@ -148,7 +148,7 @@ describe("auth-flow", () => {
         error: { code: "email_exists", message: "" },
       });
       await expect(
-        signUpWithPassword("me@neodevex.com", "hunter22"),
+        signUpWithPassword("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "already_exists" });
 
       state.updateUser.mockResolvedValueOnce({
@@ -157,12 +157,12 @@ describe("auth-flow", () => {
         },
       });
       await expect(
-        signUpWithPassword("me@neodevex.com", "hunter22"),
+        signUpWithPassword("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "already_exists" });
     });
 
     it("rejects a non-allowlisted domain before touching the auth API", async () => {
-      state.allowlistRows = [{ domain: "neodevex.com" }];
+      state.allowlistRows = [{ domain: "neodevx.com" }];
       await expect(
         signUpWithPassword("me@elsewhere.test", "hunter22"),
       ).resolves.toEqual({ kind: "domain_rejected" });
@@ -180,7 +180,7 @@ describe("auth-flow", () => {
         },
       });
       await expect(
-        signInWithPassword("me@neodevex.com", "wrong"),
+        signInWithPassword("me@neodevx.com", "wrong"),
       ).resolves.toEqual({ kind: "invalid_credentials" });
 
       // Older GoTrue builds send the message without a `code`.
@@ -188,7 +188,7 @@ describe("auth-flow", () => {
         error: { message: "Invalid login credentials" },
       });
       await expect(
-        signInWithPassword("me@neodevex.com", "wrong"),
+        signInWithPassword("me@neodevx.com", "wrong"),
       ).resolves.toEqual({ kind: "invalid_credentials" });
     });
 
@@ -200,12 +200,12 @@ describe("auth-flow", () => {
         },
       });
       await expect(
-        signInWithPassword("me@neodevex.com", "hunter22"),
+        signInWithPassword("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "error", message: "Too many requests" });
     });
 
     it("does not gate sign-in on the signup domain allowlist", async () => {
-      state.allowlistRows = [{ domain: "neodevex.com" }];
+      state.allowlistRows = [{ domain: "neodevx.com" }];
       state.signInWithPassword.mockResolvedValueOnce({ error: null });
       await expect(
         signInWithPassword("me@elsewhere.test", "hunter22"),
@@ -224,7 +224,7 @@ describe("auth-flow", () => {
         error: functionsHttpError({ error: "no_account" }),
       });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "no_account" });
 
       state.invoke.mockResolvedValueOnce({
@@ -232,7 +232,7 @@ describe("auth-flow", () => {
         error: functionsHttpError({ error: "domain_rejected" }),
       });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "domain_rejected" });
     });
 
@@ -242,7 +242,7 @@ describe("auth-flow", () => {
         error: functionsHttpError({ error: "lookup_failed" }),
       });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "error" });
 
       state.invoke.mockResolvedValueOnce({
@@ -250,19 +250,19 @@ describe("auth-flow", () => {
         error: { message: "Failed to send a request to the Edge Function" },
       });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "error" });
     });
 
     it("reports changed only on an explicit ok", async () => {
       state.invoke.mockResolvedValueOnce({ data: { ok: true }, error: null });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "changed" });
 
       state.invoke.mockResolvedValueOnce({ data: null, error: null });
       await expect(
-        directPasswordReset("me@neodevex.com", "hunter22"),
+        directPasswordReset("me@neodevx.com", "hunter22"),
       ).resolves.toEqual({ kind: "error" });
     });
   });

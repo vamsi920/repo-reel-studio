@@ -2,7 +2,7 @@
  * Attributes specific to agent spans.
  *
  * Vendored from `agentops/semconv/agent.py` (MIT). Upstream's `AGENT_REASONING`
- * attribute is deliberately NOT ported: NeoDevEx never persists agent
+ * attribute is deliberately NOT ported: NeoDevX never persists agent
  * chain-of-thought (see `scripts/agentops/map-events.mjs`).
  */
 

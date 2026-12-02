@@ -12,7 +12,7 @@ import { defineConfig, devices } from "@playwright/test";
  * an agent driving a real login form -- see tests/e2e/auth/README.md for
  * why this suite exists and how to run it.
  */
-const baseURL = process.env.E2E_BASE_URL?.trim() || "https://neo.neodevex.com";
+const baseURL = process.env.E2E_BASE_URL?.trim() || "https://neo.neodevx.com";
 
 // Escape hatch for a machine whose local DNS resolver doesn't have the
 // target host (e.g. a stale/misbehaving local resolver even though public

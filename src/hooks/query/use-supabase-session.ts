@@ -21,7 +21,7 @@ const SUPABASE_SESSION_QUERY_KEY = ["supabase-session"] as const;
 /**
  * Live view of the current Supabase Auth session, distinguishing "no
  * session", "anonymous session" (the silent per-browser bootstrap in
- * `auth-bootstrap.ts`), and "real" (a signed-in @neodevex.com user) --
+ * `auth-bootstrap.ts`), and "real" (a signed-in @neodevx.com user) --
  * only the last should ever unlock the app in `root.tsx`. Subscribes to
  * `onAuthStateChange` so the gate reacts the instant a magic-link redirect
  * lands, without waiting on a refetch.

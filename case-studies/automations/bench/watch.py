@@ -1,9 +1,9 @@
-"""Poll NeoDevEx automation runs and GitHub PRs; log timestamped changes.
+"""Poll NeoDevX automation runs and GitHub PRs; log timestamped changes.
 
     python3 watch.py <neodevex-automation-id> [...]
 
 Appends one JSON line per observed change to .work/watch.jsonl:
-  - NeoDevEx run status transitions (from /api/automation/v1/{id}/runs)
+  - NeoDevX run status transitions (from /api/automation/v1/{id}/runs)
   - pull requests opened on the fixture repo (title, author, branch, created_at)
 Stops after WATCH_MINUTES (default 60).
 """

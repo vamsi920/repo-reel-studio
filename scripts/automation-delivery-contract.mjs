@@ -1,5 +1,5 @@
 /**
- * The delivery contract appended to every automation prompt NeoDevEx runs.
+ * The delivery contract appended to every automation prompt NeoDevX runs.
  *
  * Benchmarked against Devin (case-studies/automations): an unattended run
  * edited the file, pushed a branch, then told the user it had "opened a pull
@@ -26,7 +26,7 @@ const ANY_CONTRACT_MARKER = /<!-- neodevex:delivery-contract v\d+ -->/;
 export const AUTOMATION_BRANCH_PREFIX = "neodevex/";
 
 /** Signature line for anything an automation posts on GitHub. */
-export const AUTOMATION_SIGNATURE = "_Posted by a NeoDevEx automation._";
+export const AUTOMATION_SIGNATURE = "_Posted by a NeoDevX automation._";
 
 // v2: a v1 run asked to "push a fix to that pull request's branch" opened a
 // second, stacked PR instead, because v1 always demanded a new branch. Devin

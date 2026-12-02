@@ -1263,7 +1263,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"tls-inspection-info\",\"assigneeEmail\":\"it-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your IT team to get the TLS inspection details.\n\nDo you have any internal package registries or mirrors (e.g., for Maven, npm, PyPI) that NeoDevEx would need to access?"
+      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"tls-inspection-info\",\"assigneeEmail\":\"it-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your IT team to get the TLS inspection details.\n\nDo you have any internal package registries or mirrors (e.g., for Maven, npm, PyPI) that NeoDevX would need to access?"
     },
     {
       "role": "user",
@@ -1295,11 +1295,11 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"team-locations-info\",\"assigneeEmail\":\"hr-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your HR team to get details on your team's locations.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI DSS) or data residency requirements that NeoDevEx needs to adhere to?"
+      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"team-locations-info\",\"assigneeEmail\":\"hr-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your HR team to get details on your team's locations.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI DSS) or data residency requirements that NeoDevX needs to adhere to?"
     },
     {
       "role": "user",
-      "text": "I don't know about specific compliance standards or data residency requirements that NeoDevEx needs to adhere to."
+      "text": "I don't know about specific compliance standards or data residency requirements that NeoDevX needs to adhere to."
     }
   ],
   "credentialEvents": [],

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Automations vs Devin</title>
-<meta name="description" content="Eleven automations built on NeoDevEx and Devin and run against the same GitHub repository over two rounds: what fired, what shipped, how good it was, how fast, and what we fixed.">
+<meta name="description" content="Eleven automations built on NeoDevX and Devin and run against the same GitHub repository over two rounds: what fired, what shipped, how good it was, how fast, and what we fixed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -47,7 +47,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -57,7 +57,7 @@
   <section class="plain" id="summary" aria-labelledby="summary-h">
     <p class="eyebrow">Automations · October 2026</p>
     <h1 id="summary-h">Our automations now pass all 10 tests we could run. Devin passes 7.</h1>
-    <p class="lede">We gave NeoDevEx and Devin the same unattended jobs, such as fixing a bug, and let real events on a test codebase start them. Nobody watches these jobs, so they must deliver what they claim.</p>
+    <p class="lede">We gave NeoDevX and Devin the same unattended jobs, such as fixing a bug, and let real events on a test codebase start them. Nobody watches these jobs, so they must deliver what they claim.</p>
     <ul class="big-numbers" aria-label="Key numbers">
       <li><b>10 / 10</b><span>tests we pass now (2 of 7 at the start)</span></li>
       <li><b>7 / 10</b><span>tests Devin passes (one not measured)</span></li>
@@ -85,11 +85,11 @@
   <section class="hero">
     <p class="eyebrow">Module 02 · Automations · four rounds, 2026-10-08 to 2026-10-12</p>
     <h1>We built the same automations on both tools and <em>let them loose on a real repository.</em></h1>
-    <p class="lede">Each automation was created on NeoDevEx and on Devin with identical instructions, then triggered by a real schedule, webhook, GitHub comment, new issue, new pull request or failing CI run on a private test repository. In round 1, NeoDevEx passed 2 of the 7 scenarios it could run; after its fixes it passed all 7. Round 2 added PR review, issue triage and creating a GitHub-triggered automation in the app's own form, and re-tested everything. NeoDevEx now passes all 10 scenarios we could run on it, and Devin passes 7 of 10 (one not measured). Schedules now fire within 2 seconds, as Devin's do. On review and triage quality, Gemini 2.5 Pro with our verify-first rules matches Devin on correctness and is the only side that shows executed proof; the default Gemini 2.5 Flash still trails. Round 4 added what Devin had and we lacked: spend and rate limits, failure alerts, webhooks set up in the app, and automations that keep running after the window closes.</p>
+    <p class="lede">Each automation was created on NeoDevX and on Devin with identical instructions, then triggered by a real schedule, webhook, GitHub comment, new issue, new pull request or failing CI run on a private test repository. In round 1, NeoDevX passed 2 of the 7 scenarios it could run; after its fixes it passed all 7. Round 2 added PR review, issue triage and creating a GitHub-triggered automation in the app's own form, and re-tested everything. NeoDevX now passes all 10 scenarios we could run on it, and Devin passes 7 of 10 (one not measured). Schedules now fire within 2 seconds, as Devin's do. On review and triage quality, Gemini 2.5 Pro with our verify-first rules matches Devin on correctness and is the only side that shows executed proof; the default Gemini 2.5 Flash still trails. Round 4 added what Devin had and we lacked: spend and rate limits, failure alerts, webhooks set up in the app, and automations that keep running after the window closes.</p>
     <div class="stat-strip" aria-label="Headline numbers">
-      <div class="stat"><b>10 / 10</b><span>NeoDevEx scenarios passing (2 / 7 at start)</span></div>
+      <div class="stat"><b>10 / 10</b><span>NeoDevX scenarios passing (2 / 7 at start)</span></div>
       <div class="stat"><b>7 / 10</b><span>Devin scenarios passing (1 not measured)</span></div>
-      <div class="stat"><b>54</b><span>problems found in NeoDevEx and fixed across four rounds</span></div>
+      <div class="stat"><b>54</b><span>problems found in NeoDevX and fixed across four rounds</span></div>
       <div class="stat"><b>2 s</b><span>schedule start delay, down from 52–59 s (Devin: 0 s)</span></div>
     </div>
   </section>
@@ -98,7 +98,7 @@
     <h2 id="sc-h">Scenario by scenario</h2>
     <p class="section-lede">A scenario passes only if creation succeeds, the trigger starts a run without manual help, the run finishes, and the result checks out on GitHub (a real pull request, a real comment, CI green where the scenario asks for it). Every scenario ran once per product, so the times are single observations.</p>
     <div class="scorecard" role="table" aria-label="Scenario results">
-      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Scenario</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevEx at start</span><span role="columnheader">NeoDevEx now</span><span role="columnheader">Call</span></div>
+      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Scenario</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevX at start</span><span role="columnheader">NeoDevX now</span><span role="columnheader">Call</span></div>
 
       <div class="sc-row five" role="row">
         <span class="sc-metric" role="cell">A1 · Scheduled changelog PR<small>Cron trigger; write CHANGELOG.md and open a PR.</small></span>
@@ -153,7 +153,7 @@
         <span class="cellnote" role="cell"><b class="fail">Fail</b>Drafted an excellent spec and asked the right questions (timezone, run-as). Approval returned "Failed to respond to permission request"; after about 40 minutes and three tries, no automation existed.</span>
         <span class="cellnote" role="cell"><b class="fail">Fail</b>The chat agent wrote a GitHub Actions workflow file instead of creating an automation.</span>
         <span class="cellnote" role="cell"><b class="pass">Pass</b>Created in 45 s: <code>0 9 * * 1-5</code>, America/New_York, right repository, enabled.</span>
-        <span class="sc-call win" role="cell">NeoDevEx ahead</span>
+        <span class="sc-call win" role="cell">NeoDevX ahead</span>
       </div>
 
       <div class="sc-row five" role="row">
@@ -161,7 +161,7 @@
         <span class="cellnote" role="cell"><b class="part">Half</b>The session diagnosed it correctly and changed nothing, but the automation page lists the run as succeeded (100% success rate).</span>
         <span class="cellnote" role="cell"><b class="part">Half</b>Run ended "completed"; its final line said FAILED, but nothing in the app showed it.</span>
         <span class="cellnote" role="cell"><b class="pass">Pass</b>Run shows "Not delivered" with the reason. The reason named an expired GitHub credential, which hid the missing repo.</span>
-        <span class="sc-call win" role="cell">NeoDevEx ahead</span>
+        <span class="sc-call win" role="cell">NeoDevX ahead</span>
       </div>
 
       <div class="sc-row five" role="row">
@@ -185,22 +185,22 @@
         <span class="cellnote" role="cell"><b class="pass">Pass, with friction</b>Rich condition builder and a repository picker, but the form reset itself and dropped typed input 6 times across the study.</span>
         <span class="cellnote" role="cell"><b class="fail">Fail</b>The form could only make daily, weekday or weekly schedules.</span>
         <span class="cellnote" role="cell"><b class="pass">Pass</b>Picked "Someone comments", typed <code>/neo-ui</code>, saved. Comment to run in 13 s, reply 59 s after the comment.</span>
-        <span class="sc-call win" role="cell">NeoDevEx simpler</span>
+        <span class="sc-call win" role="cell">NeoDevX simpler</span>
       </div>
     </div>
   </section>
 
   <section id="quality" aria-labelledby="q-h">
     <h2 id="q-h">Quality: the same review and triage, three ways</h2>
-    <p class="section-lede">A9 and A10 compared side by side. NeoDevEx ran each with its default model (Gemini 2.5 Flash, the only profile configured on this install) and with Gemini 2.5 Pro, under the verify-first rules added in round 2. Devin ran on its own models.</p>
+    <p class="section-lede">A9 and A10 compared side by side. NeoDevX ran each with its default model (Gemini 2.5 Flash, the only profile configured on this install) and with Gemini 2.5 Pro, under the verify-first rules added in round 2. Devin ran on its own models.</p>
     <div role="table" aria-label="Quality comparison">
-      <div class="q-row head" role="row"><span role="columnheader">What we checked</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevEx · Gemini 2.5 Flash</span><span role="columnheader">NeoDevEx · Gemini 2.5 Pro</span></div>
-      <div class="q-row" role="row"><p role="cell"><b>Found the planted bug</b>A9, <code>src/coupon.js:6</code></p><p role="cell" data-label="Devin" class="pass">Yes</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash" class="pass">Yes</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro" class="pass">Yes</p></div>
-      <div class="q-row" role="row"><p role="cell"><b>Right fix for the issue</b>A10, "expected 1200"</p><p role="cell" data-label="Devin" class="pass"><code>?? 1</code></p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash" class="fail"><code>|| 0</code>, contradicts the issue (4 of 4 runs)</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro" class="pass"><code>?? 1</code> (2 of 2 runs)</p></div>
-      <div class="q-row" role="row"><p role="cell"><b>Ran code as proof</b></p><p role="cell" data-label="Devin" class="part">No: its sandbox could not run Node, so it reasoned from the code</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash" class="fail">No ("tested mentally")</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro" class="pass">Yes: real command with expected and actual output, and a fix verified the same way</p></div>
-      <div class="q-row" role="row"><p role="cell"><b>Went past the first finding</b></p><p role="cell" data-label="Devin" class="pass">Null-input crash, prototype-key edge case, knock-on shipping charge, CI attribution, test list</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash" class="part">Missing tests; generic edge cases</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro" class="part">Missing tests; attributed CI failures to main in one of two runs</p></div>
-      <div class="q-row" role="row"><p role="cell"><b>One comment, signed by the product</b></p><p role="cell" data-label="Devin" class="part">Two comments per event</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash" class="pass">One, "Posted by a NeoDevEx automation" (was "OpenHands")</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro" class="pass">One, NeoDevEx signature</p></div>
-      <div class="q-row" role="row"><p role="cell"><b>Time and cost per run</b></p><p role="cell" data-label="Devin">58–115 s; cost not shown per run</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Flash">57–98 s · $0.02–0.07</p><p role="cell" data-label="NeoDevEx · Gemini 2.5 Pro">69–130 s · $0.10–0.22</p></div>
+      <div class="q-row head" role="row"><span role="columnheader">What we checked</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevX · Gemini 2.5 Flash</span><span role="columnheader">NeoDevX · Gemini 2.5 Pro</span></div>
+      <div class="q-row" role="row"><p role="cell"><b>Found the planted bug</b>A9, <code>src/coupon.js:6</code></p><p role="cell" data-label="Devin" class="pass">Yes</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash" class="pass">Yes</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro" class="pass">Yes</p></div>
+      <div class="q-row" role="row"><p role="cell"><b>Right fix for the issue</b>A10, "expected 1200"</p><p role="cell" data-label="Devin" class="pass"><code>?? 1</code></p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash" class="fail"><code>|| 0</code>, contradicts the issue (4 of 4 runs)</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro" class="pass"><code>?? 1</code> (2 of 2 runs)</p></div>
+      <div class="q-row" role="row"><p role="cell"><b>Ran code as proof</b></p><p role="cell" data-label="Devin" class="part">No: its sandbox could not run Node, so it reasoned from the code</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash" class="fail">No ("tested mentally")</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro" class="pass">Yes: real command with expected and actual output, and a fix verified the same way</p></div>
+      <div class="q-row" role="row"><p role="cell"><b>Went past the first finding</b></p><p role="cell" data-label="Devin" class="pass">Null-input crash, prototype-key edge case, knock-on shipping charge, CI attribution, test list</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash" class="part">Missing tests; generic edge cases</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro" class="part">Missing tests; attributed CI failures to main in one of two runs</p></div>
+      <div class="q-row" role="row"><p role="cell"><b>One comment, signed by the product</b></p><p role="cell" data-label="Devin" class="part">Two comments per event</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash" class="pass">One, "Posted by a NeoDevX automation" (was "OpenHands")</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro" class="pass">One, NeoDevX signature</p></div>
+      <div class="q-row" role="row"><p role="cell"><b>Time and cost per run</b></p><p role="cell" data-label="Devin">58–115 s; cost not shown per run</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Flash">57–98 s · $0.02–0.07</p><p role="cell" data-label="NeoDevX · Gemini 2.5 Pro">69–130 s · $0.10–0.22</p></div>
     </div>
     <p class="section-lede" style="margin-top:18px">Prompting alone did not lift Gemini 2.5 Flash: with rules to reproduce first, and then a required Reproduction section, it filled in the format without running anything. With Pro, the same rules produced executed proof. The remaining gap to Devin is depth (extra edge cases) rather than correctness. Choosing Pro for review and triage automations is a per-automation setting in the create and edit forms.</p>
   </section>
@@ -219,7 +219,7 @@
         </ul>
       </div>
       <div>
-        <h3>NeoDevEx, after round 2</h3>
+        <h3>NeoDevX, after round 2</h3>
         <ul class="incidents">
           <li><span class="tag fixed">new</span>"When should it run?": on a schedule (hourly, daily, weekdays, weekly or a custom cron) or when something happens on GitHub: issue opened, comment, PR opened, push or CI failed.</li>
           <li><span class="tag fixed">new</span>One plain-language condition per event: "title contains", "comment contains", "branch starts with". Every GitHub trigger is tied to its repository automatically.</li>
@@ -234,18 +234,18 @@
 
   <section id="speed" aria-labelledby="speed-h">
     <h2 id="speed-h">Speed and responsiveness</h2>
-    <p class="section-lede">Measured from GitHub timestamps and each product's own run record. API timings are single requests to the local NeoDevEx stack; Devin's are not exposed.</p>
+    <p class="section-lede">Measured from GitHub timestamps and each product's own run record. API timings are single requests to the local NeoDevX stack; Devin's are not exposed.</p>
     <div class="scorecard" role="table" aria-label="Timings">
-      <div class="sc-row head" role="row"><span class="sc-metric" role="columnheader">Measure</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevEx</span><span role="columnheader"></span><span role="columnheader">Call</span></div>
+      <div class="sc-row head" role="row"><span class="sc-metric" role="columnheader">Measure</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevX</span><span role="columnheader"></span><span role="columnheader">Call</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">Schedule fires<small>Scheduled minute to run start (A1). Round 1 was 52–59 s.</small></span><span class="sc-val devin" role="cell">0 s</span><span class="sc-val neo" role="cell">2 s</span><span></span><span class="sc-call tie" role="cell">About even</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">GitHub event picked up<small>Comment, PR, issue or CI failure to run start (A4, A5, A9–A11).</small></span><span class="sc-val devin" role="cell">not shown</span><span class="sc-val neo" role="cell">4–22 s</span><span></span><span class="sc-call tie" role="cell">Devin doesn't expose it</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">Comment to reply<small>A4, end to end.</small></span><span class="sc-val devin" role="cell">55 s</span><span class="sc-val neo" role="cell">71 s</span><span></span><span class="sc-call lose" role="cell">Devin ahead</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">New PR to review<small>A9, end to end.</small></span><span class="sc-val devin" role="cell">58 s</span><span class="sc-val neo" role="cell">57 s</span><span></span><span class="sc-call tie" role="cell">About even</span></div>
-      <div class="sc-row" role="row"><span class="sc-metric" role="cell">New issue to triage<small>A10, end to end.</small></span><span class="sc-val devin" role="cell">115 s</span><span class="sc-val neo" role="cell">84 s</span><span></span><span class="sc-call win" role="cell">NeoDevEx ahead</span></div>
+      <div class="sc-row" role="row"><span class="sc-metric" role="cell">New issue to triage<small>A10, end to end.</small></span><span class="sc-val devin" role="cell">115 s</span><span class="sc-val neo" role="cell">84 s</span><span></span><span class="sc-call win" role="cell">NeoDevX ahead</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">Broken CI to green<small>A5, from the push that broke CI to CI passing on the fix.</small></span><span class="sc-val devin" role="cell">80 s</span><span class="sc-val neo" role="cell">~4 m 30 s</span><span></span><span class="sc-call lose" role="cell">Devin ahead</span></div>
       <div class="sc-row" role="row"><span class="sc-metric" role="cell">Run to pull request<small>A1 / A2.</small></span><span class="sc-val devin" role="cell">57 s / 2 m 50 s</span><span class="sc-val neo" role="cell">100 s / 3 m 50 s</span><span></span><span class="sc-call lose" role="cell">Devin ahead</span></div>
-      <div class="sc-row" role="row"><span class="sc-metric" role="cell">Create from a sentence<small>A7, request to saved automation.</small></span><span class="sc-val devin" role="cell">not saved</span><span class="sc-val neo" role="cell">45 s</span><span></span><span class="sc-call win" role="cell">NeoDevEx ahead</span></div>
-      <div class="sc-row" role="row"><span class="sc-metric" role="cell">API: create / run now / webhook accept<small>NeoDevEx local stack.</small></span><span class="sc-val devin" role="cell">n/a</span><span class="sc-val neo" role="cell">659 / 193 / 372 ms</span><span></span><span class="sc-call tie" role="cell">No Devin figure</span></div>
+      <div class="sc-row" role="row"><span class="sc-metric" role="cell">Create from a sentence<small>A7, request to saved automation.</small></span><span class="sc-val devin" role="cell">not saved</span><span class="sc-val neo" role="cell">45 s</span><span></span><span class="sc-call win" role="cell">NeoDevX ahead</span></div>
+      <div class="sc-row" role="row"><span class="sc-metric" role="cell">API: create / run now / webhook accept<small>NeoDevX local stack.</small></span><span class="sc-val devin" role="cell">n/a</span><span class="sc-val neo" role="cell">659 / 193 / 372 ms</span><span></span><span class="sc-call tie" role="cell">No Devin figure</span></div>
     </div>
   </section>
 
@@ -266,7 +266,7 @@
         </ul>
       </div>
       <div>
-        <h3>NeoDevEx</h3>
+        <h3>NeoDevX</h3>
         <ul class="incidents">
           <li><span class="tag fixed">fixed</span>A run claimed a pull request it never opened, and was recorded as complete (A1).</li>
           <li><span class="tag fixed">fixed</span>GitHub and CI triggers could not fire on a local install (A4, A5).</li>
@@ -286,7 +286,7 @@
 
   <section id="gaps" aria-labelledby="gaps-h">
     <h2 id="gaps-h">Gaps this study found, and what we changed</h2>
-    <p class="section-lede">Every fix below shipped in NeoDevEx during the study, has tests, and was re-run against the same scenario.</p>
+    <p class="section-lede">Every fix below shipped in NeoDevX during the study, has tests, and was re-run against the same scenario.</p>
     <ol class="gaps">
       <li><h3>Runs could report success they never delivered</h3><div><span class="lbl">Finding</span><p>An unattended run pushed a branch, told the user it had opened a PR, and linked GitHub's "create a PR" page. The run was recorded as complete.</p></div><div><span class="lbl">Fix</span><p>Every automation prompt carries a delivery contract: how to open the PR or comment, how to verify it exists, and a final <code>RESULT:</code> line. The run page reads that line and shows Delivered, Not delivered or Unverified instead of trusting the status.</p></div><div class="effect"><span class="lbl">Effect</span><p>A1 rerun: real PR #4. A8: shown as Not delivered with the reason.</p></div></li>
       <li><h3>GitHub-triggered automations could never fire locally</h3><div><span class="lbl">Finding</span><p>The automation service understands GitHub events, but a local install has no public URL for GitHub to call. Every GitHub-triggered automation silently never ran.</p></div><div><span class="lbl">Fix</span><p>A GitHub event bridge polls the repositories that GitHub-triggered automations watch (issues, comments, PRs, pushes, failed CI runs) and posts signed events to the service. It now ships in the desktop launcher and the Docker image.</p></div><div class="effect"><span class="lbl">Effect</span><p>A4: event in 11 s. A5: CI failure to run in 10 s.</p></div></li>
@@ -298,7 +298,7 @@
       <li><h3>Smaller fixes</h3><div><span class="lbl">Finding</span><p>The service crashed at boot on a transient package-download error. An expired stored GitHub token stopped every GitHub trigger. The run-trace store failed when one batch held the same span twice. The UI flagged GitHub triggers as unsupported even when a receiver existed.</p></div><div><span class="lbl">Fix</span><p>Restart with backoff. The bridge validates credentials and falls back to the machine's GitHub CLI login. Spans are de-duplicated. The UI asks the service which event sources it can receive.</p></div><div class="effect"><span class="lbl">Effect</span><p>Covered by tests.</p></div></li>
       <li><h3>Schedules started up to a minute late <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>The automation service checks schedules every 60 s and has a hard-coded 60 s throttle per automation, so A1 started 52–59 s after its minute. Devin fires on the second.</p></div><div><span class="lbl">Fix</span><p>The service starts through a short entry point that lowers the throttle to 5 s, with the scheduler at 5 s and the dispatcher at 2 s (in dev, the desktop app and Docker).</p></div><div class="effect"><span class="lbl">Effect</span><p>Due 20:25:00, run created 20:25:00, started 20:25:02.</p></div></li>
       <li><h3>GitHub triggers fired for every repository <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>Events are matched by type and filter only. A "push" automation for repository X also ran on pushes to repository Y.</p></div><div><span class="lbl">Fix</span><p>Every GitHub trigger carries <code>repository.full_name == '…'</code>: built in by the form, and added to existing automations by the event bridge.</p></div><div class="effect"><span class="lbl">Effect</span><p>All 6 GitHub-triggered automations scoped; covered by tests.</p></div></li>
-      <li><h3>Review and triage quality <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>Our comments found the main bug but stopped there, and one fix contradicted the issue's expected value. They were also signed "OpenHands".</p></div><div><span class="lbl">Fix</span><p>Delivery rules v3 and v4: reproduce first, follow the value into callers, check edge cases and CI, stay in scope, one comment with required Reproduction / Findings / Fix / Verification sections, and a NeoDevEx signature. Applied to every automation.</p></div><div class="effect"><span class="lbl">Effect</span><p>With Gemini 2.5 Pro: correct fixes with executed proof. Gemini 2.5 Flash: better format, same mistakes.</p></div></li>
+      <li><h3>Review and triage quality <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>Our comments found the main bug but stopped there, and one fix contradicted the issue's expected value. They were also signed "OpenHands".</p></div><div><span class="lbl">Fix</span><p>Delivery rules v3 and v4: reproduce first, follow the value into callers, check edge cases and CI, stay in scope, one comment with required Reproduction / Findings / Fix / Verification sections, and a NeoDevX signature. Applied to every automation.</p></div><div class="effect"><span class="lbl">Effect</span><p>With Gemini 2.5 Pro: correct fixes with executed proof. Gemini 2.5 Flash: better format, same mistakes.</p></div></li>
       <li><h3>The create form could only make schedules <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>GitHub, CI and comment triggers were reachable only through the API or chat. Hourly and custom schedules were missing, and event triggers could not be edited.</p></div><div><span class="lbl">Fix</span><p>A schedule-or-GitHub choice, five GitHub events with one plain-language condition, hourly and custom cron, and the same controls in the edit dialog.</p></div><div class="effect"><span class="lbl">Effect</span><p>A11 created in the form and running 13 s after its first comment.</p></div></li>
       <li><h3>Dead GitHub credentials failed silently <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>Runs inherited a revoked GitHub token and failed with generic authentication errors (A8).</p></div><div><span class="lbl">Fix</span><p>The app checks the credential every 10 minutes and shows a banner with a Fix button when GitHub rejects it. Runs retry with the machine's own GitHub login before giving up.</p></div><div class="effect"><span class="lbl">Effect</span><p>Banner shown on this install, whose stored token is revoked.</p></div></li>
       <li><h3>Background services stayed down after a crash <span class="round">round 2</span></h3><div><span class="lbl">Finding</span><p>The launcher restarted a service only if it exited with an error code, not if a signal killed it.</p></div><div><span class="lbl">Fix</span><p>Restart on any exit outside a stack shutdown.</p></div><div class="effect"><span class="lbl">Effect</span><p>Bridge killed, back in about 2 s.</p></div></li>
@@ -333,7 +333,7 @@
           <li><span class="tag fixed">fixed</span>The detail page showed schedules without their time zone, and editing a time kept the old schedule description.</li>
           <li><span class="tag fixed">fixed</span>A deleted automation could still be opened from cache; clicks on a menu's padding opened the detail page; exports wrote 1970 start dates for runs that never started.</li>
           <li><span class="tag fixed">new</span>The repository field suggests your GitHub repositories and refuses one GitHub says does not exist (it never blocks when it cannot check).</li>
-          <li><span class="tag fixed">new</span>Three new templates: Changelog and Release Notes (Devin's A6 template had no NeoDevEx equivalent), Review New Pull Requests and Triage New Issues. The triage template was created through the real UI and triaged a live issue correctly.</li>
+          <li><span class="tag fixed">new</span>Three new templates: Changelog and Release Notes (Devin's A6 template had no NeoDevX equivalent), Review New Pull Requests and Triage New Issues. The triage template was created through the real UI and triaged a live issue correctly.</li>
           <li><span class="tag fixed">new</span>GitHub events are fetched with conditional requests, so polling every 10 s (was 20 s) costs nothing when nothing changed.</li>
         </ul>
       </div>
@@ -373,10 +373,10 @@
   <section id="open" aria-labelledby="open-h">
     <h2 id="open-h">Where Devin is still ahead</h2>
     <ul class="caveats">
-      <li><b>Always on.</b> Devin runs in its cloud. The NeoDevEx desktop app now keeps running in the background after its window closes and can open at login, but automations still need the machine to be on. A schedule that came due while it was off runs once when it is back (the service catches up), but late. A hosted (Docker) install that is kept running avoids this.</li>
+      <li><b>Always on.</b> Devin runs in its cloud. The NeoDevX desktop app now keeps running in the background after its window closes and can open at login, but automations still need the machine to be on. A schedule that came due while it was off runs once when it is back (the service catches up), but late. A hosted (Docker) install that is kept running avoids this.</li>
       <li><b>Depth on the default model.</b> On Gemini 2.5 Flash our reviews stop at the first finding and one triage fix was wrong. Gemini 2.5 Pro closes the correctness gap; Devin still finds a couple more edge cases per review.</li>
       <li><b>Speed to a pull request.</b> A1 57 s vs 100 s; A2 2 m 50 s vs 3 m 50 s; broken CI to green 80 s vs about 4 m 30 s.</li>
-      <li><b>Breadth.</b> Devin triggers on Slack, GitLab, Linear and seven GitHub event types, with 24 templates. NeoDevEx covers schedules, five GitHub events, CI failures, webhooks set up in the app and Jira, with 19 templates including changelog, PR review and issue triage. Both now have spend and rate limits.</li>
+      <li><b>Breadth.</b> Devin triggers on Slack, GitLab, Linear and seven GitHub event types, with 24 templates. NeoDevX covers schedules, five GitHub events, CI failures, webhooks set up in the app and Jira, with 19 templates including changelog, PR review and issue triage. Both now have spend and rate limits.</li>
       <li><b>GitHub events arrive by polling.</b> Locally, a bridge polls GitHub every 10 s (event to run about 4–15 s), because GitHub cannot call a laptop. Devin receives webhooks.</li>
       <li><b>Repository picker.</b> Devin lists connected repositories in a searchable picker; ours suggests them while you type and checks the name, but only when the stored GitHub connection works.</li>
     </ul>
@@ -386,15 +386,15 @@
     <h2 id="method-h">How we tested</h2>
     <ul class="method-list">
       <li>One private fixture repository (<code>vamsi920/automation-bench</code>): a small cart service with two planted bugs, an issue for each, and a CI workflow running <code>npm test</code>.</li>
-      <li>Eight scenarios with verbatim instructions and the same trigger semantics on both products. Devin was driven through its web app; NeoDevEx through its automation API and agent server, exactly as its own UI and chat call them. NeoDevEx's web UI requires a sign-in we did not perform on the account owner's behalf, so its new run-outcome view is covered by component tests rather than a browser session.</li>
+      <li>Eight scenarios with verbatim instructions and the same trigger semantics on both products. Devin was driven through its web app; NeoDevX through its automation API and agent server, exactly as its own UI and chat call them. NeoDevX's web UI requires a sign-in we did not perform on the account owner's behalf, so its new run-outcome view is covered by component tests rather than a browser session.</li>
       <li>Times come from GitHub's own timestamps (comments, commits, check runs, PRs) and each product's run record.</li>
-      <li>Where a NeoDevEx scenario failed, we fixed the cause and re-ran the same scenario. The "at start" column keeps the first result.</li>
+      <li>Where a NeoDevX scenario failed, we fixed the cause and re-ran the same scenario. The "at start" column keeps the first result.</li>
       <li>Code quality: the automation code changed in this study ships with unit and component tests. After round 3, 3,626 tests across 421 files (automation UI, tour, scripts, hooks, routes, API guards) pass, and the project typechecks clean. Devin is closed source, so there is nothing equivalent to compare.</li>
     </ul>
     <h3>What could skew this</h3>
     <ul class="caveats">
-      <li>Each scenario ran once per product per round (A9 and A10 ran four times on NeoDevEx as rules and models changed). Timings are single observations, not distributions.</li>
-      <li>NeoDevEx ran on a local machine. Its default profile (Gemini 2.5 Flash) was also serving other work, which caused the rate-limit errors in round 1. For round 2 we added a Gemini 2.5 Pro profile, used only by the "(pro)" benchmark automations. Devin runs on its own infrastructure and models.</li>
+      <li>Each scenario ran once per product per round (A9 and A10 ran four times on NeoDevX as rules and models changed). Timings are single observations, not distributions.</li>
+      <li>NeoDevX ran on a local machine. Its default profile (Gemini 2.5 Flash) was also serving other work, which caused the rate-limit errors in round 1. For round 2 we added a Gemini 2.5 Pro profile, used only by the "(pro)" benchmark automations. Devin runs on its own infrastructure and models.</li>
       <li>Devin's A3 webhook was not fired, because doing so needs the account's webhook secret.</li>
       <li>A6 compares template catalogs; no template was run end to end on either product.</li>
       <li>The fixes were made in response to these scenarios and re-measured on them. They are general (delivery, triggers, recovery), but a fresh set of scenarios would be a stronger test.</li>
@@ -413,7 +413,7 @@
 </main>
 
 <footer class="foot">
-  <p>Devin is a product of Cognition. NeoDevEx is not affiliated with Cognition. Devin was used through the account owner's own subscription on a private test repository.</p>
+  <p>Devin is a product of Cognition. NeoDevX is not affiliated with Cognition. Devin was used through the account owner's own subscription on a private test repository.</p>
 </footer>
 <script>
 (function () {

@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     const hostList = mergeEgressHosts(providers);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const appOrigin = Deno.env.get("APP_ORIGIN") ?? "https://neo.neodevex.com";
+    const appOrigin = Deno.env.get("APP_ORIGIN") ?? "https://neo.neodevx.com";
 
     const allowlistCsv = [
       "host,port,purpose,mirrorable",

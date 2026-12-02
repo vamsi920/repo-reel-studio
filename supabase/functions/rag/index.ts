@@ -783,7 +783,7 @@ async function fetchUrl(caller: Caller, body: Record<string, unknown>) {
     }
     const res = await fetch(url, {
       redirect: "manual",
-      headers: { "user-agent": "NeoRAG/1.0 (+https://neodevex.com)" },
+      headers: { "user-agent": "NeoRAG/1.0 (+https://neodevx.com)" },
       signal: AbortSignal.timeout(15_000),
     });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {

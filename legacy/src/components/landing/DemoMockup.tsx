@@ -116,7 +116,7 @@ export const DemoMockup = () => {
                 The output is a review surface, not just a rendered clip
               </h2>
               <p className="mt-4 text-base leading-8 text-slate-600">
-                NeoDevEx keeps the video artifact inside a broader workspace so teams can move from
+                NeoDevX keeps the video artifact inside a broader workspace so teams can move from
                 walkthrough to structure, questions, and issue operations without starting over.
               </p>
             </div>

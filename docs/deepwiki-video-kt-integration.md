@@ -1,13 +1,13 @@
 # DeepWiki-Open Integration + Video KT
 
 This document describes how repository-level Knowledge Transfer ("KT") is
-built into NeoDevEx: `AsyncFuncAI/deepwiki-open` (MIT) provides repository
-understanding, and NeoDevEx's existing deterministic video pipeline
+built into NeoDevX: `AsyncFuncAI/deepwiki-open` (MIT) provides repository
+understanding, and NeoDevX's existing deterministic video pipeline
 (built for the per-conversation KT Video tab) provides the presentation
 layer. Per project convention, this document leads with what already
 existed and what was reused before describing what's new.
 
-## 1. What NeoDevEx already had (inspected before writing any code)
+## 1. What NeoDevX already had (inspected before writing any code)
 
 The current app (`src/`) is a React Router v7 SPA with `ssr: false` — it has
 **no database, no job queue, and no server of its own**. It talks to two
@@ -19,7 +19,7 @@ version of this product) and are not wired into the live app.
 
 Given that, the closest existing precedents this integration builds on:
 
-| Concern | Existing NeoDevEx piece |
+| Concern | Existing NeoDevX piece |
 |---|---|
 | Repo connection / auth | Conversation `selected_repository`/`selected_branch`, `useCreateConversation` — no GitHub credentials touched by this feature |
 | Local checkout | Agent-server sandbox checkout (already happens when a conversation attaches a repo) — its `workspace.working_dir` is an absolute path on the agent-server host |
@@ -43,22 +43,22 @@ explicit connection details instead of React context.
 
 Only DeepWiki-Open's FastAPI backend (`api/`) was vendored, at
 `vendor/deepwiki-open/api/` — its Next.js frontend was not vendored, since
-NeoDevEx builds its own Knowledge UI. See `THIRD_PARTY_NOTICES.md` for the
+NeoDevX builds its own Knowledge UI. See `THIRD_PARTY_NOTICES.md` for the
 upstream commit SHA, license, and copyright notice, and `vendor/deepwiki-open/LICENSE`
 for the full MIT text. One local bug fix was made — see §3.1.
 
 ## 3. Why the integration is a thin adapter, not a fork with heavy patches (RULE 3 / RULE 4)
 
 Direct inspection of the real DeepWiki-Open source (`api/schemas/repo.py`,
-`api/routers/wiki.py`) found it already satisfies both of NeoDevEx's hard
+`api/routers/wiki.py`) found it already satisfies both of NeoDevX's hard
 requirements:
 
 - **Local-snapshot analysis, no second GitHub auth.** `RepoInfo.type` is
   `Literal["local", "github", "gitlab", "bitbucket"]`; when `type: "local"`,
-  `repo_url` is treated as an absolute local path rather than cloned. NeoDevEx
+  `repo_url` is treated as an absolute local path rather than cloned. NeoDevX
   passes the agent-server sandbox's already-checked-out `working_dir` here —
   DeepWiki never sees or needs a GitHub token for this flow.
-- **A real async job API**, so NeoDevEx didn't need to build a job queue:
+- **A real async job API**, so NeoDevX didn't need to build a job queue:
   `POST /wiki/tasks` (submit, get-or-create — joins an active task or returns
   a cached result instead of duplicating work), `GET /wiki/tasks/{id}`
   (poll), `GET /wiki/tasks/{id}/stream` (Server-Sent Events). Its `TaskStatus`
@@ -81,7 +81,7 @@ instead of a real file tree, with no line breaks to signal directory
 grouping. Also fixed in the same call: the four `included_files` /
 `included_dirs` / `excluded_files` / `excluded_dirs` arguments were being
 passed in the wrong order relative to `read_repo_file_tree`'s signature
-(harmless today since NeoDevEx never sets any of them, but a real bug if that
+(harmless today since NeoDevX never sets any of them, but a real bug if that
 changes). Fixed by joining the file list into a sorted, newline-separated
 string before it reaches the prompt, and correcting the argument order.
 
@@ -143,7 +143,7 @@ Root cause: `_COMPREHENSIVE_STRUCTURE` in
 `api/services/wiki/prompts.py` literally instructed the model to "Create a
 structured wiki with the following main sections," naming those 8-9 labels
 verbatim — a direct anchor, not a neutral example, run on every generation
-since `comprehensive` defaults to `True` and NeoDevEx never overrides it.
+since `comprehensive` defaults to `True` and NeoDevX never overrides it.
 Fixed by replacing that prose block with instructions to discover the
 repository's own subsystems from evidence, explicitly warning against
 reaching for a generic template, and dropping the old prompt's leftover
@@ -162,7 +162,7 @@ effectively a no-op whenever the commit hadn't changed (the cache
 short-circuit fires unconditionally). Fixed by adding `commit_sha` to
 `WikiTaskRequest` (threaded into the cache filename, `list_wiki_cache`'s
 parser, and the task-registry key) and a `force: bool` flag that bypasses
-the cache short-circuit; NeoDevEx's client always sends the real
+the cache short-circuit; NeoDevX's client always sends the real
 `snapshot.commitSha`, and the manual "Regenerate" control now sends
 `force: true`. Pre-fix cache files simply stop matching any key under the
 new scheme and become harmless orphans — no migration needed.
@@ -172,13 +172,13 @@ new scheme and become harmless orphans — no migration needed.
 Even with 3.5's fix, structure determination is a single LLM call grounded
 in nothing but a file-tree listing and README text — no real code, no
 symbol/import/call evidence — so it had weak signal to invent a
-repository-specific taxonomy from. NeoDevEx already vendors a real
+repository-specific taxonomy from. NeoDevX already vendors a real
 tree-sitter-based static analysis engine for CodeGraph
 (`vendor/understand-anything/`), producing real detected subsystems,
 architectural layers, and import/call edges, but nothing fed that into
 Knowledge generation. Fixed by adding an optional `code_evidence: str | None`
 field to `WikiTaskRequest`, inserted as a third evidence block (alongside
-file_tree/readme) in `build_structure_prompt` when present. On the NeoDevEx
+file_tree/readme) in `build_structure_prompt` when present. On the NeoDevX
 side, `src/lib/knowledge/pre-analysis.ts` runs (or reuses a cached) analyzer
 pass before generation and condenses its output
 (`src/lib/knowledge/code-evidence.ts`) into a compact text summary —
@@ -203,11 +203,11 @@ src/lib/knowledge/knowledge-engine.ts
   RepositoryKnowledgeEngine        — the interface
   DeepWikiKnowledgeEngine          — the only implementation today
   RepositorySnapshot               — { repositoryId, owner, repo, branch, commitSha, localPath }
-  KnowledgeRepository/Section/Page — NeoDevEx's normalized types (never DeepWiki's own)
+  KnowledgeRepository/Section/Page — NeoDevX's normalized types (never DeepWiki's own)
 ```
 
 `DeepWikiKnowledgeEngine.generate(snapshot)`:
-1. `POST /wiki/tasks` with `{ repo_url: snapshot.localPath, type: "local", owner, repo, provider: "google", model }` — reuses NeoDevEx's existing Gemini profile, no second LLM credential.
+1. `POST /wiki/tasks` with `{ repo_url: snapshot.localPath, type: "local", owner, repo, provider: "google", model }` — reuses NeoDevX's existing Gemini profile, no second LLM credential.
 2. Streams `GET /wiki/tasks/{id}/stream` until `completed`/`failed`.
 3. Normalizes the resulting `WikiStructureModel`/`WikiPage[]`/`WikiSection[]` into `KnowledgeRepository`/`KnowledgePage`/`KnowledgeSection`:
    - Mermaid diagrams are extracted from DeepWiki's inline ` ```mermaid ` fences (it doesn't emit a separate diagrams field) into `KnowledgeDiagram[]`, classified by a cheap keyword heuristic over the *real* diagram source — never regenerated.
@@ -215,7 +215,7 @@ src/lib/knowledge/knowledge-engine.ts
    - `filePaths: string[]` become `RelevantFile[]` (path only — DeepWiki doesn't carry line ranges; those are added later, from real files, by the video layer — see §5).
 
 Everything downstream of this adapter (the Knowledge UI, the video layer)
-consumes only NeoDevEx's normalized types.
+consumes only NeoDevX's normalized types.
 
 ## 5. Video layer
 
@@ -250,7 +250,7 @@ chrome and `interpolate`-based fade-in `CodePanel` already used.
 
 - **Sidebar**: a 4th `<SidebarNavLink>` ("Knowledge", `/kt`), same pattern as
   the existing Automations link.
-- **`/kt`**: repositories already connected to NeoDevEx (derived from real
+- **`/kt`**: repositories already connected to NeoDevX (derived from real
   conversation history — no second repo picker), each with a "Generate
   Knowledge" button.
 - **`/kt/:repositoryId`**: the section/page hierarchy exactly as DeepWiki
@@ -305,7 +305,7 @@ DEEPWIKI_EMBEDDER_TYPE=google GOOGLE_API_KEY=<your Gemini key> \
 Set `VITE_DEEPWIKI_SERVICE_URL` if not using the default `http://localhost:8001`.
 DeepWiki needs LLM credentials of its own for the `provider`/`model` it's
 called with — this integration passes `provider: "google"` for chat/generation,
-reusing whichever Gemini credentials are already configured for NeoDevEx, per
+reusing whichever Gemini credentials are already configured for NeoDevX, per
 the same environment variable convention DeepWiki's own README documents for
 its Google provider. The **embedder** is selected separately and defaults to
 OpenAI (`DEEPWIKI_EMBEDDER_TYPE` unset), so it must be set to `google`

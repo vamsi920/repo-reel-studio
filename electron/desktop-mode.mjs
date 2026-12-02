@@ -3,7 +3,7 @@
  * client for the hosted Neo (remote) and running the whole stack on this
  * computer (local).
  *
- *   remote (default)  The window loads the hosted web app (neo.neodevex.com)
+ *   remote (default)  The window loads the hosted web app (neo.neodevx.com)
  *                     which already talks to the production agent server.
  *                     Nothing is downloaded or started locally; first launch
  *                     is a sign-in screen, not a Python install log.
@@ -35,7 +35,7 @@ export const DEFAULT_DESKTOP_PREFS = Object.freeze({
 });
 
 /** Fallback when config/defaults.json has no `desktop.remoteAppUrl`. */
-export const FALLBACK_REMOTE_APP_URL = "https://neo.neodevex.com";
+export const FALLBACK_REMOTE_APP_URL = "https://neo.neodevx.com";
 
 /** Env var that overrides the hosted URL (staging, self-hosted, dev). */
 export const REMOTE_URL_ENV = "NEO_DESKTOP_REMOTE_URL";

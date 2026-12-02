@@ -12,9 +12,9 @@ const MIN_PASSWORD_LENGTH = 8;
  * different people have been locked out by it.
  *
  * This is a real, deliberate downgrade from a verified reset: anyone who
- * knows a colleague's @neodevex.com address can take over that account.
+ * knows a colleague's @neodevx.com address can take over that account.
  * Acceptable only because every account on this deployment is itself a
- * NeoDevEx-internal proof-of-concept user -- do not carry this forward once
+ * NeoDevX-internal proof-of-concept user -- do not carry this forward once
  * real customer accounts exist, and revisit once SMTP is configured so the
  * verified emailed-link flow (already built, just unused) can take back
  * over.

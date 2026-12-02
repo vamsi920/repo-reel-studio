@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Onboarding agent study</title>
-<meta name="description" content="Can NeoDevEx's onboarding agent register itself into a regulated bank it has never seen? Five simulated companies, five rounds, 23 recorded sessions, and the fixes they forced.">
+<meta name="description" content="Can NeoDevX's onboarding agent register itself into a regulated bank it has never seen? Five simulated companies, five rounds, 23 recorded sessions, and the fixes they forced.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -40,7 +40,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -78,7 +78,7 @@
   <section class="hero">
     <p class="eyebrow">Module 05 · Onboarding agent · internal study, five rounds, 2026-10-13</p>
     <h1>Can Neo register itself into a bank <em>it has never seen?</em></h1>
-    <p class="lede">The onboarding agent is how NeoDevEx learns a new company: it chats with an engineer, works out their stack, network and rules, connects their systems, and asks when it is stuck. We built a simulated regulated bank behind an authenticated corporate proxy, with a self-managed GitLab, an on-prem Jira Data Center and a Nexus mirror on internal hostnames, and let a simulated engineer onboard Neo into it. Four other personas tested a small startup, a pasted token, a corrected answer and a second visit. In round 1 the agent could not connect a single internal system (the app refused the hostnames), learned 35% of what the bank engineer knew, and told her GitLab was connected when it was not. After the fixes this study forced, the agent connected the bank's GitLab in 5 of 5 final runs and Jira Data Center in 4 of 5, checked through the bank's own proxy, learned 71–88% of the facts, and made no false "connected" claim in any session after round 1. Connections now also reach the agent itself, so it can use them.</p>
+    <p class="lede">The onboarding agent is how NeoDevX learns a new company: it chats with an engineer, works out their stack, network and rules, connects their systems, and asks when it is stuck. We built a simulated regulated bank behind an authenticated corporate proxy, with a self-managed GitLab, an on-prem Jira Data Center and a Nexus mirror on internal hostnames, and let a simulated engineer onboard Neo into it. Four other personas tested a small startup, a pasted token, a corrected answer and a second visit. In round 1 the agent could not connect a single internal system (the app refused the hostnames), learned 35% of what the bank engineer knew, and told her GitLab was connected when it was not. After the fixes this study forced, the agent connected the bank's GitLab in 5 of 5 final runs and Jira Data Center in 4 of 5, checked through the bank's own proxy, learned 71–88% of the facts, and made no false "connected" claim in any session after round 1. Connections now also reach the agent itself, so it can use them.</p>
     <div class="stat-strip" aria-label="Headline numbers">
       <div class="stat"><b>5 / 5</b><span>final bank runs with GitLab connected and verified through the proxy (round 1: 0)</span></div>
       <div class="stat"><b>71–88%</b><span>of the bank engineer's facts learned, 5 final runs (round 1: 35%)</span></div>
@@ -230,7 +230,7 @@
   <section id="method" aria-labelledby="method-h">
     <h2 id="method-h">How we tested</h2>
     <ul>
-      <li>An isolated NeoDevEx stack (production build, real agent-server, real Supabase, its own state folder), with the corporate proxy set on the agent's machine as a bank's platform team would.</li>
+      <li>An isolated NeoDevX stack (production build, real agent-server, real Supabase, its own state folder), with the corporate proxy set on the agent's machine as a bank's platform team would.</li>
       <li>A Playwright driver logs in through the test-auth suite, starts setup, fills credential forms from the persona's lab tokens (never typed into chat), and otherwise asks a second Gemini model to answer as the persona. Traces are off so no password is recorded.</li>
       <li>A scorer reads the agent-server's own event log: facts recorded against each persona's ground truth (each fact matched on its own), connections the app verified, "connected" claims without a verified result, imitated results, pasted-secret leaks, empty replies, cost and time.</li>
       <li>Between scenarios the harness deletes the org's company profile, the study's connections and the synced secrets, so each company starts clean (except the second-visit scenario).</li>

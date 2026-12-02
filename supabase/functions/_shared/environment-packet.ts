@@ -101,10 +101,10 @@ export function renderPacket(
   const callbackUrl = `${supabaseUrl}/functions/v1/connections-oauth-callback`;
   const lines: string[] = [];
 
-  lines.push("# NeoDevEx installation handoff");
+  lines.push("# NeoDevX installation handoff");
   lines.push("");
   lines.push(
-    "Everything your administrators need to complete this installation. Nothing here is a secret; the values you create are entered into NeoDevEx directly and are never written down in this document.",
+    "Everything your administrators need to complete this installation. Nothing here is a secret; the values you create are entered into NeoDevX directly and are never written down in this document.",
   );
   lines.push("");
 
@@ -153,7 +153,7 @@ export function renderPacket(
   lines.push("## Inbound access");
   lines.push("");
   lines.push(
-    `Issue-triggered automations need webhooks to reach ${supabaseUrl}. If inbound traffic from the internet is not permitted, say so -- NeoDevEx will poll on a schedule instead, and no configuration change is needed on your side.`,
+    `Issue-triggered automations need webhooks to reach ${supabaseUrl}. If inbound traffic from the internet is not permitted, say so -- NeoDevX will poll on a schedule instead, and no configuration change is needed on your side.`,
   );
   lines.push("");
 
@@ -167,7 +167,7 @@ export function renderPacket(
   lines.push("## What we will ask you for");
   lines.push("");
   lines.push(
-    "Credentials are entered directly into the NeoDevEx setup screen by whoever holds them. They are encrypted before storage, are never shown back to anyone, and are never included in a document like this one.",
+    "Credentials are entered directly into the NeoDevX setup screen by whoever holds them. They are encrypted before storage, are never shown back to anyone, and are never included in a document like this one.",
   );
   lines.push("");
 

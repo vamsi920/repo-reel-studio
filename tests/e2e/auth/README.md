@@ -19,10 +19,10 @@ agent (or you, repeatedly) doing it by hand.
 ## Setup
 
 1. Create a dedicated test account (not your own login) -- see
-   `vamsi.devadula@neodevex.com` for the one already in use here.
+   `vamsi.devadula@neodevx.com` for the one already in use here.
 2. Add to `.env.test.local` (already gitignored, never commit it):
    ```
-   E2E_BASE_URL=https://neo.neodevex.com   # or a staging URL
+   E2E_BASE_URL=https://neo.neodevx.com   # or a staging URL
    E2E_TEST_EMAIL=<test account email>
    E2E_TEST_PASSWORD=<test account password>
    ```

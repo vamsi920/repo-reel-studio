@@ -1,5 +1,5 @@
 """
-Token benchmark for NeoDevEx agent work.
+Token benchmark for NeoDevX agent work.
 
 Runs real tasks on a copy of the automation-bench fixture with the same
 OpenHands SDK version the agent-server runs (1.42.1), building the agent from

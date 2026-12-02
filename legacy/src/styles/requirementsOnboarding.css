@@ -6,7 +6,7 @@
 
    Ported verbatim from document-query-flow/src/index.css. Scoped
    entirely under "onb-" prefixed classes plus locally-scoped CSS
-   variables, so it can't collide with NeoDevEx's own design tokens.
+   variables, so it can't collide with NeoDevX's own design tokens.
    ============================================================= */
 .onb-root {
   --hud: #22e0ff;            /* instrument cyan */

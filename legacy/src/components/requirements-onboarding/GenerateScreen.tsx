@@ -1,6 +1,6 @@
 // Ported from document-query-flow/src/components/onboarding/GenerateScreen.tsx,
 // extended with an optional "create project" action so the generated
-// BRD/FRD/Summary can hand off into a NeoDevEx project workspace.
+// BRD/FRD/Summary can hand off into a NeoDevX project workspace.
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { saveAs } from "file-saver";
@@ -24,7 +24,7 @@ interface GenerateScreenProps {
   regenerating: boolean;
   onBack: () => void;
   onRegenerate: () => void;
-  /** NeoDevEx-specific: hand the generated requirements off into a project. */
+  /** NeoDevX-specific: hand the generated requirements off into a project. */
   onCreateProject?: () => void;
   creatingProject?: boolean;
 }

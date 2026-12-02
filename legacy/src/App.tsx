@@ -64,7 +64,7 @@ const App = () => (
               path="/dashboard" 
               element={
                 <AuthGate 
-                  title="Welcome to NeoDevEx" 
+                  title="Welcome to NeoDevX" 
                   message="Sign in to access your dashboard and manage your video projects."
                   featureName="Dashboard"
                 >
@@ -76,7 +76,7 @@ const App = () => (
               path="/token-savings"
               element={
                 <AuthGate
-                  title="Welcome to NeoDevEx"
+                  title="Welcome to NeoDevX"
                   message="Sign in to see how many tokens Agent Ops and the Proactive Agent have saved."
                   featureName="Token Savings"
                 >

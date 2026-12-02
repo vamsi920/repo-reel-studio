@@ -3,7 +3,7 @@
     VLLM_UPSTREAM=https://<pod>-8000.proxy.runpod.net/v1 VLLM_API_KEY=... \
       python loadtest.py first_turn.json out.json
 
-first_turn.json is a real first request of the NeoDevEx agent (system prompt,
+first_turn.json is a real first request of the NeoDevX agent (system prompt,
 tool schemas, a user task; ~12k tokens), dumped by dump_first_turn.py.
 
 Phases:

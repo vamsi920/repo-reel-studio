@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 /**
- * Live (real LLM) check of the NeoDevEx agent harness: a fresh conversation
+ * Live (real LLM) check of the NeoDevX agent harness: a fresh conversation
  * is asked to do independent work at once, and the thinking graph must split
  * into parallel branches and sub-agent lanes with their own live steps.
  * Costs real tokens, so it only runs with E2E_LIVE_HARNESS=1, normally

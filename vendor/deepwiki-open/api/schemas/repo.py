@@ -20,7 +20,7 @@ class WikiTaskRequest(RepoRequestBase):
         "Without it, cache/task keys are only {type}_{owner}_{repo} and a "
         "later commit of the same repo can silently serve a stale cached "
         "wiki. Optional at the schema level for compatibility with other "
-        "callers of the raw API, but NeoDevEx's own client always sends it.",
+        "callers of the raw API, but NeoDevX's own client always sends it.",
     )
     force: bool = Field(
         False,
@@ -30,7 +30,7 @@ class WikiTaskRequest(RepoRequestBase):
     code_evidence: str | None = Field(
         None,
         description="Condensed real-code-structure evidence (subsystems, "
-        "architectural layers, import/call graph) from NeoDevEx's CodeGraph "
+        "architectural layers, import/call graph) from NeoDevX's CodeGraph "
         "analyzer, used to ground structure determination beyond the file "
         "tree and README alone.",
     )

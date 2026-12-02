@@ -162,7 +162,7 @@ The graph engine is `Egonex-AI/Understand-Anything` (MIT), vendored at
 what was and was not taken, the per-directory licensing caveats, and the
 update procedure; `THIRD_PARTY_NOTICES.md` carries the formal notice.
 
-Per `docs/deepwiki-video-kt-integration.md` §4, **no NeoDevEx component imports
+Per `docs/deepwiki-video-kt-integration.md` §4, **no NeoDevX component imports
 vendor types**. Everything downstream consumes the normalized types in
 `src/lib/codegraph/codegraph-types.ts`, so a vendor bump cannot ripple into the
 UI.

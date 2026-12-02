@@ -15,10 +15,10 @@ const Footer = () => {
       <div className="mx-auto flex max-w-[1200px] flex-col gap-5 pt-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-muted">
-            <img src={iconUrl} alt="NeoDevEx" className="h-6 w-6" />
+            <img src={iconUrl} alt="NeoDevX" className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-base font-semibold tracking-tight text-foreground">NeoDevEx</div>
+            <div className="text-base font-semibold tracking-tight text-foreground">NeoDevX</div>
             <div className="text-sm text-muted-foreground">Autonomous repo control plane</div>
           </div>
         </div>
@@ -40,7 +40,7 @@ const Footer = () => {
           </a>
         </div>
 
-        <div className="text-sm text-muted-foreground/70">© 2026 NeoDevEx</div>
+        <div className="text-sm text-muted-foreground/70">© 2026 NeoDevX</div>
       </div>
     </footer>
   );

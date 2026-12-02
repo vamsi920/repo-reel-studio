@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Installs the NeoDevEx agent harness where the agent-server loads it for
+ * Installs the NeoDevX agent harness where the agent-server loads it for
  * EVERY conversation on this machine — chat, automations and Proactive runs
  * alike (the automation backend builds its own agent, but it still loads
  * user-level skills and sub-agent definitions from the agent-server host):

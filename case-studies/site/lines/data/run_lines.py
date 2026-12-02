@@ -1,5 +1,5 @@
 """
-Lines-of-code vs cost benchmark for NeoDevEx agent work.
+Lines-of-code vs cost benchmark for NeoDevX agent work.
 
 Runs five coding tasks of increasing size on a copy of the automation-bench
 fixture with the same OpenHands SDK version the agent-server runs (1.42.1),

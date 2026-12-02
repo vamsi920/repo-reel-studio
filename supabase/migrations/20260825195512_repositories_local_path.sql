@@ -1,5 +1,5 @@
 -- Repairs schema drift: this migration was applied directly to the live
--- NeoDevex project on 2026-08-25 (confirmed via `supabase list_migrations`,
+-- NeoDevX project on 2026-08-25 (confirmed via `supabase list_migrations`,
 -- version 20260825195512) but the file itself was never committed here, so
 -- a fresh environment built from this repo's migrations alone (local dev,
 -- CI, disaster recovery) would be missing it entirely.

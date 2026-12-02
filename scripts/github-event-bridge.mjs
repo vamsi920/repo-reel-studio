@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * GitHub event bridge for local NeoDevEx installs.
+ * GitHub event bridge for local NeoDevX installs.
  *
  * The automation backend understands GitHub events (issues, issue comments,
  * pull requests, PR reviews, pushes, releases) at

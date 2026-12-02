@@ -59,7 +59,7 @@ def main() -> None:
         ("one_400kb_line_plus_small", mega_line),
     ]
 
-    print("NeoDevEx graph benchmark (local CPU only)\n")
+    print("NeoDevX graph benchmark (local CPU only)\n")
     for name, blob in cases:
         t0 = time.perf_counter()
         q = m.build_code_graph_quick(blob)

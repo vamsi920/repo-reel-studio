@@ -1,7 +1,7 @@
 /* =====================================================================
-   NeoDevEx — Style Reference Stylesheet
+   NeoDevX — Style Reference Stylesheet
    ---------------------------------------------------------------------
-   Standalone, framework-free CSS that captures the NeoDevEx look so
+   Standalone, framework-free CSS that captures the NeoDevX look so
    other products can adopt the same visual language.
 
    No Tailwind / HeroUI required. Drop this file into any web project:
@@ -18,7 +18,7 @@
      5. Effects & motion — scrollbars, shadows, streaming text shimmer
      6. Utilities
 
-   Source of truth in the NeoDevEx repo:
+   Source of truth in the NeoDevX repo:
      src/tailwind.css, src/index.css, src/styles/neo-tokens.css,
      src/styles/neo-design-system.css, hero.ts
    ===================================================================== */
@@ -31,7 +31,7 @@
 
 /* =====================================================================
    2. DESIGN TOKENS
-   NeoDevEx is a LIGHT theme with a cool-grey (blue-tinted) neutral ramp
+   NeoDevX is a LIGHT theme with a cool-grey (blue-tinted) neutral ramp
    and a cyan-blue brand accent.
    ===================================================================== */
 :root {

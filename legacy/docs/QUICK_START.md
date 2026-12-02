@@ -1,4 +1,4 @@
-# 🚀 Quick Start Guide - NeoDevEx Studio
+# 🚀 Quick Start Guide - NeoDevX Studio
 
 ## ✅ Prerequisites Check
 
@@ -41,7 +41,7 @@ npm run ingest:server
 **Expected Output:**
 ```
 ╔══════════════════════════════════════════════════════════════╗
-║  🚀 NeoDevEx Ingestion Server v2.0                          ║
+║  🚀 NeoDevX Ingestion Server v2.0                          ║
 ║  Powered by gitingest library                                ║
 ║  Running on http://localhost:8787                          ║
 ╚══════════════════════════════════════════════════════════════╝

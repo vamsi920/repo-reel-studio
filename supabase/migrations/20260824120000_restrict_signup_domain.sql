@@ -1,4 +1,4 @@
--- Restrict account creation to @neodevex.com addresses. The client-side
+-- Restrict account creation to @neodevx.com addresses. The client-side
 -- check (isAllowedSignupEmail in src/lib/data-platform/auth-flow.ts) is a
 -- UX nicety only -- this trigger is the actual boundary, since anyone can
 -- call the Supabase Auth API directly and skip the client entirely.
@@ -16,7 +16,7 @@ as $$
 begin
   if new.email is not null
      and new.email !~* '^[^@]+@neodevex\.com$' then
-    raise exception 'Sign-up is restricted to @neodevex.com email addresses'
+    raise exception 'Sign-up is restricted to @neodevx.com email addresses'
       using errcode = '23514';
   end if;
   return new;

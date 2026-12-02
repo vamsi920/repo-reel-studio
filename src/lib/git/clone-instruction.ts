@@ -12,7 +12,7 @@ export const CLONE_INSTRUCTION_PREFIX = "Before doing anything else, run: ";
  * <openhands@all-hands.dev>", which showed up on every pull request.
  */
 export const DEFAULT_GIT_USER_NAME = "Neo";
-export const DEFAULT_GIT_USER_EMAIL = "neo@neodevex.com";
+export const DEFAULT_GIT_USER_EMAIL = "neo@neodevx.com";
 /** The upstream defaults still stored in older settings. */
 const UPSTREAM_GIT_NAMES = new Set(["openhands"]);
 const UPSTREAM_GIT_EMAILS = new Set(["openhands@all-hands.dev"]);

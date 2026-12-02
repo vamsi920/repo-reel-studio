@@ -103,7 +103,7 @@ data and none exists.
 
 ## NT-009 Keep it running
 
-The Schedule card creates a NeoDevEx automation (nightly cron, or on push for
+The Schedule card creates a NeoDevX automation (nightly cron, or on push for
 GitHub sources) whose prompt runs the harness and reports from
 `status.json`; the automation id is kept on the project. Deleting the project
 leaves the automation (it is the user's) and says so.

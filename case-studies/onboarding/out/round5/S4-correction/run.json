@@ -1646,7 +1646,7 @@
     },
     {
       "role": "agent",
-      "text": "Okay, my apologies. I already have the updated Jira information.\n\nNow, let's discuss your team and any constraints:\n\n*   **Team Size and Location:** How many developers are on your team, and are they all in one location or distributed?\n*   **Constraints:** Are there any compliance, data residency, or air-gap constraints that NeoDevEx needs to be aware of?"
+      "text": "Okay, my apologies. I already have the updated Jira information.\n\nNow, let's discuss your team and any constraints:\n\n*   **Team Size and Location:** How many developers are on your team, and are they all in one location or distributed?\n*   **Constraints:** Are there any compliance, data residency, or air-gap constraints that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",

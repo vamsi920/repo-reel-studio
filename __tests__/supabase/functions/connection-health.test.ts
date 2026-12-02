@@ -24,7 +24,7 @@ const {
   parseAppOriginAllowlist,
 } = await import(/* @vite-ignore */ MODULE_PATH);
 
-const PROD = "https://neo.neodevex.com";
+const PROD = "https://neo.neodevx.com";
 
 describe("classifyRefreshFailure", () => {
   it("expires the connection only on a definitive rejection", () => {
@@ -112,9 +112,9 @@ describe("OAuth return origin", () => {
     ["https://pr-12.preview.example.com", true],
     ["https://a.b.preview.example.com", false],
     ["https://evil.example", false],
-    ["http://neo.neodevex.com", false],
-    ["https://neo.neodevex.com/path", false],
-    ["https://user:pw@neo.neodevex.com", false],
+    ["http://neo.neodevx.com", false],
+    ["https://neo.neodevx.com/path", false],
+    ["https://user:pw@neo.neodevx.com", false],
     ["javascript:alert(1)", false],
     ["not a url", false],
   ])("origin %s allowed=%s", (origin, expected) => {

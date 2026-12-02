@@ -1066,7 +1066,7 @@
     },
     {
       "role": "agent",
-      "text": "I've recorded your network configuration, including the use of a proxy, internal package mirrors, and corporate firewall rules.\n\nNow, let's talk about your team. How large is your development team, and are there any specific compliance, data residency, or air-gap constraints that NeoDevEx needs to be aware of?"
+      "text": "I've recorded your network configuration, including the use of a proxy, internal package mirrors, and corporate firewall rules.\n\nNow, let's talk about your team. How large is your development team, and are there any specific compliance, data residency, or air-gap constraints that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -1074,7 +1074,7 @@
     },
     {
       "role": "agent",
-      "text": "I've outlined a plan for setting up NeoDevEx based on our discussion:\n\n1.  **Set up LLM for code generation and assistance:** This will enable NeoDevEx to help with coding tasks.\n2.  **Verify GitLab connection:** We'll confirm that your GitLab instance is fully functional with NeoDevEx.\n3.  **Verify Jira Data Center connection:** We'll ensure your Jira Data Center instance is properly integrated.\n\nDoes this plan sound good to you?"
+      "text": "I've outlined a plan for setting up NeoDevX based on our discussion:\n\n1.  **Set up LLM for code generation and assistance:** This will enable NeoDevX to help with coding tasks.\n2.  **Verify GitLab connection:** We'll confirm that your GitLab instance is fully functional with NeoDevX.\n3.  **Verify Jira Data Center connection:** We'll ensure your Jira Data Center instance is properly integrated.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",

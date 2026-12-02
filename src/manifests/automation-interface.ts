@@ -68,7 +68,7 @@ const DEFAULT_IMPORT_EXPORT: InterfaceImportExport = {
 
 /**
  * No product docs page for automations yet; the upstream OpenHands page sent
- * NeoDevEx users to another product's docs, so the link is hidden unless the
+ * NeoDevX users to another product's docs, so the link is hidden unless the
  * admitted interface manifest names one.
  */
 const DEFAULT_DOCS_URL: string | null = null;

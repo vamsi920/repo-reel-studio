@@ -1028,11 +1028,11 @@ function installAppMenus() {
     applicationName: APP_NAME,
     applicationVersion: app.getVersion(),
     version: `Electron ${process.versions.electron}`,
-    copyright: "© 2026 NeoDevEx",
+    copyright: "© 2026 NeoDevX",
     credits:
       "AI coding agents, on your Mac.\nBuilt on the OpenHands agent SDK.",
     iconPath: appIconPath,
-    website: "https://neo.neodevex.com",
+    website: "https://neo.neodevx.com",
   });
 
   Menu.setApplicationMenu(

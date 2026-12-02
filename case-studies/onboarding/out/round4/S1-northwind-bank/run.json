@@ -1860,7 +1860,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":3,\"skipped\":0,\"total_known\":11,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your team's size, locations, and your role.\n\nNext, are there any specific compliance requirements, data residency rules, or network constraints (like a proxy, internal mirrors, or air-gapped environments) that NeoDevEx needs to be aware of?"
+      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":3,\"skipped\":0,\"total_known\":11,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your team's size, locations, and your role.\n\nNext, are there any specific compliance requirements, data residency rules, or network constraints (like a proxy, internal mirrors, or air-gapped environments) that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -1868,7 +1868,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":6,\"skipped\":0,\"total_known\":17,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your compliance, data residency, and network constraints, including the corporate proxy and TLS inspection.\n\nNow that I have a good understanding of your company's setup, I'll propose a plan to complete the NeoDevEx setup.\n\nHere's the plan:\n1.  **Configure LLM**: Set up your preferred Large Language Model, ensuring it adheres to your EU data residency requirements.\n2.  **Connect Postgres**: Connect to your Postgres database.\n\nDoes this plan sound good to you?"
+      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":6,\"skipped\":0,\"total_known\":17,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your compliance, data residency, and network constraints, including the corporate proxy and TLS inspection.\n\nNow that I have a good understanding of your company's setup, I'll propose a plan to complete the NeoDevX setup.\n\nHere's the plan:\n1.  **Configure LLM**: Set up your preferred Large Language Model, ensuring it adheres to your EU data residency requirements.\n2.  **Connect Postgres**: Connect to your Postgres database.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",

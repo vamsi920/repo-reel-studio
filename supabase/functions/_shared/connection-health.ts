@@ -67,7 +67,7 @@ export function statusNeedsReconnect(status: string | null | undefined): boolean
   return status === "expired" || status === "revoked";
 }
 
-export const DEFAULT_APP_ORIGIN = "https://neo.neodevex.com";
+export const DEFAULT_APP_ORIGIN = "https://neo.neodevx.com";
 
 /**
  * Origins an OAuth callback may redirect back to.

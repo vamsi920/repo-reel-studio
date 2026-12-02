@@ -1,5 +1,5 @@
 /**
- * NeoDevEx modification.
+ * NeoDevX modification.
  *
  * Upstream keeps `LAYER_PALETTE` / `getLayerColor` inside
  * `dashboard/src/components/LayerLegend.tsx`, which also renders a legend bound

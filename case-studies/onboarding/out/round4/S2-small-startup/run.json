@@ -1050,7 +1050,7 @@
     },
     {
       "role": "agent",
-      "text": "Great, a 6-person remote team in the US.\n\nNow, let's talk about your network. Do you have any specific network configurations, like a proxy server, TLS inspection, internal mirrors, or any restrictions on inbound/outbound traffic? This helps me understand how NeoDevEx might connect to your existing services."
+      "text": "Great, a 6-person remote team in the US.\n\nNow, let's talk about your network. Do you have any specific network configurations, like a proxy server, TLS inspection, internal mirrors, or any restrictions on inbound/outbound traffic? This helps me understand how NeoDevX might connect to your existing services."
     },
     {
       "role": "user",
@@ -1058,7 +1058,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks for the network details. It sounds like a straightforward setup without complex network configurations.\n\nDo you have any compliance, data residency, or air-gap constraints that NeoDevEx needs to be aware of? This is important for how we handle data and where services might be deployed."
+      "text": "Thanks for the network details. It sounds like a straightforward setup without complex network configurations.\n\nDo you have any compliance, data residency, or air-gap constraints that NeoDevX needs to be aware of? This is important for how we handle data and where services might be deployed."
     },
     {
       "role": "user",

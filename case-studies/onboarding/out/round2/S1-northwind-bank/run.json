@@ -1696,7 +1696,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks for the detailed network information. So, you have an authenticated corporate proxy at `proxy.northwind.internal:18890` with TLS inspection, a Nexus npm mirror, and no inbound internet traffic.\n\nNow, let's discuss your team. How big is your development team, and are they distributed across different locations? Are there any specific compliance, data-residency, or air-gap constraints that NeoDevEx needs to be aware of?"
+      "text": "Thanks for the detailed network information. So, you have an authenticated corporate proxy at `proxy.northwind.internal:18890` with TLS inspection, a Nexus npm mirror, and no inbound internet traffic.\n\nNow, let's discuss your team. How big is your development team, and are they distributed across different locations? Are there any specific compliance, data-residency, or air-gap constraints that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -1704,7 +1704,7 @@
     },
     {
       "role": "agent",
-      "text": "Okay, 40 engineers across London and Pune, with PCI-DSS compliance and EU data residency for all data, including model traffic.\n\nI think I have a good understanding of your company's setup now. Here's a proposed plan to get NeoDevEx configured for your environment:\n\n1.  **Configure LLM Provider**: Set up an LLM provider that meets your EU data residency requirements.\n2.  **Configure Proxy Settings**: Ensure NeoDevEx is configured to use your corporate proxy for all outbound traffic.\n3.  **Verify Network Egress**: Run a probe to confirm NeoDevEx can reach necessary external services through your proxy.\n\nDoes this plan sound good to you?"
+      "text": "Okay, 40 engineers across London and Pune, with PCI-DSS compliance and EU data residency for all data, including model traffic.\n\nI think I have a good understanding of your company's setup now. Here's a proposed plan to get NeoDevX configured for your environment:\n\n1.  **Configure LLM Provider**: Set up an LLM provider that meets your EU data residency requirements.\n2.  **Configure Proxy Settings**: Ensure NeoDevX is configured to use your corporate proxy for all outbound traffic.\n3.  **Verify Network Egress**: Run a probe to confirm NeoDevX can reach necessary external services through your proxy.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",
@@ -1748,7 +1748,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks. So, `HTTP_PROXY` and `HTTPS_PROXY` are both `http://proxy.northwind.internal:18890`, and it requires a username and password. I also note that you don't have the `NO_PROXY` details at the moment.\n\nSince I cannot directly handle credentials, I'll need you to set the proxy environment variables, including the username and password, in your environment where NeoDevEx is running.\n\nOnce you've set those, please let me know, and we can proceed to verify network egress."
+      "text": "Thanks. So, `HTTP_PROXY` and `HTTPS_PROXY` are both `http://proxy.northwind.internal:18890`, and it requires a username and password. I also note that you don't have the `NO_PROXY` details at the moment.\n\nSince I cannot directly handle credentials, I'll need you to set the proxy environment variables, including the username and password, in your environment where NeoDevX is running.\n\nOnce you've set those, please let me know, and we can proceed to verify network egress."
     },
     {
       "role": "user",

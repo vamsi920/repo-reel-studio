@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
   const response = await completeConnectionsOAuth(req);
   if (response) return response;
 
-  const appOrigin = Deno.env.get("APP_ORIGIN") ?? "https://neo.neodevex.com";
+  const appOrigin = Deno.env.get("APP_ORIGIN") ?? "https://neo.neodevx.com";
   const url = new URL("/environment/setup", appOrigin);
   url.searchParams.set("error", "invalid_state");
   return new Response(null, {

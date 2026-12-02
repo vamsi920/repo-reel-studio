@@ -330,7 +330,7 @@ def build_structure_prompt(
 
     `code_evidence` is optional, condensed real-code-structure evidence
     (detected subsystems, architectural layers, import/call edges) from
-    NeoDevEx's own CodeGraph analyzer — real parsed-code signal, not
+    NeoDevX's own CodeGraph analyzer — real parsed-code signal, not
     guessed from file paths. When present it gives the model genuine
     bottom-up grounding beyond the file tree and README alone; when absent
     (analyzer unavailable/timed out), structure determination proceeds

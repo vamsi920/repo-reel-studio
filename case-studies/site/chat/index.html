@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chat agent vs Devin</title>
-<meta name="description" content="Six chat tasks on flask, hono and ky, asked of NeoDevEx and Devin: explain the code, then write tests that must catch real bugs. What we lagged on, what we fixed, and the numbers before and after.">
+<meta name="description" content="Six chat tasks on flask, hono and ky, asked of NeoDevX and Devin: explain the code, then write tests that must catch real bugs. What we lagged on, what we fixed, and the numbers before and after.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -44,7 +44,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -82,20 +82,20 @@
   <section class="hero">
     <p class="eyebrow">Module 03 · Chat agent · 2026-10-12 to 2026-10-13</p>
     <h1>We asked both chat agents the same questions about real code, <em>then checked every answer against the source.</em></h1>
-    <p class="lede">Six tasks on three open-source repositories (flask, hono, ky) at pinned commits: three "explain how this works" questions and three "write tests for this behaviour" requests. Answers were scored against fact checklists written from the source before any answer was read. Tests counted only if they passed on the real code and failed when we planted a bug. At the start, NeoDevEx answered from memory and wrote tests that missed planted bugs (27% and 56%). We fixed the instructions every conversation starts with, moved the default model to Gemini 4 Argon, and turned on Layman's output compression for it. NeoDevEx now scores 98% on explanations (Devin 94%), and all 18 of its test runs catch every planted bug (Devin 2 of 2). It costs $0.21 a task to Devin's $0.38. Devin is still faster: 78 s of its own "worked" time against our 129 s median wall-clock.</p>
+    <p class="lede">Six tasks on three open-source repositories (flask, hono, ky) at pinned commits: three "explain how this works" questions and three "write tests for this behaviour" requests. Answers were scored against fact checklists written from the source before any answer was read. Tests counted only if they passed on the real code and failed when we planted a bug. At the start, NeoDevX answered from memory and wrote tests that missed planted bugs (27% and 56%). We fixed the instructions every conversation starts with, moved the default model to Gemini 4 Argon, and turned on Layman's output compression for it. NeoDevX now scores 98% on explanations (Devin 94%), and all 18 of its test runs catch every planted bug (Devin 2 of 2). It costs $0.21 a task to Devin's $0.38. Devin is still faster: 78 s of its own "worked" time against our 129 s median wall-clock.</p>
     <div class="stat-strip" aria-label="Headline numbers">
-      <div class="stat"><b>98%</b><span>NeoDevEx explain accuracy, up from 27% (Devin 94%)</span></div>
-      <div class="stat"><b>18 / 18</b><span>NeoDevEx test runs catching every planted bug (Devin 2 / 2)</span></div>
-      <div class="stat"><b>$0.21</b><span>NeoDevEx cost per task (Devin $0.38, 45% more)</span></div>
+      <div class="stat"><b>98%</b><span>NeoDevX explain accuracy, up from 27% (Devin 94%)</span></div>
+      <div class="stat"><b>18 / 18</b><span>NeoDevX test runs catching every planted bug (Devin 2 / 2)</span></div>
+      <div class="stat"><b>$0.21</b><span>NeoDevX cost per task (Devin $0.38, 45% more)</span></div>
       <div class="stat"><b>−59%</b><span>tokens per task from Layman and lean reading, same model, same accuracy</span></div>
     </div>
   </section>
 
   <section id="tasks" aria-labelledby="tasks-h">
     <h2 id="tasks-h">Task by task</h2>
-    <p class="section-lede">Explain score = facts stated correctly minus wrong claims, over the checklist size (floored at 0). Test score = planted bugs caught out of 3, or 0 if the test fails on the real code. "At start" is NeoDevEx with no working rules on Gemini 2.5 Flash, 2 runs per task. "Now" is the shipped setup, Gemini 4 Argon with the working rules and Layman output style, 3 runs per task, with mean cost and time. Devin ran each task once on its own model.</p>
+    <p class="section-lede">Explain score = facts stated correctly minus wrong claims, over the checklist size (floored at 0). Test score = planted bugs caught out of 3, or 0 if the test fails on the real code. "At start" is NeoDevX with no working rules on Gemini 2.5 Flash, 2 runs per task. "Now" is the shipped setup, Gemini 4 Argon with the working rules and Layman output style, 3 runs per task, with mean cost and time. Devin ran each task once on its own model.</p>
     <div class="scorecard" role="table" aria-label="Per-task results">
-      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Task</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevEx at start</span><span role="columnheader">NeoDevEx now</span><span role="columnheader">Call</span></div>
+      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Task</span><span role="columnheader">Devin</span><span role="columnheader">NeoDevX at start</span><span role="columnheader">NeoDevX now</span><span role="columnheader">Call</span></div>
       <div class="sc-row five" role="row">
         <span class="sc-metric" role="cell">F1 · Flask: an unhandled view exception, WSGI call to response<small>Methods and order, the got_request_exception signal, after_request, teardown.</small></span>
         <span class="cellnote" role="cell"><b class="pass">100%</b>Every fact with line ranges; ran a script to confirm the order. $0.40, 87 s.</span>
@@ -115,7 +115,7 @@
         <span class="cellnote" role="cell"><b class="pass">83%</b>Complete, including the timestamp threshold. The judge marked one fallback detail wrong; our hand grade gave 100%. $0.38, 52 s.</span>
         <span class="cellnote" role="cell"><b class="fail">33%</b>One run did not open the code ("tool limitations") and invented an X-Retry-After header.</span>
         <span class="cellnote" role="cell"><b class="pass">100%</b>All five headers in order, every format, the clamp, the 413 rule. $0.17, 90 s.</span>
-        <span class="sc-call win" role="cell">NeoDevEx ahead</span>
+        <span class="sc-call win" role="cell">NeoDevX ahead</span>
       </div>
       <div class="sc-row five" role="row">
         <span class="sc-metric" role="cell">F2 · Flask: tests for teardown order and error collection<small>Reverse order, each teardown gets the exception, a failing teardown does not stop the rest.</small></span>
@@ -136,7 +136,7 @@
         <span class="cellnote" role="cell"><b class="pass">3 / 3</b>Caught every planted bug. $0.37, 91 s.</span>
         <span class="cellnote" role="cell"><b class="part">1.5 / 3</b>One run edited ky's own source (<code>source/core/Ky.ts</code>) and its test failed on the real code.</span>
         <span class="cellnote" role="cell"><b class="pass">3 / 3</b>All three runs. $0.13, 120 s.</span>
-        <span class="sc-call tie" role="cell">Tie, NeoDevEx cheaper</span>
+        <span class="sc-call tie" role="cell">Tie, NeoDevX cheaper</span>
       </div>
     </div>
   </section>
@@ -159,7 +159,7 @@
       <div class="sc-row eight" role="row"><span class="sc-metric" role="cell">+ medium thinking (shipped)<small>Argon; SDK default is high</small></span><span class="num pass" role="cell">98%</span><span class="num pass" role="cell">100%</span><span class="num" role="cell">9 / 9</span><span class="num" role="cell">9 / 9</span><span class="num" role="cell">$0.21</span><span class="num" role="cell">132 s</span><span class="num" role="cell">18</span></div>
     </div>
     </div>
-    <p class="section-lede">* Devin's own "worked for" time; NeoDevEx times are wall-clock for the whole run. One Argon "Rules 3" run took 48 minutes over 24 model calls, which drags that row's mean (median 183 s). Before the switch we also probed Gemini 3.8 Flash, 3.1 Pro and pro-latest on F1 and K2: all scored 88–100% and 3 / 3, at similar cost to Argon.</p>
+    <p class="section-lede">* Devin's own "worked for" time; NeoDevX times are wall-clock for the whole run. One Argon "Rules 3" run took 48 minutes over 24 model calls, which drags that row's mean (median 183 s). Before the switch we also probed Gemini 3.8 Flash, 3.1 Pro and pro-latest on F1 and K2: all scored 88–100% and 3 / 3, at similar cost to Argon.</p>
   </section>
 
   <section id="tokens" aria-labelledby="tokens-h">
@@ -212,7 +212,7 @@
       </div>
       <div>
         <h3>The fix: working rules on every conversation</h3>
-        <p>A short <code>&lt;WORKING_RULES&gt;</code> block now starts every NeoDevEx conversation's system prompt (<code>src/lib/agent/working-rules.ts</code>). It asks for what Devin did: read the checked-out code, cite path:line, confirm behaviour by running it, use the project's own environment, prove each test fails when the behaviour breaks, and clean up before finishing. It is about 470 tokens. Frontier models also get Layman's output style (about 115 tokens). Both sit in the cached prefix.</p>
+        <p>A short <code>&lt;WORKING_RULES&gt;</code> block now starts every NeoDevX conversation's system prompt (<code>src/lib/agent/working-rules.ts</code>). It asks for what Devin did: read the checked-out code, cite path:line, confirm behaviour by running it, use the project's own environment, prove each test fails when the behaviour breaks, and clean up before finishing. It is about 470 tokens. Frontier models also get Layman's output style (about 115 tokens). Both sit in the cached prefix.</p>
         <div class="rules">Questions: answer from the checked-out files, not memory. Open every function you describe, cite path:line, confirm order by running it.
 Read efficiently: grep -n, then view only the line ranges you need.
 Find how the project runs (ls -a); use its own env. No new virtualenv, tox or npm install; never install this project from a registry.
@@ -229,7 +229,7 @@ Before finishing: git status --short, undo anything not asked for, re-run the te
     <ul class="caveats">
       <li><b>Speed.</b> Devin reports 52–104 s of work per task. Our median is 129 s wall-clock (76–212 s by task), including environment discovery and each test's prove-it-fails run.</li>
       <li><b>Flask teardown detail.</b> F1 is the one explain task where Devin scored higher (100% vs 94%): our answers name the teardown order but not that errors are collected.</li>
-      <li><b>Hosted and always on.</b> Devin runs in its cloud; NeoDevEx runs where it is installed.</li>
+      <li><b>Hosted and always on.</b> Devin runs in its cloud; NeoDevX runs where it is installed.</li>
     </ul>
     <p>Where we are ahead now: explanation accuracy (98% vs 94%), every test run proven against planted bugs (18 / 18), and 45% cheaper per task ($0.21 vs $0.38).</p>
   </section>
@@ -239,19 +239,19 @@ Before finishing: git status --short, undo anything not asked for, re-run the te
     <ul class="method-list">
       <li>Repositories at pinned commits: pallets/flask <code>258d68b6</code>, honojs/hono <code>24547a6e</code>, sindresorhus/ky <code>e0fcf78</code>, the same three used in the KT docs study. Each run got a fresh copy with dependencies installed.</li>
       <li>Same prompt on both products. Devin's prompts added the repository and commit to check out, and "do not push or open a pull request" on test tasks.</li>
-      <li>NeoDevEx ran on OpenHands SDK 1.42.1 (the version the app ships). The agent was built from the exact settings the app sends when it starts a conversation, dumped by a test that calls the app's own request builder. Browser tools were off. Gemini 2.5 Flash and 2.5 Pro for the early rounds, Gemini 4 Argon after the default switch.</li>
+      <li>NeoDevX ran on OpenHands SDK 1.42.1 (the version the app ships). The agent was built from the exact settings the app sends when it starts a conversation, dumped by a test that calls the app's own request builder. Browser tools were off. Gemini 2.5 Flash and 2.5 Pro for the early rounds, Gemini 4 Argon after the default switch.</li>
       <li>Explain answers were scored by a blind judge (Gemini 2.5 Pro, not told which agent wrote the answer) against fact checklists written from the source before any answer was read. We hand-graded 10 answers first; the judge's scores differed from ours by 0.05 on average.</li>
       <li>Tests were mutation-graded: run on the real code (must pass), then once against each of 3 planted bugs per task (should fail). A test that fails on the real code scores 0.</li>
-      <li>Costs: Devin from its usage history; NeoDevEx from the SDK's own token and cost metrics, which match Google's list prices on 2026-10-13 (Argon: $2 / $10 / $0.10 per million input / output / cached tokens). Argon's price doubles on 2026-12-01, which would put our cost near $0.42 a task, about Devin's.</li>
+      <li>Costs: Devin from its usage history; NeoDevX from the SDK's own token and cost metrics, which match Google's list prices on 2026-10-13 (Argon: $2 / $10 / $0.10 per million input / output / cached tokens). Argon's price doubles on 2026-12-01, which would put our cost near $0.42 a task, about Devin's.</li>
     </ul>
     <h3>What could skew this</h3>
     <ul class="caveats">
-      <li>Small samples: Devin ran each task once, and NeoDevEx 1–3 times per variant. A single run can swing a task's score a lot.</li>
+      <li>Small samples: Devin ran each task once, and NeoDevX 1–3 times per variant. A single run can swing a task's score a lot.</li>
       <li>Devin's H2 was not run (out of credit), so its test score covers two tasks.</li>
       <li>The rules were written in response to these six tasks and re-measured on them. They are general (read the code, use the project's environment, prove the test), but a fresh task set would be a stronger test.</li>
       <li>The judge is a model (Gemini 2.5 Pro). Its K1 score for Devin (83%) is lower than our hand grade (100%). With our hand grade, Devin's explain average is 100%, ahead of our 98%.</li>
       <li>Devin chose its own model; we compared our model choice against it. The rules, Layman and model changes are what we measured; we cannot separate Devin's model from its agent.</li>
-      <li>NeoDevEx time is wall-clock; Devin's is its own "worked for" figure, which may exclude setup.</li>
+      <li>NeoDevX time is wall-clock; Devin's is its own "worked for" figure, which may exclude setup.</li>
     </ul>
   </section>
 
@@ -270,7 +270,7 @@ Before finishing: git status --short, undo anything not asked for, re-run the te
 </main>
 
 <footer class="foot">
-  <p>Devin is a product of Cognition. NeoDevEx is not affiliated with Cognition. Devin was used through the account owner's own subscription. Flask, Hono and ky are their maintainers' open-source projects; we only read and tested them.</p>
+  <p>Devin is a product of Cognition. NeoDevX is not affiliated with Cognition. Devin was used through the account owner's own subscription. Flask, Hono and ky are their maintainers' open-source projects; we only read and tested them.</p>
 </footer>
 <script>
 (function () {

@@ -116,7 +116,7 @@ describe("invite emails", () => {
     const local = { origin: "http://localhost:8000", hostname: "localhost" };
 
     // Nobody else can open this computer's localhost.
-    expect(inviteLinkOrigin(local, true)).toBe("https://neo.neodevex.com");
+    expect(inviteLinkOrigin(local, true)).toBe("https://neo.neodevx.com");
     // A developer's own browser on localhost keeps its origin.
     expect(inviteLinkOrigin(local, false)).toBe("http://localhost:8000");
     expect(

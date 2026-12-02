@@ -9128,12 +9128,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "pending"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {
@@ -9940,12 +9940,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "active"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {
@@ -10746,12 +10746,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "active"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {
@@ -11552,12 +11552,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "active"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {
@@ -12358,12 +12358,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "active"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {
@@ -13170,12 +13170,12 @@
           },
           {
             "id": "configure-network",
-            "title": "Configure NeoDevEx to use your corporate proxy and Nexus npm mirror.",
+            "title": "Configure NeoDevX to use your corporate proxy and Nexus npm mirror.",
             "status": "skipped"
           },
           {
             "id": "configure-compliance",
-            "title": "Ensure NeoDevEx adheres to your PCI-DSS compliance and EU data residency requirements.",
+            "title": "Ensure NeoDevX adheres to your PCI-DSS compliance and EU data residency requirements.",
             "status": "pending"
           },
           {

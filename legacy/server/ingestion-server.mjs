@@ -679,7 +679,7 @@ const ALLOWED_EXTS = new Set([
 const githubApiHeaders = (token, accept = "application/vnd.github+json") => {
   const headers = {
     Accept: accept,
-    "User-Agent": "NeoDevEx-Ingest/1.0",
+    "User-Agent": "NeoDevX-Ingest/1.0",
     "X-GitHub-Api-Version": "2022-11-28",
   };
   if (token) {
@@ -1231,7 +1231,7 @@ async function fetchGitHubArchive(owner, repo, branch, destDir) {
   try {
     res = await fetch(url, {
       redirect: "follow",
-      headers: { "User-Agent": "NeoDevEx-Ingest/1.0" },
+      headers: { "User-Agent": "NeoDevX-Ingest/1.0" },
       signal: controller.signal,
     });
   } catch (error) {

@@ -1,4 +1,4 @@
-# NeoDevEx AWS infrastructure (Terraform)
+# NeoDevX AWS infrastructure (Terraform)
 
 Provisions:
 

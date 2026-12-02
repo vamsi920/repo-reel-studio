@@ -67,7 +67,7 @@ async def lifespan(_app: FastAPI):
         stop_proactive_scheduler()
 
 
-app = FastAPI(title="NeoDevEx Agent Runs API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="NeoDevX Agent Runs API", version="1.0.0", lifespan=lifespan)
 register_proactive_exception_handlers(app)
 
 

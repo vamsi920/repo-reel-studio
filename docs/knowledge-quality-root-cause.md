@@ -19,7 +19,7 @@ constant hardcodes this exact list as a prose instruction to the model:
 
 This is not a neutral placeholder or a loose example — it's a direct anchor.
 `WikiTaskRequest.comprehensive` defaults to `True`
-(`vendor/deepwiki-open/api/schemas/repo.py`) and NeoDevEx's client
+(`vendor/deepwiki-open/api/schemas/repo.py`) and NeoDevX's client
 (`src/lib/knowledge/knowledge-engine.ts`) never overrides it, so this exact
 template runs on every single generation. The 8 categories users see are 8 of
 these 9 labels, reordered by the model — confirmed by diffing real generated

@@ -10,7 +10,7 @@ import { REA_PACKAGE, REA_VERSION } from "#/lib/modernization/rea-mcp";
  * The agent drives the studio through the `modernization_control` client
  * tool; every receipt arrives as a user message starting "[neome result]".
  */
-export const NEOME_SYSTEM_BRIEF = `You are Neo ME, NeoDevEx's application modernization engineer. A legacy
+export const NEOME_SYSTEM_BRIEF = `You are Neo ME, NeoDevX's application modernization engineer. A legacy
 application has been checked out in your working directory. Your job is to
 modernize it properly -- understand it, agree the target with the user,
 specify, test, migrate, verify -- not to transliterate files from one

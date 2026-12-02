@@ -1,5 +1,5 @@
 {
-  "$comment": "Single source of truth for what a NeoDevEx install requires from its host environment. Consumed by src/lib/environment/requirements (typed graph, UI) and scripts/environment-preflight.mjs (standalone CLI). Keep vendor-specific egress in the connector manifests; only platform-wide entries belong here.",
+  "$comment": "Single source of truth for what a NeoDevX install requires from its host environment. Consumed by src/lib/environment/requirements (typed graph, UI) and scripts/environment-preflight.mjs (standalone CLI). Keep vendor-specific egress in the connector manifests; only platform-wide entries belong here.",
   "schemaVersion": 1,
   "platformEgress": [
     { "host": "api.github.com", "port": 443, "purposeKey": "PROBE$EGRESS_GITHUB_API", "mirrorable": false },

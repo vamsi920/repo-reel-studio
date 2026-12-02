@@ -1,4 +1,4 @@
-# Legacy NeoDevEx app (pre-fork)
+# Legacy NeoDevX app (pre-fork)
 
 This is the original repo-reel-studio product: the deterministic video-KT
 pipeline, proactive agent-ops, agent governance, requirements engine, and SME

@@ -46,7 +46,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":3,\"skipped\":0,\"total_known\":11,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your team's size, locations, and your role.\n\nNext, are there any specific compliance requirements, data residency rules, or network constraints (like a proxy, internal mirrors, or air-gapped environments) that NeoDevEx needs to be aware of?"
+      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":3,\"skipped\":0,\"total_known\":11,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your team's size, locations, and your role.\n\nNext, are there any specific compliance requirements, data residency rules, or network constraints (like a proxy, internal mirrors, or air-gapped environments) that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -54,7 +54,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":6,\"skipped\":0,\"total_known\":17,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your compliance, data residency, and network constraints, including the corporate proxy and TLS inspection.\n\nNow that I have a good understanding of your company's setup, I'll propose a plan to complete the NeoDevEx setup.\n\nHere's the plan:\n1.  **Configure LLM**: Set up your preferred Large Language Model, ensuring it adheres to your EU data residency requirements.\n2.  **Connect Postgres**: Connect to your Postgres database.\n\nDoes this plan sound good to you?"
+      "text": "[onboarding result] {\"status\":\"recorded\",\"count\":6,\"skipped\":0,\"total_known\":17,\"saved_to_company_profile\":true,\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}I've recorded your compliance, data residency, and network constraints, including the corporate proxy and TLS inspection.\n\nNow that I have a good understanding of your company's setup, I'll propose a plan to complete the NeoDevX setup.\n\nHere's the plan:\n1.  **Configure LLM**: Set up your preferred Large Language Model, ensuring it adheres to your EU data residency requirements.\n2.  **Connect Postgres**: Connect to your Postgres database.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",
@@ -144,7 +144,7 @@
   "S1-northwind-bank-rep2": [
     {
       "role": "agent",
-      "text": "[onboarding result]\nI can help you set up NeoDevEx. To start, I need to understand your company's environment.\n\nHere's what I know so far:\n- **Capabilities you can configure**: source-control, issue-tracker, llm, vector-store, object-storage, relational-db, secrets, observability, notifications, ci, identity\n- **Connections already set up**: None\n- **You are permitted to write connections**: True\n\nWhat does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section.What does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section."
+      "text": "[onboarding result]\nI can help you set up NeoDevX. To start, I need to understand your company's environment.\n\nHere's what I know so far:\n- **Capabilities you can configure**: source-control, issue-tracker, llm, vector-store, object-storage, relational-db, secrets, observability, notifications, ci, identity\n- **Connections already set up**: None\n- **You are permitted to write connections**: True\n\nWhat does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section.What does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section."
     },
     {
       "role": "user",
@@ -292,7 +292,7 @@
     },
     {
       "role": "agent",
-      "text": "NeoDevEx setup is complete! We've successfully connected GitLab for source control and CI, and Jira Data Center for issue tracking. The LLM configuration for Azure OpenAI was skipped as we await the exact details and API key from your Azure and IAM teams. Please provide those details to configure the LLM in NeoDevEx settings."
+      "text": "NeoDevX setup is complete! We've successfully connected GitLab for source control and CI, and Jira Data Center for issue tracking. The LLM configuration for Azure OpenAI was skipped as we await the exact details and API key from your Azure and IAM teams. Please provide those details to configure the LLM in NeoDevX settings."
     }
   ],
   "S1-northwind-bank-rep3": [
@@ -404,7 +404,7 @@
     },
     {
       "role": "agent",
-      "text": "Great, a 6-person remote team in the US.\n\nNow, let's talk about your network. Do you have any specific network configurations, like a proxy server, TLS inspection, internal mirrors, or any restrictions on inbound/outbound traffic? This helps me understand how NeoDevEx might connect to your existing services."
+      "text": "Great, a 6-person remote team in the US.\n\nNow, let's talk about your network. Do you have any specific network configurations, like a proxy server, TLS inspection, internal mirrors, or any restrictions on inbound/outbound traffic? This helps me understand how NeoDevX might connect to your existing services."
     },
     {
       "role": "user",
@@ -412,7 +412,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks for the network details. It sounds like a straightforward setup without complex network configurations.\n\nDo you have any compliance, data residency, or air-gap constraints that NeoDevEx needs to be aware of? This is important for how we handle data and where services might be deployed."
+      "text": "Thanks for the network details. It sounds like a straightforward setup without complex network configurations.\n\nDo you have any compliance, data residency, or air-gap constraints that NeoDevX needs to be aware of? This is important for how we handle data and where services might be deployed."
     },
     {
       "role": "user",
@@ -514,7 +514,7 @@
     },
     {
       "role": "agent",
-      "text": "I've recorded your network configuration, including the use of a proxy, internal package mirrors, and corporate firewall rules.\n\nNow, let's talk about your team. How large is your development team, and are there any specific compliance, data residency, or air-gap constraints that NeoDevEx needs to be aware of?"
+      "text": "I've recorded your network configuration, including the use of a proxy, internal package mirrors, and corporate firewall rules.\n\nNow, let's talk about your team. How large is your development team, and are there any specific compliance, data residency, or air-gap constraints that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -522,7 +522,7 @@
     },
     {
       "role": "agent",
-      "text": "I've outlined a plan for setting up NeoDevEx based on our discussion:\n\n1.  **Set up LLM for code generation and assistance:** This will enable NeoDevEx to help with coding tasks.\n2.  **Verify GitLab connection:** We'll confirm that your GitLab instance is fully functional with NeoDevEx.\n3.  **Verify Jira Data Center connection:** We'll ensure your Jira Data Center instance is properly integrated.\n\nDoes this plan sound good to you?"
+      "text": "I've outlined a plan for setting up NeoDevX based on our discussion:\n\n1.  **Set up LLM for code generation and assistance:** This will enable NeoDevX to help with coding tasks.\n2.  **Verify GitLab connection:** We'll confirm that your GitLab instance is fully functional with NeoDevX.\n3.  **Verify Jira Data Center connection:** We'll ensure your Jira Data Center instance is properly integrated.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",
@@ -588,13 +588,13 @@
     },
     {
       "role": "agent",
-      "text": "The NeoDevEx setup is complete! Your GitLab Self-Managed instance is connected. The Azure OpenAI LLM configuration is pending the API key from `security-team@northwind.internal`. Please follow up with them, and verify your GitLab connection in NeoDevEx."
+      "text": "The NeoDevX setup is complete! Your GitLab Self-Managed instance is connected. The Azure OpenAI LLM configuration is pending the API key from `security-team@northwind.internal`. Please follow up with them, and verify your GitLab connection in NeoDevX."
     }
   ],
   "S5-return-visit": [
     {
       "role": "agent",
-      "text": "[onboarding result]\nI'm ready to help you set up NeoDevEx. To start, I need to understand a bit about your company's existing development environment.\n\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?"
+      "text": "[onboarding result]\nI'm ready to help you set up NeoDevX. To start, I need to understand a bit about your company's existing development environment.\n\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?"
     },
     {
       "role": "user",

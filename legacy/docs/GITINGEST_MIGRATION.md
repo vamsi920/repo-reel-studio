@@ -46,7 +46,7 @@ npm run ingest:server
 Expected output:
 ```
 ╔══════════════════════════════════════════════════════════════╗
-║  🚀 NeoDevEx Ingestion Server v2.0                          ║
+║  🚀 NeoDevX Ingestion Server v2.0                          ║
 ║  Powered by gitingest library                                ║
 ║  Running on http://localhost:8787                          ║
 ╚══════════════════════════════════════════════════════════════╝

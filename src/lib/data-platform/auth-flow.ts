@@ -6,7 +6,7 @@ import { supabase, isSupabaseConfigured } from "./client";
  * `supabase/migrations/20260830090000_signup_domain_allowlist.sql`); nothing
  * reads it as a hardcoded rule any more.
  */
-export const NEODEVEX_EMAIL_DOMAIN = "neodevex.com";
+export const NEODEVEX_EMAIL_DOMAIN = "neodevx.com";
 
 let cachedAllowlist: string[] | null = null;
 let inFlightAllowlist: Promise<string[]> | null = null;
@@ -282,7 +282,7 @@ export type DirectPasswordResetOutcome =
 
 /**
  * POC-only stand-in for `requestPasswordReset`: sets the password for
- * whatever @neodevex.com account matches `email` immediately, with no
+ * whatever @neodevx.com account matches `email` immediately, with no
  * emailed link and no proof the caller controls that inbox. It exists
  * because this deployment has no working outbound email, so the real
  * emailed-link flow (`requestPasswordReset` + `/reset-password`, left

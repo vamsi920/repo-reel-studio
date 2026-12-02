@@ -1,4 +1,4 @@
-// Drive the local NeoDevEx automation API the way the app's service layer does.
+// Drive the local NeoDevX automation API the way the app's service layer does.
 //   node case-studies/automations/bench/neo.mjs create <scenario-id> [cron | trigger-json]
 //   node case-studies/automations/bench/neo.mjs dispatch <automation-id>
 //   node case-studies/automations/bench/neo.mjs patch <automation-id> '<json>'

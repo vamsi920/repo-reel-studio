@@ -42,7 +42,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -217,7 +217,7 @@
     <h2 id="method-h">How we tested</h2>
     <ul class="method-list">
       <li>Apps: <code>pallets/flask</code> <code>examples/tutorial</code>; <code>gothinkster/django-realworld-example-app</code> (Python 3.8 via uv); <code>gothinkster/angularjs-realworld-example-app</code> pinned to <code>angular@1.5.11</code>, served against a local copy of the Django API because the public demo API is gone.</li>
-      <li>Each migration ran through the real studio UI on a local NeoDevEx stack: pick a local folder, answer the interview cards, approve the plan and each $10 spend checkpoint. We answered as a user would and did not edit the agent's code.</li>
+      <li>Each migration ran through the real studio UI on a local NeoDevX stack: pick a local folder, answer the interview cards, approve the plan and each $10 spend checkpoint. We answered as a user would and did not edit the agent's code.</li>
       <li>Independent checkers, in <code>case-studies/neome/bench/</code>: <code>flaskr_diff.py</code> replays a browser-like session and compares status, redirect target, form fields and visible text; <code>conduit_diff.py</code> sends 56 API requests and compares JSON exactly after normalising JWTs, timestamps and slug suffixes; <code>conduit_ui_diff.mjs</code> is a 32-checkpoint Playwright journey for the frontend (unused). Each had to report 100% identical on two fresh copies of the old app first.</li>
       <li>Costs and tokens are the agent-server's own reported metrics for the conversation.</li>
     </ul>

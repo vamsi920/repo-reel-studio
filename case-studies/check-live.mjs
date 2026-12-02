@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { resolve as resolveDns, resolveNs, resolve4, Resolver } from "node:dns/promises";
 
 const DEFAULT_URLS = [
-  "https://neodevex-case-studies.neodevex.com",
+  "https://case-studies.neodevx.com",
   "https://neodevex-case-studies.netlify.app",
 ];
 const TIMEOUT_MS = 20_000;
@@ -42,7 +42,7 @@ async function fetchText(url) {
   throw last;
 }
 
-// neodevex.com was once delegated to two DNS providers at once (Netlify DNS
+// neodevx.com was once delegated to two DNS providers at once (Netlify DNS
 // and Squarespace); a record on only one of them failed for some visitors.
 // Since 2026-10-22 only Netlify DNS is delegated. Asking every authoritative
 // nameserver directly still catches a split if one is ever re-added.

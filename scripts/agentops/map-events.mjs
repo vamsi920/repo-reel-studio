@@ -2,7 +2,7 @@
  * agent-server events → AgentOps spans.
  *
  * This is the whole "instrumentation" story for the Control Tower, and it is
- * deliberately a *mapper*, not an instrumentor. NeoDevEx's agent runtime is an
+ * deliberately a *mapper*, not an instrumentor. NeoDevX's agent runtime is an
  * external, unmodified OpenHands agent-server that already reports every LLM
  * call's model, token usage, cost and latency (in `ConversationStats`) and
  * every tool call (as `ActionEvent`/`ObservationEvent` pairs). Wrapping it in

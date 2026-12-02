@@ -1,7 +1,7 @@
-# NeoDevEx Style Reference
+# NeoDevX Style Reference
 
 `neodevex-style-reference.css` is a standalone, framework-free stylesheet that
-captures the NeoDevEx visual language so other products can match it without
+captures the NeoDevX visual language so other products can match it without
 pulling in Tailwind, HeroUI, or this app's build pipeline.
 
 ## Use

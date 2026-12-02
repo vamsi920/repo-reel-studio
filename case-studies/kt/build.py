@@ -136,7 +136,7 @@ def call(ours, devin, better):
     diff = ours - devin if better == "higher" else devin - ours
     if abs(diff) < 1e-9 or abs(diff) / max(abs(devin), 1e-9) < 0.03:
         return "tie", "About even"
-    return ("win", "NeoDevEx ahead") if diff > 0 else ("lose", "Devin ahead")
+    return ("win", "NeoDevX ahead") if diff > 0 else ("lose", "Devin ahead")
 
 
 def main(d):
@@ -196,7 +196,7 @@ def main(d):
     case.update({
         "date": date.today().strftime("%-d %B %Y"),
         "questionCount": str(base_wiki["n"] or 75),
-        "labels": {"neodevex": "NeoDevEx", "devin": "Devin"},
+        "labels": {"neodevex": "NeoDevX", "devin": "Devin"},
         "repos": [{**r, **(load(d, "repo_sizes.json") or {}).get(r["id"], {"files": "", "loc": 0})} for r in REPOS],
         "metrics": metrics,
         "ledger": {"wiki": (v2_wiki if v2_wiki["n"] else base_wiki)["ledger"], "ask": (v2_ask if v2_ask["n"] else base_ask)["ledger"]},

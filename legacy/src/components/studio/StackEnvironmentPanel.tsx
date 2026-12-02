@@ -115,7 +115,7 @@ export function StackEnvironmentPanel({ projectId }: { projectId: string | null 
           How the agent builds and tests this project
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          NeoDevEx auto-detects how to install, build, and test this repo. If it
+          NeoDevX auto-detects how to install, build, and test this repo. If it
           got it wrong — or your stack isn't recognized yet — set an override
           below. It takes precedence over auto-detection and any{" "}
           <code className="rounded bg-muted px-1 py-0.5 text-[11px]">devcontainer.json</code>{" "}

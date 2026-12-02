@@ -1,14 +1,14 @@
--- Replaces the hardcoded @neodevex.com signup trigger from
+-- Replaces the hardcoded @neodevx.com signup trigger from
 -- 20260824120000_restrict_signup_domain.sql with a data-driven allowlist.
 --
 -- The hardcoded regex made every customer install impossible: a company
--- onboarding NeoDevEx cannot create a single account, and the failure
+-- onboarding NeoDevX cannot create a single account, and the failure
 -- surfaces as an opaque 500 from Supabase Auth. The domain set now lives in
 -- a table the Environment Onboarding module owns.
 --
 -- Empty table = allow everything. That is deliberate: a fresh install has no
 -- rows, so signup works out of the box, and a deployment opts in to
--- restriction by adding rows. The migration seeds neodevex.com so this
+-- restriction by adding rows. The migration seeds neodevx.com so this
 -- project's behaviour is byte-identical to the previous trigger on day one.
 
 create table if not exists signup_domain_allowlist (
@@ -87,5 +87,5 @@ drop function if exists reject_non_neodevex_email();
 -- Preserve current production behaviour. A customer install removes this row
 -- (or adds their own) through the Environment Onboarding policy settings.
 insert into signup_domain_allowlist (domain)
-values ('neodevex.com')
+values ('neodevx.com')
 on conflict (domain) do nothing;

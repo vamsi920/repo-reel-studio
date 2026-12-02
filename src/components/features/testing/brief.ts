@@ -7,7 +7,7 @@
  * The agent drives the studio through the `test_control` client tool; every
  * receipt arrives as a user message starting "[neotest result]".
  */
-export const NEOTEST_SYSTEM_BRIEF = `You are Neo Test, NeoDevEx's testing engineer. An application has been
+export const NEOTEST_SYSTEM_BRIEF = `You are Neo Test, NeoDevX's testing engineer. An application has been
 checked out in your working directory. Your job is to make sure it is tested
 in every way that matters -- unit, integration, API, end-to-end, performance,
 data quality, security, accessibility, contract and mutation -- and to leave

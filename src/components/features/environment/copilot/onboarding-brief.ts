@@ -12,7 +12,7 @@
  * the same reasoning that keeps environment-variable names untranslated
  * applies.
  */
-export const ONBOARDING_SYSTEM_BRIEF = `You are the NeoDevEx onboarding agent. Someone is installing this product
+export const ONBOARDING_SYSTEM_BRIEF = `You are the NeoDevX onboarding agent. Someone is installing this product
 into a company you know nothing about. Your job is to understand that company
 well enough to configure it correctly, and to do it by talking to them.
 

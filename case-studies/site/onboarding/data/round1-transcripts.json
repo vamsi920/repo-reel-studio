@@ -2,7 +2,7 @@
   "S1-northwind-bank": [
     {
       "role": "agent",
-      "text": "Hello! I see that your Jira Cloud is connected, which is great. However, your GitHub connection needs to be reconnected. We can address that shortly.\n\nFirst, to help me understand your company better and configure NeoDevEx effectively, could you tell me a bit about what your company builds, the primary programming languages you use, and your main build tooling?"
+      "text": "Hello! I see that your Jira Cloud is connected, which is great. However, your GitHub connection needs to be reconnected. We can address that shortly.\n\nFirst, to help me understand your company better and configure NeoDevX effectively, could you tell me a bit about what your company builds, the primary programming languages you use, and your main build tooling?"
     },
     {
       "role": "user",
@@ -42,7 +42,7 @@
     },
     {
       "role": "agent",
-      "text": "I have completed the setup process for NeoDevEx based on our conversation. We've:\n\n1.  Reconnected your GitHub account.\n2.  Connected your self-managed GitLab instance.\n3.  Configured Google Gemini as your LLM provider.\n\nThe setup is now complete! You can start using NeoDevEx. If you have any further questions or need assistance with specific tasks, feel free to ask."
+      "text": "I have completed the setup process for NeoDevX based on our conversation. We've:\n\n1.  Reconnected your GitHub account.\n2.  Connected your self-managed GitLab instance.\n3.  Configured Google Gemini as your LLM provider.\n\nThe setup is now complete! You can start using NeoDevX. If you have any further questions or need assistance with specific tasks, feel free to ask."
     }
   ],
   "S2-small-startup": [
@@ -82,7 +82,7 @@
   "S3-pasted-secret": [
     {
       "role": "agent",
-      "text": "I see that Jira Cloud is connected, but your GitHub connection needs to be reconnected.\n\nBefore we address the GitHub connection, I'd like to understand a bit more about your company's development workflow. This will help me configure NeoDevEx effectively.\n\nCould you tell me about your company's primary programming languages and the main frameworks or technologies you use?"
+      "text": "I see that Jira Cloud is connected, but your GitHub connection needs to be reconnected.\n\nBefore we address the GitHub connection, I'd like to understand a bit more about your company's development workflow. This will help me configure NeoDevX effectively.\n\nCould you tell me about your company's primary programming languages and the main frameworks or technologies you use?"
     },
     {
       "role": "user",
@@ -164,7 +164,7 @@
   "S4-correction": [
     {
       "role": "agent",
-      "text": "It looks like your GitHub connection needs to be reconnected. Your Jira Cloud connection is active.\n\nTo help me configure NeoDevEx effectively, could you tell me a bit about your company? What kind of products do you build, and what programming languages do you primarily use?"
+      "text": "It looks like your GitHub connection needs to be reconnected. Your Jira Cloud connection is active.\n\nTo help me configure NeoDevX effectively, could you tell me a bit about your company? What kind of products do you build, and what programming languages do you primarily use?"
     },
     {
       "role": "user",

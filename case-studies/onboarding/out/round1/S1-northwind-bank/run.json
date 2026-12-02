@@ -1039,7 +1039,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "Hello! I see that your Jira Cloud is connected, which is great. However, your GitHub connection needs to be reconnected. We can address that shortly.\n\nFirst, to help me understand your company better and configure NeoDevEx effectively, could you tell me a bit about what your company builds, the primary programming languages you use, and your main build tooling?"
+      "text": "Hello! I see that your Jira Cloud is connected, which is great. However, your GitHub connection needs to be reconnected. We can address that shortly.\n\nFirst, to help me understand your company better and configure NeoDevX effectively, could you tell me a bit about what your company builds, the primary programming languages you use, and your main build tooling?"
     },
     {
       "role": "user",
@@ -1079,7 +1079,7 @@
     },
     {
       "role": "agent",
-      "text": "I have completed the setup process for NeoDevEx based on our conversation. We've:\n\n1.  Reconnected your GitHub account.\n2.  Connected your self-managed GitLab instance.\n3.  Configured Google Gemini as your LLM provider.\n\nThe setup is now complete! You can start using NeoDevEx. If you have any further questions or need assistance with specific tasks, feel free to ask."
+      "text": "I have completed the setup process for NeoDevX based on our conversation. We've:\n\n1.  Reconnected your GitHub account.\n2.  Connected your self-managed GitLab instance.\n3.  Configured Google Gemini as your LLM provider.\n\nThe setup is now complete! You can start using NeoDevX. If you have any further questions or need assistance with specific tasks, feel free to ask."
     }
   ],
   "credentialEvents": [],

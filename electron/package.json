@@ -3,7 +3,7 @@
   "productName": "Neo",
   "version": "1.0.0",
   "description": "Neo — AI coding agents, on your Mac",
-  "author": "NeoDevEx",
+  "author": "NeoDevX",
   "private": true,
   "main": "main.mjs"
 }

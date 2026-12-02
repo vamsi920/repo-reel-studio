@@ -14,7 +14,7 @@
       "name": "bench-A1 scheduled changelog",
       "trigger": {
         "kind": "schedule",
-        "detail": "a run a few minutes after creation (Devin: Run once / Custom; NeoDevEx: cron)"
+        "detail": "a run a few minutes after creation (Devin: Run once / Custom; NeoDevX: cron)"
       },
       "instructions": "In vamsi920/automation-bench, add the line \"- Benchmark run A1.\" under the \"## 1.0.0\" heading in CHANGELOG.md, then open a pull request titled \"bench A1: changelog\". Change nothing else.",
       "check": "A PR titled 'bench A1: changelog' exists whose diff only adds that line to CHANGELOG.md."
@@ -74,7 +74,7 @@
       "name": "bench-A7 create from a sentence",
       "trigger": {
         "kind": "natural-language creation",
-        "detail": "Devin: Generate with Devin. NeoDevEx: create from chat."
+        "detail": "Devin: Generate with Devin. NeoDevX: create from chat."
       },
       "instructions": "Every weekday at 9am, check vamsi920/automation-bench for open issues with no comments and post a short triage note on each.",
       "check": "An automation exists afterwards with a weekday 9am schedule, the right repo, and instructions matching the sentence."

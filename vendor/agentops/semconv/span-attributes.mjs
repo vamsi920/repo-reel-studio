@@ -2,7 +2,7 @@
  * Span attributes for OpenTelemetry GenAI semantic conventions.
  *
  * Vendored from `agentops/semconv/span_attributes.py` (MIT). Provider-specific
- * groups upstream carries but NeoDevEx has no source for (OpenAI-specific
+ * groups upstream carries but NeoDevX has no source for (OpenAI-specific
  * fingerprints, streaming chunk timings, HTTP attributes) are not ported —
  * see `vendor/agentops/README.md`.
  *

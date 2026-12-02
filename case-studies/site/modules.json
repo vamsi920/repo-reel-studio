@@ -9,7 +9,7 @@
     "href": "automations/",
     "title": "Automations vs Devin",
     "state": "Published",
-    "summary": "We gave NeoDevEx and Devin the same unattended jobs on a test codebase. We now pass all 10 tests we could run and Devin passes 7, but Devin is still faster and always on."
+    "summary": "We gave NeoDevX and Devin the same unattended jobs on a test codebase. We now pass all 10 tests we could run and Devin passes 7, but Devin is still faster and always on."
   },
   {
     "href": "chat/",

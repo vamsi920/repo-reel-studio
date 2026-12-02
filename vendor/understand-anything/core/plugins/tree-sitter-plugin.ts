@@ -35,10 +35,10 @@ export class TreeSitterPlugin implements AnalyzerPlugin {
   private configs: LanguageConfig[];
 
   /**
-   * NeoDevEx modification.
+   * NeoDevX modification.
    *
    * Upstream locates grammar `.wasm` files with `require.resolve(...)` against
-   * the analyzer's own `node_modules`. NeoDevEx runs this bundled inside an
+   * the analyzer's own `node_modules`. NeoDevX runs this bundled inside an
    * agent-server sandbox, where the grammars are uploaded next to the bundle
    * and there is no installed package tree to resolve against. When supplied,
    * this resolver is used instead; when omitted, upstream behaviour is
@@ -69,7 +69,7 @@ export class TreeSitterPlugin implements AnalyzerPlugin {
    *
    * @param configs Language configurations to load
    * @param extractors Optional language extractors; if none provided, registers all builtin extractors
-   * @param wasmResolver NeoDevEx modification — see `wasmResolver` below.
+   * @param wasmResolver NeoDevX modification — see `wasmResolver` below.
    */
   constructor(
     configs?: LanguageConfig[],
@@ -141,7 +141,7 @@ export class TreeSitterPlugin implements AnalyzerPlugin {
   }
 
   /**
-   * NeoDevEx modification — routes grammar lookup through the injected
+   * NeoDevX modification — routes grammar lookup through the injected
    * resolver when one was supplied, falling back to upstream's
    * `require.resolve` otherwise.
    */

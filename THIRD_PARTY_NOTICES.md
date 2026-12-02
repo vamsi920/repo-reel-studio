@@ -25,7 +25,7 @@ per its license terms.
 - **What was intentionally excluded**: upstream's Zustand store, its seven
   bundled locales, and the Figma / knowledge-wiki / domain / tour / persona /
   export / mobile surfaces; `analyzer/llm-analyzer.ts` and `tour-generator.ts`
-  (NeoDevEx sources node prose from its existing DeepWiki Knowledge pages
+  (NeoDevX sources node prose from its existing DeepWiki Knowledge pages
   rather than prompting an LLM a second time); and `embedding-search.ts`.
 - **Licensing is not uniform upstream — verify per directory before vendoring
   more.** Two nested cases were found and both were excluded from this drop:
@@ -39,7 +39,7 @@ per its license terms.
   reinstate the Dart grammar until its licensing is resolved upstream.
 - **Local modifications**: import specifiers rewritten for this repo's
   `moduleResolution: "bundler"`; upstream's `I18nContext` and `LayerLegend`
-  palette replaced by small NeoDevEx shims (`dashboard/i18n-shim.tsx`,
+  palette replaced by small NeoDevX shims (`dashboard/i18n-shim.tsx`,
   `dashboard/layer-palette.ts`); upstream's already-deprecated
   `applyDagreLayout` and its `@dagrejs/dagre` import removed from
   `dashboard/utils/layout.ts`; upstream tests not vendored. No upstream logic
@@ -57,7 +57,7 @@ per its license terms.
 - **What was vendored**: only the `api/` directory (the FastAPI repository-
   understanding backend — repo ingestion, RAG/embeddings, wiki structure and
   page generation, Mermaid diagram generation). The upstream repo's Next.js
-  frontend was intentionally not vendored — NeoDevEx implements its own
+  frontend was intentionally not vendored — NeoDevX implements its own
   Knowledge UI (`/kt` routes) rather than reusing DeepWiki's own frontend.
 - **Local modifications**: eight bug fixes, all documented with full root
   cause in `docs/deepwiki-video-kt-integration.md`:
@@ -80,7 +80,7 @@ per its license terms.
     (and "Regenerate" was a no-op without a commit change).
   - §3.7 — structure determination saw only the file tree and README, with
     no real code/symbol evidence; added an optional `code_evidence` field
-    sourced from NeoDevEx's own CodeGraph analyzer.
+    sourced from NeoDevX's own CodeGraph analyzer.
   - §3.8 — the model's own per-page rationale (`<description>` in the
     structure XML) had no field on `WikiPage` and was discarded before
     reaching the frontend.
@@ -102,7 +102,7 @@ per its license terms.
 - **What was vendored**: only `agentops/semconv/` — the semantic-convention
   *vocabulary* (span kinds and attribute names, aligned with the OpenTelemetry
   GenAI conventions), ported from Python to ESM JavaScript under
-  `vendor/agentops/semconv/`. It is the schema NeoDevEx's AgentOps Control
+  `vendor/agentops/semconv/`. It is the schema NeoDevX's AgentOps Control
   Tower emits spans in. These files contain no behavior, only names.
 - **Licensing is not uniform upstream — verify per directory before vendoring
   more.** The root `LICENSE` (MIT) covers the `agentops/` Python SDK. The
@@ -111,13 +111,13 @@ per its license terms.
   pieces — is licensed under the **Elastic License 2.0** (`app/LICENSE`), a
   source-available license that prohibits offering the software as a hosted or
   managed service to third parties. **Nothing from `app/` was vendored, and
-  nothing from it may be.** NeoDevEx's run-timeline and span-inspector UI
+  nothing from it may be.** NeoDevX's run-timeline and span-inspector UI
   (`src/components/features/agentops/`) was written from scratch against the
   *concept* of AgentOps session replay; no ELv2 code, markup, or styling was
   copied.
 - **What was intentionally excluded**: all of `app/` (ELv2, above); the
   AgentOps SDK client, exporters, and `agentops/instrumentation/`
-  auto-instrumentors — NeoDevEx's agent runtime is an external, unmodified
+  auto-instrumentors — NeoDevX's agent runtime is an external, unmodified
   OpenHands agent-server that already reports per-LLM-call token, cost and
   latency metrics, so running the SDK inside it would instrument every LLM call
   twice; `semconv/message.py` (per-message prompt/completion *content*
@@ -130,9 +130,9 @@ per its license terms.
   attribute string value kept verbatim**, so the wire vocabulary is unchanged;
   `snake_case.py` filenames became `kebab-case.mjs`; the deprecated legacy `SpanKind` back-compat class in
   `span_kinds.py` was dropped; `AgentAttributes.AGENT_REASONING` was
-  deliberately not ported because NeoDevEx never persists agent
+  deliberately not ported because NeoDevX never persists agent
   chain-of-thought; `span_attributes.py` and `workflow.py` were reduced to the
-  attributes NeoDevEx has a real source for. No upstream logic was ported or
+  attributes NeoDevX has a real source for. No upstream logic was ported or
   rewritten. Full detail in `vendor/agentops/README.md`.
 - **How to update**: follow the step-by-step procedure in
   `vendor/agentops/README.md` ("How to update") — in particular, re-verify
@@ -159,7 +159,7 @@ per its license terms.
     token estimation. Dependency-free.
   - `compression-policy.ts` — per-context enable/deny policy, the integration
     safety boundary, and rollback instrumentation.
-  - `index.ts` — a NeoDevEx barrel; the vendored files are not imported
+  - `index.ts` — a NeoDevX barrel; the vendored files are not imported
     directly from outside this directory.
 - **What was intentionally excluded**: everything that is a prompt package
   rather than a compression engine — the Layman/Caveman skills, slash
@@ -167,7 +167,7 @@ per its license terms.
   `.clinerules`, copilot instructions), evals, and benchmarks. Also excluded:
   upstream's LLM-backed compression path (`call_claude`,
   `build_compress_prompt`, `build_fix_prompt`) and its on-disk file rewriting
-  with `.original` backups. NeoDevEx compresses **in memory only**, never
+  with `.original` backups. NeoDevX compresses **in memory only**, never
   mutates a file, and never makes a model call to compress — enforced by
   `getLaymanIntegrationSafetyPolicy()` in `compression-policy.ts`.
 - **Local modifications**: upstream Python reimplemented in TypeScript
@@ -193,7 +193,7 @@ per its license terms.
 - **Not vendored**: installed from npm and loaded lazily, only when a user asks
   the AI guide for help (`src/components/features/tutorial/ai-guide/`).
 - **How it is used**: page-agent reads the live page and plans one step at a
-  time. NeoDevEx runs it in "guide mode": its tools that act on the page
+  time. NeoDevX runs it in "guide mode": its tools that act on the page
   (click, type, select, run script) are removed and replaced with tools that
   only point and explain, so the user does every click. Its own UI package is
   not used; steps render in the existing tour bubble.

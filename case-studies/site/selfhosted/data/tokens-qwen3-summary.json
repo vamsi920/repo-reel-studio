@@ -1,5 +1,5 @@
 {
-  "study": "NeoDevEx token benchmark (case-studies/tokens/bench/run_bench.py), self-hosted model re-run",
+  "study": "NeoDevX token benchmark (case-studies/tokens/bench/run_bench.py), self-hosted model re-run",
   "generated_at": "2026-10-13",
   "setup": {
     "model": "openai/qwen3-coder-next (RedHatAI/Qwen3-Coder-Next-NVFP4 on vLLM 0.30.0, 1x RTX PRO 6000 Blackwell, Runpod)",

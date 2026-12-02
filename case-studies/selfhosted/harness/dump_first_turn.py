@@ -1,4 +1,4 @@
-"""Dump the NeoDevEx agent's real first model request (system prompt, tool
+"""Dump the NeoDevX agent's real first model request (system prompt, tool
 schemas and a chat-bench task) to JSON, for loadtest.py. No model is called.
 
     CHAT_BENCH_TEMPLATES=... python dump_first_turn.py out.json [TASK]

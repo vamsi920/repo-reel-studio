@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Test script for verifying ingestion server
-echo "🧪 Testing NeoDevEx Ingestion Server"
+echo "🧪 Testing NeoDevX Ingestion Server"
 echo "========================================"
 echo ""
 

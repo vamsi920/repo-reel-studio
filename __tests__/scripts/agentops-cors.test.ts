@@ -35,11 +35,11 @@ describe("parseAllowedOrigins", () => {
 });
 
 describe("resolveCorsOrigin", () => {
-  const allowed = ["https://neo.neodevex.com"];
+  const allowed = ["https://neo.neodevx.com"];
 
   it("returns the origin when it's in the allow-list", () => {
-    expect(resolveCorsOrigin("https://neo.neodevex.com", allowed)).toBe(
-      "https://neo.neodevex.com",
+    expect(resolveCorsOrigin("https://neo.neodevx.com", allowed)).toBe(
+      "https://neo.neodevx.com",
     );
   });
 
@@ -73,13 +73,13 @@ describe("resolveCorsOrigin", () => {
 });
 
 describe("applyCorsHeaders", () => {
-  const allowed = ["https://neo.neodevex.com"];
+  const allowed = ["https://neo.neodevx.com"];
 
   it("sets Allow-Origin and Vary for an allowed origin, plus the shared headers", () => {
     const res = fakeRes();
-    applyCorsHeaders(res, "https://neo.neodevex.com", allowed);
+    applyCorsHeaders(res, "https://neo.neodevx.com", allowed);
     expect(res.headers["Access-Control-Allow-Origin"]).toBe(
-      "https://neo.neodevex.com",
+      "https://neo.neodevx.com",
     );
     expect(res.headers.Vary).toBe("Origin");
     expect(res.headers["Access-Control-Allow-Headers"]).toContain(
@@ -90,7 +90,7 @@ describe("applyCorsHeaders", () => {
 
   it("allows PUT so preflight for the budgets save route succeeds", () => {
     const res = fakeRes();
-    applyCorsHeaders(res, "https://neo.neodevex.com", allowed);
+    applyCorsHeaders(res, "https://neo.neodevx.com", allowed);
     expect(res.headers["Access-Control-Allow-Methods"]).toContain("PUT");
   });
 

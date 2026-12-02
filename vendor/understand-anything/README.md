@@ -4,7 +4,7 @@ Upstream: https://github.com/Egonex-AI/Understand-Anything
 Commit: `32944829e7a63a9fa9c55d811d7f98a9530c6a6a`
 License: MIT — see `LICENSE` (two copyright holders, both retained)
 
-This is a **partial** vendor drop. It powers NeoDevEx's Interactive CodeGraph
+This is a **partial** vendor drop. It powers NeoDevX's Interactive CodeGraph
 (Knowledge → CodeGraph). See `docs/codegraph.md` for the integration design and
 `THIRD_PARTY_NOTICES.md` for the formal notice.
 
@@ -18,14 +18,14 @@ This is a **partial** vendor drop. It powers NeoDevEx's Interactive CodeGraph
 ## What was intentionally NOT vendored
 
 - `dashboard/src/store.ts` — upstream's Zustand store also models tours,
-  personas, i18n, Figma and diff mode. NeoDevEx drives the same components from
+  personas, i18n, Figma and diff mode. NeoDevX drives the same components from
   its own slim `src/stores/codegraph-store.ts` instead.
-- `dashboard/src/locales/*` (7 locales) — NeoDevEx has its own react-i18next
+- `dashboard/src/locales/*` (7 locales) — NeoDevX has its own react-i18next
   stack; see `dashboard/i18n-shim.tsx`.
 - Figma / knowledge-wiki / domain / tour / persona / export / mobile surfaces
   (`DomainGraphView`, `KnowledgeGraphView`, `LearnPanel`, `PathFinderModal`,
   `ExportMenu`, `TokenGate`, `Mobile*`, `ProjectOverview`, `ThemePicker`).
-- `core/src/analyzer/llm-analyzer.ts` and `tour-generator.ts` — NeoDevEx sources
+- `core/src/analyzer/llm-analyzer.ts` and `tour-generator.ts` — NeoDevX sources
   node prose from its existing DeepWiki Knowledge pages instead of prompting an
   LLM a second time.
 - `core/src/embedding-search.ts`, `figma/`.
@@ -50,7 +50,7 @@ and their registry entries). If either is reinstated later, vendor the matching
 grammar package and record its own notice; do not ship the Dart grammar until
 its licensing is resolved upstream.
 
-## NeoDevEx modifications
+## NeoDevX modifications
 
 All modifications are additive or subtractive — no upstream logic was rewritten.
 
@@ -74,7 +74,7 @@ All modifications are additive or subtractive — no upstream logic was rewritte
 1. Re-clone upstream at the new commit.
 2. Re-copy the files listed under **Layout** above, excluding the
    **NOT vendored** set.
-3. Re-apply modifications 1, 4 and 5 (2 and 3 are NeoDevEx-authored files that
+3. Re-apply modifications 1, 4 and 5 (2 and 3 are NeoDevX-authored files that
    only need checking if upstream changes `useI18n`'s shape or the palette).
 4. Update the commit SHA here and in `THIRD_PARTY_NOTICES.md`.
 5. Re-verify licensing for anything newly added — see the notes above.

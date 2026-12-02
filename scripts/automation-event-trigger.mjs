@@ -7,7 +7,7 @@
  * Scoping matters because openhands-automation matches events by type and
  * JMESPath filter only: a push to repo X fired every push automation in the
  * org, including ones set up for repo Y. Devin ties each trigger to one
- * repository; NeoDevEx now does the same by putting the repository in the
+ * repository; NeoDevX now does the same by putting the repository in the
  * filter. The GitHub event bridge applies `scopeTriggerToRepo` to automations
  * created any other way (chat agent, API, older app versions).
  *

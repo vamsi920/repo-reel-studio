@@ -12,7 +12,7 @@ Endpoints (mounted under /api/requirements by the app):
 
 Trimmed from the source project's pdf_extract_service.py: the DocuPanda,
 document-chat, intent-classification, and legacy one-shot BRD-from-doc
-endpoints aren't used by NeoDevEx's "start from scratch" flow, so they were
+endpoints aren't used by NeoDevX's "start from scratch" flow, so they were
 left out rather than ported unused. The onboarding system prompt, state
 coercion, coverage gate, and document-generation prompts below are carried
 over unchanged.

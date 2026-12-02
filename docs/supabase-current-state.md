@@ -12,8 +12,8 @@ The current app (`src/`) is a React Router v7 SPA built with `ssr: false` — a 
 |---|---|---|---|
 | Agent Server | Conversations, workspace list, secrets, settings, profiles | External package/Docker image (`openhands-agent-server`); `workspace/.openhands/workspaces.json` | `@openhands/typescript-client` SDK, `src/api/workspaces-service/`, `src/api/settings-service/`, `src/api/secrets-service.ts`, `src/api/profiles-service/` |
 | Automation Server | `Automation` / `AutomationRun` records | External pip package (`openhands-automation`); its own SQLite/Postgres via `AUTOMATION_DB_URL` | `src/api/automation-service/automation-service.api.ts` (axios, `X-Session-API-Key`) |
-| DeepWiki | Generated wiki/knowledge pages | Vendored Python FastAPI (`vendor/deepwiki-open/api/`), own process, `~/.adalflow/*` local storage | `src/lib/knowledge/knowledge-engine.ts` (`DeepWikiKnowledgeEngine`), normalizes into NeoDevEx's own types |
-| understand-anything (CodeGraph) | Code graph analysis | Vendored analyzer (`vendor/understand-anything/core/`), runs in the agent sandbox; NeoDevEx's own sharded output at `.neodevex/codegraph/out/<commitSha>/` | `src/lib/codegraph/*`, `src/stores/codegraph-store.ts` (in-memory only, pre-integration) |
+| DeepWiki | Generated wiki/knowledge pages | Vendored Python FastAPI (`vendor/deepwiki-open/api/`), own process, `~/.adalflow/*` local storage | `src/lib/knowledge/knowledge-engine.ts` (`DeepWikiKnowledgeEngine`), normalizes into NeoDevX's own types |
+| understand-anything (CodeGraph) | Code graph analysis | Vendored analyzer (`vendor/understand-anything/core/`), runs in the agent sandbox; NeoDevX's own sharded output at `.neodevex/codegraph/out/<commitSha>/` | `src/lib/codegraph/*`, `src/stores/codegraph-store.ts` (in-memory only, pre-integration) |
 | AgentOps Control Tower | Run/span/audit/approval/policy telemetry | `scripts/agentops-server.mjs` (the one backend process this repo builds and deploys), append-only JSONL under `~/.neodevex/agentops/*` | `src/api/agentops-service/agentops-service.api.ts` (fetch, direct to sidecar) |
 
 ## 3. Per-feature persistence audit (pre-integration)
@@ -57,7 +57,7 @@ Decided with the user before implementation:
 
 ## 7. What shipped in this pass
 
-- `supabase/migrations/` — versioned schema, RLS, Storage buckets, the `pgvector` similarity-search RPC, applied to the `NeoDevEx` Supabase project (`hyirnyyqwyvplwvuekda`).
+- `supabase/migrations/` — versioned schema, RLS, Storage buckets, the `pgvector` similarity-search RPC, applied to the `NeoDevX` Supabase project (`hyirnyyqwyvplwvuekda`).
 - `src/lib/data-platform/` — the interface layer (`client.ts`, repositories for workspace/memory/activity/agentops/knowledge/automation-metadata/usage, `artifact-store.ts`, `vector-store.ts`, `job-queue.ts`). No `supabase.from(...)` call exists outside this directory.
 - Workspace Memory's third dual-write leg (`src/api/workspace-memory/workspace-memory-supabase-sync.ts`), wired into `writeRecords` as a fire-and-forget call — `src/lib/workspace-memory/isolation.test.ts` passes unmodified.
 - `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` documented in `.env.sample` and `.env.example`; the service-role key is not present anywhere in this repository.

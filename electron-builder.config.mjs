@@ -230,7 +230,7 @@ function runtimeResources(targetDir) {
 const config = {
   appId: "dev.neodevex.agent-canvas",
   productName: "Neo",
-  copyright: "Copyright © 2026 NeoDevEx",
+  copyright: "Copyright © 2026 NeoDevX",
 
   // neo://… deep links (handled in electron/main.mjs via open-url /
   // second-instance). Registered in Info.plist so macOS routes them here.
@@ -336,7 +336,7 @@ const config = {
     hardenedRuntime: false,
     gatekeeperAssess: false,
     extendInfo: {
-      NSHumanReadableCopyright: "Copyright © 2026 NeoDevEx",
+      NSHumanReadableCopyright: "Copyright © 2026 NeoDevX",
       // The app only talks to its own local stack; opt out of the
       // light-only appearance so vibrancy / menus follow the dark theme.
       NSRequiresAquaSystemAppearance: false,

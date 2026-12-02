@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Token Costs vs Devin</title>
-<meta name="description" content="How many tokens NeoDevEx spends per task, what the Layman integration actually saved, what we changed after measuring it, and what the same task costs on Devin.">
+<meta name="description" content="How many tokens NeoDevX spends per task, what the Layman integration actually saved, what we changed after measuring it, and what the same task costs on Devin.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -43,7 +43,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -81,7 +81,7 @@
   <section class="hero">
     <p class="eyebrow">Module 04 · Token costs · three rounds, 2026-10-13</p>
     <h1>We counted every token our agent spends, found the Layman integration saving <em>nothing</em>, and fixed it.</h1>
-    <p class="lede">NeoDevEx ships a vendored copy of <a href="https://github.com/vamsi920/layman">Layman</a>, a prompt-compression and brevity toolkit, to keep model costs down. We ran five real coding tasks 154 times on Gemini 2.5 Flash and read the token counts the model provider reported. On a fresh install the integration as shipped saved 0 tokens: it only compressed workspace memory, which starts empty, while every model call resent a fixed 15,600-token prefix. We moved Layman to where the tokens actually go. The same tasks now use 36% fewer tokens and cost 35% less (median per task), with the same pass rate. On an identical triage task, Devin charged $0.22 and NeoDevEx $0.017.</p>
+    <p class="lede">NeoDevX ships a vendored copy of <a href="https://github.com/vamsi920/layman">Layman</a>, a prompt-compression and brevity toolkit, to keep model costs down. We ran five real coding tasks 154 times on Gemini 2.5 Flash and read the token counts the model provider reported. On a fresh install the integration as shipped saved 0 tokens: it only compressed workspace memory, which starts empty, while every model call resent a fixed 15,600-token prefix. We moved Layman to where the tokens actually go. The same tasks now use 36% fewer tokens and cost 35% less (median per task), with the same pass rate. On an identical triage task, Devin charged $0.22 and NeoDevX $0.017.</p>
     <div class="stat-strip" aria-label="Headline numbers">
       <div class="stat"><b>−36%</b><span>tokens per task, median of 5 tasks × 4 runs (cost −35%)</span></div>
       <div class="stat"><b>−25%</b><span>first model call: 15,582 → 11,736 tokens, resent on every step</span></div>
@@ -159,8 +159,8 @@
     <h2 id="devin-h">The same task on Devin</h2>
     <p class="section-lede">Devin does not show token counts; it bills each session in dollars (ACU-based credits), which its usage page lists. We ran T4 (triage the discount bug report, no posting) on Devin with the identical bug report and repository.</p>
     <div class="bar"><span>Devin</span><span class="track"><span class="fill devin" style="width:100%"></span></span><b>$0.22</b></div>
-    <div class="bar"><span>NeoDevEx before</span><span class="track"><span class="fill muted" style="width:10.2%"></span></span><b>$0.023</b></div>
-    <div class="bar"><span>NeoDevEx after</span><span class="track"><span class="fill" style="width:7.9%"></span></span><b>$0.017</b></div>
+    <div class="bar"><span>NeoDevX before</span><span class="track"><span class="fill muted" style="width:10.2%"></span></span><b>$0.023</b></div>
+    <div class="bar"><span>NeoDevX after</span><span class="track"><span class="fill" style="width:7.9%"></span></span><b>$0.017</b></div>
     <div class="two-col" style="margin-top:20px">
       <div>
         <h3>Devin</h3>
@@ -170,14 +170,14 @@
         </ul>
       </div>
       <div>
-        <h3>NeoDevEx</h3>
+        <h3>NeoDevX</h3>
         <ul class="incidents">
           <li><span class="tag fixed">neo</span>$0.017 median, about 40 seconds, 4 of 4 correct (root cause, priority, fix). Before our changes: $0.023.</li>
           <li><span class="tag fixed">neo</span>All 154 benchmark runs in this study, three rounds, cost $3.47 in total.</li>
         </ul>
       </div>
     </div>
-    <p class="section-lede" style="margin-top:14px">Most of that gap is the model: Devin uses its own frontier models, NeoDevEx ran Gemini 2.5 Flash. The Layman work is what we control on top of any model, and it applies to every model, including stronger ones that cost more per token.</p>
+    <p class="section-lede" style="margin-top:14px">Most of that gap is the model: Devin uses its own frontier models, NeoDevX ran Gemini 2.5 Flash. The Layman work is what we control on top of any model, and it applies to every model, including stronger ones that cost more per token.</p>
   </section>
 
   <section id="rounds" aria-labelledby="rounds-h">
@@ -237,7 +237,7 @@
 </main>
 
 <footer class="foot">
-  <p>Layman is MIT licensed, by its authors. Devin is a product of Cognition. NeoDevEx is not affiliated with Cognition. Devin was used through the account owner's own subscription on a private test repository.</p>
+  <p>Layman is MIT licensed, by its authors. Devin is a product of Cognition. NeoDevX is not affiliated with Cognition. Devin was used through the account owner's own subscription on a private test repository.</p>
 </footer>
 <script>
 (function () {

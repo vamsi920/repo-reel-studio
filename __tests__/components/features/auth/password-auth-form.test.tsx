@@ -48,7 +48,7 @@ describe("PasswordAuthForm", () => {
     flow.signInWithPassword.mockResolvedValue({ kind: "invalid_credentials" });
     render(<PasswordAuthForm />);
 
-    const user = await fillCredentials("me@neodevex.com", "wrong-pass");
+    const user = await fillCredentials("me@neodevx.com", "wrong-pass");
     await user.click(screen.getByTestId("auth-submit"));
 
     expect(await screen.findByTestId("auth-error")).toHaveTextContent(
@@ -57,9 +57,9 @@ describe("PasswordAuthForm", () => {
   });
 
   it("rejects a non-allowlisted email locally without calling the auth API when creating an account", async () => {
-    flow.loadSignupDomainAllowlist.mockResolvedValue(["neodevex.com"]);
+    flow.loadSignupDomainAllowlist.mockResolvedValue(["neodevx.com"]);
     render(<PasswordAuthForm />);
-    await screen.findByText("neodevex.com");
+    await screen.findByText("neodevx.com");
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-mode-toggle"));
 
@@ -75,10 +75,10 @@ describe("PasswordAuthForm", () => {
   });
 
   it("does not apply the signup domain allowlist when signing in", async () => {
-    flow.loadSignupDomainAllowlist.mockResolvedValue(["neodevex.com"]);
+    flow.loadSignupDomainAllowlist.mockResolvedValue(["neodevx.com"]);
     flow.signInWithPassword.mockResolvedValue({ kind: "signed_in" });
     render(<PasswordAuthForm />);
-    await screen.findByText("neodevex.com");
+    await screen.findByText("neodevx.com");
 
     const user = await fillCredentials("me@elsewhere.test", "hunter22");
     await user.click(screen.getByTestId("auth-submit"));
@@ -97,7 +97,7 @@ describe("PasswordAuthForm", () => {
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-mode-toggle"));
 
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "short");
     await user.type(screen.getByTestId("auth-confirm-password"), "short");
     await user.click(screen.getByTestId("auth-submit"));
@@ -118,7 +118,7 @@ describe("PasswordAuthForm", () => {
     render(<PasswordAuthForm />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-mode-toggle"));
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "hunter22!");
     await user.type(screen.getByTestId("auth-confirm-password"), "hunter22!");
     await user.click(screen.getByTestId("auth-submit"));
@@ -138,7 +138,7 @@ describe("PasswordAuthForm", () => {
     render(<PasswordAuthForm />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-mode-toggle"));
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "hunter22!");
     await user.type(screen.getByTestId("auth-confirm-password"), "hunter22!");
     await user.click(screen.getByTestId("auth-submit"));
@@ -161,19 +161,19 @@ describe("PasswordAuthForm", () => {
     await user.click(screen.getByTestId("auth-forgot-link"));
     expect(screen.getByText("NEODEVEX_AUTH$FORGOT_TITLE")).toBeInTheDocument();
 
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "new-pass-1");
     await user.type(screen.getByTestId("auth-confirm-password"), "new-pass-1");
     await user.click(screen.getByTestId("auth-submit"));
 
     await waitFor(() =>
       expect(flow.signInWithPassword).toHaveBeenCalledWith(
-        "me@neodevex.com",
+        "me@neodevx.com",
         "new-pass-1",
       ),
     );
     expect(flow.directPasswordReset).toHaveBeenCalledWith(
-      "me@neodevex.com",
+      "me@neodevx.com",
       "new-pass-1",
     );
     expect(screen.queryByTestId("auth-error")).toBeNull();
@@ -188,7 +188,7 @@ describe("PasswordAuthForm", () => {
     render(<PasswordAuthForm />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-forgot-link"));
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "new-pass-1");
     await user.type(screen.getByTestId("auth-confirm-password"), "new-pass-1");
     await user.click(screen.getByTestId("auth-submit"));
@@ -207,7 +207,7 @@ describe("PasswordAuthForm", () => {
     render(<PasswordAuthForm />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-forgot-link"));
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "new-pass-1");
     await user.type(screen.getByTestId("auth-confirm-password"), "new-pass-1");
     await user.click(screen.getByTestId("auth-submit"));
@@ -222,7 +222,7 @@ describe("PasswordAuthForm", () => {
     render(<PasswordAuthForm />);
     const user = userEvent.setup();
     await user.click(screen.getByTestId("auth-forgot-link"));
-    await user.type(screen.getByTestId("auth-email"), "me@neodevex.com");
+    await user.type(screen.getByTestId("auth-email"), "me@neodevx.com");
     await user.type(screen.getByTestId("auth-password"), "new-pass-1");
     await user.type(screen.getByTestId("auth-confirm-password"), "new-pass-1");
     await user.click(screen.getByTestId("auth-submit"));

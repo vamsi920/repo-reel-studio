@@ -145,7 +145,7 @@ const WORKSPACE_VIEWS: Array<{
   {
     id: "environment",
     label: "Stack & Environment",
-    description: "See how NeoDevEx reads this repo's stack and override it if needed.",
+    description: "See how NeoDevX reads this repo's stack and override it if needed.",
     icon: Boxes,
     accent: "from-sky-300/14 via-[#eef6fb] to-cyan-300/8",
   },
@@ -1184,7 +1184,7 @@ const Studio = () => {
           <div className="relative">
             <div className="absolute inset-0 bg-gradient-to-r from-primary to-accent rounded-xl blur-xl opacity-50 animate-pulse" />
             <div className="relative flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent">
-              <img src={iconUrl} alt="NeoDevEx" className="h-8 w-8 object-contain" />
+              <img src={iconUrl} alt="NeoDevX" className="h-8 w-8 object-contain" />
             </div>
           </div>
           <div>
@@ -1612,7 +1612,7 @@ const StudioSidebar = ({
     <div className="px-4 pb-3 pt-5">
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-foreground">
-          <img src={iconUrl} alt="NeoDevEx" className="h-5 w-5 object-contain" />
+          <img src={iconUrl} alt="NeoDevX" className="h-5 w-5 object-contain" />
         </div>
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold text-foreground">Repo Reel Studio</div>

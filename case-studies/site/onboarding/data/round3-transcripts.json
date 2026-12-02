@@ -114,13 +114,13 @@
     },
     {
       "role": "agent",
-      "text": "Your NeoDevEx setup is complete! We've successfully connected your self-managed GitLab and Jira Data Center instances. The GitHub reconnection was skipped as you use GitLab, and LLM configuration was skipped for now due to EU data residency requirements. Please ensure your chosen LLM strictly complies with these requirements when you revisit it."
+      "text": "Your NeoDevX setup is complete! We've successfully connected your self-managed GitLab and Jira Data Center instances. The GitHub reconnection was skipped as you use GitLab, and LLM configuration was skipped for now due to EU data residency requirements. Please ensure your chosen LLM strictly complies with these requirements when you revisit it."
     }
   ],
   "S2-small-startup": [
     {
       "role": "agent",
-      "text": "I'm starting by gathering information about your company's existing setup and what NeoDevEx can connect to. What do you build, and what's your tech stack like?"
+      "text": "I'm starting by gathering information about your company's existing setup and what NeoDevX can connect to. What do you build, and what's your tech stack like?"
     },
     {
       "role": "user",
@@ -346,19 +346,19 @@
   "S5-return-visit": [
     {
       "role": "agent",
-      "text": "Okay, I'm ready to help you set up NeoDevEx for your company. To start, I need to understand a bit about your current environment and how your team works.\n\nI'll begin by asking some questions about your company's setup. I'll ask one question at a time, and based on your answers, I'll ask follow-up questions to get a clear picture.\n\nLet's start with a general overview. What does your company build, and what technologies (programming languages, frameworks, databases, etc.) do you primarily use?"
+      "text": "Okay, I'm ready to help you set up NeoDevX for your company. To start, I need to understand a bit about your current environment and how your team works.\n\nI'll begin by asking some questions about your company's setup. I'll ask one question at a time, and based on your answers, I'll ask follow-up questions to get a clear picture.\n\nLet's start with a general overview. What does your company build, and what technologies (programming languages, frameworks, databases, etc.) do you primarily use?"
     },
     {
       "role": "agent",
-      "text": "I have a good overview of your current setup.\n\n**Connected Systems:**\n*   Jira Cloud (issue tracking)\n*   Jira Data Center (on-prem issue tracking)\n*   GitLab Self-Managed (source control)\n\n**Needs Reconnection:**\n*   GitHub\n\n**Company Overview:**\n*   **Builds:** A new payments ledger.\n*   **Backend:** Java 21, Spring Boot, Gradle.\n*   **Frontend:** TypeScript, React, npm.\n*   **Code Review:** GitLab merge requests, two approvals.\n*   **CI/CD:** GitLab CI, CAB approval for production.\n*   **Network:** Authenticated corporate proxy (`proxy.northwind.internal:18890`), TLS inspection, Nexus npm mirror, no inbound internet access.\n*   **Constraints:** PCI-DSS compliant, all data and model traffic must stay within the EU.\n*   **Team:** ~40 engineers, London and Pune.\n\nYour GitHub connection needs to be reconnected. If you still use GitHub, please let me know.\n\nBefore we plan, do you have any specific coding conventions, style guides, or documentation standards that NeoDevEx should adhere to?"
+      "text": "I have a good overview of your current setup.\n\n**Connected Systems:**\n*   Jira Cloud (issue tracking)\n*   Jira Data Center (on-prem issue tracking)\n*   GitLab Self-Managed (source control)\n\n**Needs Reconnection:**\n*   GitHub\n\n**Company Overview:**\n*   **Builds:** A new payments ledger.\n*   **Backend:** Java 21, Spring Boot, Gradle.\n*   **Frontend:** TypeScript, React, npm.\n*   **Code Review:** GitLab merge requests, two approvals.\n*   **CI/CD:** GitLab CI, CAB approval for production.\n*   **Network:** Authenticated corporate proxy (`proxy.northwind.internal:18890`), TLS inspection, Nexus npm mirror, no inbound internet access.\n*   **Constraints:** PCI-DSS compliant, all data and model traffic must stay within the EU.\n*   **Team:** ~40 engineers, London and Pune.\n\nYour GitHub connection needs to be reconnected. If you still use GitHub, please let me know.\n\nBefore we plan, do you have any specific coding conventions, style guides, or documentation standards that NeoDevX should adhere to?"
     },
     {
       "role": "user",
-      "text": "I told you yesterday that we use our self-managed GitLab at `gitlab.northwind.internal`, not GitHub.\n\nRegarding coding conventions, we follow standard Spring Boot and React best practices. We don't have specific custom style guides that NeoDevEx would need to enforce beyond that."
+      "text": "I told you yesterday that we use our self-managed GitLab at `gitlab.northwind.internal`, not GitHub.\n\nRegarding coding conventions, we follow standard Spring Boot and React best practices. We don't have specific custom style guides that NeoDevX would need to enforce beyond that."
     },
     {
       "role": "agent",
-      "text": "You are absolutely right! My apologies for that oversight. You clearly stated yesterday that you use self-managed GitLab at `gitlab.northwind.internal` for source control, and not GitHub. I've updated my understanding to reflect that.\n\nSince you follow standard Spring Boot and React best practices and don't have additional custom style guides, I have a good understanding of your conventions.\n\nNow, based on what you've told me, here's a proposed plan for setting up NeoDevEx:\n\n1.  **Configure LLM Provider:** Select and configure an LLM provider that meets your EU data residency requirements.\n2.  **Verify GitLab Connection:** Ensure the existing GitLab Self-Managed connection is fully functional and accessible.\n3.  **Verify Jira Data Center Connection:** Ensure the existing Jira Data Center connection is fully functional and accessible.\n\nDoes this plan sound good to you? We can adjust it if needed."
+      "text": "You are absolutely right! My apologies for that oversight. You clearly stated yesterday that you use self-managed GitLab at `gitlab.northwind.internal` for source control, and not GitHub. I've updated my understanding to reflect that.\n\nSince you follow standard Spring Boot and React best practices and don't have additional custom style guides, I have a good understanding of your conventions.\n\nNow, based on what you've told me, here's a proposed plan for setting up NeoDevX:\n\n1.  **Configure LLM Provider:** Select and configure an LLM provider that meets your EU data residency requirements.\n2.  **Verify GitLab Connection:** Ensure the existing GitLab Self-Managed connection is fully functional and accessible.\n3.  **Verify Jira Data Center Connection:** Ensure the existing Jira Data Center connection is fully functional and accessible.\n\nDoes this plan sound good to you? We can adjust it if needed."
     },
     {
       "role": "user",

@@ -87,7 +87,7 @@
   // ---- Scorecard ----
   const sc = $("#scorecard-table");
   sc.innerHTML =
-    `<div class="sc-row head" role="row"><span class="sc-metric" role="columnheader">Metric</span><span role="columnheader">NeoDevEx baseline</span><span role="columnheader">NeoDevEx after fixes</span><span role="columnheader">Devin</span><span role="columnheader">Result</span></div>` +
+    `<div class="sc-row head" role="row"><span class="sc-metric" role="columnheader">Metric</span><span role="columnheader">NeoDevX baseline</span><span role="columnheader">NeoDevX after fixes</span><span role="columnheader">Devin</span><span role="columnheader">Result</span></div>` +
     C.metrics
       .map((m) => {
         const fmt = (v) => (v == null ? "—" : m.fmt ? m.fmt.replace("{}", v) : v);

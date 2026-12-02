@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 /**
  * Regression test for the no-email password reset (POC-only, see
- * password-direct-reset Edge Function): a @neodevex.com user enters their
+ * password-direct-reset Edge Function): a @neodevx.com user enters their
  * email and a new password directly on /login -- no emailed link, no
  * Supabase SMTP dependency -- and lands signed in.
  *
@@ -62,7 +62,7 @@ test("direct password reset changes the password and signs in, with no email", a
     .toMatch(/\/conversations/);
 });
 
-test("direct password reset rejects a non-neodevex.com email", async ({
+test("direct password reset rejects a non-neodevx.com email", async ({
   page,
 }) => {
   await page.goto("/login");

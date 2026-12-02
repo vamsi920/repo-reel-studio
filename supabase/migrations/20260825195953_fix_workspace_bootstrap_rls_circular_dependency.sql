@@ -1,4 +1,4 @@
--- Repairs schema drift: applied directly to the live NeoDevex project on
+-- Repairs schema drift: applied directly to the live NeoDevX project on
 -- 2026-08-25 (confirmed via `supabase list_migrations`, version
 -- 20260825195953) but never committed here.
 --

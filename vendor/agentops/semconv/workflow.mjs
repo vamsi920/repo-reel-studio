@@ -2,7 +2,7 @@
  * Attributes specific to workflow spans.
  *
  * Vendored from `agentops/semconv/workflow.py` (MIT), reduced to the
- * attributes NeoDevEx has a real source for. Upstream's agno-specific
+ * attributes NeoDevX has a real source for. Upstream's agno-specific
  * session/media/output-metadata groups are not ported.
  */
 

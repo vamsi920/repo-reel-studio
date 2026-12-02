@@ -5,7 +5,7 @@ Commit: `f8e907b92dabe47232978023fdcb01e2a7d4b752`
 License: MIT — see `LICENSE` (© 2023 AgentOps-AI)
 
 This is a **very partial** vendor drop: only the semantic-convention
-vocabulary, ported from Python to ESM JavaScript. It gives NeoDevEx's AgentOps
+vocabulary, ported from Python to ESM JavaScript. It gives NeoDevX's AgentOps
 Control Tower a standard, non-invented set of span kinds and attribute names,
 aligned with the OpenTelemetry GenAI conventions. See `THIRD_PARTY_NOTICES.md`
 for the formal notice and `AGENTS.md` ("AgentOps Control Tower") for the
@@ -24,7 +24,7 @@ root `LICENSE` covers everything:
 The AgentOps dashboard, its session-replay UI, its FastAPI backend and its
 OTel collector all live under `app/` and are therefore ELv2 — source-available,
 with a prohibition on offering the software as a hosted/managed service to
-third parties. NeoDevEx treats everything in `app/` as **concepts only**: the
+third parties. NeoDevX treats everything in `app/` as **concepts only**: the
 run-timeline waterfall, span tree and per-span attribute inspector in
 `src/components/features/agentops/` were written from scratch against the shape
 of that UI. No ELv2 code, markup, or styling was copied.
@@ -54,12 +54,12 @@ of that UI. No ELv2 code, markup, or styling was copied.
 - **`snake_case.py` → `kebab-case.mjs`** filenames, to match this repo.
 - `span_kinds.py`'s legacy `SpanKind` back-compat class was dropped (upstream
   marks it deprecated in favour of `AgentOpsSpanKindValues`).
-- `agent.py`'s `AGENT_REASONING` was deliberately **not** ported. NeoDevEx never
+- `agent.py`'s `AGENT_REASONING` was deliberately **not** ported. NeoDevX never
   persists agent chain-of-thought; `scripts/agentops/map-events.mjs` strips
   `thought`, `reasoning_content` and `thinking_blocks` before anything is
   stored, and there is a test asserting that.
 - `span_attributes.py` and `workflow.py` were reduced to the attributes
-  NeoDevEx has a real source for. Nothing was renamed or invented.
+  NeoDevX has a real source for. Nothing was renamed or invented.
 - No upstream logic was ported — these files contain no behaviour, only names.
 
 ## What was intentionally NOT vendored
@@ -67,10 +67,10 @@ of that UI. No ELv2 code, markup, or styling was copied.
 - All of `app/` — Elastic License 2.0, see above.
 - `agentops/` beyond `semconv/`: the SDK client, exporters, and the
   `instrumentation/` auto-instrumentors. The AgentOps SDK instruments the
-  *agent process*, and NeoDevEx's agent runtime is an external, upstream
+  *agent process*, and NeoDevX's agent runtime is an external, upstream
   OpenHands agent-server that already emits per-LLM-call token, cost and
   latency metrics. Running the SDK inside it would instrument every LLM call
-  twice. NeoDevEx maps agent-server's native events into this vocabulary
+  twice. NeoDevX maps agent-server's native events into this vocabulary
   instead.
 - `semconv/message.py` — per-message prompt/completion **content** attributes.
   The Control Tower stores actions, tool calls, outputs and summaries, not

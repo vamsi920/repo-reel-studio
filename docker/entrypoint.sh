@@ -235,7 +235,7 @@ cleanup() {
 }
 trap cleanup EXIT SIGINT SIGTERM
 
-# ── 0. Install the NeoDevEx agent harness ────────────────────────────────────
+# ── 0. Install the NeoDevX agent harness ────────────────────────────────────
 # Sub-agent definitions + the always-on harness skill, written into
 # ~/.openhands/{agents,skills} where the agent-server loads them for every run.
 node /opt/agent-canvas/install-harness.mjs /opt/agent-canvas/harness \

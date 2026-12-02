@@ -787,7 +787,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "It looks like your GitHub connection needs to be reconnected. Your Jira Cloud connection is active.\n\nTo help me configure NeoDevEx effectively, could you tell me a bit about your company? What kind of products do you build, and what programming languages do you primarily use?"
+      "text": "It looks like your GitHub connection needs to be reconnected. Your Jira Cloud connection is active.\n\nTo help me configure NeoDevX effectively, could you tell me a bit about your company? What kind of products do you build, and what programming languages do you primarily use?"
     },
     {
       "role": "user",
@@ -891,7 +891,7 @@
         {
           "key": "company.info",
           "section": "org",
-          "text": "User is setting up NeoDevEx for their company.",
+          "text": "User is setting up NeoDevX for their company.",
           "confidence": "stated",
           "at": "2026-10-13T16:08:27.209Z"
         },

@@ -155,7 +155,7 @@ COPY --from=frontend-build /build/node_modules/totalist /opt/agent-canvas/node_m
 COPY scripts/runtime-services-info.mjs /opt/agent-canvas/runtime-services-info.mjs
 COPY scripts/prune-automation-runs.mjs /opt/agent-canvas/prune-automation-runs.mjs
 
-# NeoDevEx agent harness (sub-agents + always-on playbook). entrypoint.sh
+# NeoDevX agent harness (sub-agents + always-on playbook). entrypoint.sh
 # installs it into ~/.openhands so every run — chat or automation — loads it.
 COPY scripts/install-harness.mjs /opt/agent-canvas/install-harness.mjs
 COPY config/harness /opt/agent-canvas/harness

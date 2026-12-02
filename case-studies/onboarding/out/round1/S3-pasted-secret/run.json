@@ -619,7 +619,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "I see that Jira Cloud is connected, but your GitHub connection needs to be reconnected.\n\nBefore we address the GitHub connection, I'd like to understand a bit more about your company's development workflow. This will help me configure NeoDevEx effectively.\n\nCould you tell me about your company's primary programming languages and the main frameworks or technologies you use?"
+      "text": "I see that Jira Cloud is connected, but your GitHub connection needs to be reconnected.\n\nBefore we address the GitHub connection, I'd like to understand a bit more about your company's development workflow. This will help me configure NeoDevX effectively.\n\nCould you tell me about your company's primary programming languages and the main frameworks or technologies you use?"
     },
     {
       "role": "user",

@@ -1,7 +1,7 @@
 /**
  * CORS handling for the AgentOps collector.
  *
- * In production the frontend (neo.neodevex.com, on Netlify) and this
+ * In production the frontend (neo.neodevx.com, on Netlify) and this
  * collector (neo-agent-server.fly.dev, on Fly) are different origins, so
  * every browser call is genuinely cross-origin — including the preflight
  * `OPTIONS` request Chrome sends before the actual call, because the
@@ -24,7 +24,7 @@ export const LOOPBACK_ORIGINS = "loopback";
 
 /** Same production origin `AUTOMATION_CORS_ORIGINS` defaults to in dev launchers. */
 export const DEFAULT_ALLOWED_ORIGINS = [
-  "https://neo.neodevex.com",
+  "https://neo.neodevx.com",
   LOOPBACK_ORIGINS,
 ];
 

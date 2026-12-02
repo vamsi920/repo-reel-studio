@@ -1,5 +1,5 @@
 """
-Chat-agent benchmark: NeoDevEx's agent on real tasks in flask, hono and ky.
+Chat-agent benchmark: NeoDevX's agent on real tasks in flask, hono and ky.
 
 Each run clones a ready template of the repository (pinned commit, deps
 installed) and runs one task with the OpenHands SDK version the agent-server

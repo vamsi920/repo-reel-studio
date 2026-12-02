@@ -1,5 +1,5 @@
 {
-  "_note": "Devin (free plan, on-demand credits), sessions started from app.devin.ai with the same prompt as NeoDevEx plus the repository/commit to check out and 'Do not push or open a pull request' on test tasks. Cost from Settings > Usage history (USD), read after the sessions finished; 'worked' is Devin's own 'Worked for' figure. H2 was not run: the remaining credit (about $0.26) was below the cost of a test session.",
+  "_note": "Devin (free plan, on-demand credits), sessions started from app.devin.ai with the same prompt as NeoDevX plus the repository/commit to check out and 'Do not push or open a pull request' on test tasks. Cost from Settings > Usage history (USD), read after the sessions finished; 'worked' is Devin's own 'Worked for' figure. H2 was not run: the remaining credit (about $0.26) was below the cost of a test session.",
   "sessions": [
     {"task": "F1", "id": "292ab806ad5d4316babd9a19109c749d", "title": "Trace Flask Exception Lifecycle", "worked_seconds": 87, "cost_usd": 0.40},
     {"task": "H1", "id": "f92285c27ce84f008985d7ea6676cc5d", "title": "Explain Default Router Selection", "worked_seconds": 58, "cost_usd": 0.35},

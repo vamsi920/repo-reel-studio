@@ -14,7 +14,7 @@ coding agents and automations.
 
 ## What changed from upstream
 
-- NeoDevEx theming (colors, fonts, brand strings) — see `src/themes/color-themes.ts`,
+- NeoDevX theming (colors, fonts, brand strings) — see `src/themes/color-themes.ts`,
   `hero.ts`, `src/tailwind.css`.
 - A default Gemini LLM profile is seeded automatically when `VITE_GEMINI_API_KEY`
   is present in the environment (see `src/` Gemini-seed integration — grep
@@ -29,7 +29,7 @@ To port a future upstream release:
 1. Clone upstream fresh, checkout the new tag.
 2. Diff it against the commit recorded above to see what changed upstream.
 3. Manually port relevant changes into this repo's root, being careful to
-   preserve the NeoDevEx-specific modifications listed above.
+   preserve the NeoDevX-specific modifications listed above.
 4. Update the "Vendored tag" / "Vendored commit" fields in this file.
 
 ## What's still using the old (pre-fork) stack

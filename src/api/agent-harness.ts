@@ -1,7 +1,7 @@
 import type { SettingsValue } from "#/types/settings";
 
 /**
- * NeoDevEx agent-harness defaults applied to the OpenHands agent settings.
+ * NeoDevX agent-harness defaults applied to the OpenHands agent settings.
  *
  * - **Parallel tool calls**: independent tool calls from one LLM response run
  *   at the same time (the SDK's `tool_concurrency_limit`; 1 = sequential).

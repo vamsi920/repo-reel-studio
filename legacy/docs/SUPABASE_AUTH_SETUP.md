@@ -1,6 +1,6 @@
-# Supabase Auth for Hosted App (e.g. NeoDevEx on Netlify)
+# Supabase Auth for Hosted App (e.g. NeoDevX on Netlify)
 
-After deploying to your real domain (still `https://gitflick.netlify.app` until the Netlify site itself is renamed to NeoDevEx), configure Supabase so signup and redirects use it instead of localhost.
+After deploying to your real domain (still `https://gitflick.netlify.app` until the Netlify site itself is renamed to NeoDevX), configure Supabase so signup and redirects use it instead of localhost.
 
 ## 1. Fix redirect / verify links (no more localhost)
 

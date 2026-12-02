@@ -259,7 +259,7 @@ function browserTimeZone(): string | null {
 }
 
 /**
- * How to turn "every weekday at 9am, do X" into a real NeoDevEx automation.
+ * How to turn "every weekday at 9am, do X" into a real NeoDevX automation.
  *
  * Benchmarked against Devin (case-studies/automations, scenario A7): asked
  * to "create an automation" from one sentence, the chat agent knew only that
@@ -280,7 +280,7 @@ function automationCreationRecipe(automation: {
   return [
     "    Creating automations: user wants anything recurring, scheduled or",
     '    GitHub-triggered ("every weekday", "when an issue is opened", "when CI',
-    '    fails") = create NeoDevEx automation here. Never GitHub Actions workflow,',
+    '    fails") = create NeoDevX automation here. Never GitHub Actions workflow,',
     "    crontab or sleep loop unless user names it.",
     `      curl -sS -X POST ${base}/v1/preset/prompt \\`,
     `        -H '${authHeader}' -H 'content-type: application/json' -d '{`,

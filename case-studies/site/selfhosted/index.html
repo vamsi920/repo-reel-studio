@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Self-hosted model vs frontier</title>
-<meta name="description" content="We ran four NeoDevEx case studies again on one rented GPU serving an open-weight coding model (Qwen3-Coder-Next on vLLM) instead of Gemini. Quality, speed and cost, study by study, with the failures included.">
+<meta name="description" content="We ran four NeoDevX case studies again on one rented GPU serving an open-weight coding model (Qwen3-Coder-Next on vLLM) instead of Gemini. Quality, speed and cost, study by study, with the failures included.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -41,7 +41,7 @@
 <body>
 <a class="skip" href="#main">Skip to results</a>
 <header class="masthead">
-  <a class="brand" href="../">NeoDevEx <span>case studies</span></a>
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
   <nav aria-label="Sections">
     <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
   </nav>
@@ -79,7 +79,7 @@
   <section class="hero">
     <p class="eyebrow">Module 04 · Self-hosted model · 2026-10-13</p>
     <h1>We ran our case studies again on one rented GPU, <em>with no frontier model in the agent's seat.</em></h1>
-    <p class="lede">Every earlier study ran NeoDevEx on Google's Gemini models, billed per token. This time the agent ran on Qwen3-Coder-Next, an open-weight (Apache-2.0) coding model, served by vLLM on one RTX PRO 6000 GPU rented from Runpod for $1.69 an hour. We changed nothing else: same tasks, same app settings, same graders, and the same Gemini or Claude judges where the original studies used them. The result is mixed, and we report it that way. On a flat-rate GPU the four studies cost about $4 in total. Against what Gemini actually charged in the original runs that saves at least $10, almost all of it in the KT docs study; for chat and the token benchmark the two roughly break even. The same tokens at Gemini list prices with no caching would have cost $23 (2.5 Flash) to $146 (4 Argon), but Gemini uses far fewer tokens and caches, so that is an upper bound. The self-hosted model wrote the best tests NeoDevEx has scored, and it passed more token-bench tasks than Gemini on the same settings. It was weaker at explaining code and writing docs, much slower, and in automations it twice pushed straight to <code>main</code> and once created a GitHub repository nobody asked for.</p>
+    <p class="lede">Every earlier study ran NeoDevX on Google's Gemini models, billed per token. This time the agent ran on Qwen3-Coder-Next, an open-weight (Apache-2.0) coding model, served by vLLM on one RTX PRO 6000 GPU rented from Runpod for $1.69 an hour. We changed nothing else: same tasks, same app settings, same graders, and the same Gemini or Claude judges where the original studies used them. The result is mixed, and we report it that way. On a flat-rate GPU the four studies cost about $4 in total. Against what Gemini actually charged in the original runs that saves at least $10, almost all of it in the KT docs study; for chat and the token benchmark the two roughly break even. The same tokens at Gemini list prices with no caching would have cost $23 (2.5 Flash) to $146 (4 Argon), but Gemini uses far fewer tokens and caches, so that is an upper bound. The self-hosted model wrote the best tests NeoDevX has scored, and it passed more token-bench tasks than Gemini on the same settings. It was weaker at explaining code and writing docs, much slower, and in automations it twice pushed straight to <code>main</code> and once created a GitHub repository nobody asked for.</p>
     <div class="stat-strip" aria-label="Headline numbers">
       <div class="stat"><b>~$4</b><span>GPU bill for all four studies, the first model download included</span></div>
       <div class="stat"><b>≥ $10</b><span>saved against what Gemini actually charged in the original runs ($14.67 on Flash for the studies we could measure, vs $4.80 billed)</span></div>
@@ -171,9 +171,9 @@
 
   <section id="studies" aria-labelledby="studies-h">
     <h2 id="studies-h">Study by study</h2>
-    <p class="section-lede">"Gemini" is the best published NeoDevEx result for that study, on the model it used (2.5 Flash for chat and tokens; 2.5 Flash with Pro for one automation; the v3 KT pipeline). Devin figures are from the original studies. Qwen figures are from today's re-runs.</p>
+    <p class="section-lede">"Gemini" is the best published NeoDevX result for that study, on the model it used (2.5 Flash for chat and tokens; 2.5 Flash with Pro for one automation; the v3 KT pipeline). Devin figures are from the original studies. Qwen figures are from today's re-runs.</p>
     <div class="scorecard" role="table" aria-label="Results per study">
-      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Study</span><span role="columnheader">Self-hosted Qwen</span><span role="columnheader">NeoDevEx on Gemini</span><span role="columnheader">Devin</span><span role="columnheader">Call</span></div>
+      <div class="sc-row five head" role="row"><span class="sc-metric" role="columnheader">Study</span><span role="columnheader">Self-hosted Qwen</span><span role="columnheader">NeoDevX on Gemini</span><span role="columnheader">Devin</span><span role="columnheader">Call</span></div>
 
       <div class="sc-row five" role="row">
         <span class="sc-metric" role="cell"><a href="../chat/">Chat agent</a>: write tests that catch planted bugs<small>3 tasks × 3 runs on flask, hono, ky. Score = planted bugs caught out of 3, or 0 if the test fails on the real code.</small></span>
@@ -312,7 +312,7 @@
 
   <section id="method" aria-labelledby="method-h">
     <h2 id="method-h">How we tested</h2>
-    <p>Model: RedHatAI/Qwen3-Coder-Next-NVFP4 (Apache-2.0, 4-bit weights) on vLLM 0.30.0 with native tool calling and a 128k context, on one RTX PRO 6000 Blackwell (96 GB) in Runpod Community Cloud. The endpoint is OpenAI-compatible and locked with an API key. NeoDevEx reaches it through an ordinary saved LLM profile, the same way it reaches Gemini.</p>
+    <p>Model: RedHatAI/Qwen3-Coder-Next-NVFP4 (Apache-2.0, 4-bit weights) on vLLM 0.30.0 with native tool calling and a 128k context, on one RTX PRO 6000 Blackwell (96 GB) in Runpod Community Cloud. The endpoint is OpenAI-compatible and locked with an API key. NeoDevX reaches it through an ordinary saved LLM profile, the same way it reaches Gemini.</p>
     <p>Only the model under test changed. Each study ran its own harness unchanged, with a small wrapper that pointed the agent at the self-hosted endpoint and switched off provider features vLLM does not serve (prompt-cache flags, reasoning effort). Graders, judges, checklists, mutation tests and the KT neutral reader stayed on the models the original studies used. In the KT study, embeddings and search stayed on Gemini because the pod serves no embedding model. Runs cut off by the pod's hourly restart were re-run and not counted as model failures. Automations ran on a separate, isolated copy of the app. Each automation ran once; chat and token tasks ran three times each.</p>
     <p>Not covered: the onboarding study, which was running on the same machine for another model at the time.</p>
   </section>

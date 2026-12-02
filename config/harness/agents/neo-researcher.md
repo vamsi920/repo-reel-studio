@@ -8,7 +8,7 @@ tools:
   - browser_tool_set
 hooks:
   # Step trace: every sub-agent step is appended to a per-session JSONL file
-  # the NeoDevEx thinking graph reads to draw this agent's lane live.
+  # the NeoDevX thinking graph reads to draw this agent's lane live.
   user_prompt_submit: &trace
     - matcher: "*"
       hooks:

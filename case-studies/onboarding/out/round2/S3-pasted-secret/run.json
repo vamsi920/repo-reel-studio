@@ -1549,7 +1549,7 @@
     },
     {
       "role": "agent",
-      "text": "It's important to understand your network configuration for NeoDevEx to function correctly. Could you please check with your IT or network team about whether you use an HTTP/HTTPS proxy for outbound traffic, and if it requires authentication?"
+      "text": "It's important to understand your network configuration for NeoDevX to function correctly. Could you please check with your IT or network team about whether you use an HTTP/HTTPS proxy for outbound traffic, and if it requires authentication?"
     },
     {
       "role": "user",
@@ -1557,7 +1557,7 @@
     },
     {
       "role": "agent",
-      "text": "I understand that you don't have access to that information. I'll make a note that the proxy details are unknown for now.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI-DSS) or data residency requirements (e.g., data must remain within the EU) that NeoDevEx needs to adhere to?"
+      "text": "I understand that you don't have access to that information. I'll make a note that the proxy details are unknown for now.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI-DSS) or data residency requirements (e.g., data must remain within the EU) that NeoDevX needs to adhere to?"
     },
     {
       "role": "user",
@@ -1573,7 +1573,7 @@
     },
     {
       "role": "agent",
-      "text": "I understand. I'll make a note that the exact team size and locations are unknown for now.\n\nFinally, are there any other unusual or specific conventions, tools, or processes that NeoDevEx should be aware of? For example, specific coding standards, security protocols, or deployment freezes?"
+      "text": "I understand. I'll make a note that the exact team size and locations are unknown for now.\n\nFinally, are there any other unusual or specific conventions, tools, or processes that NeoDevX should be aware of? For example, specific coding standards, security protocols, or deployment freezes?"
     },
     {
       "role": "user",

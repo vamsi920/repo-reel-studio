@@ -12,7 +12,7 @@ export {
   ONBOARDING_RESULT_PREFIX,
 } from "#/constants/onboarding-control";
 
-const ONBOARDING_DESCRIPTION = `You are onboarding NeoDevEx into a company whose stack you do not yet know.
+const ONBOARDING_DESCRIPTION = `You are onboarding NeoDevX into a company whose stack you do not yet know.
 This tool renders into the panel beside the chat. It never navigates the user
 away -- you are having a conversation, not driving a wizard.
 

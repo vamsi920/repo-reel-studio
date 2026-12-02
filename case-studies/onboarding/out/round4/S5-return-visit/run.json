@@ -1648,7 +1648,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "[onboarding result]\nI'm ready to help you set up NeoDevEx. To start, I need to understand a bit about your company's existing development environment.\n\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?"
+      "text": "[onboarding result]\nI'm ready to help you set up NeoDevX. To start, I need to understand a bit about your company's existing development environment.\n\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?\nWhat kind of products does your company build, and what technologies (programming languages, frameworks, databases) do you typically use?"
     },
     {
       "role": "user",

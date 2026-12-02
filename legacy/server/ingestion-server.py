@@ -455,7 +455,7 @@ async def _proactive_lifespan(_app: FastAPI):
 
 # FastAPI app setup
 app = FastAPI(
-    title="NeoDevEx Ingestion Server",
+    title="NeoDevX Ingestion Server",
     description="Repository ingestion service powered by gitingest + GitNexus",
     version="3.0.0",
     lifespan=_proactive_lifespan,
@@ -901,7 +901,7 @@ if __name__ == "__main__":
     
     print(f"""
 ╔══════════════════════════════════════════════════════════════╗
-║  🚀 NeoDevEx Ingestion Server v3.0                          ║
+║  🚀 NeoDevX Ingestion Server v3.0                          ║
 ║  Powered by gitingest + GitNexus                             ║
 ║  Running on http://localhost:{port}                        ║
 ╚══════════════════════════════════════════════════════════════╝

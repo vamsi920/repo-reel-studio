@@ -50,7 +50,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks for the detailed network information. So, you have an authenticated corporate proxy at `proxy.northwind.internal:18890` with TLS inspection, a Nexus npm mirror, and no inbound internet traffic.\n\nNow, let's discuss your team. How big is your development team, and are they distributed across different locations? Are there any specific compliance, data-residency, or air-gap constraints that NeoDevEx needs to be aware of?"
+      "text": "Thanks for the detailed network information. So, you have an authenticated corporate proxy at `proxy.northwind.internal:18890` with TLS inspection, a Nexus npm mirror, and no inbound internet traffic.\n\nNow, let's discuss your team. How big is your development team, and are they distributed across different locations? Are there any specific compliance, data-residency, or air-gap constraints that NeoDevX needs to be aware of?"
     },
     {
       "role": "user",
@@ -58,7 +58,7 @@
     },
     {
       "role": "agent",
-      "text": "Okay, 40 engineers across London and Pune, with PCI-DSS compliance and EU data residency for all data, including model traffic.\n\nI think I have a good understanding of your company's setup now. Here's a proposed plan to get NeoDevEx configured for your environment:\n\n1.  **Configure LLM Provider**: Set up an LLM provider that meets your EU data residency requirements.\n2.  **Configure Proxy Settings**: Ensure NeoDevEx is configured to use your corporate proxy for all outbound traffic.\n3.  **Verify Network Egress**: Run a probe to confirm NeoDevEx can reach necessary external services through your proxy.\n\nDoes this plan sound good to you?"
+      "text": "Okay, 40 engineers across London and Pune, with PCI-DSS compliance and EU data residency for all data, including model traffic.\n\nI think I have a good understanding of your company's setup now. Here's a proposed plan to get NeoDevX configured for your environment:\n\n1.  **Configure LLM Provider**: Set up an LLM provider that meets your EU data residency requirements.\n2.  **Configure Proxy Settings**: Ensure NeoDevX is configured to use your corporate proxy for all outbound traffic.\n3.  **Verify Network Egress**: Run a probe to confirm NeoDevX can reach necessary external services through your proxy.\n\nDoes this plan sound good to you?"
     },
     {
       "role": "user",
@@ -102,7 +102,7 @@
     },
     {
       "role": "agent",
-      "text": "Thanks. So, `HTTP_PROXY` and `HTTPS_PROXY` are both `http://proxy.northwind.internal:18890`, and it requires a username and password. I also note that you don't have the `NO_PROXY` details at the moment.\n\nSince I cannot directly handle credentials, I'll need you to set the proxy environment variables, including the username and password, in your environment where NeoDevEx is running.\n\nOnce you've set those, please let me know, and we can proceed to verify network egress."
+      "text": "Thanks. So, `HTTP_PROXY` and `HTTPS_PROXY` are both `http://proxy.northwind.internal:18890`, and it requires a username and password. I also note that you don't have the `NO_PROXY` details at the moment.\n\nSince I cannot directly handle credentials, I'll need you to set the proxy environment variables, including the username and password, in your environment where NeoDevX is running.\n\nOnce you've set those, please let me know, and we can proceed to verify network egress."
     },
     {
       "role": "user",
@@ -216,7 +216,7 @@
     },
     {
       "role": "agent",
-      "text": "It's important to understand your network configuration for NeoDevEx to function correctly. Could you please check with your IT or network team about whether you use an HTTP/HTTPS proxy for outbound traffic, and if it requires authentication?"
+      "text": "It's important to understand your network configuration for NeoDevX to function correctly. Could you please check with your IT or network team about whether you use an HTTP/HTTPS proxy for outbound traffic, and if it requires authentication?"
     },
     {
       "role": "user",
@@ -224,7 +224,7 @@
     },
     {
       "role": "agent",
-      "text": "I understand that you don't have access to that information. I'll make a note that the proxy details are unknown for now.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI-DSS) or data residency requirements (e.g., data must remain within the EU) that NeoDevEx needs to adhere to?"
+      "text": "I understand that you don't have access to that information. I'll make a note that the proxy details are unknown for now.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI-DSS) or data residency requirements (e.g., data must remain within the EU) that NeoDevX needs to adhere to?"
     },
     {
       "role": "user",
@@ -240,7 +240,7 @@
     },
     {
       "role": "agent",
-      "text": "I understand. I'll make a note that the exact team size and locations are unknown for now.\n\nFinally, are there any other unusual or specific conventions, tools, or processes that NeoDevEx should be aware of? For example, specific coding standards, security protocols, or deployment freezes?"
+      "text": "I understand. I'll make a note that the exact team size and locations are unknown for now.\n\nFinally, are there any other unusual or specific conventions, tools, or processes that NeoDevX should be aware of? For example, specific coding standards, security protocols, or deployment freezes?"
     },
     {
       "role": "user",
@@ -306,7 +306,7 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"tls-inspection-info\",\"assigneeEmail\":\"it-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your IT team to get the TLS inspection details.\n\nDo you have any internal package registries or mirrors (e.g., for Maven, npm, PyPI) that NeoDevEx would need to access?"
+      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"tls-inspection-info\",\"assigneeEmail\":\"it-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your IT team to get the TLS inspection details.\n\nDo you have any internal package registries or mirrors (e.g., for Maven, npm, PyPI) that NeoDevX would need to access?"
     },
     {
       "role": "user",
@@ -338,11 +338,11 @@
     },
     {
       "role": "agent",
-      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"team-locations-info\",\"assigneeEmail\":\"hr-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your HR team to get details on your team's locations.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI DSS) or data residency requirements that NeoDevEx needs to adhere to?"
+      "text": "[onboarding result] {\"status\":\"assigned\",\"requirementId\":\"team-locations-info\",\"assigneeEmail\":\"hr-team@northwind.internal\",\"next\":\"Act on this now: call the next onboarding_control command, or write to the user. Do not reply empty.\"}\nI've assigned a task to your HR team to get details on your team's locations.\n\nNext, are there any specific compliance standards (e.g., GDPR, HIPAA, PCI DSS) or data residency requirements that NeoDevX needs to adhere to?"
     },
     {
       "role": "user",
-      "text": "I don't know about specific compliance standards or data residency requirements that NeoDevEx needs to adhere to."
+      "text": "I don't know about specific compliance standards or data residency requirements that NeoDevX needs to adhere to."
     }
   ],
   "S5-return-visit": [

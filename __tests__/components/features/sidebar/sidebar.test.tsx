@@ -360,7 +360,7 @@ describe("Sidebar", () => {
     expect(sidebar.dataset.collapsed).toBe("false");
   });
 
-  it("does not render the upstream version tile (removed in the NeoDevEx rebrand)", () => {
+  it("does not render the upstream version tile (removed in the NeoDevX rebrand)", () => {
     useSidebarStore.setState({ collapsed: false });
     renderSidebar("/conversations");
 

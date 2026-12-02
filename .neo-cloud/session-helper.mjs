@@ -17,7 +17,7 @@
 
 import { chromium } from "playwright";
 
-const BASE_URL = process.env.E2E_BASE_URL?.trim() || "https://neo.neodevex.com";
+const BASE_URL = process.env.E2E_BASE_URL?.trim() || "https://neo.neodevx.com";
 const EMAIL = process.env.E2E_TEST_EMAIL?.trim();
 const PASSWORD = process.env.E2E_TEST_PASSWORD?.trim();
 

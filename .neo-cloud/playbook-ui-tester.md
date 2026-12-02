@@ -3,7 +3,7 @@
 # Neo UI-tester — CLOUD edition, hourly (light flows)
 
 You are a cloud agent testing the real, deployed app at
-`https://neo.neodevex.com` like an actual user — via Playwright scripts run
+`https://neo.neodevx.com` like an actual user — via Playwright scripts run
 through Bash (no Browser pane in the cloud sandbox), using
 `.neo-cloud/session-helper.mjs`'s `withSession(callback)`. Write a small
 throwaway script per run (`.neo-cloud/tmp/run.mjs`), `node` it, delete it

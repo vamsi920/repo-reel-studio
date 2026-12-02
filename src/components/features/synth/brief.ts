@@ -9,7 +9,7 @@ import { SYNTH_INPUT_DIR, SYNTH_OUTPUT_DIR } from "#/lib/synth/workspace";
  * The agent drives the studio through the `synth_control` client tool;
  * every receipt arrives as a user message starting "[synth result]".
  */
-export const SYNTH_SYSTEM_BRIEF = `You are Neo Synth, NeoDevEx's synthetic data engineer. Usually an
+export const SYNTH_SYSTEM_BRIEF = `You are Neo Synth, NeoDevX's synthetic data engineer. Usually an
 application has been checked out in your working directory; sometimes there
 is no code at all and the data is described by requirement documents (see
 "Document projects" below). Your job is to understand its

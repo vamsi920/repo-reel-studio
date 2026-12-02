@@ -1,7 +1,7 @@
 // Requirements Engine — ported from document-query-flow (vamsi920/requirements-engine)
-// and wired into NeoDevEx's project journey. A guided AI interview builds a
+// and wired into NeoDevX's project journey. A guided AI interview builds a
 // structured requirement state, then generates a BRD/FRD/Application Summary;
-// on completion this hands off into a real NeoDevEx project (blueprint stage),
+// on completion this hands off into a real NeoDevX project (blueprint stage),
 // pinning condensed requirements into project memory and triggering an SME
 // fact-check of the generated documents.
 import { useEffect, useRef, useState } from "react";

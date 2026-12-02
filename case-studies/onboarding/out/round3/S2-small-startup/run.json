@@ -1186,7 +1186,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "I'm starting by gathering information about your company's existing setup and what NeoDevEx can connect to. What do you build, and what's your tech stack like?"
+      "text": "I'm starting by gathering information about your company's existing setup and what NeoDevX can connect to. What do you build, and what's your tech stack like?"
     },
     {
       "role": "user",

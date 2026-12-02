@@ -2,7 +2,7 @@
 // produces into first-person sentences, so surfaces that today only show
 // dashboards/badges/raw logs can also "say" what's happening, in the same
 // voice as the existing chat surfaces (OnboardingChat, RepoInvestigator's
-// "NeoDevEx Assistant").
+// "NeoDevX Assistant").
 //
 // Deliberately template-based, not LLM-generated: narration is derived only
 // from real status data, so it can never say something that didn't happen.
@@ -16,7 +16,7 @@ import type { ProactiveTimelineRow } from "@/components/studio/agent-ops/proacti
 import type { SmeReview } from "@/lib/smeAgent";
 
 export const NARRATOR_PERSONA = {
-  name: "NeoDevEx Assistant",
+  name: "NeoDevX Assistant",
 };
 
 export const THINKING_LINES = [

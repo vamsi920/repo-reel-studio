@@ -1375,7 +1375,7 @@
   "transcript": [
     {
       "role": "agent",
-      "text": "[onboarding result]\nI can help you set up NeoDevEx. To start, I need to understand your company's environment.\n\nHere's what I know so far:\n- **Capabilities you can configure**: source-control, issue-tracker, llm, vector-store, object-storage, relational-db, secrets, observability, notifications, ci, identity\n- **Connections already set up**: None\n- **You are permitted to write connections**: True\n\nWhat does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section.What does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section."
+      "text": "[onboarding result]\nI can help you set up NeoDevX. To start, I need to understand your company's environment.\n\nHere's what I know so far:\n- **Capabilities you can configure**: source-control, issue-tracker, llm, vector-store, object-storage, relational-db, secrets, observability, notifications, ci, identity\n- **Connections already set up**: None\n- **You are permitted to write connections**: True\n\nWhat does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section.What does your company build, and what is your primary tech stack (languages, frameworks, build tools)?\nI'll record this as a fact under the 'company-profile' section."
     },
     {
       "role": "user",
@@ -1523,7 +1523,7 @@
     },
     {
       "role": "agent",
-      "text": "NeoDevEx setup is complete! We've successfully connected GitLab for source control and CI, and Jira Data Center for issue tracking. The LLM configuration for Azure OpenAI was skipped as we await the exact details and API key from your Azure and IAM teams. Please provide those details to configure the LLM in NeoDevEx settings."
+      "text": "NeoDevX setup is complete! We've successfully connected GitLab for source control and CI, and Jira Data Center for issue tracking. The LLM configuration for Azure OpenAI was skipped as we await the exact details and API key from your Azure and IAM teams. Please provide those details to configure the LLM in NeoDevX settings."
     }
   ],
   "credentialEvents": [

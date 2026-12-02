@@ -17,10 +17,10 @@ describe("git identity for repo checkouts", () => {
         git_user_name: "openhands",
         git_user_email: "openhands@all-hands.dev",
       }),
-    ).toEqual({ name: "Neo", email: "neo@neodevex.com" });
+    ).toEqual({ name: "Neo", email: "neo@neodevx.com" });
     expect(resolveGitIdentity({})).toEqual({
       name: "Neo",
-      email: "neo@neodevex.com",
+      email: "neo@neodevx.com",
     });
   });
 

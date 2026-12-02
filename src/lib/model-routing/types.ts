@@ -1,5 +1,5 @@
 /**
- * Shared vocabulary for NeoDevEx model routing ("Auto" mode).
+ * Shared vocabulary for NeoDevX model routing ("Auto" mode).
  *
  * Routing is app-side: the pinned agent-server has no meta-profile router, so
  * the frontend chooses among the user's saved LLM profiles and applies the

@@ -62,7 +62,7 @@ export function buildWebhookTrigger(source: string, match: string) {
 
 export const WEBHOOK_TEST_PAYLOAD = {
   type: "test",
-  message: "Test event sent from NeoDevEx",
+  message: "Test event sent from NeoDevX",
 };
 
 function shellQuote(value: string): string {

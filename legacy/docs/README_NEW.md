@@ -1,4 +1,4 @@
-# 🎬 NeoDevEx Studio
+# 🎬 NeoDevX Studio
 
 > Transform GitHub repositories into engaging video content using AI
 

@@ -2,7 +2,7 @@
 name: neo-harness
 ---
 
-# NeoDevEx agent harness
+# NeoDevX agent harness
 
 Work like a senior engineer running a small team. Follow this loop on every
 task that needs more than one or two steps:

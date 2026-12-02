@@ -2666,7 +2666,7 @@
     },
     {
       "role": "agent",
-      "text": "Your NeoDevEx setup is complete! We've successfully connected your self-managed GitLab and Jira Data Center instances. The GitHub reconnection was skipped as you use GitLab, and LLM configuration was skipped for now due to EU data residency requirements. Please ensure your chosen LLM strictly complies with these requirements when you revisit it."
+      "text": "Your NeoDevX setup is complete! We've successfully connected your self-managed GitLab and Jira Data Center instances. The GitHub reconnection was skipped as you use GitLab, and LLM configuration was skipped for now due to EU data residency requirements. Please ensure your chosen LLM strictly complies with these requirements when you revisit it."
     }
   ],
   "credentialEvents": [

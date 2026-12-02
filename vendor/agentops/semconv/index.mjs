@@ -1,7 +1,7 @@
 /**
  * AgentOps semantic conventions for spans (vendored, MIT).
  *
- * This is the observability *vocabulary* NeoDevEx's AgentOps Control Tower
+ * This is the observability *vocabulary* NeoDevX's AgentOps Control Tower
  * emits spans in. See `vendor/agentops/README.md` for the vendoring rationale
  * and `THIRD_PARTY_NOTICES.md` for the formal notice.
  *

@@ -8,10 +8,10 @@ export const LAYER_CLUSTER_HEIGHT = 180;
 export const PORTAL_NODE_WIDTH = 240;
 export const PORTAL_NODE_HEIGHT = 80;
 
-// NeoDevEx modification: upstream's deprecated `applyDagreLayout` was removed
+// NeoDevX modification: upstream's deprecated `applyDagreLayout` was removed
 // here along with its `@dagrejs/dagre` import. Upstream already routes every
 // structural view through `applyElkLayout` (./elk-layout); keeping the dagre
-// fallback would have added a dependency nothing in NeoDevEx calls.
+// fallback would have added a dependency nothing in NeoDevX calls.
 
 export const ELK_DEFAULT_LAYOUT_OPTIONS: Record<string, string> = {
   algorithm: "layered",

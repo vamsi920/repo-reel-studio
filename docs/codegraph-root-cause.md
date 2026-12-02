@@ -8,7 +8,7 @@ rather than real codebase structure.
 
 ## What was confirmed real (ruling out "no real engine")
 
-`vendor/understand-anything/` (vendored, its own README: "powers NeoDevEx's
+`vendor/understand-anything/` (vendored, its own README: "powers NeoDevX's
 Interactive CodeGraph") is a genuine tree-sitter-based static analysis
 engine — not a stub. `src/lib/codegraph/analyzer-runner.ts` uploads a
 compiled analyzer into the agent-server sandbox and runs it against the

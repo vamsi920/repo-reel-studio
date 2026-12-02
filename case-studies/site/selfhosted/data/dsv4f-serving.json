@@ -2,7 +2,7 @@
  "rate_usd_per_hour": 10.58,
  "gpus": "2x H200 SXM (Secure, EUR-IS-4)",
  "output_tokens_per_request": 512,
- "prompt": "real NeoDevEx agent first request (system prompt + 8 tool schemas + task), 11.8k tokens",
+ "prompt": "real NeoDevX agent first request (system prompt + 8 tool schemas + task), 11.8k tokens",
  "sweep": [
   {
    "concurrency": 1,

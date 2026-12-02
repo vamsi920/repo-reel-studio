@@ -342,9 +342,9 @@ def create_agent_run_router() -> APIRouter:
         promotion_log.append(f"git push origin {branch_name}: exit={push_result['exitCode']}")
 
         if push_result["exitCode"] == 0:
-            pr_title = shell_quote(pr_draft.get("title") or "NeoDevEx agent run")
+            pr_title = shell_quote(pr_draft.get("title") or "NeoDevX agent run")
             pr_create_result = run_subprocess(
-                ["gh", "pr", "create", "--title", pr_draft.get("title") or "NeoDevEx agent run", "--body-file", str(pr_body_path)],
+                ["gh", "pr", "create", "--title", pr_draft.get("title") or "NeoDevX agent run", "--body-file", str(pr_body_path)],
                 cwd=workspace_path,
                 timeout_seconds=30,
                 governed=True,
@@ -376,7 +376,7 @@ def create_agent_run_router() -> APIRouter:
                 f"cd {workspace_path}",
                 "git status",
                 f"git push origin {branch_name}",
-                f"gh pr create --title {shell_quote(pr_draft.get('title') or 'NeoDevEx agent run')} --body-file {shell_quote(str(pr_body_path))}",
+                f"gh pr create --title {shell_quote(pr_draft.get('title') or 'NeoDevX agent run')} --body-file {shell_quote(str(pr_body_path))}",
             ]
 
         run["status"] = "approved"
@@ -515,7 +515,7 @@ def approve_agent_run_for_pr(run_id: str, branch_name: Optional[str] = None) -> 
 
     if push_result["exitCode"] == 0:
         pr_create_result = run_subprocess(
-            ["gh", "pr", "create", "--title", pr_draft.get("title") or "NeoDevEx agent run", "--body-file", str(pr_body_path)],
+            ["gh", "pr", "create", "--title", pr_draft.get("title") or "NeoDevX agent run", "--body-file", str(pr_body_path)],
             cwd=workspace_path,
             timeout_seconds=30,
             governed=True,
@@ -546,7 +546,7 @@ def approve_agent_run_for_pr(run_id: str, branch_name: Optional[str] = None) -> 
             f"cd {workspace_path}",
             "git status",
             f"git push origin {branch_name}",
-            f"gh pr create --title {shell_quote(pr_draft.get('title') or 'NeoDevEx agent run')} --body-file {shell_quote(str(pr_body_path))}",
+            f"gh pr create --title {shell_quote(pr_draft.get('title') or 'NeoDevX agent run')} --body-file {shell_quote(str(pr_body_path))}",
         ]
 
     run["status"] = "approved"
@@ -1146,7 +1146,7 @@ def fetch_issue_details(issue_url: str, github_token: Optional[str]) -> dict[str
 
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "NeoDevEx-AgentRuns/1.0",
+        "User-Agent": "NeoDevX-AgentRuns/1.0",
     }
     token = github_token or os.getenv("GITHUB_TOKEN")
     if token:
@@ -1219,7 +1219,7 @@ def fetch_issue_details_via_html(
     request = urllib.request.Request(
         issue_url,
         headers={
-            "User-Agent": "NeoDevEx-AgentRuns/1.0",
+            "User-Agent": "NeoDevX-AgentRuns/1.0",
             "Accept": "text/html,application/xhtml+xml",
         },
         method="GET",
@@ -1625,7 +1625,7 @@ def build_execution_plan(
         (repo_context.get("contextHints") or {}).get("architecture") or "unknown"
     )
     prompt = f"""
-You are NeoDevEx's planning pass for an autonomous issue fix run.
+You are NeoDevX's planning pass for an autonomous issue fix run.
 Return strict JSON with keys:
 - summary: string
 - strategy: string
@@ -1688,7 +1688,7 @@ def build_change_set(
 
     for attempt in range(3):
         prompt = f"""
-You are NeoDevEx's mini-SWE executor.
+You are NeoDevX's mini-SWE executor.
 Return strict JSON in one of these shapes:
 
 Success:
@@ -1868,7 +1868,7 @@ def self_critique_patch(
         compressed_notes = validation_notes
 
     prompt = f"""
-You are NeoDevEx's self-critique pass. You just generated a patch for a GitHub issue.
+You are NeoDevX's self-critique pass. You just generated a patch for a GitHub issue.
 Review the patch critically and return strict JSON:
 {{
   "hypothesis": "One sentence: what is the root cause and how does the patch fix it?",
@@ -1924,7 +1924,7 @@ def generate_deep_work_approaches(
     try:
         repo_analysis = (repo_context or {}).get("repoAnalysis", {})
         prompt = f"""
-You are NeoDevEx's brainstorming pass. Propose 2 to 4 genuinely different ways to
+You are NeoDevX's brainstorming pass. Propose 2 to 4 genuinely different ways to
 fix or improve the target — vary the actual strategy (minimal surgical patch vs.
 test-first vs. refactor-and-fix vs. add a guard/lifecycle cleanup, etc), not just
 wording of the same patch.
@@ -2433,7 +2433,7 @@ def build_pr_draft(
     run_id: Optional[str] = None,
     project_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    title = issue.get("title") or "NeoDevEx agent patch"
+    title = issue.get("title") or "NeoDevX agent patch"
     if not title.lower().startswith("fix"):
         title = f"Fix: {title}"
 
@@ -2495,7 +2495,7 @@ def build_pr_readable(
     run_id: Optional[str] = None,
     project_id: Optional[str] = None,
 ) -> dict[str, Any]:
-    title = issue.get("title") or "NeoDevEx agent patch"
+    title = issue.get("title") or "NeoDevX agent patch"
     if not title.lower().startswith("fix"):
         title = f"Fix: {title}"
 

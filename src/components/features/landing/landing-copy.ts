@@ -38,7 +38,7 @@ export const HERO = {
 
 /** The product window under the hero headline. */
 export const WINDOW = {
-  url: "neo.neodevex.com/conversations",
+  url: "neo.neodevx.com/conversations",
   nav: [
     "Conversations",
     "Knowledge",
@@ -425,5 +425,5 @@ export const FOOTER = {
       ],
     },
   ],
-  copyright: "© 2026 NeoDevEx",
+  copyright: "© 2026 NeoDevX",
 };

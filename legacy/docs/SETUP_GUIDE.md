@@ -1,4 +1,4 @@
-# NeoDevEx Studio - Setup Guide
+# NeoDevX Studio - Setup Guide
 
 ## Quick Start
 

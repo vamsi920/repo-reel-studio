@@ -29,9 +29,9 @@ declare
   j jsonb;
   r record;
 begin
-  a_email := 'tm-a-' || tag || '@neodevex.com';
-  b_email := 'tm-b-' || tag || '@neodevex.com';
-  c_email := 'tm-c-' || tag || '@neodevex.com';
+  a_email := 'tm-a-' || tag || '@neodevx.com';
+  b_email := 'tm-b-' || tag || '@neodevx.com';
+  c_email := 'tm-c-' || tag || '@neodevx.com';
   insert into auth.users (id, email, aud, role)
   values (a, a_email, 'authenticated', 'authenticated'),
          (b, b_email, 'authenticated', 'authenticated'),

@@ -1255,7 +1255,7 @@
     },
     {
       "role": "agent",
-      "text": "The NeoDevEx setup is complete! Your GitLab Self-Managed instance is connected. The Azure OpenAI LLM configuration is pending the API key from `security-team@northwind.internal`. Please follow up with them, and verify your GitLab connection in NeoDevEx."
+      "text": "The NeoDevX setup is complete! Your GitLab Self-Managed instance is connected. The Azure OpenAI LLM configuration is pending the API key from `security-team@northwind.internal`. Please follow up with them, and verify your GitLab connection in NeoDevX."
     }
   ],
   "credentialEvents": [

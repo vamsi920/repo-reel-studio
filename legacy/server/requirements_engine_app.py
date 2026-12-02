@@ -40,7 +40,7 @@ def load_repo_env_file() -> None:
 
 load_repo_env_file()
 
-app = FastAPI(title="NeoDevEx Requirements Engine API", version="1.0.0")
+app = FastAPI(title="NeoDevX Requirements Engine API", version="1.0.0")
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",

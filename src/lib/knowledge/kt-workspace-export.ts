@@ -1,6 +1,6 @@
 /**
  * Materializes generated KT (Knowledge) docs into the workspace itself, under
- * `.neodevex/kt/`, so every agent that works on the repo -- NeoDevEx chat,
+ * `.neodevex/kt/`, so every agent that works on the repo -- NeoDevX chat,
  * Proactive, automations, and any external coding agent -- can read them as
  * plain files. Supabase and the in-memory store are invisible to an agent;
  * files in its working directory are not.

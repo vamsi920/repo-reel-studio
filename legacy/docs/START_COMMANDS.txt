@@ -1,4 +1,4 @@
-NeoDevEx — start frontend + backend (full stack)
+NeoDevX — start frontend + backend (full stack)
 ================================================
 
 From the repo root (this project’s top-level folder where package.json lives).

@@ -88,7 +88,7 @@ Three layers, matching how the rest of Neo is built:
 
 1. **Storage + search: Supabase Postgres.** `pgvector 0.8.2` (HNSW),
    `pgmq` (ingest queue) and `pg_cron` (re-sync schedule) are already
-   installed on the NeoDevex project; Postgres full-text (`tsvector`) gives
+   installed on the NeoDevX project; Postgres full-text (`tsvector`) gives
    keyword search in the same query. No new database, no new vendor. Tables
    are org- and workspace-scoped and reuse `is_workspace_member` /
    `workspace_effective_role`, so team permissions apply to retrieval with no

@@ -312,7 +312,7 @@
     "per_call_prompt_tokens_avg": 45788
   },
   "gemini_latest_round_for_comparison": {
-    "source": "case-studies/automations/.work/observations.jsonl and case-studies/site/automations/index.html (rounds 1-4, 2026-10-08..12), NeoDevEx default Gemini 2.5 Flash unless noted",
+    "source": "case-studies/automations/.work/observations.jsonl and case-studies/site/automations/index.html (rounds 1-4, 2026-10-08..12), NeoDevX default Gemini 2.5 Flash unless noted",
     "pass_count": "10/10 (A1-A5, A7-A11; A6 not run)",
     "devin_pass_count": "7/10 (A3 not measured)",
     "per_scenario": {
@@ -377,7 +377,7 @@
     "Trigger plumbing is model-independent and held: schedule fired 1 s after the minute, GitHub events 5-15 s, webhook accepted in 47 ms.",
     "Mixed speed vs Gemini 2.5 Flash: faster to the PR on A2 (156 s vs 230 s), slower on comment tasks (A9 256 s vs 57 s, A10 271 s vs 84 s, A11 271 s vs 59 s). Runs make 15-60 calls averaging ~46k prompt tokens each with no prefix caching, so every call re-sends the full system prefix; 5 concurrent runs on one GPU also stretched the second batch.",
     "Model quirk seen in A7: a plain chat conversation called the onboarding_control client tool (record_discovery, set_setup_plan) several times before using the automation recipe.",
-    "Pod auto-stop after 1 h killed 4 in-flight runs mid-task (BadGatewayError, then 404). NeoDevEx's run recovery resumed them once, which failed again (pod still down, 404 is not treated as transient); the runs stayed FAILED. A 1-hour pod is too short for an unattended automation install."
+    "Pod auto-stop after 1 h killed 4 in-flight runs mid-task (BadGatewayError, then 404). NeoDevX's run recovery resumed them once, which failed again (pod still down, 404 is not treated as transient); the runs stayed FAILED. A 1-hour pod is too short for an unattended automation install."
   ],
   "github_side_effects_to_review": {
     "note": "Previous rounds left their PRs/issues open, so this round did too. Nothing was deleted or force-pushed by us.",

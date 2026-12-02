@@ -17,7 +17,7 @@ to disk can be viewed afterward with the Read tool.
 State: `.neo-cloud/` — `focus-state.json` (rotation), `findings.txt` (hand-off
 to the fixer), `verify-queue.md`, `coverage/YYYY-MM-DD.md` (today's plan/log),
 `incidents.md`, `needs-human.md`, `learnings.md`. Fixture repo:
-`vamsi920/neo-qa-fixture`. Live app: `https://neo.neodevex.com`.
+`vamsi920/neo-qa-fixture`. Live app: `https://neo.neodevx.com`.
 
 Modules (never `security`):
 
@@ -56,7 +56,7 @@ npm ci
 
 Read `focus-state.json`, `verify-queue.md`, `learnings.md`, and today's
 `coverage/$(date -u +%F).md` if it exists.
-Then read the KT docs for the area you will touch: `docs/kt/INDEX.md` (committed copy; `.neodevex/kt/` if you are in a NeoDevEx workspace) and the relevant `pages/*.md` when present (see the "KT docs first" section of `AGENTS.md`). If a doc and the code disagree, trust the code.
+Then read the KT docs for the area you will touch: `docs/kt/INDEX.md` (committed copy; `.neodevex/kt/` if you are in a NeoDevX workspace) and the relevant `pages/*.md` when present (see the "KT docs first" section of `AGENTS.md`). If a doc and the code disagree, trust the code.
 
 If `focus-state.json`'s `today.date` isn't today (UTC):
 - **Incident override**: if any `OPEN` `CRITICAL`/`HIGH` incident's `affects:`

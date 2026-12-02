@@ -652,7 +652,7 @@
   "The ask file-planner sometimes ignores 'return ONLY a JSON array' during wiki generation: the structure-step planner calls produced 5,090 and 7,000 tokens for a list capped at 12 paths. In ask mode it behaved (about 24 output tokens per call).",
   "Docs-only accuracy fell most on hono (43% vs 55% for Gemini v3, Devin 53%); ky 59% (v3 74%); flask 60% (v3 59%, Devin 51%). Wrong docs answers trace to wrong statements in the generated pages (reversed blueprint hook order on flask, 413 retried without Retry-After on ky, sub-app notFound under a mounted path on hono).",
   "Citations are strong: 98.0% resolve at the pinned commit and 80.0% of 120 sampled inline citations support their claim (Devin 55.8% in the same blind packet, Gemini v3 70.8% published). hono's 117 unresolved citations are mostly made-up paths.",
-  "Even with the weaker model NeoDevEx stays level with Devin: docs 54.0% vs 52.3%, Q&A 71.7% vs 71.3%, Q&A false claims 17.3% vs 22.7%.",
+  "Even with the weaker model NeoDevX stays level with Devin: docs 54.0% vs 52.3%, Q&A 71.7% vs 71.3%, Q&A false claims 17.3% vs 22.7%.",
   "Speed: qwen3 generation took 44.1 min for three wikis on one GPU vs 24.9 min for the slowest Gemini repo; Q&A answered all 75 questions in 5.8 min."
  ],
  "infrastructure_issues_not_counted_as_model_failures": [

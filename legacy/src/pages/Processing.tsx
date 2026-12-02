@@ -1615,10 +1615,10 @@ const Processing = () => {
             <div className="relative">
               <div className="absolute inset-0 bg-gradient-to-r from-primary to-accent rounded-xl blur-xl opacity-50 animate-pulse" />
               <div className="relative flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-r from-primary to-accent">
-                <img src={iconUrl} alt="NeoDevEx" className="h-7 w-7" />
+                <img src={iconUrl} alt="NeoDevX" className="h-7 w-7" />
               </div>
             </div>
-            <span className="text-2xl font-bold gradient-text">NeoDevEx</span>
+            <span className="text-2xl font-bold gradient-text">NeoDevX</span>
           </div>
         </div>
 

@@ -43,7 +43,7 @@
   },
   "desktop": {
     "_comment": "Electron desktop shell. remoteAppUrl is the hosted web app the app loads in its default (remote) mode; githubRepo is where 'Check for Updates' looks for releases. Override the URL at runtime with NEO_DESKTOP_REMOTE_URL.",
-    "remoteAppUrl": "https://neo.neodevex.com",
+    "remoteAppUrl": "https://neo.neodevx.com",
     "githubRepo": "vamsi920/repo-reel-studio"
   }
 }

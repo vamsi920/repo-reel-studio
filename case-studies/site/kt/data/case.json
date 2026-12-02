@@ -1,10 +1,10 @@
 {
  "module": "kt",
  "title": "KT docs vs Devin Wiki",
- "lede": "On three open-source repositories, NeoDevEx's KT engine now beats Devin's wiki on every measure we could take. Reading the generated docs alone, a neutral reader answers 62.7% of 75 code questions correctly against 52.3% from Devin's wiki, and finds no answer to 0 questions against Devin's 2. Asking the repository directly, NeoDevEx answers 81.3% against Devin's 71.3% (80.3% if Devin gets credit for answering from newer code), and makes a false claim in 2.7% of answers against Devin's 22.7%. Our docs now cite 460 source files across the three repositories to Devin's 315. Before this study our docs scored 36.3%; every gap we found is listed below with the fix and the re-measured result.",
+ "lede": "On three open-source repositories, NeoDevX's KT engine now beats Devin's wiki on every measure we could take. Reading the generated docs alone, a neutral reader answers 62.7% of 75 code questions correctly against 52.3% from Devin's wiki, and finds no answer to 0 questions against Devin's 2. Asking the repository directly, NeoDevX answers 81.3% against Devin's 71.3% (80.3% if Devin gets credit for answering from newer code), and makes a false claim in 2.7% of answers against Devin's 22.7%. Our docs now cite 460 source files across the three repositories to Devin's 315. Before this study our docs scored 36.3%; every gap we found is listed below with the fix and the re-measured result.",
  "modeNotes": {
   "wiki": "Reading the docs: a neutral reader model (Gemini 2.5 Flash, temperature 0, the same prompt for both) answers each question using only the generated wiki. This measures how much a new engineer can learn from the docs alone.",
-  "ask": "Asking the repo: each product's own question-answering over the repository. Devin through Ask Devin (DeepWiki MCP), NeoDevEx through the KT service's /chat/completions endpoint."
+  "ask": "Asking the repo: each product's own question-answering over the repository. Devin through Ask Devin (DeepWiki MCP), NeoDevX through the KT service's /chat/completions endpoint."
  },
  "gaps": [
   {
@@ -70,18 +70,18 @@
  ],
  "method": [
   "Three public repositories of different shapes: a small TypeScript library, a mid-size Python framework and a large multi-runtime TypeScript framework.",
-  "NeoDevEx was pinned to the commit Devin's wiki was built from. ky shows its exact commit; for flask and hono, which show only a date, we used the last commit on main on or before that date (marked *).",
+  "NeoDevX was pinned to the commit Devin's wiki was built from. ky shows its exact commit; for flask and hono, which show only a date, we used the last commit on main on or before that date (marked *).",
   "75 questions (25 per repo) were written by reading only the source code at the pinned commit, before either wiki was opened. Each has a verified answer, atomic key facts and file:line evidence. Mix per repo: 5 architecture, 8 precise behaviour, 4 where-is-it, 4 edge cases, 4 dev workflow.",
   "Answers were shuffled and labelled X / Y per question. Two independent graders scored every answer without knowing which tool wrote it, checking disputed claims against the code. A question scores 1 for correct, 0.5 for partly right, 0 otherwise, averaged across the two graders.",
   "Citations were checked two ways: every citation mechanically (the file exists at the commit and the line range is inside it), and a random sample of up to 40 inline citations per wiki by a blind grader reading the cited lines.",
-  "Diagrams were parsed with mermaid 11. Cost comes from provider-reported token counts priced at Gemini list prices; NeoDevEx ran Gemini 2.5 Pro for pages and answers and Gemini 2.5 Flash for file planning."
+  "Diagrams were parsed with mermaid 11. Cost comes from provider-reported token counts priced at Gemini list prices; NeoDevX ran Gemini 2.5 Pro for pages and answers and Gemini 2.5 Flash for file planning."
  ],
  "caveats": [
   "The after-fixes numbers were measured on the same 75 questions that exposed the gaps. The fixes are general (coverage, indexing, retrieval, rendering) and none targets a specific question, but a held-out repository would be a stronger test; it is the first thing we will run next.",
   "Devin's wiki for flask and hono shows only an index date, so those two commits are the last commit on or before that date. Line drift may explain part of Devin's unsupported citations there. On ky, where the commit matches exactly, 38% of Devin's sampled inline citations did not support their claim.",
   "Devin's Ask answers from newer code than its wiki shows: 10 of its hono answers graded wrong are correct for hono's latest commit. The scorecard shows Devin's Q&A both ways.",
   "Graders were two independent AI agents with repository access, not humans. They agreed on 94.3% of the 300 round-3 verdicts (95.8% of 600 in earlier rounds).",
-  "The neutral reader for the docs test is Gemini 2.5 Flash, from the same model family NeoDevEx generates with.",
+  "The neutral reader for the docs test is Gemini 2.5 Flash, from the same model family NeoDevX generates with.",
   "Devin does not publish per-wiki cost or generation time. Its public DeepWiki is free to read; private repositories need a paid plan. Our times come from three repositories generating at once with four pages in parallel each.",
   "Baseline generation cost is not compared because the baseline meter missed thinking tokens.",
   "hono's round-3 docs answers were first graded with a shorter grading prompt that lacked the 'not covered' option and the pinned-commit check. Those grades scored both tools higher than every earlier round, so they were set aside unpublished and the packet was re-graded with the exact prompt used for ky and flask.",
@@ -123,7 +123,7 @@
  "date": "8 October 2026",
  "questionCount": "75",
  "labels": {
-  "neodevex": "NeoDevEx",
+  "neodevex": "NeoDevX",
   "devin": "Devin"
  },
  "repos": [
@@ -160,7 +160,7 @@
    "ours": 62.7,
    "devin": 52.3,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -171,7 +171,7 @@
    "ours": 81.3,
    "devin": 71.3,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -182,7 +182,7 @@
    "ours": 2.7,
    "devin": 22.7,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -204,7 +204,7 @@
    "ours": 0,
    "devin": 2,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}",
    "bars": true
   },
@@ -215,7 +215,7 @@
    "ours": 99.7,
    "devin": 95.3,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -226,7 +226,7 @@
    "ours": 70.8,
    "devin": 55.0,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -237,7 +237,7 @@
    "ours": 94.4,
    "devin": 91.6,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}%",
    "bars": true
   },
@@ -248,7 +248,7 @@
    "ours": 460,
    "devin": 315,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}",
    "bars": true
   },
@@ -259,7 +259,7 @@
    "ours": 136,
    "devin": 118,
    "call": "win",
-   "callText": "NeoDevEx ahead",
+   "callText": "NeoDevX ahead",
    "fmt": "{}",
    "bars": true
   },

@@ -813,7 +813,7 @@ def ensure_git_baseline(workspace: Path) -> None:
         [
             "git",
             "-c",
-            "user.name=NeoDevEx Proactive",
+            "user.name=NeoDevX Proactive",
             "-c",
             "user.email=proactive@neodevex.local",
             "commit",

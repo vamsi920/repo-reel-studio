@@ -59,7 +59,7 @@ describe("mergeEgressHosts", () => {
 
 describe("renderPacket firewall table", () => {
   it("never renders a raw PROBE$ key literal in the markdown table", () => {
-    const markdown = renderPacket("https://neo.neodevex.com", "https://proj.supabase.co", [], [
+    const markdown = renderPacket("https://neo.neodevx.com", "https://proj.supabase.co", [], [
       { host: "auth.atlassian.com", port: 443, purposeKey: "PROBE$EGRESS_ATLASSIAN_AUTH", mirrorable: false },
       { host: "api.atlassian.com", port: 443, purposeKey: "PROBE$EGRESS_ATLASSIAN_API", mirrorable: false },
       { host: "api.github.com", port: 443, purposeKey: "GitHub REST API", mirrorable: false },
