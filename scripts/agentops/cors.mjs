@@ -25,6 +25,8 @@ export const LOOPBACK_ORIGINS = "loopback";
 /** Same production origin `AUTOMATION_CORS_ORIGINS` defaults to in dev launchers. */
 export const DEFAULT_ALLOWED_ORIGINS = [
   "https://neo.neodevx.com",
+  "https://neo.neodevex.com",
+  "https://neo-neodevx.netlify.app",
   LOOPBACK_ORIGINS,
 ];
 

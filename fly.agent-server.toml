@@ -22,14 +22,15 @@ primary_region = "iad"
 
 [env]
   PORT = "8000"
-  # Netlify (neo.neodevx.com) calls this app cross-origin — without this the
+  # Netlify (neo.neodevx.com, the old neo.neodevex.com alias and the
+  # neo-neodevx.netlify.app address) calls this app cross-origin — without this the
   # automation backend's CORS middleware has nothing to allow and every
   # browser call gets blocked before the app sees it ("Failed to fetch").
   # scripts/agentops-server.mjs reads the equivalent AGENTOPS_CORS_ORIGINS
   # (see scripts/agentops/cors.mjs); set explicitly here too so both
   # sidecars' allowed origins are visible in one place and stay in sync.
-  AUTOMATION_CORS_ORIGINS = "https://neo.neodevx.com"
-  AGENTOPS_CORS_ORIGINS = "https://neo.neodevx.com"
+  AUTOMATION_CORS_ORIGINS = "https://neo.neodevx.com,https://neo.neodevex.com,https://neo-neodevx.netlify.app"
+  AGENTOPS_CORS_ORIGINS = "https://neo.neodevx.com,https://neo.neodevex.com,https://neo-neodevx.netlify.app"
   # Without this, openhands/automation/webhook_router.py's _build_webhook_url()
   # falls back to its http://127.0.0.1:<port> default (see app.py's own startup
   # warning), so every webhook-triggered automation (e.g. Jira "Instant
