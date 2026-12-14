@@ -28,7 +28,14 @@ export function SecretForm({
   const queryClient = useQueryClient();
   const { t } = useTranslation("openhands");
 
-  const { data: secrets } = useSearchSecrets();
+  const {
+    data: secrets,
+    isLoading: isLoadingSecrets,
+    isError: hasSecretsError,
+  } = useSearchSecrets();
+  // The duplicate-name guard below is only meaningful against a loaded list;
+  // saving before that could upsert over (and, on rename, delete) a secret.
+  const canCheckNames = !isLoadingSecrets && !hasSecretsError;
   const { mutate: createSecret, isPending: isCreating } = useCreateSecret();
   const { mutate: updateSecret, isPending: isUpdating } = useUpdateSecret();
   const isSaving = isCreating || isUpdating;
@@ -90,12 +97,15 @@ export function SecretForm({
     const value = formData.get("secret-value")?.toString().trim();
     const description = formData.get("secret-description")?.toString();
 
-    if (name) {
+    if (name && canCheckNames) {
       setError(null);
 
+      // Names are compared case-insensitively: github_token and GITHUB_TOKEN
+      // must not coexist.
+      const normalizedName = name.toLowerCase();
       const isNameAlreadyUsed = secrets?.some(
         (secret) =>
-          secret.name === name &&
+          secret.name.toLowerCase() === normalizedName &&
           !(mode === "edit" && secret.name === selectedSecret),
       );
       if (isNameAlreadyUsed) {
@@ -192,7 +202,7 @@ export function SecretForm({
           testId="submit-button"
           type="submit"
           variant="primary"
-          isDisabled={isSaving}
+          isDisabled={isSaving || !canCheckNames}
         >
           {mode === "add" && t(I18nKey.SECRETS$ADD_SECRET)}
           {mode === "edit" && t(I18nKey.SECRETS$EDIT_SECRET)}

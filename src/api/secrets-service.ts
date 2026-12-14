@@ -17,8 +17,14 @@ export class SecretsService {
    *
    * Note: The agent-server API doesn't support pagination or search filtering.
    * All secrets are returned in a single response.
+   *
+   * By default a failure is logged and reported as an empty list. Pass
+   * `throwOnError` when an empty list would be mistaken for "no secrets"
+   * (e.g. the duplicate-name guard in the secrets form).
    */
-  static async getSecrets(): Promise<CustomSecretWithoutValue[]> {
+  static async getSecrets({
+    throwOnError = false,
+  }: { throwOnError?: boolean } = {}): Promise<CustomSecretWithoutValue[]> {
     try {
       if (getActiveBackend().backend.kind === "cloud") {
         return await withRetry(() => fetchCloudSecrets());
@@ -31,6 +37,7 @@ export class SecretsService {
         description: s.description,
       }));
     } catch (error) {
+      if (throwOnError) throw error;
       console.error("Failed to fetch secrets after retries:", error);
       return [];
     }

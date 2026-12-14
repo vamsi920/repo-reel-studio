@@ -29,7 +29,11 @@ export const useSearchSecrets = (options: UseSearchSecretsOptions = {}) => {
       active.orgId,
       active.backend.connectionRevision ?? 0,
     ],
-    queryFn: SecretsService.getSecrets,
+    // Throw so callers can tell "failed to load" from "no secrets": the
+    // secrets form's duplicate-name guard must not pass on an empty list.
+    // Consumers render their own error state, so no global toast.
+    queryFn: () => SecretsService.getSecrets({ throwOnError: true }),
+    meta: { disableToast: true },
     enabled,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,

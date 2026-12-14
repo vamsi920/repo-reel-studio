@@ -1,9 +1,15 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SettingsClient } from "@openhands/typescript-client/clients";
 import { SecretsService } from "#/api/secrets-service";
 import { SecretForm } from "#/components/features/settings/secrets-settings/secret-form";
 import { renderWithProviders } from "../../../../../test-utils";
+
+// Retries add real backoff delays; one attempt is enough to observe a failure.
+vi.mock("#/api/with-retry", () => ({
+  withRetry: <T,>(fn: () => Promise<T>) => fn(),
+}));
 
 const renderEditForm = async (
   { updateFails }: { updateFails?: boolean } = {},
@@ -155,5 +161,81 @@ describe("SecretForm in edit mode", () => {
     );
     expect(onCancel).not.toHaveBeenCalled();
     expect(screen.getByTestId("value-input")).toHaveValue("sk-new-value");
+  });
+
+  it("rejects renaming onto an existing secret that differs only in case", async () => {
+    // Arrange
+    vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([
+      { name: "API_KEY", description: "Demo secret" },
+      { name: "GITHUB_TOKEN", description: "Other secret" },
+    ]);
+    const updateSecret = vi
+      .spyOn(SecretsService, "updateSecret")
+      .mockResolvedValue(undefined);
+    renderWithProviders(
+      <SecretForm mode="edit" selectedSecret="API_KEY" onCancel={vi.fn()} />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("description-input")).toHaveValue(
+        "Demo secret",
+      ),
+    );
+
+    // Act
+    const nameInput = screen.getByTestId("name-input");
+    await userEvent.clear(nameInput);
+    await userEvent.type(nameInput, "github_token");
+    await userEvent.click(screen.getByTestId("submit-button"));
+
+    // Assert - saving would overwrite GITHUB_TOKEN and then delete API_KEY.
+    await waitFor(() =>
+      expect(
+        screen.getByText("SECRETS$SECRET_ALREADY_EXISTS"),
+      ).toBeInTheDocument(),
+    );
+    expect(updateSecret).not.toHaveBeenCalled();
+  });
+
+  it("does not save while the existing secrets are still loading", async () => {
+    // Arrange - the duplicate check cannot run against an unloaded list.
+    vi.spyOn(SettingsClient.prototype, "listSecrets").mockReturnValue(
+      new Promise(() => {}),
+    );
+    const updateSecret = vi
+      .spyOn(SecretsService, "updateSecret")
+      .mockResolvedValue(undefined);
+    renderWithProviders(
+      <SecretForm mode="edit" selectedSecret="API_KEY" onCancel={vi.fn()} />,
+    );
+
+    // Act
+    await userEvent.click(screen.getByTestId("submit-button"));
+
+    // Assert
+    expect(screen.getByTestId("submit-button")).toBeDisabled();
+    expect(updateSecret).not.toHaveBeenCalled();
+  });
+
+  it("does not save when the existing secrets failed to load", async () => {
+    // Arrange
+    const listSecrets = vi
+      .spyOn(SettingsClient.prototype, "listSecrets")
+      .mockRejectedValue(new Error("offline"));
+    const updateSecret = vi
+      .spyOn(SecretsService, "updateSecret")
+      .mockResolvedValue(undefined);
+    renderWithProviders(
+      <SecretForm mode="edit" selectedSecret="API_KEY" onCancel={vi.fn()} />,
+    );
+    await waitFor(() => expect(listSecrets).toHaveBeenCalled());
+
+    // Act
+    await userEvent.click(screen.getByTestId("submit-button"));
+
+    // Assert - an empty list from a failed load must not pass the guard.
+    await waitFor(() =>
+      expect(screen.getByTestId("submit-button")).toBeDisabled(),
+    );
+    expect(updateSecret).not.toHaveBeenCalled();
   });
 });
