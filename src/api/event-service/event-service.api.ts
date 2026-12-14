@@ -16,6 +16,38 @@ import type {
 } from "./event-service.types";
 
 /**
+ * HTTP statuses that mean "this server rejected the pagination filters"
+ * (OpenHands/OpenHands#14399: 500 from the str-vs-datetime comparison, or a
+ * validation 400/422). Only these justify degrading to an empty page.
+ */
+const UNSUPPORTED_FILTER_CLIENT_STATUSES: ReadonlySet<number> = new Set([
+  400, 422,
+]);
+
+const getErrorStatus = (error: unknown): number | undefined => {
+  if (error && typeof error === "object" && "status" in error) {
+    const { status } = error as { status: unknown };
+    return typeof status === "number" ? status : undefined;
+  }
+  return undefined;
+};
+
+/**
+ * Whether a failed filtered Cloud search is the "filters not supported yet"
+ * case. Auth failures (401/403) and other 4xx must surface, and so must
+ * transport failures (network/timeout), which the typed client wraps in an
+ * `Error` carrying the original `cause` — otherwise an expired session or an
+ * offline browser reads as an empty conversation.
+ */
+const isUnsupportedFilterError = (error: unknown): boolean => {
+  const status = getErrorStatus(error);
+  if (status !== undefined) {
+    return status >= 500 || UNSUPPORTED_FILTER_CLIENT_STATUSES.has(status);
+  }
+  return !(error instanceof Error && error.cause !== undefined);
+};
+
+/**
  * Cloud-mode REST calls are split between two upstream hosts (matching
  * OpenHands' cloud frontend):
  *
@@ -50,7 +82,7 @@ class EventService {
         backend: active,
         method: "POST",
         hostOverride: buildHttpBaseUrl(conversationUrl),
-        path: `/api/conversations/${conversationId}/events/respond_to_confirmation`,
+        path: `/api/conversations/${encodeURIComponent(conversationId)}/events/respond_to_confirmation`,
         body: request,
         authMode: "session-api-key",
         sessionApiKey,
@@ -80,7 +112,7 @@ class EventService {
         backend: active,
         method: "GET",
         hostOverride: buildHttpBaseUrl(conversationUrl),
-        path: `/api/conversations/${conversationId}/events/count`,
+        path: `/api/conversations/${encodeURIComponent(conversationId)}/events/count`,
         authMode: "session-api-key",
         sessionApiKey,
       });
@@ -137,7 +169,7 @@ class EventService {
         callCloudProxy<EventSearchPage<OpenHandsEvent>>({
           backend: active,
           method: "GET",
-          path: `/api/v1/conversation/${conversationId}/events/search?${searchParams.toString()}`,
+          path: `/api/v1/conversation/${encodeURIComponent(conversationId)}/events/search?${searchParams.toString()}`,
         });
 
       try {
@@ -149,6 +181,7 @@ class EventService {
       } catch (err) {
         if (!hasFilterParams) throw err;
         if (options.strictPagination) throw err;
+        if (!isUnsupportedFilterError(err)) throw err;
 
         // Server doesn't support timestamp filters yet — stop pagination
         // by returning an empty page so the UI doesn't retry indefinitely.
