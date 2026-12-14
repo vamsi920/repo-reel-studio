@@ -661,6 +661,35 @@ function roundTo(value: number, field: Field, defaultScale: number): number {
   return Number(value.toFixed(scale));
 }
 
+/** Element types an array can hold that are not plain words. */
+const TYPED_ARRAY_ITEMS = new Set<Field["type"]>([
+  "integer",
+  "float",
+  "decimal",
+  "boolean",
+  "date",
+  "datetime",
+  "time",
+  "uuid",
+  "json",
+]);
+
+/**
+ * The element of an array field (`items`) as a field of its own, so its
+ * values honour the element type (`Int[]` gets numbers), or null for word
+ * arrays (strings, text, enums, or no element type).
+ */
+function arrayElementField(field: Field): Field | null {
+  if (!field.items || !TYPED_ARRAY_ITEMS.has(field.items)) return null;
+  return {
+    name: field.name,
+    type: field.items,
+    min: field.min,
+    max: field.max,
+    scale: field.scale,
+  };
+}
+
 /** A value for `field` given its semantic kind and the row context. */
 export function valueFor(
   field: Field,
@@ -1003,8 +1032,14 @@ export function valueFor(
       return { key: rng.pick(WORDS) };
     case "bytes":
       return hexString(rng, 16);
-    case "array":
-      return [rng.pick(WORDS), rng.pick(WORDS)];
+    case "array": {
+      const element = arrayElementField(field);
+      if (!element) return [rng.pick(WORDS), rng.pick(WORDS)];
+      return [
+        valueFor(element, "generic", ctx),
+        valueFor(element, "generic", ctx),
+      ];
+    }
     case "text":
       return paragraph(rng, 2);
     default:
@@ -1100,13 +1135,24 @@ export function edgeValueFor(
       return [{}, { nested: { deep: [1, 2, 3] } }, [], { unicode: "日本語" }][
         variant % 4
       ];
-    case "array":
+    case "array": {
+      const element = arrayElementField(field);
+      if (!element) {
+        return [
+          [],
+          ["one"],
+          Array.from({ length: 50 }, (_, i) => `item-${i}`),
+          [""],
+        ][variant % 4];
+      }
+      const edge = (i: number) => edgeValueFor(element, "generic", ctx, i);
       return [
         [],
-        ["one"],
-        Array.from({ length: 50 }, (_, i) => `item-${i}`),
-        [""],
+        [edge(0)],
+        Array.from({ length: 50 }, (_, i) => edge(i)),
+        [edge(2)],
       ][variant % 4];
+    }
     default:
       return valueFor(field, semantic, {
         ...ctx,

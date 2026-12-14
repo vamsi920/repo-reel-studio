@@ -440,7 +440,14 @@ export function modelProblems(model: DataModel): string[] {
   const problems: string[] = [];
   const byId = new Map(model.entities.map((e) => [e.id, e]));
   if (model.entities.length === 0) problems.push("no_entities");
+  const entityIds = new Set<string>();
   for (const entity of model.entities) {
+    // Rows are keyed by entity id, so a second entity with the same id
+    // silently overwrites the first one's table.
+    if (entityIds.has(entity.id)) {
+      problems.push(`${entity.id}: duplicate_entity`);
+    }
+    entityIds.add(entity.id);
     if (entity.fields.length === 0) problems.push(`${entity.id}: no_fields`);
     const names = new Set<string>();
     for (const field of entity.fields) {
@@ -496,7 +503,12 @@ export function modelHash(model: DataModel): string {
         pi: f.pii,
         tr: f.treatment,
         ex: f.examples,
+        pt: f.pattern,
+        sc: f.scale,
+        it: f.items,
+        d: f.distribution,
       })),
+      ut: e.uniqueTogether,
     })),
     r: model.rules.map((r) => r.spec),
   });

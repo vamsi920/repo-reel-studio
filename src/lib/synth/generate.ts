@@ -491,8 +491,18 @@ function enforceUniqueTogether(
   }
 }
 
-/** Enforce a rule on generated rows by editing the dependent field. */
-function enforceRule(rule: Rule, rows: Row[], entity: Entity, rng: Rng): void {
+/**
+ * Enforce a rule on generated rows by editing the dependent field. `now` is
+ * the run's clock, so the same model, scenario, seed and now give the same
+ * bytes whatever the wall clock says.
+ */
+function enforceRule(
+  rule: Rule,
+  rows: Row[],
+  entity: Entity,
+  rng: Rng,
+  now: Date,
+): void {
   const spec = rule.spec;
   switch (spec.kind) {
     case "implies": {
@@ -522,7 +532,7 @@ function enforceRule(rule: Rule, rows: Row[], entity: Entity, rng: Rng): void {
             index: 0,
             persona: personaFrom(rng, 0),
             place: placeFrom(rng),
-            now: new Date(),
+            now,
           };
           row[spec.then.field] = valueFor(target, semanticOf(target), ctx);
         }
@@ -665,6 +675,7 @@ export function generateDataset(
       dataset.tables[rule.entity] ?? [],
       entity,
       rng.fork(`rule-${rule.id}`),
+      now,
     );
   }
   // Mask / redact choices last, so rules and keys saw real-looking values.

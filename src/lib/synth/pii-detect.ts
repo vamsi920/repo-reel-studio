@@ -102,6 +102,23 @@ const EMBEDDED: {
     pattern: /[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[A-Za-z]{2,}/g,
   },
   { label: "[ssn]", pattern: /\b\d{3}-\d{2}-\d{4}\b/g },
+  // MAC and IPv6 run before the IPv4/phone/card patterns, which would
+  // otherwise claim their digit runs. Neither matches a clock time
+  // ("12:30:45"): a MAC needs six two-digit groups, an IPv6 address eight
+  // groups or a "::".
+  {
+    label: "[mac]",
+    pattern:
+      /(?<![0-9a-f:-])[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}(?![0-9a-f:-])/gi,
+  },
+  {
+    label: "[ip]",
+    pattern:
+      /(?<![0-9a-f:])(?:(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}|(?:[0-9a-f]{1,4}:){1,7}(?::[0-9a-f]{1,4}){1,7}|(?:[0-9a-f]{1,4}:){1,7}:)(?![0-9a-f:])/gi,
+    // Compressed forms also look like code ("Abc::Def"): an address has at
+    // least three groups and at least one digit.
+    check: (m) => /\d/.test(m) && m.split(":").filter(Boolean).length >= 3,
+  },
   {
     label: "[iban]",
     pattern: /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,3})?\b/g,
@@ -120,7 +137,7 @@ const EMBEDDED: {
   {
     label: "[phone]",
     pattern:
-      /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?)?\d{2,4}[\s.-]\d{3,4}[\s.-]?\d{3,4}\b/g,
+      /(?:\+\d{1,3}[\s.-]?)?(?:\(\d{2,4}\)[\s.-]?\d{3,4}[\s.-]?\d{3,4}|\d{2,4}[\s.-]\d{3,4}[\s.-]?\d{3,4})\b/g,
     check: (m) => {
       const n = m.replace(/\D/g, "").length;
       return n >= 10 && n <= 15;

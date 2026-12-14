@@ -68,17 +68,51 @@ export function toCsv(entity: Entity, rows: Row[]): string {
 
 type Dialect = "postgres" | "mysql" | "sqlite" | "sqlserver" | "oracle";
 
+/**
+ * Oracle reserved words (V$RESERVED_WORDS with RESERVED = 'Y', plus the SQL
+ * keywords Oracle refuses as unquoted identifiers). Column names such as
+ * `date`, `comment`, `level`, `size` and `order` are common in app schemas.
+ */
+// prettier-ignore
+const ORACLE_RESERVED_WORDS = new Set([
+  "ACCESS", "ADD", "ALL", "ALTER", "AND", "ANY", "AS", "ASC", "AUDIT",
+  "BETWEEN", "BY", "CHAR", "CHECK", "CLUSTER", "COLUMN", "COMMENT",
+  "COMPRESS", "CONNECT", "CREATE", "CURRENT", "DATE", "DECIMAL", "DEFAULT",
+  "DELETE", "DESC", "DISTINCT", "DROP", "ELSE", "EXCLUSIVE", "EXISTS", "FILE",
+  "FLOAT", "FOR", "FROM", "GRANT", "GROUP", "HAVING", "IDENTIFIED",
+  "IMMEDIATE", "IN", "INCREMENT", "INDEX", "INITIAL", "INSERT", "INTEGER",
+  "INTERSECT", "INTO", "IS", "LEVEL", "LIKE", "LOCK", "LONG", "MAXEXTENTS",
+  "MINUS", "MLSLABEL", "MODE", "MODIFY", "NOAUDIT", "NOCOMPRESS", "NOT",
+  "NOWAIT", "NULL", "NUMBER", "OF", "OFFLINE", "ON", "ONLINE", "OPTION", "OR",
+  "ORDER", "PCTFREE", "PRIOR", "PUBLIC", "RAW", "RENAME", "RESOURCE",
+  "REVOKE", "ROW", "ROWID", "ROWNUM", "ROWS", "SELECT", "SESSION", "SET",
+  "SHARE", "SIZE", "SMALLINT", "START", "SUCCESSFUL", "SYNONYM", "SYSDATE",
+  "TABLE", "THEN", "TO", "TRIGGER", "UID", "UNION", "UNIQUE", "UPDATE",
+  "USER", "VALIDATE", "VALUES", "VARCHAR", "VARCHAR2", "VIEW", "WHENEVER",
+  "WHERE", "WITH",
+]);
+
 function quoteIdent(name: string, dialect: Dialect): string {
   if (dialect === "mysql") return `\`${name.replace(/`/g, "``")}\``;
   if (dialect === "sqlserver") return `[${name.replace(/]/g, "]]")}]`;
   // Oracle folds unquoted names to upper case, which is how tables created
   // without quotes are stored; quoting a lower-case name would miss them.
+  // A reserved word cannot be unquoted at all, so it is quoted in the upper
+  // case Oracle would have stored it as ("ORDER", "COMMENT").
   if (dialect === "oracle") {
+    if (ORACLE_RESERVED_WORDS.has(name.toUpperCase())) {
+      return `"${name.toUpperCase()}"`;
+    }
     return /^[A-Za-z][A-Za-z0-9_$#]{0,127}$/.test(name)
       ? name
       : `"${name.replace(/"/g, '""')}"`;
   }
   return `"${name.replace(/"/g, '""')}"`;
+}
+
+/** A standard SQL string literal ('it''s'). */
+function stringLiteral(text: string): string {
+  return `'${text.replace(/'/g, "''")}'`;
 }
 
 const ISO_DATETIME = /^(\d{4}-\d\d-\d\d)T(\d\d:\d\d:\d\d(?:\.\d+)?)Z?$/;
@@ -125,20 +159,48 @@ function sqlLiteral(value: unknown, field: Field, dialect: Dialect): string {
   if (dialect === "mysql") {
     return `'${escaped.replace(/\\/g, "\\\\")}'`;
   }
+  // Arrays first: an array is also an object, and the schema declares the
+  // column as a typed array (TEXT[], BIGINT[]), not jsonb.
+  if (
+    dialect === "postgres" &&
+    field.type === "array" &&
+    Array.isArray(value)
+  ) {
+    const element = postgresArrayElementField(field);
+    const items = value.map((v) => sqlLiteral(v, element, dialect));
+    return `ARRAY[${items.join(", ")}]::${columnType(element, dialect)}[]`;
+  }
   if (
     dialect === "postgres" &&
     (field.type === "json" || typeof value === "object")
   ) {
     return `'${escaped}'::jsonb`;
   }
-  if (
-    dialect === "postgres" &&
-    field.type === "array" &&
-    Array.isArray(value)
-  ) {
-    return `ARRAY[${value.map((v) => `'${String(v).replace(/'/g, "''")}'`).join(", ")}]`;
-  }
   return `'${escaped}'`;
+}
+
+/** Element types Postgres can hold in a native array column. */
+const POSTGRES_ARRAY_ITEMS = new Set<Field["type"]>([
+  "text",
+  "integer",
+  "float",
+  "decimal",
+  "boolean",
+  "date",
+  "datetime",
+  "time",
+  "uuid",
+  "json",
+]);
+
+/**
+ * The element of a Postgres array column. Words (and unknown or nested
+ * element types) are TEXT, so a plain array stays TEXT[].
+ */
+function postgresArrayElementField(field: Field): Field {
+  const type =
+    field.items && POSTGRES_ARRAY_ITEMS.has(field.items) ? field.items : "text";
+  return { name: field.name, type, scale: field.scale };
 }
 
 const INSERT_BATCH = 500;
@@ -242,7 +304,7 @@ function columnType(field: Field, dialect: Dialect): string {
       });
     case "array":
       return pick({
-        postgres: "TEXT[]",
+        postgres: `${columnType(postgresArrayElementField(field), "postgres")}[]`,
         mysql: "JSON",
         sqlite: "TEXT",
         sqlserver: "NVARCHAR(MAX)",
@@ -440,7 +502,11 @@ export function toSql(
         continue;
       }
       lines.push(
-        `SELECT setval(pg_get_serial_sequence('${tableName(entity).replace(/'/g, "''")}', '${pk.name}'), COALESCE((SELECT MAX(${quoteIdent(pk.name, dialect)}) FROM ${quoteIdent(tableName(entity), dialect)}), 1));`,
+        // pg_get_serial_sequence parses its first argument as an identifier
+        // (unquoted mixed case folds to lower case), so it gets the quoted
+        // table name; the column argument is a plain name. Both are string
+        // literals, so single quotes are doubled.
+        `SELECT setval(pg_get_serial_sequence(${stringLiteral(quoteIdent(tableName(entity), dialect))}, ${stringLiteral(pk.name)}), COALESCE((SELECT MAX(${quoteIdent(pk.name, dialect)}) FROM ${quoteIdent(tableName(entity), dialect)}), 1));`,
       );
     }
     lines.push("", "COMMIT;");

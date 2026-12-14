@@ -396,7 +396,7 @@ describe("exporters", () => {
     const sql = toSql(model, dataset, "postgres");
     expect(sql).toContain('INSERT INTO "users" ("id", "email"');
     expect(sql).toContain("BEGIN;");
-    expect(sql).toContain("pg_get_serial_sequence('users', 'id')");
+    expect(sql).toContain(`pg_get_serial_sequence('"users"', 'id')`);
     const quoted = toSql(
       {
         entities: [{ ...entity, fields: [...entity.fields] }],
