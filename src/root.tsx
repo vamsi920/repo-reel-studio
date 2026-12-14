@@ -61,7 +61,10 @@ import { isSupabaseConfigured } from "#/lib/data-platform/client";
 import { useSupabaseSession } from "#/hooks/query/use-supabase-session";
 import { rememberPostLoginPath } from "#/lib/teams/invites";
 import { useApplyAppearance } from "#/hooks/use-appearance";
-import { BOTS_PAGE_PATH as MEET_BOTS_PATH } from "#/components/features/landing/bots-page-copy";
+import {
+  BOTS_PAGE_PATH as MEET_BOTS_PATH,
+  signedOutDestination,
+} from "#/components/features/landing/bots-page-copy";
 
 /**
  * Drives light/dark: resolves the persisted appearance (or the OS setting),
@@ -448,7 +451,7 @@ export default function App() {
     // Someone following an invitation link before signing in comes back to
     // it afterwards instead of landing on the home screen.
     rememberPostLoginPath(location.pathname);
-    navigate("/login", { replace: true });
+    navigate(signedOutDestination(location.pathname), { replace: true });
   }, [supabaseSessionMissing, navigate, location.pathname]);
 
   // Skip the /server_info probe entirely when we already know auth is

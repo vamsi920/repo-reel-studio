@@ -11,6 +11,17 @@ import type { BotModule, BotMood } from "#/lib/bots/model";
 export const BOTS_PAGE_PATH = "/meet-bots";
 export const BOTS_APP_PATH = "/bots";
 
+/**
+ * Where a signed-out visitor goes instead of /login. The bots gallery is
+ * the link we share most, so someone without an account lands on the
+ * launch page rather than a sign-in form. A single bot's page still asks
+ * for sign-in: it belongs to someone.
+ */
+export function signedOutDestination(pathname: string): string {
+  const path = pathname.replace(/\/+$/, "");
+  return path === BOTS_APP_PATH ? BOTS_PAGE_PATH : "/login";
+}
+
 export const ANNOUNCE = {
   badge: "New",
   title: "Introducing Neo Bots",

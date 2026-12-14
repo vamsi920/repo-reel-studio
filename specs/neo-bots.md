@@ -99,3 +99,6 @@ page leads with bots: a "New · Introducing Neo Bots" pill above the hero,
 "Bots" first in the nav, the bots section straight after the hero, a
 "Your bots" rail in the hero's product window, and the closing band links
 to `/meet-bots`.
+
+A signed-out visitor who opens `/bots` lands on `/meet-bots` instead of
+`/login` (`signedOutDestination`); `/bots/<id>` still asks for sign-in.

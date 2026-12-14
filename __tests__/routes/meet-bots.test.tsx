@@ -12,6 +12,8 @@ vi.mock("#/lib/data-platform/client", () => ({
 }));
 
 const { default: MeetBots } = await import("#/routes/meet-bots");
+const { signedOutDestination } =
+  await import("#/components/features/landing/bots-page-copy");
 
 beforeAll(() => {
   // framer-motion's whileInView needs an IntersectionObserver in jsdom.
@@ -78,5 +80,14 @@ describe("Meet Neo Bots page", () => {
         "Approved. Neo ran it.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["/bots", "/meet-bots"],
+    ["/bots/", "/meet-bots"],
+    ["/bots/bot-123", "/login"],
+    ["/conversations", "/login"],
+  ])("sends a signed-out visitor on %s to %s", (path, destination) => {
+    expect(signedOutDestination(path)).toBe(destination);
   });
 });
