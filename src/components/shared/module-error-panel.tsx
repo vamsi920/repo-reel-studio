@@ -8,6 +8,8 @@ interface ModuleErrorPanelProps {
   kind: "not-found" | "crash";
   /** Technical detail shown behind "Details" (error message, status). */
   detail?: string;
+  /** A module's list page, offered first as "Back to projects". */
+  backTo?: string;
 }
 
 /**
@@ -16,7 +18,11 @@ interface ModuleErrorPanelProps {
  * go back, or go to conversations. Details stay folded away so a user can
  * copy them into a bug report without reading a stack trace first.
  */
-export function ModuleErrorPanel({ kind, detail }: ModuleErrorPanelProps) {
+export function ModuleErrorPanel({
+  kind,
+  detail,
+  backTo,
+}: ModuleErrorPanelProps) {
   const { t } = useTranslation("openhands");
   const navigate = useNavigate();
   const notFound = kind === "not-found";
@@ -53,9 +59,19 @@ export function ModuleErrorPanel({ kind, detail }: ModuleErrorPanelProps) {
               {t(I18nKey.MODULE$TRY_AGAIN)}
             </BrandButton>
           )}
+          {backTo && (
+            <BrandButton
+              type="button"
+              variant="primary"
+              testId="module-error-list"
+              onClick={() => navigate(backTo)}
+            >
+              {t(I18nKey.MODULE$BACK_TO_PROJECTS)}
+            </BrandButton>
+          )}
           <BrandButton
             type="button"
-            variant={notFound ? "primary" : "secondary"}
+            variant={notFound && !backTo ? "primary" : "secondary"}
             testId="module-error-home"
             onClick={() => navigate("/conversations")}
           >

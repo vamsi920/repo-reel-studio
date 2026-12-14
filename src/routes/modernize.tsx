@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { FolderOpen, GitBranch, Plus, Replace, Trash2 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { ModuleErrorPanel } from "#/components/shared/module-error-panel";
 import { cn } from "#/utils/utils";
 import {
   NavigationProvider,
@@ -820,8 +821,14 @@ function ModernizeScreen() {
 
   if (!projectId) return <ProjectsScreen />;
 
-  if (!project || backendChanged) {
-    return <main className="p-6" data-testid="neome-missing" />;
+  // A backend switch redirects to the list (effect above): render nothing.
+  if (backendChanged) return <main className="p-6" />;
+  if (!project) {
+    return (
+      <main className="h-full" data-testid="neome-missing">
+        <ModuleErrorPanel kind="not-found" backTo="/modernize" />
+      </main>
+    );
   }
 
   if (!project.conversationId || conversationMissing) {

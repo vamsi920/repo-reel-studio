@@ -14,6 +14,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { ModuleErrorPanel } from "#/components/shared/module-error-panel";
 import { cn } from "#/utils/utils";
 import {
   NavigationProvider,
@@ -943,8 +944,15 @@ function SynthScreen() {
   }, [conversationMissing, project, setStatus]);
 
   if (!projectId) return <ProjectsScreen />;
-  if (!project || backendChanged)
-    return <main className="p-6" data-testid="synth-missing" />;
+  // A backend switch redirects to the list (effect above): render nothing.
+  if (backendChanged) return <main className="p-6" />;
+  if (!project) {
+    return (
+      <main className="h-full" data-testid="synth-missing">
+        <ModuleErrorPanel kind="not-found" backTo="/synth" />
+      </main>
+    );
+  }
   if (!project.conversationId || conversationMissing)
     return <RestartConversation project={project} />;
   return <StudioShell project={project} outerNavigation={outerNavigation} />;
