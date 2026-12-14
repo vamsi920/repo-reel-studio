@@ -261,6 +261,33 @@ describe("useLoadOlderEvents", () => {
     expect(result.current.hasMore).toBe(true);
   });
 
+  // break-fix BF: older agent-server variants omit next_page_id; AGENTS.md
+  // says a full page must still count as "has more" (mirrors the initial load).
+  it("keeps paginating after a full page even when the server omits next_page_id", async () => {
+    act(() => {
+      useEventStore
+        .getState()
+        .addEvent(makeEvent("evt-recent", "2024-06-01T00:00:00Z"));
+    });
+    const fullPage: OpenHandsEvent[] = Array.from(
+      { length: INITIAL_HISTORY_PAGE_SIZE },
+      (_, i) =>
+        makeEvent(`evt-nopid-${i}`, new Date(2024, 4, 30 - i).toISOString()),
+    );
+    vi.spyOn(EventService, "searchEvents").mockResolvedValue(
+      makePage(fullPage, null),
+    );
+    const { result } = renderHook(() => useLoadOlderEvents("conv-1"), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.loadOlder();
+    });
+
+    expect(result.current.hasMore).toBe(true);
+  });
+
   it("coalesces repeated loadOlder calls while a page request is already in flight", async () => {
     act(() => {
       useEventStore

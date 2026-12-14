@@ -324,9 +324,20 @@ const supersedeStreamedReasoningWithAction = (
  * updates from running to its result, exactly like an observation superseding
  * its action below.
  */
+export interface HandleEventForUIOptions {
+  /**
+   * The event is history older than what the UI already shows (an older page
+   * loaded by scrolling up). Backfill must not run the live-stream
+   * reconciliation: those paths strip the *current* turn's streaming deltas,
+   * which belong to a newer reply than the backfilled event.
+   */
+  isBackfill?: boolean;
+}
+
 export const handleEventForUI = (
   event: OpenHandsEvent,
   uiEvents: OpenHandsEvent[],
+  options: HandleEventForUIOptions = {},
 ): OpenHandsEvent[] => {
   const newUiEvents = [...uiEvents];
 
@@ -350,9 +361,23 @@ export const handleEventForUI = (
     return newUiEvents;
   }
 
+  // An action whose observation is already shown (the action arrived later,
+  // e.g. in an older history page) is already superseded; adding it would
+  // render a second card that spins forever.
   if (
-    (isActionEvent(event) && event.action.kind === "FinishAction") ||
-    (isMessageEvent(event) && event.source === "agent")
+    isActionEvent(event) &&
+    newUiEvents.some(
+      (uiEvent) =>
+        isObservationEvent(uiEvent) && uiEvent.action_id === event.id,
+    )
+  ) {
+    return newUiEvents;
+  }
+
+  if (
+    !options.isBackfill &&
+    ((isActionEvent(event) && event.action.kind === "FinishAction") ||
+      (isMessageEvent(event) && event.source === "agent"))
   ) {
     const finalizedUiEvents = finalizeStreamingDeltasInPlace(
       event,
@@ -367,6 +392,7 @@ export const handleEventForUI = (
   // duplicated text from the delta (issue #1534). ThinkAction is excluded — its
   // thought renders through its own collapsible, not a hoisted thought.
   if (
+    !options.isBackfill &&
     isActionEvent(event) &&
     event.action.kind !== "FinishAction" &&
     event.action.kind !== "ThinkAction"

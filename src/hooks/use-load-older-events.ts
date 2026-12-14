@@ -160,13 +160,14 @@ export const useLoadOlderEvents = (
           useEventStore.getState().uiEvents,
         );
       }
-      // Stop once the server signals there are no more pages, OR — for
-      // servers that don't fill in `next_page_id` for filtered queries —
-      // when we get back a short page. Skipped for a stale response: the
+      // Stop only when the server gives no `next_page_id` AND the page is
+      // short. Servers that don't fill in `next_page_id` for filtered queries
+      // still return a full page while older history remains, so a full page
+      // means "maybe more" (same rule as useConversationHistory). Skipped for a stale response: the
       // conversation-id-keyed effect above already reset this hook's
       // `hasMore` for whichever conversation is actually active now.
       const exhausted =
-        !page.next_page_id || page.items.length < INITIAL_HISTORY_PAGE_SIZE;
+        !page.next_page_id && page.items.length < INITIAL_HISTORY_PAGE_SIZE;
       if (exhausted && stillActiveConversation) {
         hasMoreRef.current = false;
         setHasMore(false);

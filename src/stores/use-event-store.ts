@@ -18,6 +18,21 @@ const getEventTimestamp = (event: OHEvent): string | undefined =>
   "timestamp" in event ? event.timestamp : undefined;
 
 /**
+ * Compare two ISO timestamps chronologically. Raw string comparison is wrong
+ * when precision differs ("T00:00:00Z" sorts after "T00:00:00.500Z"), so
+ * compare parsed instants first and fall back to the string only as a
+ * tie-break (sub-millisecond digits) or when a value cannot be parsed.
+ */
+const compareTimestamps = (a: string, b: string): number => {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isFinite(msA) && Number.isFinite(msB) && msA !== msB) {
+    return msA - msB;
+  }
+  return a.localeCompare(b);
+};
+
+/**
  * Compare two events by timestamp for sorting.
  * Events without timestamps are placed at the end.
  */
@@ -30,8 +45,7 @@ const compareEventsByTimestamp = (a: OHEvent, b: OHEvent): number => {
   if (!timestampA) return 1;
   if (!timestampB) return -1;
 
-  // Compare ISO timestamp strings (lexicographic comparison works for ISO format)
-  return timestampA.localeCompare(timestampB);
+  return compareTimestamps(timestampA, timestampB);
 };
 
 /**
@@ -49,7 +63,19 @@ const needsSorting = (events: OHEvent[], newEvent: OHEvent): boolean => {
   if (!lastTimestamp || !newTimestamp) return false;
 
   // Sort needed if new event's timestamp is earlier than last event's timestamp
-  return newTimestamp < lastTimestamp;
+  return compareTimestamps(newTimestamp, lastTimestamp) < 0;
+};
+
+/** Latest timestamp among `events` (they may not be sorted yet). */
+const getNewestTimestamp = (events: OHEvent[]): string | undefined => {
+  let newest: string | undefined;
+  for (const event of events) {
+    const timestamp = getEventTimestamp(event);
+    if (timestamp && (!newest || compareTimestamps(timestamp, newest) > 0)) {
+      newest = timestamp;
+    }
+  }
+  return newest;
 };
 
 export interface EventState {
@@ -155,6 +181,20 @@ export const useEventStore = create<EventState>()((set) => ({
     set((state) => {
       if (incoming.length === 0) return state;
 
+      // Events older than everything already shown are history (an older
+      // page). They must not run live-stream reconciliation, which would
+      // strip the current turn's streaming reply. The initial REST seed lands
+      // in an empty store, so it still reconciles normally.
+      const newestExisting = getNewestTimestamp(state.events);
+      const isBackfill = (event: OHEvent): boolean => {
+        const timestamp = getEventTimestamp(event);
+        return (
+          !!newestExisting &&
+          !!timestamp &&
+          compareTimestamps(timestamp, newestExisting) < 0
+        );
+      };
+
       const eventIds = new Set(state.eventIds);
       const events = [...state.events];
       let uiEvents = [...state.uiEvents];
@@ -183,7 +223,9 @@ export const useEventStore = create<EventState>()((set) => ({
             events.push(event);
           }
 
-          uiEvents = handleEventForUI(event, uiEvents);
+          uiEvents = handleEventForUI(event, uiEvents, {
+            isBackfill: isBackfill(event),
+          });
         }
       }
 
