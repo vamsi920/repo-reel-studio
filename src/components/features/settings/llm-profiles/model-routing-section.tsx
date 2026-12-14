@@ -108,9 +108,21 @@ export function ModelRoutingSection({
     setBudgetDraft(prefs.budgetUsd ? String(prefs.budgetUsd) : "");
   }, [prefs.budgetUsd]);
 
+  const [budgetError, setBudgetError] = React.useState<string | null>(null);
+
   const commitBudget = () => {
-    const parsed = Number.parseFloat(budgetDraft);
-    const next = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+    // An empty field clears the budget; anything else must be a positive
+    // amount. Invalid input used to save null, silently clearing a budget.
+    let next: number | null = null;
+    if (budgetDraft.trim() !== "") {
+      const parsed = Number(budgetDraft);
+      if (!Number.isFinite(parsed) || parsed <= 0) {
+        setBudgetError(t(I18nKey.AUTOMATIONS$LIMITS$INVALID_BUDGET));
+        return;
+      }
+      next = parsed;
+    }
+    setBudgetError(null);
     if (next === prefs.budgetUsd) return;
     saveSettings({ model_routing_budget_usd: next });
   };
@@ -192,7 +204,11 @@ export function ModelRoutingSection({
           step={0.5}
           value={budgetDraft}
           isDisabled={!canManage}
-          onChange={setBudgetDraft}
+          error={budgetError ?? undefined}
+          onChange={(value) => {
+            setBudgetDraft(value);
+            setBudgetError(null);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter") commitBudget();
           }}

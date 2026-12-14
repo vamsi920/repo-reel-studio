@@ -91,4 +91,54 @@ describe("ModelRoutingSection", () => {
       "MODEL_ROUTING$HEALTH_HEALTHY",
     );
   });
+
+  it("rejects a non-positive budget instead of clearing the saved one", async () => {
+    // Arrange - a budget is already saved.
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      model_routing_budget_usd: 5,
+    });
+    const save = vi
+      .spyOn(SettingsService, "saveSettings")
+      .mockResolvedValue(undefined as never);
+    renderWithProviders(<ModelRoutingSection profiles={PROFILES} canManage />);
+    const input = await screen.findByTestId("model-routing-budget");
+    await waitFor(() => expect(input).toHaveValue(5));
+
+    // Act
+    await userEvent.clear(input);
+    await userEvent.type(input, "-5");
+    await userEvent.click(screen.getByTestId("model-routing-budget-save"));
+
+    // Assert - the user is told why, and the saved budget is kept.
+    expect(
+      await screen.findByText("AUTOMATIONS$LIMITS$INVALID_BUDGET"),
+    ).toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("clears the saved budget when the field is emptied", async () => {
+    // Arrange
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      model_routing_budget_usd: 5,
+    });
+    const save = vi
+      .spyOn(SettingsService, "saveSettings")
+      .mockResolvedValue(undefined as never);
+    renderWithProviders(<ModelRoutingSection profiles={PROFILES} canManage />);
+    const input = await screen.findByTestId("model-routing-budget");
+    await waitFor(() => expect(input).toHaveValue(5));
+
+    // Act
+    await userEvent.clear(input);
+    await userEvent.click(screen.getByTestId("model-routing-budget-save"));
+
+    // Assert
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith(
+        expect.objectContaining({ model_routing_budget_usd: null }),
+      ),
+    );
+  });
 });
