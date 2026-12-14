@@ -22,8 +22,12 @@ const NOW = Date.UTC(2026, 9, 7);
 function makeRun(root: string, name: string, ageDays: number) {
   const dir = join(root, name);
   mkdirSync(dir);
-  writeFileSync(join(dir, "file.txt"), "x".repeat(100));
+  const file = join(dir, "file.txt");
+  writeFileSync(file, "x".repeat(100));
   const time = new Date(NOW - ageDays * DAY_MS);
+  // Age the contents too: a run counts as active while anything inside it
+  // was modified recently, not just the folder itself.
+  utimesSync(file, time, time);
   utimesSync(dir, time, time);
   return dir;
 }

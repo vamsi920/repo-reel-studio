@@ -35,13 +35,32 @@ export function isTransientError(detail) {
   return !!detail && TRANSIENT_ERROR.test(detail);
 }
 
+/**
+ * How providers phrase "wait N seconds": "retry in 30s", "try again in 90s",
+ * "retry after 75 seconds", a `Retry-After: 120` header echoed into the
+ * error, and Gemini's `"retryDelay": "30s"`. The number is always seconds.
+ */
+const ADVISED_DELAY_PATTERNS = [
+  /\b(?:retry|try again) (?:in|after) ([\d.]+)\s*(?:s|sec|secs|seconds?)\b/i,
+  /\bretry-after\s*[:=]\s*"?([\d.]+)/i,
+  /"retryDelay"\s*:\s*"([\d.]+)s"/i,
+];
+
+/** Seconds the provider asked us to wait, or null when it did not say. */
+function advisedDelaySeconds(detail) {
+  for (const pattern of ADVISED_DELAY_PATTERNS) {
+    const match = pattern.exec(detail ?? "");
+    const seconds = match ? Number(match[1]) : NaN;
+    if (Number.isFinite(seconds)) return seconds;
+  }
+  return null;
+}
+
 /** Seconds the provider asked us to wait, or a backoff that grows per attempt. */
 export function recoveryDelaySeconds(detail, attempt) {
-  const asked =
-    /retry in ([\d.]+)\s*s/i.exec(detail ?? "") ??
-    /"retryDelay"\s*:\s*"([\d.]+)s"/i.exec(detail ?? "");
+  const asked = advisedDelaySeconds(detail);
   const backoff = DEFAULT_DELAY_S * 2 ** attempt;
-  return asked ? Math.max(Math.ceil(Number(asked[1])) + 5, backoff) : backoff;
+  return asked === null ? backoff : Math.max(Math.ceil(asked) + 5, backoff);
 }
 
 /**

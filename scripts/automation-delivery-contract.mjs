@@ -150,14 +150,33 @@ export function latestRunReport(eventsNewestFirst) {
   return null;
 }
 
-const RESULT_LINE = /^\s*RESULT:\s*(.+?)\s*$/gim;
+// Models often dress the line up in markdown (`**RESULT:** <url>`,
+// `` `RESULT: <url>` ``, `> RESULT: ...`), so emphasis, code marks, quote and
+// list markers around the keyword are allowed and stripped.
+const MARKDOWN_MARKS = "*_`";
+const RESULT_LINE = new RegExp(
+  `^\\s*(?:[>\\-]\\s*)*[${MARKDOWN_MARKS}]*RESULT[${MARKDOWN_MARKS}]*\\s*:[${MARKDOWN_MARKS}]*\\s*(.+?)\\s*$`,
+  "gim",
+);
+const EDGE_MARKS = new RegExp(
+  `^[${MARKDOWN_MARKS}\\s]+|[${MARKDOWN_MARKS}\\s]+$`,
+  "g",
+);
 const URL_PATTERN = /https?:\/\/\S+/;
 const NOT_A_PULL_REQUEST = /\/pull\/new\//;
+/**
+ * What a delivery links to: a pull/merge request, a commit, an issue or PR
+ * comment, or a pushed branch on a git host. Anything else (documentation,
+ * a status page) is a link the run mentioned, not something it delivered.
+ */
+const DELIVERY_URL =
+  /\/(?:pull|pulls|pull-requests|merge_requests|commit|commits|issues|tree|discussions)\/|#(?:issuecomment|discussion_r|note_)/i;
 
 /**
  * Read the outcome a run reported in its final agent message. A run that
- * "completed" but reported nothing, or reported a `/pull/new/` link, is not a
- * delivery -- the app shows it as unverified instead of as a success.
+ * "completed" but reported nothing, a `/pull/new/` link, or a link that is
+ * not a pull request, commit, comment or branch, is not a delivery -- the
+ * app shows it as unverified instead of as a success.
  *
  * @param {string | null | undefined} finalMessage
  * @returns {{ kind: "delivered", url: string } | { kind: "failed", reason: string } | { kind: "unreported" }}
@@ -165,7 +184,7 @@ const NOT_A_PULL_REQUEST = /\/pull\/new\//;
 export function parseRunOutcome(finalMessage) {
   if (!finalMessage) return { kind: "unreported" };
   const lines = [...finalMessage.matchAll(RESULT_LINE)];
-  const last = lines.at(-1)?.[1];
+  const last = lines.at(-1)?.[1]?.replace(EDGE_MARKS, "");
   if (!last) return { kind: "unreported" };
   if (/^FAILED\b/i.test(last)) {
     return {
@@ -173,8 +192,10 @@ export function parseRunOutcome(finalMessage) {
       reason: last.replace(/^FAILED\b[:\s-]*/i, "") || "No reason given",
     };
   }
-  const url = last.match(URL_PATTERN)?.[0]?.replace(/[).,;`'"]+$/, "");
-  if (!url || NOT_A_PULL_REQUEST.test(url)) return { kind: "unreported" };
+  const url = last.match(URL_PATTERN)?.[0]?.replace(/[).,;`'"*_]+$/, "");
+  if (!url || NOT_A_PULL_REQUEST.test(url) || !DELIVERY_URL.test(url)) {
+    return { kind: "unreported" };
+  }
   return { kind: "delivered", url };
 }
 

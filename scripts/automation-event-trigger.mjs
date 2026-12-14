@@ -128,19 +128,58 @@ export function buildGitHubEventTrigger(event, repo, match) {
  */
 export function scopeTriggerToRepo(automation) {
   const trigger = automation.trigger;
-  if (!trigger || trigger.type !== "event") return null;
+  if (trigger?.type !== "event") return null;
   if (trigger.source !== "github" && trigger.source !== CI_SOURCE) return null;
-  if (
-    typeof trigger.filter === "string" &&
-    trigger.filter.includes("repository.full_name")
-  ) {
-    return null;
-  }
   const slugs = (automation.preset_metadata?.repos ?? [])
     .map((r) => repoSlug(r.url))
     .filter(Boolean);
   if (slugs.length !== 1) return null;
+  if (isScopedTo(trigger.filter, slugs[0])) return null;
   return { ...trigger, filter: withRepoClause(trigger.filter, slugs[0]) };
+}
+
+/**
+ * Index just past the parenthesised group that opens at `start`, skipping
+ * JMESPath string literals; -1 when the group never closes.
+ * @param {string} text
+ * @param {number} start index of "("
+ */
+function closingParenEnd(text, start) {
+  let depth = 0;
+  let quote = "";
+  for (let i = start; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = "";
+    } else if (ch === "'" || ch === "`" || ch === '"') {
+      quote = ch;
+    } else if (ch === "(") {
+      depth += 1;
+    } else if (ch === ")") {
+      depth -= 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * True only when the filter is exactly the repository clause, or the clause
+ * AND one parenthesised condition (the shape `withRepoClause` writes). A
+ * filter that merely mentions `repository.full_name` (an exclusion, an OR)
+ * still matches other repositories, so it is not scoped.
+ * @param {unknown} filter
+ * @param {string} slug
+ */
+function isScopedTo(filter, slug) {
+  if (typeof filter !== "string") return false;
+  const text = filter.trim();
+  const clause = repoClause(slug);
+  if (text === clause) return true;
+  const prefix = `${clause} && (`;
+  if (!text.startsWith(prefix)) return false;
+  return closingParenEnd(text, prefix.length - 1) === text.length;
 }
 
 /**
@@ -173,7 +212,7 @@ const MATCH_PATTERNS = {
  * @returns {{ event: GitHubTriggerEvent, repo: string, match: string } | null}
  */
 export function parseGitHubEventTrigger(trigger) {
-  if (!trigger || trigger.type !== "event") return null;
+  if (trigger?.type !== "event") return null;
   const event = GITHUB_TRIGGER_EVENTS.find(
     (e) => EVENTS[e].source === trigger.source && EVENTS[e].on === trigger.on,
   );

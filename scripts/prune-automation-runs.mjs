@@ -13,11 +13,11 @@
  *   node prune-automation-runs.mjs <automation-runs-dir>
  *
  * Retention comes from AUTOMATION_RUN_RETENTION_DAYS (default 3; 0 disables).
- * Folders touched in the last 24 h are always kept so an in-flight run is
- * never removed. Never throws: pruning must not block startup.
+ * Folders with anything inside touched in the last 24 h are always kept so an
+ * in-flight run is never removed. Never throws: pruning must not block startup.
  */
 import { lstatSync, readdirSync, rmSync, statfsSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import process from "node:process";
 
@@ -63,6 +63,50 @@ function dirSizeBytes(path) {
   return total;
 }
 
+/** Entries a run folder may hold before we stop looking and keep it. */
+export const MAX_ACTIVITY_SCAN_ENTRIES = 50_000;
+/**
+ * Dependency/VCS folders whose own mtime is checked (an install or a commit
+ * touches it) but whose contents are not walked: they hold most of a run's
+ * files and say nothing about whether the agent is still working.
+ */
+const UNWALKED_DIRS = new Set(["node_modules", ".git"]);
+
+/**
+ * True when anything inside `path` (the folder itself, any nested folder or
+ * file) was modified at or after `sinceMs`. Symlinks are never followed. A
+ * folder too large to scan within MAX_ACTIVITY_SCAN_ENTRIES counts as
+ * active, so an unfinished scan can only ever keep data, never delete it.
+ * @param {string} path
+ * @param {number} sinceMs
+ */
+function hasActivitySince(path, sinceMs) {
+  let seen = 0;
+  const stack = [path];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    let stat;
+    try {
+      stat = lstatSync(current);
+    } catch {
+      continue; // vanished mid-walk
+    }
+    if (stat.mtimeMs >= sinceMs) return true;
+    seen += 1;
+    if (seen > MAX_ACTIVITY_SCAN_ENTRIES) return true;
+    if (!stat.isDirectory()) continue;
+    if (current !== path && UNWALKED_DIRS.has(basename(current))) continue;
+    let entries;
+    try {
+      entries = readdirSync(current);
+    } catch {
+      return true; // unreadable: we cannot tell it is idle, so keep it
+    }
+    for (const name of entries) stack.push(join(current, name));
+  }
+  return false;
+}
+
 /**
  * Delete direct-child run folders of `dir` older than `retentionDays`.
  * @returns {{ removed: number, freedBytes: number, errors: string[] }}
@@ -88,8 +132,10 @@ export function pruneAutomationRuns({
     if (!entry.isDirectory()) continue;
     const full = join(dir, entry.name);
     try {
-      const stat = lstatSync(full);
-      if (now - stat.mtimeMs < cutoffMs) continue;
+      // The folder's own mtime only changes when an entry directly inside it
+      // is added or removed; a run still editing files deeper down must be
+      // kept, so look at the newest modification anywhere inside it.
+      if (hasActivitySince(full, now - cutoffMs)) continue;
       const size = dirSizeBytes(full);
       rmSync(full, { recursive: true, force: true });
       result.removed += 1;
