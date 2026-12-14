@@ -39,6 +39,18 @@ export const APP_PREFERENCE_FIELDS = [
 
 export type AppPreferenceField = (typeof APP_PREFERENCE_FIELDS)[number];
 
+/**
+ * App preferences whose `Settings` type genuinely allows `null` ("not chosen
+ * yet"). Every other preference has a typed default, so a `null` from a server
+ * that has never stored it must not overwrite that default.
+ */
+const NULLABLE_APP_PREFERENCE_FIELDS: ReadonlySet<AppPreferenceField> =
+  new Set<AppPreferenceField>([
+    "user_consents_to_analytics",
+    "title_llm_profile",
+    "model_routing_budget_usd",
+  ]);
+
 export type AppPreferences = Partial<Pick<Settings, AppPreferenceField>>;
 
 /**
@@ -184,7 +196,16 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 const isCacheValid = () => Date.now() - settingsCache.timestamp < CACHE_TTL_MS;
 
+/**
+ * Bumped on every clear. A fetch captures it before awaiting and only writes
+ * its response into the cache when it is unchanged, so a request started
+ * before a backend switch cannot repopulate the cache with the old backend's
+ * settings (or its encrypted LLM key).
+ */
+let cacheGeneration = 0;
+
 const clearCache = () => {
+  cacheGeneration += 1;
   settingsCache = { redacted: null, encrypted: null, timestamp: 0 };
 };
 
@@ -350,7 +371,9 @@ const transformApiResponse = (
   if (prefs) {
     for (const key of APP_PREFERENCE_FIELDS) {
       const value = prefs[key];
-      if (value !== undefined) {
+      const isUnsetNull =
+        value === null && !NULLABLE_APP_PREFERENCE_FIELDS.has(key);
+      if (value !== undefined && !isUnsetNull) {
         (partial as Record<string, unknown>)[key] = value;
       }
     }
@@ -472,9 +495,12 @@ class SettingsService {
     }
 
     try {
+      const generation = cacheGeneration;
       const response = await this.fetchSettingsFromApi();
-      settingsCache.redacted = response;
-      settingsCache.timestamp = Date.now();
+      if (generation === cacheGeneration) {
+        settingsCache.redacted = response;
+        settingsCache.timestamp = Date.now();
+      }
       return syncDerivedSettings(transformApiResponse(response));
     } catch (error) {
       // If API fails, return defaults
@@ -507,10 +533,13 @@ class SettingsService {
 
     // Fetch encrypted settings - this MUST succeed for conversations to work.
     // Do not fall back to redacted settings as that would cause auth failures.
+    const generation = cacheGeneration;
     const response = await this.fetchSettingsFromApi("encrypted");
-    settingsCache.encrypted = response;
-    if (!settingsCache.timestamp) {
-      settingsCache.timestamp = Date.now();
+    if (generation === cacheGeneration) {
+      settingsCache.encrypted = response;
+      if (!settingsCache.timestamp) {
+        settingsCache.timestamp = Date.now();
+      }
     }
     return {
       agentSettings: response.agent_settings,
