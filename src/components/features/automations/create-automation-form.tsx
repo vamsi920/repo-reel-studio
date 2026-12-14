@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { I18nKey } from "#/i18n/declaration";
@@ -171,6 +171,26 @@ export function CreateAutomationForm({
     });
   }
 
+  const formRef = useRef<HTMLFormElement>(null);
+
+  // The form sits in a scrolling modal: a failed submit whose error is below
+  // the fold looked like nothing happened. Wait a frame for the error state
+  // to render, then bring the first invalid field into view.
+  const revealFirstInvalidField = () => {
+    const focusedAtFailure = document.activeElement;
+    requestAnimationFrame(() => {
+      // The user already moved on (e.g. started fixing a field): don't
+      // yank focus away from where they are typing.
+      if (document.activeElement !== focusedAtFailure) return;
+      const field = formRef.current?.querySelector<HTMLElement>(
+        '[aria-invalid="true"]',
+      );
+      if (!field) return;
+      field.scrollIntoView?.({ block: "center" });
+      field.focus({ preventScroll: true });
+    });
+  };
+
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -214,12 +234,15 @@ export function CreateAutomationForm({
       repoInvalid ||
       cronInvalid ||
       timeInvalid
-    )
+    ) {
+      revealFirstInvalidField();
       return;
+    }
 
     const timeoutResult = validateAutomationTimeout(timeout, timeoutMax);
     if ("errorKey" in timeoutResult) {
       setTimeoutError(t(timeoutResult.errorKey, { max: timeoutMax }));
+      revealFirstInvalidField();
       return;
     }
     setTimeoutError(null);
@@ -232,6 +255,7 @@ export function CreateAutomationForm({
       setRepositoryError(
         t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_NOT_FOUND, { repo: slug }),
       );
+      revealFirstInvalidField();
       return;
     }
 
@@ -318,6 +342,7 @@ export function CreateAutomationForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       noValidate
       className="flex flex-col gap-4"
@@ -349,6 +374,7 @@ export function CreateAutomationForm({
           name="prompt"
           value={prompt}
           onChange={handlePromptChange}
+          aria-invalid={!!promptError}
           rows={6}
           placeholder={t(I18nKey.AUTOMATIONS$CREATE_INSTRUCTIONS_PLACEHOLDER)}
           className={cn(

@@ -82,6 +82,12 @@ export default function AutomationDetail() {
     }
   }, [backendChanged]);
 
+  // Declared before the detail query so the query can stop once a delete
+  // starts: the delete's onSuccess removes the cached detail, and a still-
+  // enabled observer would refetch it, 404 and flash "Automation not found".
+  const deleteMutation = useDeleteAutomation();
+  const isDeleting = deleteMutation.isPending || deleteMutation.isSuccess;
+
   // Only fetch automation details if the backend is healthy and hasn't changed
   const {
     data: automation,
@@ -91,13 +97,12 @@ export default function AutomationDetail() {
     refetch,
   } = useAutomationDetail({
     id: automationId ?? "",
-    enabled: isBackendHealthy && !backendChanged,
+    enabled: isBackendHealthy && !backendChanged && !isDeleting,
   });
 
   const { trackPrebuiltAutomationEnabled, trackAutomationExported } =
     useTracking();
   const toggleMutation = useToggleAutomation();
-  const deleteMutation = useDeleteAutomation();
   const dispatchMutation = useDispatchAutomation();
 
   const is404 = isError && getErrorStatus(error) === 404;

@@ -1,8 +1,8 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NavigationProvider } from "#/context/navigation-context";
 import { CreateAutomationForm } from "#/components/features/automations/create-automation-form";
 import { I18nKey } from "#/i18n/declaration";
@@ -56,6 +56,15 @@ function renderForm() {
   );
 }
 
+async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByTestId("create-automation-name"), "Triage");
+  await user.type(
+    screen.getByTestId("create-automation-prompt"),
+    "Triage new issues",
+  );
+  await user.click(screen.getByTestId("create-automation-run-when-github"));
+}
+
 describe("CreateAutomationForm validation errors", () => {
   it("clears the name error as soon as a non-empty value is typed", async () => {
     const user = userEvent.setup();
@@ -100,15 +109,6 @@ describe("CreateAutomationForm GitHub triggers", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByTestId("create-automation-name"), "Triage");
-    await user.type(
-      screen.getByTestId("create-automation-prompt"),
-      "Triage new issues",
-    );
-    await user.click(screen.getByTestId("create-automation-run-when-github"));
-  }
 
   it("creates an issue-opened trigger scoped to the repository, with the title condition", async () => {
     const create = vi
@@ -177,6 +177,53 @@ describe("CreateAutomationForm GitHub triggers", () => {
     ).toBeInTheDocument();
     expect(checkGithubRepository).toHaveBeenCalledWith("acme/does-not-exist");
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("CreateAutomationForm brings the failing field into view", () => {
+  // The form lives in a scrolling modal; an error below the fold made a
+  // failed submit look like nothing happened.
+  const scrollIntoView = vi.fn();
+
+  beforeEach(() => {
+    // jsdom does not implement scrollIntoView.
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+
+  afterEach(() => {
+    scrollIntoView.mockReset();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it("scrolls to and focuses the first invalid field", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    renderForm();
+
+    // Act
+    await user.click(screen.getByTestId("create-automation-submit"));
+
+    // Assert
+    const nameInput = screen.getByTestId("create-automation-name");
+    await waitFor(() => expect(nameInput).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "center" });
+  });
+
+  it("focuses the repository when GitHub says it does not exist", async () => {
+    // Arrange
+    checkGithubRepository.mockResolvedValueOnce("missing");
+    const user = userEvent.setup();
+    renderForm();
+    await fillBasics(user);
+    const repositoryInput = screen.getByTestId("create-automation-repository");
+    await user.type(repositoryInput, "acme/does-not-exist");
+
+    // Act
+    await user.click(screen.getByTestId("create-automation-submit"));
+
+    // Assert
+    await waitFor(() => expect(repositoryInput).toHaveFocus());
+    expect(scrollIntoView).toHaveBeenCalled();
   });
 });
 

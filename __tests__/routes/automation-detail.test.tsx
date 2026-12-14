@@ -17,6 +17,7 @@ import {
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import AutomationDetail from "#/routes/automation-detail";
 import type { Backend } from "#/api/backend-registry/types";
+import { createAgentServerQueryClient } from "#/query-client-config";
 import { AutomationRunStatus } from "#/types/automation";
 import type { Automation, AutomationRunsResponse } from "#/types/automation";
 
@@ -73,10 +74,11 @@ const automationB: Automation = {
 
 const emptyRuns: AutomationRunsResponse = { runs: [], total: 0 };
 
-function renderDetail() {
-  const queryClient = new QueryClient({
+function renderDetail(
+  queryClient: QueryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
-  });
+  }),
+) {
   return render(
     <QueryClientProvider client={queryClient}>
       <ActiveBackendProvider>
@@ -205,6 +207,27 @@ describe("AutomationDetail — Edit is local-only", () => {
 });
 
 describe("AutomationDetail — not-found handling", () => {
+  it("shows not-found after one lookup, without retries or an error toast", async () => {
+    // Arrange — the app's query client: default retries and the global
+    // error toast. A deep link to a bogus id used to sit on a skeleton for
+    // 10-18 s while react-query retried the 404.
+    vi.mocked(AutomationService.getAutomation).mockRejectedValue(
+      new HttpError(404, "Not Found", { detail: "Automation not found" }),
+    );
+    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
+    vi.mocked(displayErrorToast).mockClear();
+
+    // Act
+    renderDetail(createAgentServerQueryClient());
+
+    // Assert — the page renders its own not-found state.
+    expect(
+      await screen.findByText(I18nKey.AUTOMATIONS$DETAIL$NOT_FOUND_TITLE),
+    ).toBeInTheDocument();
+    expect(AutomationService.getAutomation).toHaveBeenCalledTimes(1);
+    expect(displayErrorToast).not.toHaveBeenCalled();
+  });
+
   it("renders the not-found state when the lookup rejects with an HttpError 404", async () => {
     // Arrange — cloud transport 404s surface as the shared client's HttpError.
     vi.mocked(AutomationService.getAutomation).mockRejectedValue(
@@ -392,6 +415,40 @@ describe("AutomationDetail — failed actions are reported", () => {
     vi.mocked(AutomationService.deleteAutomation).mockReset();
     vi.mocked(AutomationService.toggleAutomation).mockReset();
     vi.mocked(AutomationService.downloadTarball).mockReset();
+  });
+
+  it("does not toast not-found for the automation it just deleted", async () => {
+    // Arrange — once deleted, any further lookup 404s.
+    vi.mocked(AutomationService.getAutomation)
+      .mockResolvedValueOnce(automation)
+      .mockRejectedValue(
+        new HttpError(404, "Not Found", { detail: "Automation not found" }),
+      );
+    vi.mocked(AutomationService.deleteAutomation).mockResolvedValue(undefined);
+    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
+    const user = userEvent.setup();
+    renderDetail(createAgentServerQueryClient());
+    await waitFor(() => {
+      expect(AutomationService.getAutomation).toHaveBeenCalledTimes(1);
+    });
+
+    // Act — open the kebab, choose Delete, confirm in the modal.
+    await user.click(screen.getByLabelText(I18nKey.AUTOMATIONS$ACTIONS_MENU));
+    await user.click(
+      screen.getByRole("button", { name: I18nKey.AUTOMATIONS$DELETE }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: I18nKey.AUTOMATIONS$DELETE }),
+    );
+
+    // Assert
+    await waitFor(() => {
+      expect(AutomationService.deleteAutomation).toHaveBeenCalledWith("auto-1");
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(displayErrorToast).not.toHaveBeenCalled();
   });
 
   it("shows an error toast and closes the modal when the delete fails", async () => {

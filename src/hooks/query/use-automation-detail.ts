@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { useActiveBackend } from "#/contexts/active-backend-context";
+import { getErrorStatus } from "#/hooks/query/use-settings";
 import {
   AutomationRunStatus,
   type AutomationRunsResponse,
@@ -8,6 +9,9 @@ import {
 
 export const AUTOMATION_DETAIL_QUERY_KEY = ["automation-detail"] as const;
 export const AUTOMATION_RUNS_QUERY_KEY = ["automation-runs"] as const;
+
+/** React Query's default retry count, kept for transient (non-404) errors. */
+const MAX_DETAIL_RETRIES = 3;
 
 interface UseAutomationDetailOptions {
   id: string;
@@ -32,6 +36,12 @@ export function useAutomationDetail(options: UseAutomationDetailOptions) {
     queryFn: () => AutomationService.getAutomation(id),
     staleTime: 5 * 60 * 1000,
     enabled: !!id && enabled,
+    // A 404 is an answer, not a transient failure: retrying it kept a deep
+    // link to a missing automation on a skeleton for 10-18 s.
+    retry: (failureCount, error) =>
+      getErrorStatus(error) !== 404 && failureCount < MAX_DETAIL_RETRIES,
+    // The detail page renders its own not-found and error states.
+    meta: { disableToast: true },
   });
 }
 
