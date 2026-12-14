@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "Torna-ho a provar",
   "MODULE$GO_TO_CONVERSATIONS": "Ves a les converses",
   "MODULE$GO_BACK": "Enrere",
+  "MODULE$BACK_TO_PROJECTS": "Torna als projectes",
   "MODULE$DETAILS": "Detalls",
   "SETTINGS$PROFILE_NAME_TAKEN": "Ja existeix un perfil anomenat \"{{name}}\". Tria un altre nom.",
   "TESTING$ASK_FIX": "Demana a Neo que ho arregli",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "Aquesta adreça apunta a una xarxa privada i no es pot obtenir. Fes servir una URL pública o puja la pàgina com a fitxer.",
   "RAG$ERR_KT_NOT_FOUND": "No s'han trobat documents de KT per a aquest repositori. Genera'ls primer a la pàgina Coneixement.",
   "RAG$ERR_FORBIDDEN": "El teu rol en aquest equip no pot canviar aquesta col·lecció. Demana-ho a un membre o a un administrador.",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "El proveïdor d'IA que fa servir Neo RAG no està disponible o s'ha quedat sense crèdit. Torna-ho a provar més tard o demana a l'administrador que revisi la facturació del proveïdor.",
+  "RAG$ERR_RATE_LIMITED": "Massa sol·licituds ara mateix. Espera un minut i torna-ho a provar.",
+  "RAG$ERR_NOT_CONFIGURED": "Neo RAG encara no està configurat en aquest servidor. Demana a l'administrador que n'acabi la configuració.",
+  "RAG$ERR_SEARCH_FAILED": "No s'ha pogut completar la cerca. Torna-ho a provar d'aquí a un moment.",
+  "RAG$ERR_FETCH_FAILED": "Neo RAG no ha pogut baixar aquesta font. Comprova que l'adreça sigui correcta i accessible públicament.",
+  "RAG$ERR_TOO_LARGE": "És massa gran per indexar-ho d'una vegada. Divideix-ho en fitxers més petits o afegeix-ne menys alhora.",
   "RAG$ERR_SIGN_IN": "Inicia la sessió a Neo per fer servir RAG."
 }

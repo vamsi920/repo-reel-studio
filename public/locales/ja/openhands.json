@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "再試行",
   "MODULE$GO_TO_CONVERSATIONS": "会話へ移動",
   "MODULE$GO_BACK": "戻る",
+  "MODULE$BACK_TO_PROJECTS": "プロジェクト一覧に戻る",
   "MODULE$DETAILS": "詳細",
   "SETTINGS$PROFILE_NAME_TAKEN": "「{{name}}」という名前のプロファイルは既に存在します。別の名前を選んでください。",
   "TESTING$ASK_FIX": "Neo に修正を依頼",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "そのアドレスはプライベートネットワークを指しているため取得できません。公開 URL を使うか、ページをファイルとしてアップロードしてください。",
   "RAG$ERR_KT_NOT_FOUND": "そのリポジトリの KT ドキュメントが見つかりません。先にナレッジページで生成してください。",
   "RAG$ERR_FORBIDDEN": "このチームでのあなたのロールでは、このコレクションを変更できません。チームメンバーか管理者に依頼してください。",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "Neo RAG が利用する AI プロバイダーが利用できないか、クレジットが不足しています。しばらくしてから再試行するか、管理者にプロバイダーの請求状況の確認を依頼してください。",
+  "RAG$ERR_RATE_LIMITED": "現在リクエストが多すぎます。1 分ほど待ってから再試行してください。",
+  "RAG$ERR_NOT_CONFIGURED": "このサーバーでは Neo RAG がまだ設定されていません。管理者に設定の完了を依頼してください。",
+  "RAG$ERR_SEARCH_FAILED": "検索を完了できませんでした。しばらくしてから再試行してください。",
+  "RAG$ERR_FETCH_FAILED": "Neo RAG はそのソースをダウンロードできませんでした。アドレスが正しく、公開されていてアクセス可能か確認してください。",
+  "RAG$ERR_TOO_LARGE": "一度にインデックスするには大きすぎます。小さなファイルに分割するか、一度に追加する数を減らしてください。",
   "RAG$ERR_SIGN_IN": "RAG を使うには Neo にサインインしてください。"
 }

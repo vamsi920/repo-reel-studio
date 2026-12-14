@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "Tekrar dene",
   "MODULE$GO_TO_CONVERSATIONS": "Sohbetlere git",
   "MODULE$GO_BACK": "Geri dön",
+  "MODULE$BACK_TO_PROJECTS": "Projelere dön",
   "MODULE$DETAILS": "Ayrıntılar",
   "SETTINGS$PROFILE_NAME_TAKEN": "\"{{name}}\" adlı bir profil zaten var. Başka bir ad seçin.",
   "TESTING$ASK_FIX": "Neo'dan düzeltmesini iste",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "Bu adres özel bir ağı gösteriyor ve alınamıyor. Herkese açık bir URL kullanın veya sayfayı dosya olarak yükleyin.",
   "RAG$ERR_KT_NOT_FOUND": "Bu depo için KT belgesi bulunamadı. Önce Bilgi sayfasında oluşturun.",
   "RAG$ERR_FORBIDDEN": "Bu ekipteki rolünüz bu koleksiyonu değiştiremez. Bir ekip üyesine veya yöneticiye başvurun.",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "Neo RAG'in kullandığı yapay zeka sağlayıcısı kullanılamıyor veya kredisi bitti. Daha sonra tekrar deneyin ya da yöneticinizden sağlayıcının faturalandırmasını kontrol etmesini isteyin.",
+  "RAG$ERR_RATE_LIMITED": "Şu anda çok fazla istek var. Bir dakika bekleyip tekrar deneyin.",
+  "RAG$ERR_NOT_CONFIGURED": "Neo RAG bu sunucuda henüz kurulmadı. Yöneticinizden yapılandırmayı tamamlamasını isteyin.",
+  "RAG$ERR_SEARCH_FAILED": "Arama tamamlanamadı. Birazdan tekrar deneyin.",
+  "RAG$ERR_FETCH_FAILED": "Neo RAG bu kaynağı indiremedi. Adresin doğru ve herkese açık erişilebilir olduğunu kontrol edin.",
+  "RAG$ERR_TOO_LARGE": "Bu, tek seferde dizine eklenemeyecek kadar büyük. Daha küçük dosyalara bölün veya bir seferde daha az ekleyin.",
   "RAG$ERR_SIGN_IN": "RAG'i kullanmak için Neo'da oturum açın."
 }

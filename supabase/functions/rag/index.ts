@@ -259,6 +259,20 @@ function rateLimited(actor: string): boolean {
 
 // ----------------------------------------------------------------- gemini --
 
+/**
+ * A failed Gemini call. Out of credit (402) or out of quota (429 /
+ * RESOURCE_EXHAUSTED) is its own code so the app can tell the user the
+ * provider, not their request, is the problem.
+ */
+async function providerError(res: Response, code: string): Promise<RagError> {
+  const text = (await res.text()).slice(0, 300);
+  const detail = `${res.status} ${text}`;
+  if (res.status === 402 || res.status === 429 || text.includes("RESOURCE_EXHAUSTED")) {
+    return new RagError("provider_quota", 503, detail);
+  }
+  return new RagError(code, 502, detail);
+}
+
 async function embed(
   texts: string[],
   taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY",
@@ -278,9 +292,7 @@ async function embed(
         })),
       }),
     });
-    if (!res.ok) {
-      throw new RagError("embedding_failed", 502, `${res.status} ${(await res.text()).slice(0, 300)}`);
-    }
+    if (!res.ok) throw await providerError(res, "embedding_failed");
     const body = await res.json();
     for (const e of body.embeddings ?? []) out.push(normalize(e.values));
   }
@@ -310,9 +322,7 @@ async function generate(
       },
     }),
   });
-  if (!res.ok) {
-    throw new RagError("generation_failed", 502, `${res.status} ${(await res.text()).slice(0, 300)}`);
-  }
+  if (!res.ok) throw await providerError(res, "generation_failed");
   const body = await res.json();
   return (body.candidates?.[0]?.content?.parts ?? [])
     .map((p: { text?: string }) => p.text ?? "")
@@ -488,10 +498,18 @@ async function hybrid(
   query: string,
   count: number,
 ): Promise<Hit[]> {
-  const [vector] = await embed([query], "RETRIEVAL_QUERY");
+  // When the embedding provider is down or out of credit, keep searching by
+  // keywords alone: rag_hybrid_search skips the vector list for a null embedding.
+  let vector: number[] | null = null;
+  try {
+    [vector] = await embed([query], "RETRIEVAL_QUERY");
+  } catch (e) {
+    if (!(e instanceof RagError)) throw e;
+    console.warn(`rag: query embedding failed (${e.code}), keyword-only search`);
+  }
   const { data, error } = await db.rpc("rag_hybrid_search", {
     p_collection_ids: collectionIds,
-    p_query_embedding: JSON.stringify(vector),
+    p_query_embedding: vector ? JSON.stringify(vector) : null,
     p_query_text: query,
     p_match_count: count,
     p_candidates: Math.max(40, count * 3),

@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "Prøv igjen",
   "MODULE$GO_TO_CONVERSATIONS": "Gå til samtaler",
   "MODULE$GO_BACK": "Gå tilbake",
+  "MODULE$BACK_TO_PROJECTS": "Tilbake til prosjekter",
   "MODULE$DETAILS": "Detaljer",
   "SETTINGS$PROFILE_NAME_TAKEN": "En profil med navnet «{{name}}» finnes allerede. Velg et annet navn.",
   "TESTING$ASK_FIX": "Be Neo fikse",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "Den adressen peker til et privat nettverk og kan ikke hentes. Bruk en offentlig URL, eller last opp siden som en fil.",
   "RAG$ERR_KT_NOT_FOUND": "Fant ingen KT-dokumenter for det repositoriet. Generer dem på Kunnskap-siden først.",
   "RAG$ERR_FORBIDDEN": "Rollen din i dette teamet kan ikke endre denne samlingen. Spør et teammedlem eller en administrator.",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "AI-leverandøren bak Neo RAG er utilgjengelig eller tom for kreditt. Prøv igjen senere, eller be administratoren sjekke faktureringen hos leverandøren.",
+  "RAG$ERR_RATE_LIMITED": "For mange forespørsler akkurat nå. Vent et minutt og prøv igjen.",
+  "RAG$ERR_NOT_CONFIGURED": "Neo RAG er ikke satt opp på denne serveren ennå. Be administratoren fullføre oppsettet.",
+  "RAG$ERR_SEARCH_FAILED": "Søket kunne ikke fullføres. Prøv igjen om litt.",
+  "RAG$ERR_FETCH_FAILED": "Neo RAG kunne ikke laste ned kilden. Sjekk at adressen er riktig og offentlig tilgjengelig.",
+  "RAG$ERR_TOO_LARGE": "Dette er for stort til å indekseres på én gang. Del det opp i mindre filer, eller legg til færre om gangen.",
   "RAG$ERR_SIGN_IN": "Logg inn på Neo for å bruke RAG."
 }

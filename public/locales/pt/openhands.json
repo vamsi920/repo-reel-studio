@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "Tentar novamente",
   "MODULE$GO_TO_CONVERSATIONS": "Ir para conversas",
   "MODULE$GO_BACK": "Voltar",
+  "MODULE$BACK_TO_PROJECTS": "Voltar aos projetos",
   "MODULE$DETAILS": "Detalhes",
   "SETTINGS$PROFILE_NAME_TAKEN": "Já existe um perfil chamado \"{{name}}\". Escolha outro nome.",
   "TESTING$ASK_FIX": "Pedir ao Neo para corrigir",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "Esse endereço aponta para uma rede privada e não pode ser buscado. Use uma URL pública ou envie a página como arquivo.",
   "RAG$ERR_KT_NOT_FOUND": "Nenhum documento de KT encontrado para esse repositório. Gere-os primeiro na página Conhecimento.",
   "RAG$ERR_FORBIDDEN": "Sua função nesta equipe não pode alterar esta coleção. Peça a um membro ou administrador.",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "O provedor de IA usado pelo Neo RAG está indisponível ou sem créditos. Tente novamente mais tarde ou peça ao seu administrador para verificar a cobrança do provedor.",
+  "RAG$ERR_RATE_LIMITED": "Muitas solicitações agora. Aguarde um minuto e tente novamente.",
+  "RAG$ERR_NOT_CONFIGURED": "O Neo RAG ainda não está configurado neste servidor. Peça ao seu administrador para concluir a configuração.",
+  "RAG$ERR_SEARCH_FAILED": "Não foi possível concluir a pesquisa. Tente novamente em instantes.",
+  "RAG$ERR_FETCH_FAILED": "O Neo RAG não conseguiu baixar essa fonte. Verifique se o endereço está correto e acessível publicamente.",
+  "RAG$ERR_TOO_LARGE": "É grande demais para indexar de uma só vez. Divida em arquivos menores ou adicione menos por vez.",
   "RAG$ERR_SIGN_IN": "Entre no Neo para usar o RAG."
 }

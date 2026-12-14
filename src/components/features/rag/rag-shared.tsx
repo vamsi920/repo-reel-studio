@@ -134,6 +134,15 @@ const KNOWN_ERRORS: Record<string, I18nKey> = {
   forbidden: I18nKey.RAG$ERR_FORBIDDEN,
   unauthorized: I18nKey.RAG$ERR_SIGN_IN,
   no_team: I18nKey.RAG$ERR_SIGN_IN,
+  provider_quota: I18nKey.RAG$ERR_PROVIDER_UNAVAILABLE,
+  embedding_failed: I18nKey.RAG$ERR_PROVIDER_UNAVAILABLE,
+  generation_failed: I18nKey.RAG$ERR_PROVIDER_UNAVAILABLE,
+  rate_limited: I18nKey.RAG$ERR_RATE_LIMITED,
+  not_configured: I18nKey.RAG$ERR_NOT_CONFIGURED,
+  search_failed: I18nKey.RAG$ERR_SEARCH_FAILED,
+  fetch_failed: I18nKey.RAG$ERR_FETCH_FAILED,
+  too_many_chunks: I18nKey.RAG$ERR_TOO_LARGE,
+  request_too_large: I18nKey.RAG$ERR_TOO_LARGE,
 };
 
 function errorCode(error: unknown): string {

@@ -5,7 +5,7 @@ import { renderWithProviders } from "test-utils";
 
 import { RagHome } from "#/components/features/rag/rag-home";
 import { RagAskTab } from "#/components/features/rag/rag-ask-tab";
-import type { RagCollection } from "#/api/rag/rag-service.api";
+import { RagServiceError, type RagCollection } from "#/api/rag/rag-service.api";
 
 const ragService = vi.hoisted(() => ({
   listCollections: vi.fn(),
@@ -123,4 +123,26 @@ describe("RagAskTab", () => {
 
     expect(await screen.findByTestId("rag-not-found")).toBeInTheDocument();
   });
+
+  it.each([
+    ["provider_quota", "RAG$ERR_PROVIDER_UNAVAILABLE"],
+    ["embedding_failed", "RAG$ERR_PROVIDER_UNAVAILABLE"],
+    ["generation_failed", "RAG$ERR_PROVIDER_UNAVAILABLE"],
+    ["rate_limited", "RAG$ERR_RATE_LIMITED"],
+    ["not_configured", "RAG$ERR_NOT_CONFIGURED"],
+    ["search_failed", "RAG$ERR_SEARCH_FAILED"],
+  ])(
+    "explains a %s failure in plain language instead of the raw code",
+    async (code, key) => {
+      ragService.answer.mockRejectedValue(new RagServiceError(code, 503));
+      renderWithProviders(<RagAskTab collection={COLLECTION} />);
+
+      fireEvent.change(screen.getByTestId("rag-question"), {
+        target: { value: "How do we deploy?" },
+      });
+      fireEvent.click(screen.getByTestId("rag-ask"));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(key);
+    },
+  );
 });

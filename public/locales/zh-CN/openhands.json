@@ -4222,6 +4222,7 @@
   "MODULE$TRY_AGAIN": "重试",
   "MODULE$GO_TO_CONVERSATIONS": "前往对话",
   "MODULE$GO_BACK": "返回",
+  "MODULE$BACK_TO_PROJECTS": "返回项目列表",
   "MODULE$DETAILS": "详细信息",
   "SETTINGS$PROFILE_NAME_TAKEN": "名为“{{name}}”的配置文件已存在。请换一个名称。",
   "TESTING$ASK_FIX": "让 Neo 修复",
@@ -4586,5 +4587,11 @@
   "RAG$ERR_BLOCKED_HOST": "该地址指向私有网络，无法获取。请使用公开 URL，或将页面作为文件上传。",
   "RAG$ERR_KT_NOT_FOUND": "未找到该仓库的 KT 文档。请先在知识页面生成。",
   "RAG$ERR_FORBIDDEN": "你在此团队中的角色无法修改此集合。请联系团队成员或管理员。",
+  "RAG$ERR_PROVIDER_UNAVAILABLE": "Neo RAG 使用的 AI 服务商不可用或额度已用完。请稍后重试，或请管理员检查服务商的账单。",
+  "RAG$ERR_RATE_LIMITED": "当前请求过多。请等待一分钟后重试。",
+  "RAG$ERR_NOT_CONFIGURED": "此服务器尚未设置 Neo RAG。请让管理员完成配置。",
+  "RAG$ERR_SEARCH_FAILED": "无法完成搜索。请稍后重试。",
+  "RAG$ERR_FETCH_FAILED": "Neo RAG 无法下载该来源。请检查地址是否正确且可公开访问。",
+  "RAG$ERR_TOO_LARGE": "内容过大，无法一次性建立索引。请拆分为较小的文件，或每次少添加一些。",
   "RAG$ERR_SIGN_IN": "请登录 Neo 以使用 RAG。"
 }
