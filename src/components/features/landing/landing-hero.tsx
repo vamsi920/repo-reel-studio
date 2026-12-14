@@ -6,10 +6,13 @@ import {
   useSpring,
   useTransform,
 } from "framer-motion";
+import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { LandingConsoleLink } from "./landing-console-link";
 import { LandingProductWindow } from "./landing-product-window";
 import { HERO } from "./landing-copy";
+import { BotsAnnouncement } from "./bots-page-hero";
+import { BOTS_PAGE_PATH } from "./bots-page-copy";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -103,15 +106,15 @@ export function LandingHero() {
         style={{ y: textY, opacity: textOpacity }}
         className="mx-auto flex max-w-5xl flex-col items-center text-center"
       >
-        <motion.span
+        <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE }}
-          className="lp-eyebrow rounded-full border border-[var(--lp-line-strong)] bg-[rgba(255,255,255,0.70)] px-4 py-1.5 backdrop-blur"
+          className="flex flex-col items-center gap-4"
         >
-          <span className="lp-pulse h-1.5 w-1.5 rounded-full bg-[var(--lp-cyan)]" />
-          {HERO.eyebrow}
-        </motion.span>
+          <BotsAnnouncement />
+          <span className="lp-eyebrow">{HERO.eyebrow}</span>
+        </motion.div>
 
         <h1 className="mt-7 text-[clamp(2.75rem,8vw,6.5rem)] leading-[0.98] font-semibold tracking-[-0.045em]">
           <span className="block">
@@ -142,13 +145,14 @@ export function LandingHero() {
               label={HERO.cta}
               className="lp-btn lp-btn-primary px-7 py-3.5 text-[16px]"
             />
-            <a
-              href="#how"
+            <Link
+              to={BOTS_PAGE_PATH}
+              data-testid="landing-hero-bots"
               className="lp-btn lp-btn-ghost px-7 py-3.5 text-[16px]"
             >
               {HERO.secondaryCta}
               <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
           <span className="text-sm text-[var(--lp-ink-3)]">{HERO.ctaSub}</span>
         </motion.div>

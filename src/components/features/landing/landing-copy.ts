@@ -18,9 +18,9 @@ export const NAV = {
   wordmark: "Neo",
   cta: "Try Neo",
   links: [
+    { href: "/meet-bots", label: "Bots", badge: "New" },
     { href: "#how", label: "What it does" },
     { href: "#platform", label: "Platform" },
-    { href: "#bots", label: "Bots" },
     { href: "#studios", label: "Studios" },
     { href: "#trust", label: "Trust" },
   ],
@@ -33,13 +33,19 @@ export const HERO = {
   subtitle:
     "Neo joins your team like a senior engineer. It learns your codebase, builds features, fixes bugs, writes the tests, modernizes legacy apps, generates test data and runs the routine work around the clock — in a governed sandbox, with every change waiting for your approval.",
   cta: "Try Neo",
-  secondaryCta: "See what it does",
+  secondaryCta: "Meet Neo Bots",
   ctaSub: "Enterprise-grade models included. No API keys, nothing to install.",
 };
 
 /** The product window under the hero headline. */
 export const WINDOW = {
   url: "neo.neodevx.com/conversations",
+  botsTitle: "Your bots",
+  bots: [
+    { id: "software-factory", status: "3 PRs ready for review" },
+    { id: "qa-captain", status: "Testing checkout" },
+    { id: "chief-of-staff", status: "2 need you" },
+  ],
   nav: [
     "Conversations",
     "Knowledge",
@@ -279,8 +285,8 @@ export const PLATFORM = {
 
 /** Neo Bots: the starter lineup itself comes from the product's templates. */
 export const BOTS = {
-  eyebrow: "Neo Bots",
-  title: "Build a bot that owns the job.",
+  eyebrow: "New · Neo Bots",
+  title: "Build a bot that owns the job. Then build another.",
   subtitle:
     "Give it a face, a personality and a mission. It plans the work, runs a team of agents across every Neo module, and brings you only the calls that need a human.",
   points: [
@@ -301,7 +307,8 @@ export const BOTS = {
       body: "Each bot has its own modules, autonomy level and budget. Risky moves wait for your one-click approval, and anything it wants to remember goes through review first.",
     },
   ],
-  cta: "Meet the bots",
+  cta: "Build your bot",
+  more: "See everything bots can do",
   ctaSub: "Start from a ready-made bot or build one from scratch.",
 };
 
@@ -431,7 +438,7 @@ export const CTA_BAND = {
   subtitle:
     "Open the console, give it a repo, a feature, a bug or a migration, and watch it work — governed, audited and ready to ship.",
   cta: "Try Neo",
-  secondary: "See what it does",
+  secondary: "Meet Neo Bots",
 };
 
 export const FOOTER = {
@@ -441,15 +448,16 @@ export const FOOTER = {
     {
       title: "Product",
       links: [
-        { href: "#platform", label: "Platform" },
-        { href: "#studios", label: "Studios" },
-        { href: "#how", label: "What it does" },
+        { href: "/meet-bots", label: "Neo Bots" },
+        { href: "/#platform", label: "Platform" },
+        { href: "/#studios", label: "Studios" },
+        { href: "/#how", label: "What it does" },
       ],
     },
     {
       title: "Company",
       links: [
-        { href: "#trust", label: "Trust & safety" },
+        { href: "/#trust", label: "Trust & safety" },
         { href: "/login", label: "Sign in" },
       ],
     },

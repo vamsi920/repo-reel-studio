@@ -9,7 +9,29 @@ import { NAV } from "./landing-copy";
  * Floating glass pill that tightens once the page scrolls, with a reading
  * progress hairline along the top of the viewport.
  */
-export function LandingNav() {
+const NAV_LINK_CLASS =
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-[var(--lp-ink-2)] transition-colors hover:bg-[var(--lp-line)] hover:text-[var(--lp-ink)]";
+
+const NAV_LINK_DARK_CLASS =
+  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-[rgba(255,255,255,0.75)] transition-colors hover:bg-[rgba(255,255,255,0.1)] hover:text-[#fff]";
+
+export interface LandingNavLink {
+  href: string;
+  label: string;
+  badge?: string;
+}
+
+export function LandingNav({
+  links = NAV.links,
+  cta,
+  darkTop = false,
+}: {
+  links?: readonly LandingNavLink[];
+  /** Replaces "Try Neo" with an in-app link, e.g. the bots page's own CTA. */
+  cta?: { to: string; label: string };
+  /** The page starts on a dark hero: light text until the nav tightens. */
+  darkTop?: boolean;
+} = {}) {
   const { scrollY, scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, {
     stiffness: 140,
@@ -40,7 +62,9 @@ export function LandingNav() {
         >
           <Link
             to="/"
-            className="flex items-center gap-2 pl-2 text-[var(--lp-ink)]"
+            className={`flex items-center gap-2 pl-2 ${
+              darkTop && !scrolled ? "text-[#fff]" : "text-[var(--lp-ink)]"
+            }`}
           >
             <NeoLogo width={22} height={22} className="shrink-0" />
             <span className="text-lg font-semibold tracking-tight">
@@ -48,20 +72,43 @@ export function LandingNav() {
             </span>
           </Link>
           <div className="hidden items-center gap-1 md:flex">
-            {NAV.links.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-full px-3 py-1.5 text-sm text-[var(--lp-ink-2)] transition-colors hover:bg-[var(--lp-line)] hover:text-[var(--lp-ink)]"
-              >
-                {link.label}
-              </a>
-            ))}
+            {links.map((link) => {
+              const className =
+                darkTop && !scrolled ? NAV_LINK_DARK_CLASS : NAV_LINK_CLASS;
+              const content = (
+                <>
+                  {link.label}
+                  {link.badge && (
+                    <span className="lp-gradient-bg rounded-full px-1.5 text-[10px] font-semibold tracking-wide text-[#fff] uppercase">
+                      {link.badge}
+                    </span>
+                  )}
+                </>
+              );
+              return link.href.startsWith("/") ? (
+                <Link key={link.href} to={link.href} className={className}>
+                  {content}
+                </Link>
+              ) : (
+                <a key={link.href} href={link.href} className={className}>
+                  {content}
+                </a>
+              );
+            })}
           </div>
-          <LandingConsoleLink
-            label={NAV.cta}
-            className="lp-btn lp-btn-primary px-4 py-2 text-sm"
-          />
+          {cta ? (
+            <Link
+              to={cta.to}
+              className="lp-btn lp-btn-primary px-4 py-2 text-sm"
+            >
+              {cta.label}
+            </Link>
+          ) : (
+            <LandingConsoleLink
+              label={NAV.cta}
+              className="lp-btn lp-btn-primary px-4 py-2 text-sm"
+            />
+          )}
         </nav>
       </header>
     </>

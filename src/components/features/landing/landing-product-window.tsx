@@ -7,6 +7,8 @@ import {
   GitPullRequest,
   Loader2,
 } from "lucide-react";
+import { BotAvatar } from "#/components/features/bots/bot-avatar";
+import { BOT_TEMPLATES } from "#/lib/bots/templates";
 import { WINDOW } from "./landing-copy";
 
 const STEP_MS = 1100;
@@ -61,6 +63,38 @@ export function LandingProductWindow() {
               {item}
             </div>
           ))}
+          <div className="mt-4 border-t border-[var(--lp-line)] pt-3">
+            <div className="px-3 text-[11px] font-semibold tracking-wide text-[var(--lp-ink-3)] uppercase">
+              {WINDOW.botsTitle}
+            </div>
+            <ul className="mt-2 space-y-1" data-testid="landing-window-bots">
+              {WINDOW.bots.map((entry, i) => {
+                const tpl = BOT_TEMPLATES.find((t) => t.id === entry.id);
+                if (!tpl) return null;
+                return (
+                  <li
+                    key={entry.id}
+                    className="flex items-center gap-2 rounded-lg px-2 py-1.5"
+                  >
+                    <BotAvatar
+                      look={tpl.look}
+                      mood={i === 2 ? "alert" : "working"}
+                      size={26}
+                      still
+                    />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[12.5px] font-medium text-[var(--lp-ink)]">
+                        {tpl.name}
+                      </span>
+                      <span className="block truncate text-[11px] text-[var(--lp-ink-3)]">
+                        {entry.status}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </aside>
 
         <div className="flex flex-col gap-4 p-5 text-left">

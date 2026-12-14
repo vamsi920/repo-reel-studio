@@ -61,6 +61,7 @@ import { isSupabaseConfigured } from "#/lib/data-platform/client";
 import { useSupabaseSession } from "#/hooks/query/use-supabase-session";
 import { rememberPostLoginPath } from "#/lib/teams/invites";
 import { useApplyAppearance } from "#/hooks/use-appearance";
+import { BOTS_PAGE_PATH as MEET_BOTS_PATH } from "#/components/features/landing/bots-page-copy";
 
 /**
  * Drives light/dark: resolves the persisted appearance (or the OS setting),
@@ -313,6 +314,8 @@ export default function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const isWelcomePage = location.pathname === "/";
+  // Public marketing pages share the welcome page's standalone treatment.
+  const isMarketingPage = isWelcomePage || location.pathname === MEET_BOTS_PATH;
 
   // The landing page is web-only. Inside the desktop app "/" means "open the
   // console" (the shell itself opens /conversations; this covers in-app links
@@ -435,7 +438,7 @@ export default function App() {
   // count as signed in. Skipped entirely when Supabase isn't configured so
   // local dev/tests without those env vars are unaffected.
   const requiresSupabaseSession =
-    isSupabaseConfigured && !isWelcomePage && !isStandaloneAuthPage;
+    isSupabaseConfigured && !isMarketingPage && !isStandaloneAuthPage;
   const supabaseSessionMissing =
     requiresSupabaseSession &&
     (supabaseSessionStatus === "none" || supabaseSessionStatus === "anonymous");
@@ -454,13 +457,13 @@ export default function App() {
   // collection; its onboarding steps issue their own backend-specific queries.
   const config = useConfig({
     enabled:
-      !isWelcomePage &&
+      !isMarketingPage &&
       !authMissing &&
       !showFirstRunOnboardingBlocking &&
       mainAppAuthAllowsBackendQueries,
   });
   const activeCloudHealth = useBackendsHealth(
-    !isWelcomePage &&
+    !isMarketingPage &&
       active.backend.kind === "cloud" &&
       mainAppAuthAllowsBackendQueries
       ? [active.backend]
@@ -480,7 +483,7 @@ export default function App() {
     activeCloudHealth?.disabled === true &&
     isCloudBackendApiKeyOrNetworkHealthError(activeCloudHealth.lastError);
 
-  if (isWelcomePage || isStandaloneAuthPage) {
+  if (isMarketingPage || isStandaloneAuthPage) {
     return <Outlet />;
   }
 

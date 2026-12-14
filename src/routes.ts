@@ -7,6 +7,7 @@ import {
 
 export default [
   index("routes/welcome.tsx"),
+  route("meet-bots", "routes/meet-bots.tsx"),
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),
   route("reset-password", "routes/reset-password.tsx"),

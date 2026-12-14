@@ -85,3 +85,17 @@ state and never opens a second live socket.
 prompt carries the bot's identity and mission. The deck can set up a
 starter's suggested schedule and remove a schedule (which deletes the
 automation).
+
+## NB-013 Launch page
+
+`/meet-bots` is the public launch page, standalone like `/` (no backend,
+no sign-in; `isMarketingPage` in `src/root.tsx`). It renders the real
+starter bots with the product's avatar rig: a crew stage, goal-to-team
+lanes, a builder demo the visitor can restyle, the module grid, an
+approval deck answered in place, the starters' real schedules, the mood
+and rank ring, the starter cards and the guardrails. Nothing on it is a
+usage number or a testimonial. Every build button opens `/bots`. The home
+page leads with bots: a "New · Introducing Neo Bots" pill above the hero,
+"Bots" first in the nav, the bots section straight after the hero, a
+"Your bots" rail in the hero's product window, and the closing band links
+to `/meet-bots`.

@@ -1,6 +1,8 @@
 import React from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
+import { BOTS_PAGE_PATH } from "./bots-page-copy";
 import { LandingConsoleLink } from "./landing-console-link";
 import { CTA_BAND } from "./landing-copy";
 
@@ -37,13 +39,13 @@ export function LandingCta() {
               label={CTA_BAND.cta}
               className="lp-btn bg-[#fff] px-8 py-4 text-[16px] text-[var(--lp-ink)] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.35)]"
             />
-            <a
-              href="#how"
+            <Link
+              to={BOTS_PAGE_PATH}
               className="lp-btn border border-[rgba(255,255,255,0.40)] px-8 py-4 text-[16px] text-[#fff] hover:bg-[rgba(255,255,255,0.10)]"
             >
               {CTA_BAND.secondary}
               <ArrowRight size={16} />
-            </a>
+            </Link>
           </div>
         </div>
       </motion.div>

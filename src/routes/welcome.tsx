@@ -26,11 +26,11 @@ export default function Welcome() {
         <LandingNav />
         <main>
           <LandingHero />
+          <LandingBots />
           <LandingMarquee />
           <LandingStatement />
           <LandingStory />
           <LandingPlatform />
-          <LandingBots />
           <LandingStudios />
           <LandingTrust />
           <LandingStats />

@@ -14,6 +14,9 @@ type Pages = {
   "/": {
     params: {};
   };
+  "/meet-bots": {
+    params: {};
+  };
   "/login": {
     params: {};
   };
@@ -251,11 +254,15 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/login" | "/logout" | "/reset-password" | "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/bots" | "/bots/:botId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*" | "/shared/conversations/:conversationId";
+    page: "/" | "/meet-bots" | "/login" | "/logout" | "/reset-password" | "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/bots" | "/bots/:botId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*" | "/shared/conversations/:conversationId";
   };
   "routes/welcome.tsx": {
     id: "routes/welcome";
     page: "/";
+  };
+  "routes/meet-bots.tsx": {
+    id: "routes/meet-bots";
+    page: "/meet-bots";
   };
   "routes/login.tsx": {
     id: "routes/login";
@@ -546,6 +553,7 @@ type RouteFiles = {
 type RouteModules = {
   "root": typeof import("./src/root.tsx");
   "routes/welcome": typeof import("./src/routes/welcome.tsx");
+  "routes/meet-bots": typeof import("./src/routes/meet-bots.tsx");
   "routes/login": typeof import("./src/routes/login.tsx");
   "routes/logout": typeof import("./src/routes/logout.tsx");
   "routes/reset-password": typeof import("./src/routes/reset-password.tsx");
