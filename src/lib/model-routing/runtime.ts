@@ -325,14 +325,21 @@ export async function handleLlmErrorForRouting(args: {
   }
 }
 
-/** Closes half-open circuits as soon as the current profile answers again. */
+/**
+ * Records that the current profile answered: closes a half-open circuit and
+ * resets a closed circuit's failure streak, so only consecutive failures can
+ * open it.
+ */
 export function noteConversationLlmSuccess(conversationId: string): void {
   const name = getConversationProfile(conversationId);
   if (!name) return;
   const health = useModelRoutingStore.getState().health[name];
-  // Only a half-open circuit is waiting on proof of life; an open one is
-  // still cooling down (stats can also arrive from the condenser LLM).
-  if (health && effectiveState(health, Date.now()) === "half_open") {
-    useModelRoutingStore.getState().markSuccess(name);
-  }
+  if (!health) return;
+  const state = effectiveState(health, Date.now());
+  // An open circuit is still cooling down (stats can also arrive from the
+  // condenser LLM), so it is left alone. A closed one with no streak has
+  // nothing to reset; skipping it avoids a store write per stats update.
+  if (state === "open") return;
+  if (state === "closed" && health.consecutiveFailures === 0) return;
+  useModelRoutingStore.getState().markSuccess(name);
 }

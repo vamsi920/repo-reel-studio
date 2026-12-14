@@ -1,6 +1,6 @@
 import type { ProfileInfo } from "@openhands/typescript-client";
 import { lookupModelPricing } from "#/lib/workspace-memory/model-pricing";
-import type { RouteCandidate, RoutingTier } from "./types";
+import { ROUTING_TIERS, type RouteCandidate, type RoutingTier } from "./types";
 
 /**
  * Static capability knowledge about model families. Matching is
@@ -88,13 +88,38 @@ export const UNKNOWN_MODEL_CAPABILITIES: ModelCapabilities = cap(
   true,
 );
 
+/**
+ * Size suffixes that make a model smaller than its family's entry
+ * (`o3-mini` under `o3`, `gpt-5.1-codex-mini` under `gpt-5`). Applied only
+ * when the matched key does not already name the size, so explicit entries
+ * such as `gpt-4o-mini` keep their own tier.
+ */
+const SIZE_SUFFIXES = [
+  { word: "nano", pattern: /(?:^|[-_/.])nano(?:$|[-_/.:@])/ },
+  { word: "mini", pattern: /(?:^|[-_/.])mini(?:$|[-_/.:@])/ },
+] as const;
+
+function tierBelow(tier: RoutingTier): RoutingTier {
+  const index = ROUTING_TIERS.indexOf(tier);
+  return ROUTING_TIERS[Math.max(0, index - 1)];
+}
+
 export function lookupModelCapabilities(
   model: string | null | undefined,
 ): ModelCapabilities {
   if (!model) return UNKNOWN_MODEL_CAPABILITIES;
   const normalized = model.trim().toLowerCase();
   const match = SORTED_KEYS.find((key) => normalized.includes(key));
-  return match ? CAPABILITY_TABLE[match] : UNKNOWN_MODEL_CAPABILITIES;
+  if (!match) return UNKNOWN_MODEL_CAPABILITIES;
+  const base = CAPABILITY_TABLE[match];
+  const suffix = SIZE_SUFFIXES.find(
+    ({ word, pattern }) => !match.includes(word) && pattern.test(normalized),
+  );
+  if (!suffix) return base;
+  // nano is the smallest size: always light. mini is one tier below the
+  // family (o4-mini and gpt-5-mini are `standard` under frontier families).
+  const tier = suffix.word === "nano" ? "light" : tierBelow(base.tier);
+  return { ...base, tier };
 }
 
 /** Input-weighted blend (3:1) — agent turns are prompt-heavy. */
