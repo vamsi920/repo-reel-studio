@@ -1,0 +1,339 @@
+/* Neo Bots: avatar rig motion and the studio's premium surfaces. */
+
+.nb-avatar {
+  overflow: visible;
+  flex-shrink: 0;
+}
+
+.nb-avatar .nb-character {
+  transform-origin: 60px 100px;
+  animation: nb-bob 4.2s ease-in-out infinite;
+}
+
+.nb-avatar .nb-eyes {
+  transform-origin: 60px 62px;
+  animation: nb-blink 5.4s infinite;
+}
+
+.nb-avatar .nb-shadow {
+  transform-origin: 60px 112px;
+  animation: nb-shadow 4.2s ease-in-out infinite;
+}
+
+.nb-avatar .nb-talk {
+  transform-origin: 60px 82px;
+  animation: nb-talk 0.32s ease-in-out infinite;
+}
+
+.nb-avatar .nb-pulse {
+  animation: nb-pulse 2.2s ease-in-out infinite;
+}
+
+.nb-avatar .nb-glow {
+  transform-origin: 60px 64px;
+  animation: nb-glow 3.6s ease-in-out infinite;
+}
+
+.nb-avatar .nb-rings {
+  transform-origin: 60px 64px;
+  animation: nb-spin 14s linear infinite;
+}
+
+.nb-avatar .nb-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nb-twinkle 2.4s ease-in-out infinite;
+}
+
+.nb-avatar .nb-twinkle-2 {
+  animation-delay: 0.8s;
+}
+
+.nb-avatar .nb-twinkle-3 {
+  animation-delay: 1.5s;
+}
+
+.nb-avatar .nb-zzz {
+  animation: nb-zzz 2.8s ease-in-out infinite;
+}
+
+.nb-avatar[data-mood="working"] .nb-character {
+  animation-duration: 1.5s;
+}
+
+.nb-avatar[data-mood="thinking"] .nb-character {
+  animation-name: nb-tilt;
+  animation-duration: 3.2s;
+}
+
+.nb-avatar[data-mood="celebrating"] .nb-character {
+  animation-name: nb-hop;
+  animation-duration: 0.7s;
+}
+
+.nb-avatar[data-mood="alert"] .nb-character {
+  animation-name: nb-shake;
+  animation-duration: 0.5s;
+}
+
+.nb-avatar[data-mood="sleeping"] .nb-character {
+  animation-duration: 7s;
+}
+
+.nb-avatar[data-mood="sleeping"] .nb-eyes,
+.nb-avatar[data-mood="happy"] .nb-eyes,
+.nb-avatar[data-mood="celebrating"] .nb-eyes {
+  animation: none;
+}
+
+.nb-avatar.nb-still .nb-character,
+.nb-avatar.nb-still .nb-eyes,
+.nb-avatar.nb-still .nb-shadow,
+.nb-avatar.nb-still .nb-rings,
+.nb-avatar.nb-still .nb-glow,
+.nb-avatar.nb-still .nb-twinkle,
+.nb-avatar.nb-still .nb-pulse {
+  animation: none;
+}
+
+@keyframes nb-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes nb-tilt {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg) translateY(-2px);
+  }
+}
+
+@keyframes nb-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  40% {
+    transform: translateY(-12px) scale(0.97, 1.04);
+  }
+  80% {
+    transform: translateY(0) scale(1.04, 0.95);
+  }
+}
+
+@keyframes nb-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-2px);
+  }
+  75% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes nb-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes nb-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.16;
+  }
+  50% {
+    transform: scaleX(0.86);
+    opacity: 0.1;
+  }
+}
+
+@keyframes nb-talk {
+  0%,
+  100% {
+    transform: scaleY(0.35);
+  }
+  50% {
+    transform: scaleY(1.15);
+  }
+}
+
+@keyframes nb-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes nb-glow {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes nb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes nb-twinkle {
+  0%,
+  100% {
+    transform: scale(0.4);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes nb-zzz {
+  0% {
+    transform: translate(0, 4px);
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(6px, -8px);
+    opacity: 0;
+  }
+}
+
+/* ── Surfaces ─────────────────────────────────────────────────────────── */
+
+/* The stage behind a bot: a soft wash of its own two colours. */
+.nb-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 90% at 15% 0%,
+      color-mix(in srgb, var(--nb-primary, #7c5cff) 26%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 80% at 100% 100%,
+      color-mix(in srgb, var(--nb-secondary, #22d3ee) 22%, transparent),
+      transparent 62%
+    ),
+    var(--nb-surface, transparent);
+}
+
+.nb-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(
+    color-mix(in srgb, currentColor 14%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.nb-card {
+  transition:
+    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.nb-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--nb-primary, #7c5cff) 55%, transparent);
+  box-shadow:
+    0 18px 40px -22px color-mix(in srgb, var(--nb-primary, #7c5cff) 70%, transparent),
+    0 2px 6px -2px rgb(0 0 0 / 0.12);
+}
+
+.nb-ring {
+  background: conic-gradient(
+    var(--nb-primary, #7c5cff) calc(var(--nb-progress, 0) * 1turn),
+    color-mix(in srgb, currentColor 12%, transparent) 0
+  );
+}
+
+.nb-bubble {
+  position: relative;
+  animation: nb-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+@keyframes nb-pop {
+  from {
+    transform: scale(0.85) translateY(4px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.nb-live-dot {
+  animation: nb-pulse 1.4s ease-in-out infinite;
+}
+
+.nb-slider {
+  accent-color: var(--nb-primary, #7c5cff);
+}
+
+.nb-confetti {
+  position: absolute;
+  top: -8px;
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  animation: nb-confetti 1.6s ease-in forwards;
+}
+
+@keyframes nb-confetti {
+  to {
+    transform: translate(var(--nb-dx, 0), 220px) rotate(540deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nb-avatar *,
+  .nb-bubble,
+  .nb-card,
+  .nb-live-dot,
+  .nb-confetti {
+    animation: none !important;
+    transition: none !important;
+  }
+}

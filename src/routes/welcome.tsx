@@ -5,6 +5,7 @@ import { LandingMarquee } from "#/components/features/landing/landing-marquee";
 import { LandingStatement } from "#/components/features/landing/landing-statement";
 import { LandingStory } from "#/components/features/landing/landing-story";
 import { LandingPlatform } from "#/components/features/landing/landing-platform";
+import { LandingBots } from "#/components/features/landing/landing-bots";
 import { LandingStudios } from "#/components/features/landing/landing-studios";
 import { LandingTrust } from "#/components/features/landing/landing-trust";
 import { LandingStats } from "#/components/features/landing/landing-stats";
@@ -29,6 +30,7 @@ export default function Welcome() {
           <LandingStatement />
           <LandingStory />
           <LandingPlatform />
+          <LandingBots />
           <LandingStudios />
           <LandingTrust />
           <LandingStats />

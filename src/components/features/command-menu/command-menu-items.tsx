@@ -36,6 +36,7 @@ export const COMMAND_MENU_ROUTE = {
   appSettings: "/settings/app",
   secretsSettings: "/settings/secrets",
   environment: "/environment",
+  bots: "/bots",
 } as const;
 
 export type CommandMenuGroupId = "navigation" | "settings" | "actions";
@@ -43,6 +44,7 @@ export type CommandMenuItemId =
   | "new-chat"
   | "customize"
   | "automations"
+  | "bots"
   | "mcp"
   | "settings"
   | "agent-settings"
@@ -131,6 +133,15 @@ export const createCommandMenuItems = ({
     keywordsKey: I18nKey.COMMAND_MENU$CUSTOMIZE_KEYWORDS,
     icon: <Sparkles size={ICON_SIZE} />,
     to: COMMAND_MENU_ROUTE.customize,
+  },
+  {
+    id: "bots",
+    group: "navigation",
+    titleKey: I18nKey.COMMAND_MENU$BOTS_TITLE,
+    descriptionKey: I18nKey.COMMAND_MENU$BOTS_DESCRIPTION,
+    keywordsKey: I18nKey.COMMAND_MENU$BOTS_KEYWORDS,
+    icon: <Bot size={ICON_SIZE} />,
+    to: COMMAND_MENU_ROUTE.bots,
   },
   {
     id: "automations",

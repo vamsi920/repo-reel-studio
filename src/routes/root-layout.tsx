@@ -46,6 +46,11 @@ const OnboardingDock = React.lazy(() =>
   ),
 );
 
+const BotCompanion = React.lazy(() =>
+  import("#/components/features/bots/bot-companion").then((m) => ({
+    default: m.BotCompanion,
+  })),
+);
 const ConnectionHealthBanner = React.lazy(() =>
   import("#/components/features/environment/connection-health-banner").then(
     (m) => ({ default: m.ConnectionHealthBanner }),
@@ -174,6 +179,7 @@ export default function MainApp() {
           <EnvironmentSwitchOverlay />
           <CommandMenu />
           <OnboardingDock />
+          <BotCompanion />
         </React.Suspense>
         <ConnectionSyncSentinel />
         <OnboardingHost />

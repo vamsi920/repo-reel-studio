@@ -61,6 +61,8 @@ export default [
       route("environment/setup", "routes/environment-setup.tsx"),
       route("modernize", "routes/modernize.tsx"),
       route("modernize/:projectId", "routes/modernize-project.tsx"),
+      route("bots", "routes/bots.tsx"),
+      route("bots/:botId", "routes/bots-bot.tsx"),
       route("synth", "routes/synth.tsx"),
       route("synth/:projectId", "routes/synth-project.tsx"),
       route("testing", "routes/testing.tsx"),

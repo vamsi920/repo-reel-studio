@@ -17,6 +17,11 @@ const IDENTICAL_VALUE_ALLOWLIST = new Set([
   "TEAM$INVITE_EMAILS_PLACEHOLDER",
   // Neo ME: the product name, a brand-name format string, and prompts that
   // are sent to the model rather than shown to people.
+  // Neo Bots: the product name and module names that are brand names.
+  "BOTS$PAGE_TITLE",
+  "BOTS$MODULE_SYNTH",
+  "BOTS$MODULE_RAG",
+  "BOTS$MODULE_AGENTOPS",
   // Neo Brain: the product name.
   "NEO_BRAIN$TITLE",
   "SIDEBAR$RAG",

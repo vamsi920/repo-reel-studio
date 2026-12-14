@@ -3,6 +3,7 @@ import { ONBOARDING_CONTROL_ACTION_KIND } from "#/constants/onboarding-control";
 import { MODERNIZATION_CONTROL_ACTION_KIND } from "#/constants/modernization-control";
 import { SYNTH_CONTROL_ACTION_KIND } from "#/constants/synth-control";
 import { TEST_CONTROL_ACTION_KIND } from "#/constants/test-control";
+import { BOT_CONTROL_ACTION_KIND } from "#/constants/bot-control";
 import { LAUNCH_CHILD_CONVERSATION_ACTION_KIND } from "#/constants/child-conversation";
 
 type EventType =
@@ -47,6 +48,7 @@ type ActionEventType =
   | typeof MODERNIZATION_CONTROL_ACTION_KIND
   | typeof SYNTH_CONTROL_ACTION_KIND
   | typeof TEST_CONTROL_ACTION_KIND
+  | typeof BOT_CONTROL_ACTION_KIND
   | typeof LAUNCH_CHILD_CONVERSATION_ACTION_KIND;
 type ObservationEventType =
   | `${ObservationOnlyType}Observation`

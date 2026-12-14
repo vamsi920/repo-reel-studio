@@ -20,6 +20,7 @@ export const NAV = {
   links: [
     { href: "#how", label: "What it does" },
     { href: "#platform", label: "Platform" },
+    { href: "#bots", label: "Bots" },
     { href: "#studios", label: "Studios" },
     { href: "#trust", label: "Trust" },
   ],
@@ -274,6 +275,34 @@ export const PLATFORM = {
   routingModels: ["Fast", "Balanced", "Frontier"],
   routingLabel: "Auto",
   anywhere: ["Web", "Mac", "Windows", "Your VPC"],
+};
+
+/** Neo Bots: the starter lineup itself comes from the product's templates. */
+export const BOTS = {
+  eyebrow: "Neo Bots",
+  title: "Build a bot that owns the job.",
+  subtitle:
+    "Give it a face, a personality and a mission. It plans the work, runs a team of agents across every Neo module, and brings you only the calls that need a human.",
+  points: [
+    {
+      title: "Yours to design",
+      body: "Eight bodies, any colours, eyes, accessories, an aura, a voice and five personality dials. Keep as many bots as you have jobs.",
+    },
+    {
+      title: "Runs every module",
+      body: "Conversations, Knowledge, Test, Synth, Modernize, RAG, Automations and AgentOps, all from one chat. Switch off what a bot should not touch.",
+    },
+    {
+      title: "Works as a team",
+      body: "A bot splits a big job across teammates that work in parallel, follows each one, and reports back with what actually happened.",
+    },
+    {
+      title: "You stay in charge",
+      body: "Each bot has its own modules, autonomy level and budget. Risky moves wait for your one-click approval, and anything it wants to remember goes through review first.",
+    },
+  ],
+  cta: "Meet the bots",
+  ctaSub: "Start from a ready-made bot or build one from scratch.",
 };
 
 export const STUDIOS = {

@@ -7,6 +7,7 @@ import { ONBOARDING_CONTROL_TOOL_NAME } from "#/constants/onboarding-control";
 import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-control";
 import { SYNTH_CONTROL_TOOL_NAME } from "#/constants/synth-control";
 import { TEST_CONTROL_TOOL_NAME } from "#/constants/test-control";
+import { BOT_CONTROL_TOOL_NAME } from "#/constants/bot-control";
 
 import {
   OpenHandsEvent,
@@ -25,6 +26,7 @@ import {
   ModernizationControlAction,
   SynthControlAction,
   TestControlAction,
+  BotControlAction,
   LaunchChildConversationAction,
 } from "./core";
 import { AgentErrorEvent } from "./core/events/observation-event";
@@ -229,6 +231,12 @@ export const isTestControlActionEvent = (
   event: OpenHandsEvent,
 ): event is ActionEvent<TestControlAction> =>
   isActionEvent(event) && event.tool_name === TEST_CONTROL_TOOL_NAME;
+
+/** Neo Bots control (see `src/services/bot-control.ts`). */
+export const isBotControlActionEvent = (
+  event: OpenHandsEvent,
+): event is ActionEvent<BotControlAction> =>
+  isActionEvent(event) && event.tool_name === BOT_CONTROL_TOOL_NAME;
 
 /** Neo ME studio control (see `src/services/modernization-control.ts`). */
 export const isModernizationControlActionEvent = (

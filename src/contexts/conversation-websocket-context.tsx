@@ -43,6 +43,7 @@ import {
   isModernizationControlActionEvent,
   isSynthControlActionEvent,
   isTestControlActionEvent,
+  isBotControlActionEvent,
 } from "#/types/agent-server/type-guards";
 import { handleCanvasUIAction } from "#/services/canvas-ui";
 import { handleLaunchChildConversationAction } from "#/services/child-conversation-launch";
@@ -53,6 +54,10 @@ import {
 import { handleModernizationControlAction } from "#/services/modernization-control";
 import { handleSynthControlAction } from "#/services/synth-control";
 import { handleTestControlAction } from "#/services/test-control";
+import {
+  createBotResultPoster,
+  handleBotControlAction,
+} from "#/services/bot-control";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { ConversationStateUpdateEventStats } from "#/types/agent-server/core/events/conversation-state-event";
 import type {
@@ -955,6 +960,17 @@ export function ConversationWebSocketProvider({
                 sessionApiKey: sessionApiKey ?? null,
                 workingDir: null,
               },
+            });
+          }
+
+          // Neo Bots: a bot operating the rest of the product (module
+          // actions, teammates, decisions, missions). Permissions, autonomy
+          // and budget are enforced by the dispatcher, not by the prompt.
+          if (conversationId && isBotControlActionEvent(event)) {
+            void handleBotControlAction(event.action, {
+              postResult: createBotResultPoster(conversationId),
+              conversationId,
+              actionId: String(event.id),
             });
           }
 

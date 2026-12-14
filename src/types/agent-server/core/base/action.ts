@@ -3,6 +3,7 @@ import { ONBOARDING_CONTROL_ACTION_KIND } from "#/constants/onboarding-control";
 import { MODERNIZATION_CONTROL_ACTION_KIND } from "#/constants/modernization-control";
 import { SYNTH_CONTROL_ACTION_KIND } from "#/constants/synth-control";
 import { TEST_CONTROL_ACTION_KIND } from "#/constants/test-control";
+import { BOT_CONTROL_ACTION_KIND } from "#/constants/bot-control";
 import { LAUNCH_CHILD_CONVERSATION_ACTION_KIND } from "#/constants/child-conversation";
 import { ActionBase } from "./base";
 import { TaskItem } from "./common";
@@ -396,6 +397,18 @@ export interface TestControlAction extends ActionBase<
   rationale?: string | null;
 }
 
+/**
+ * Neo Bots control action, intercepted by handleBotControlAction. Same
+ * envelope as TestControlAction.
+ */
+export interface BotControlAction extends ActionBase<
+  typeof BOT_CONTROL_ACTION_KIND
+> {
+  command: string;
+  payload?: Record<string, unknown> | null;
+  rationale?: string | null;
+}
+
 export interface OnboardingControlAction extends ActionBase<
   typeof ONBOARDING_CONTROL_ACTION_KIND
 > {
@@ -449,4 +462,5 @@ export type Action =
   | ModernizationControlAction
   | SynthControlAction
   | TestControlAction
+  | BotControlAction
   | LaunchChildConversationAction;

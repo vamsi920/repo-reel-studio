@@ -1,0 +1,87 @@
+# Neo Bots
+
+Build-your-own bots: a persistent, customizable teammate that owns a job and
+can operate every Neo module. Tag code and tests with `// @spec NB-0xx`.
+
+## NB-001 A bot is a saved entity, and a workspace holds many
+
+A bot has a look (body, two colours, eyes, accessory, aura), a personality
+(five 0-100 dials, emoji, catchphrase), a voice, a mission, standing
+instructions, a module allow-list, an autonomy level, an optional budget and
+an optional home codebase. Up to `MAX_BOTS` (24) per workspace. Bots are
+stored in `neodevex-bots` (zustand persist, cloud-synced) and can be
+duplicated, exported to a `.neobot.json` file and imported. An imported bot
+never arrives `autonomous`.
+
+## NB-002 Starters
+
+`BOT_TEMPLATES` ships eight starter bots plus a blank one. A starter only
+pre-fills the builder; everything can be changed before the bot is created.
+
+## NB-003 One client tool, twelve frozen commands
+
+`bot_control` takes `{command, payload, rationale}`. The command enum
+(`describe`, `help`, `act`, `open`, `delegate`, `team`, `ask`, `remember`,
+`mission`, `schedule`, `emote`, `log`) never grows: the agent-server caches
+the schema per tool name. New abilities are new module actions, which live
+behind `act` and are listed by `help`.
+
+## NB-004 Module control
+
+`act {module, action, args}` runs an action from `BOT_MODULE_SPECS`
+(conversations, knowledge, testing, synth, modernize, rag, automations,
+agentops, brain, usage, team, app) in the browser, against the same stores
+and services the pages use. A module that is switched off for the bot is
+refused. Every action is `read`, `change` or `risky`.
+
+## NB-005 Autonomy and approval
+
+`ask_first` holds every non-read action, `balanced` holds `risky` ones,
+`autonomous` holds none. A held action becomes an approval card; when the
+user approves, the studio (not the agent) executes it and posts the real
+result. Declining executes nothing.
+
+## NB-006 Budget
+
+With a budget set, once the bot's conversation has spent it, non-read
+actions are refused. Reads still work. Spend is the runtime's reported cost,
+never an estimate; when the runtime reports none, the budget cannot trip and
+the deck says the spend is not reported.
+
+## NB-007 Missions
+
+`mission` saves a plan with steps. A mission cannot be marked done while a
+step is unfinished or a decision card is open.
+
+## NB-008 Teammates
+
+`delegate` starts a real second conversation in the bot's home (own
+worktree when possible) and records it as a teammate; at most
+`MAX_TEAMMATES_PER_BOT` busy at once. `team` and the deck read each
+teammate's status and latest message over REST.
+
+## NB-009 Memory goes through review
+
+`remember` refuses secret-looking text and queues everything else in the Neo
+Brain review queue. Nothing a bot writes reaches other agents until a person
+approves it.
+
+## NB-010 Record and level
+
+XP and level derive only from counters the studio increments when it
+actually executes something (actions, missions completed, decisions
+answered, hand-offs, memories). The agent cannot set them.
+
+## NB-011 Presence
+
+`emote` sets the mood and a short line shown in the bot's speech bubble and,
+when the voice is on, spoken with the browser's speech engine. One bot at a
+time can follow the user as a floating companion; the companion shows stored
+state and never opens a second live socket.
+
+## NB-012 Schedules
+
+`schedule` (risky) creates a NeoDevX automation, cron or GitHub event, whose
+prompt carries the bot's identity and mission. The deck can set up a
+starter's suggested schedule and remove a schedule (which deletes the
+automation).

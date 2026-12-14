@@ -72,6 +72,10 @@ import {
   TEST_CONTROL_TOOL_NAME,
 } from "./test-control-client-tool";
 import {
+  BOT_CONTROL_CLIENT_TOOL,
+  BOT_CONTROL_TOOL_NAME,
+} from "./bot-control-client-tool";
+import {
   LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL,
   LAUNCH_CHILD_CONVERSATION_TOOL_NAME,
 } from "./launch-child-conversation-client-tool";
@@ -80,13 +84,15 @@ export type StudioClientToolName =
   | typeof ONBOARDING_CONTROL_TOOL_NAME
   | typeof MODERNIZATION_CONTROL_TOOL_NAME
   | typeof SYNTH_CONTROL_TOOL_NAME
-  | typeof TEST_CONTROL_TOOL_NAME;
+  | typeof TEST_CONTROL_TOOL_NAME
+  | typeof BOT_CONTROL_TOOL_NAME;
 
 const STUDIO_CLIENT_TOOLS: Record<StudioClientToolName, ClientToolSpec> = {
   [ONBOARDING_CONTROL_TOOL_NAME]: ONBOARDING_CONTROL_CLIENT_TOOL,
   [MODERNIZATION_CONTROL_TOOL_NAME]: MODERNIZATION_CONTROL_CLIENT_TOOL,
   [SYNTH_CONTROL_TOOL_NAME]: SYNTH_CONTROL_CLIENT_TOOL,
   [TEST_CONTROL_TOOL_NAME]: TEST_CONTROL_CLIENT_TOOL,
+  [BOT_CONTROL_TOOL_NAME]: BOT_CONTROL_CLIENT_TOOL,
 };
 
 export interface DirectConversationInfo {
@@ -1412,6 +1418,7 @@ export function buildStartConversationRequest(
   delete toolModuleQualnames[MODERNIZATION_CONTROL_TOOL_NAME];
   delete toolModuleQualnames[SYNTH_CONTROL_TOOL_NAME];
   delete toolModuleQualnames[TEST_CONTROL_TOOL_NAME];
+  delete toolModuleQualnames[BOT_CONTROL_TOOL_NAME];
   if (Object.keys(toolModuleQualnames).length > 0) {
     payload.tool_module_qualnames = toolModuleQualnames;
   }

@@ -15,6 +15,7 @@ import {
   Replace,
   Dices,
   FlaskConical,
+  Bot,
 } from "lucide-react";
 import { OpenHandsLogoButton } from "#/components/shared/buttons/openhands-logo-button";
 import { NavigationLink } from "#/components/shared/navigation-link";
@@ -246,6 +247,14 @@ export function SidebarRailBody({
           collapsed={collapsed}
           forceActive={currentPath.startsWith("/modernize")}
           icon={<Replace width={ICON_SIZE} height={ICON_SIZE} />}
+        />
+        <SidebarNavLink
+          to="/bots"
+          label={t(I18nKey.SIDEBAR$BOTS)}
+          testId="sidebar-bots-link"
+          collapsed={collapsed}
+          forceActive={currentPath.startsWith("/bots")}
+          icon={<Bot width={ICON_SIZE} height={ICON_SIZE} />}
         />
         <SidebarNavLink
           to="/synth"

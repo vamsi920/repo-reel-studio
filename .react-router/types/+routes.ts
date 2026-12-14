@@ -122,6 +122,14 @@ type Pages = {
       "projectId": string;
     };
   };
+  "/bots": {
+    params: {};
+  };
+  "/bots/:botId": {
+    params: {
+      "botId": string;
+    };
+  };
   "/synth": {
     params: {};
   };
@@ -243,7 +251,7 @@ type Pages = {
 type RouteFiles = {
   "root.tsx": {
     id: "root";
-    page: "/" | "/login" | "/logout" | "/reset-password" | "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*" | "/shared/conversations/:conversationId";
+    page: "/" | "/login" | "/logout" | "/reset-password" | "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/bots" | "/bots/:botId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*" | "/shared/conversations/:conversationId";
   };
   "routes/welcome.tsx": {
     id: "routes/welcome";
@@ -263,11 +271,11 @@ type RouteFiles = {
   };
   "routes/root-layout.tsx": {
     id: "routes/root-layout";
-    page: "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*";
+    page: "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/bots" | "/bots/:botId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*";
   };
   "routes/module-boundary.tsx": {
     id: "routes/module-boundary";
-    page: "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*";
+    page: "/conversations" | "/conversations/:conversationId/panel" | "/conversations/archived/:conversationId" | "/conversations/:conversationId" | "/launch" | "/customize" | "/skills" | "/plugins" | "/mcp" | "/settings" | "/settings/llm" | "/settings/agent" | "/settings/agents" | "/settings/condenser" | "/settings/agent-context" | "/settings/verification" | "/settings/app" | "/settings/connections" | "/settings/secrets" | "/oauth/device/verify" | "/automations" | "/automations/templates" | "/automations/pull-requests" | "/automations/new/:automationId" | "/automations/:automationId" | "/security" | "/environment/setup" | "/modernize" | "/modernize/:projectId" | "/bots" | "/bots/:botId" | "/synth" | "/synth/:projectId" | "/testing" | "/testing/:projectId" | "/rag" | "/rag/:collectionId" | "/environment" | "/environment/connections" | "/environment/network" | "/environment/requirements" | "/environment/runbook" | "/usage" | "/team" | "/team/invitations" | "/team/workspaces" | "/team/activity" | "/team/settings" | "/invite/:token" | "/agentops" | "/agentops/live" | "/agentops/approvals" | "/agentops/history" | "/agentops/budgets" | "/agentops/runs/:runId" | "/kt" | "/kt/:repositoryId" | "/kt/:repositoryId/graph" | "/kt/:repositoryId/video" | "/kt/:repositoryId/:pageId" | "/*";
   };
   "routes/home.tsx": {
     id: "routes/home";
@@ -388,6 +396,14 @@ type RouteFiles = {
   "routes/modernize-project.tsx": {
     id: "routes/modernize-project";
     page: "/modernize/:projectId";
+  };
+  "routes/bots.tsx": {
+    id: "routes/bots";
+    page: "/bots";
+  };
+  "routes/bots-bot.tsx": {
+    id: "routes/bots-bot";
+    page: "/bots/:botId";
   };
   "routes/synth.tsx": {
     id: "routes/synth";
@@ -565,6 +581,8 @@ type RouteModules = {
   "routes/environment-setup": typeof import("./src/routes/environment-setup.tsx");
   "routes/modernize": typeof import("./src/routes/modernize.tsx");
   "routes/modernize-project": typeof import("./src/routes/modernize-project.tsx");
+  "routes/bots": typeof import("./src/routes/bots.tsx");
+  "routes/bots-bot": typeof import("./src/routes/bots-bot.tsx");
   "routes/synth": typeof import("./src/routes/synth.tsx");
   "routes/synth-project": typeof import("./src/routes/synth-project.tsx");
   "routes/testing": typeof import("./src/routes/testing.tsx");
