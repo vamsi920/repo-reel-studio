@@ -264,16 +264,101 @@ export function compareAgentServerVersions(actual: string, required: string) {
     return 1;
   }
   if (parsedActual.prerelease && parsedRequired.prerelease) {
-    return parsedActual.prerelease.localeCompare(parsedRequired.prerelease);
+    return comparePrerelease(
+      parsedActual.prerelease,
+      parsedRequired.prerelease,
+    );
   }
 
   return 0;
 }
 
+const NUMERIC_IDENTIFIER = /^\d+$/;
+
+/**
+ * SemVer 2.0.0 §11.4 precedence for dot-separated prerelease identifiers:
+ * numeric identifiers compare numerically and rank below alphanumeric ones,
+ * alphanumeric ones compare in ASCII order, and a shorter run of otherwise
+ * equal identifiers ranks lower (so `rc.9 < rc.10` and `rc < rc.1`).
+ */
+function comparePrerelease(a: string, b: string): number {
+  const partsA = a.split(".");
+  const partsB = b.split(".");
+  const length = Math.min(partsA.length, partsB.length);
+  for (let index = 0; index < length; index += 1) {
+    const partA = partsA[index];
+    const partB = partsB[index];
+    const numericA = NUMERIC_IDENTIFIER.test(partA);
+    const numericB = NUMERIC_IDENTIFIER.test(partB);
+    if (numericA && numericB) {
+      const diff = Number(partA) - Number(partB);
+      if (diff !== 0) return Math.sign(diff);
+    } else if (numericA !== numericB) {
+      return numericA ? -1 : 1;
+    } else if (partA !== partB) {
+      return partA < partB ? -1 : 1;
+    }
+  }
+  return Math.sign(partsA.length - partsB.length);
+}
+
+const SEMVER_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+
+/**
+ * PEP 440 forms the Python agent-server can report: `1.43.0rc1`,
+ * `1.43.0.dev2`, `1.43.0.post1`, `1.43.0a1.dev3` (separators optional).
+ */
+const PEP440_VERSION =
+  /^(\d+\.\d+\.\d+)(?:[-_.]?(a|alpha|b|beta|c|rc|pre|preview)[-_.]?(\d*))?(?:[-_.]?(post|rev|r)[-_.]?(\d*)|-(\d+))?(?:[-_.]?(dev)[-_.]?(\d*))?$/i;
+
+const PEP440_PRE_LABELS: Record<string, string> = {
+  a: "a",
+  alpha: "a",
+  b: "b",
+  beta: "b",
+  c: "rc",
+  rc: "rc",
+  pre: "rc",
+  preview: "rc",
+};
+
+/**
+ * Rewrite a PEP 440 version into SemVer (`1.43.0rc1` -> `1.43.0-rc.1`,
+ * `1.43.0.dev2` -> `1.43.0-dev.2`). A post-release has no SemVer form; it is
+ * mapped to its release so it never ranks below it.
+ */
+function normalizePep440Version(version: string): string {
+  if (SEMVER_VERSION.test(version)) return version;
+
+  const match = PEP440_VERSION.exec(version);
+  if (!match) return version;
+
+  const [, core, preLabel, preNumber, postLabel, , implicitPost, devLabel] =
+    match;
+  const devNumber = match[8];
+  const isPostRelease = !!postLabel || !!implicitPost;
+  if (isPostRelease) return core;
+
+  const identifiers: string[] = [];
+  if (preLabel) {
+    identifiers.push(PEP440_PRE_LABELS[preLabel.toLowerCase()]);
+    identifiers.push(preNumber || "0");
+  }
+  if (devLabel) {
+    identifiers.push("dev", devNumber || "0");
+  }
+  return identifiers.length > 0 ? `${core}-${identifiers.join(".")}` : core;
+}
+
 function parseAgentServerVersion(version: string) {
   const trimmed = version.trim().replace(/^v/, "");
   const [withoutBuild] = trimmed.split("+");
-  const [core, prerelease] = withoutBuild.split("-", 2);
+  const normalized = normalizePep440Version(withoutBuild);
+  const prereleaseStart = normalized.indexOf("-");
+  const core =
+    prereleaseStart === -1 ? normalized : normalized.slice(0, prereleaseStart);
+  const prerelease =
+    prereleaseStart === -1 ? undefined : normalized.slice(prereleaseStart + 1);
   const parts = core.split(".");
 
   if (parts.length !== 3) {

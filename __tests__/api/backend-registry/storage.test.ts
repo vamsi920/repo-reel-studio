@@ -55,7 +55,8 @@ describe("backend-registry storage", () => {
     expect(readStoredBackends()).toEqual(backends);
   });
 
-  it("returns empty list when storage is malformed", () => {
+  it("returns empty list when storage is malformed and launcher details are missing", () => {
+    vi.stubEnv("VITE_SESSION_API_KEY", "");
     window.localStorage.setItem(BACKENDS_STORAGE_KEY, "{not-json");
     expect(readStoredBackends()).toEqual([]);
   });

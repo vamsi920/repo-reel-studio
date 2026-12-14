@@ -39,18 +39,37 @@ function isValidBackend(value: unknown): value is Backend {
   );
 }
 
-function isLoopbackUrl(value: string): boolean {
+function parseUrl(value: string): URL | null {
   try {
-    const { hostname } = new URL(value);
-    return (
-      hostname === "localhost" ||
-      hostname === "127.0.0.1" ||
-      hostname === "::1" ||
-      hostname === "[::1]"
-    );
+    return new URL(value);
   } catch {
-    return false;
+    return null;
   }
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  );
+}
+
+/**
+ * Two loopback URLs reach the same server only when protocol and port match
+ * too; `localhost:9100` is a different agent-server than `127.0.0.1:8000`.
+ */
+function isSameLoopbackServer(a: string, b: string): boolean {
+  const urlA = parseUrl(a);
+  const urlB = parseUrl(b);
+  if (!urlA || !urlB) return false;
+  return (
+    isLoopbackHostname(urlA.hostname) &&
+    isLoopbackHostname(urlB.hostname) &&
+    urlA.protocol === urlB.protocol &&
+    urlA.port === urlB.port
+  );
 }
 
 function shouldSyncLauncherDefaultLocalBackend(
@@ -63,7 +82,7 @@ function shouldSyncLauncherDefaultLocalBackend(
 
   return (
     backend.host === defaultBackend.host ||
-    (isLoopbackUrl(backend.host) && isLoopbackUrl(defaultBackend.host))
+    isSameLoopbackServer(backend.host, defaultBackend.host)
   );
 }
 
@@ -101,6 +120,23 @@ export function writeStoredBackends(backends: Backend[]): void {
   }
 }
 
+function parseStoredBackends(raw: string): Backend[] {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter(isValidBackend) : [];
+  } catch {
+    return [];
+  }
+}
+
+function seedDefaultLocalBackend(): Backend[] {
+  const defaultBackend = makeDefaultLocalBackend();
+  if (!defaultBackend) return [];
+
+  writeStoredBackends([defaultBackend]);
+  return [defaultBackend];
+}
+
 export function readStoredBackends(): Backend[] {
   if (typeof window === "undefined") return [];
 
@@ -117,28 +153,12 @@ export function readStoredBackends(): Backend[] {
 
     const raw = window.localStorage.getItem(BACKENDS_STORAGE_KEY);
 
-    // First install: seed only when the launcher supplied enough information
-    // for a usable local backend.
-    if (raw === null) {
-      const defaultBackend = makeDefaultLocalBackend();
-      if (!defaultBackend) return [];
-
-      writeStoredBackends([defaultBackend]);
-      return [defaultBackend];
-    }
-
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const valid = parsed.filter(isValidBackend);
-
-    // If the stored array is empty (or everything in it failed validation),
-    // only re-seed when the launcher supplied both a host and API key.
+    // First install, unreadable storage (invalid JSON, `null`, a non-array),
+    // or an array where nothing passes validation: re-seed, but only when the
+    // launcher supplied enough information for a usable local backend.
+    const valid = raw === null ? [] : parseStoredBackends(raw);
     if (valid.length === 0) {
-      const defaultBackend = makeDefaultLocalBackend();
-      if (!defaultBackend) return [];
-
-      writeStoredBackends([defaultBackend]);
-      return [defaultBackend];
+      return seedDefaultLocalBackend();
     }
 
     const synced = syncLauncherDefaultLocalBackend(valid);

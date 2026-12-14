@@ -28,12 +28,17 @@ export function withBackendSelectionParams(
   const { backend, orgId } = active;
   if (!backend.id) return path;
 
-  const [pathname, existingSearch = ""] = path.split("?");
+  // The query string must come before any #fragment.
+  const hashIndex = path.indexOf("#");
+  const beforeHash = hashIndex === -1 ? path : path.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : path.slice(hashIndex);
+
+  const [pathname, existingSearch = ""] = beforeHash.split("?");
   const params = new URLSearchParams(existingSearch);
   params.set(BACKEND_QUERY_PARAM, backend.id);
   if (orgId) params.set(ORG_QUERY_PARAM, orgId);
 
-  return `${pathname}?${params.toString()}`;
+  return `${pathname}?${params.toString()}${hash}`;
 }
 
 /**
