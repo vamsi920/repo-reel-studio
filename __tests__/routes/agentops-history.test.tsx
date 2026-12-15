@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import AgentOpsHistory from "#/routes/agentops-history";
@@ -118,5 +119,30 @@ describe("AgentOpsHistory", () => {
       screen.queryByTestId("agentops-collector-stale"),
     ).not.toBeInTheDocument();
     expect(screen.getByTestId("agentops-audit-list")).toBeInTheDocument();
+  });
+
+  it("draws long histories a page at a time", async () => {
+    const runs = Array.from({ length: 120 }, (_, i) => ({
+      ...FINISHED_RUN,
+      runId: `run-${i}`,
+      task: `Task ${i}`,
+    }));
+    runsQuery.mockReturnValue(loaded(runs));
+    auditQuery.mockReturnValue(loaded([AUDIT_RECORD]));
+    renderHistory();
+    const rows = () => screen.getAllByText(/^Task \d+$/).length;
+
+    expect(rows()).toBe(50);
+    expect(
+      screen.queryByTestId("agentops-history-more-audit"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("agentops-history-more-runs"));
+    await userEvent.click(screen.getByTestId("agentops-history-more-runs"));
+
+    expect(rows()).toBe(120);
+    expect(
+      screen.queryByTestId("agentops-history-more-runs"),
+    ).not.toBeInTheDocument();
   });
 });

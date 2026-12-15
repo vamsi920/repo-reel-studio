@@ -239,6 +239,22 @@ describe("KtPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("takes the video out of the address when the reader goes back to the text", async () => {
+    const setSearchParams = vi.fn();
+    mockUseParams.mockReturnValue(paramsFor("page-a"));
+    mockUseSearchParams.mockReturnValue([
+      new URLSearchParams("view=watch&t=1"),
+      setSearchParams,
+    ]);
+    render(<KtPage />);
+
+    await userEvent.click(screen.getByTestId("kt-page-read-button"));
+
+    const [params, options] = setSearchParams.mock.calls[0];
+    expect(params.toString()).toBe("t=1");
+    expect(options).toEqual({ replace: true });
+  });
+
   it("rebuilds the video for the new page instead of keeping the previous page's stale video", async () => {
     const user = userEvent.setup();
     mockUseParams.mockReturnValue(paramsFor("page-a"));

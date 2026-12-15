@@ -550,7 +550,7 @@ export function CreateAutomationForm({
                 )}
               />
               {timeError && (
-                <span role="alert" className="text-xs text-red-400">
+                <span role="alert" className="text-xs text-danger">
                   {timeError}
                 </span>
               )}
@@ -593,7 +593,10 @@ export function CreateAutomationForm({
         type="number"
         label={t(I18nKey.AUTOMATIONS$CREATE_TIMEOUT_LABEL)}
         value={timeout}
-        onChange={setTimeoutValue}
+        onChange={(value) => {
+          setTimeoutValue(value);
+          setTimeoutError(null);
+        }}
         error={timeoutError ?? undefined}
         showOptionalTag
         min={1}

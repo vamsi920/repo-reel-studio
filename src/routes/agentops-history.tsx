@@ -1,9 +1,11 @@
+import React from "react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useAgentOpsAudit, useAgentOpsRuns } from "#/hooks/query/use-agentops";
 import { AgentOpsPanel } from "#/components/features/agentops/agentops-panel";
 import { AuditList } from "#/components/features/agentops/audit-list";
 import { LiveRunsTable } from "#/components/features/agentops/live-runs-table";
+import { BrandButton } from "#/components/features/settings/brand-button";
 
 // Terminal statuses, mirroring the collector's isTerminalStatus(): a stuck
 // run is history too — the runtime halted it and only a new message restarts
@@ -11,10 +13,46 @@ import { LiveRunsTable } from "#/components/features/agentops/live-runs-table";
 // deleted from the runtime.
 const FINISHED_STATUSES = "finished,error,stuck,cancelled";
 
+/**
+ * Rows drawn at first, and per "Show more". A busy server keeps hundreds of
+ * runs and audit records; drawing them all made ~7,000 DOM nodes that were
+ * re-rendered on every poll.
+ */
+const PAGE_SIZE = 50;
+
+function ShowMore({
+  testId,
+  hidden,
+  onClick,
+}: {
+  testId: string;
+  hidden: number;
+  onClick: () => void;
+}) {
+  const { t } = useTranslation("openhands");
+  if (hidden <= 0) return null;
+  return (
+    <div>
+      <BrandButton
+        testId={testId}
+        type="button"
+        variant="secondary"
+        onClick={onClick}
+      >
+        {t(I18nKey.TEAM$SHOW_MORE, { count: hidden })}
+      </BrandButton>
+    </div>
+  );
+}
+
 function AgentOpsHistory() {
   const { t } = useTranslation("openhands");
   const runs = useAgentOpsRuns({ status: FINISHED_STATUSES, live: false });
   const audit = useAgentOpsAudit();
+  const [runLimit, setRunLimit] = React.useState(PAGE_SIZE);
+  const [auditLimit, setAuditLimit] = React.useState(PAGE_SIZE);
+  const allRuns = runs.data ?? [];
+  const allAudit = audit.data ?? [];
 
   return (
     // The audit log has its own query; gating only on `runs` rendered the
@@ -36,8 +74,13 @@ function AgentOpsHistory() {
             {t(I18nKey.AGENTOPS$SECTION_COMPLETED_RUNS)}
           </h2>
           <LiveRunsTable
-            runs={runs.data ?? []}
+            runs={allRuns.slice(0, runLimit)}
             emptyMessage={t(I18nKey.AGENTOPS$EMPTY_NO_COMPLETED_RUNS)}
+          />
+          <ShowMore
+            testId="agentops-history-more-runs"
+            hidden={allRuns.length - runLimit}
+            onClick={() => setRunLimit((n) => n + PAGE_SIZE)}
           />
         </section>
 
@@ -49,9 +92,14 @@ function AgentOpsHistory() {
             {t(I18nKey.AGENTOPS$AUDIT_NO_REASONING_NOTE)}
           </p>
           <AuditList
-            audit={audit.data ?? []}
+            audit={allAudit.slice(0, auditLimit)}
             emptyMessage={t(I18nKey.AGENTOPS$EMPTY_NO_AUDIT)}
             showWorkspace
+          />
+          <ShowMore
+            testId="agentops-history-more-audit"
+            hidden={allAudit.length - auditLimit}
+            onClick={() => setAuditLimit((n) => n + PAGE_SIZE)}
           />
         </section>
       </div>

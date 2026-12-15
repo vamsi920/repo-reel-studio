@@ -67,7 +67,7 @@ function KtPage() {
   // [Watch KT] deeplink both point here with `?view=watch`, so arriving that way
   // opens the existing watch mode instead of landing on Read. The watch
   // pipeline itself is untouched.
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const wantsWatch = searchParams.get("view") === "watch";
 
   const [mode, setMode] = useState<ViewMode>(wantsWatch ? "watch" : "read");
@@ -243,6 +243,16 @@ function KtPage() {
     }
   };
 
+  const showRead = () => {
+    setMode("read");
+    if (!wantsWatch) return;
+    // Left in the address, `?view=watch` reopened and rebuilt the video on
+    // the next reload of a page the reader had switched back to text.
+    const next = new URLSearchParams(searchParams);
+    next.delete("view");
+    setSearchParams(next, { replace: true });
+  };
+
   const handleWatchKt = async () => {
     if (!page || !state) return;
     setMode("watch");
@@ -335,7 +345,7 @@ function KtPage() {
           <div className="flex shrink-0 gap-2">
             <button
               type="button"
-              onClick={() => setMode("read")}
+              onClick={showRead}
               data-testid="kt-page-read-button"
               className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
                 mode === "read"

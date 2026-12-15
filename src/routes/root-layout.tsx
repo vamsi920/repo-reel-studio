@@ -31,6 +31,7 @@ import { ConnectionSyncSentinel } from "#/components/features/environment/connec
 import { useConversationArchiveSync } from "#/hooks/use-conversation-archive-sync";
 import { useLlmProfileSync } from "#/hooks/use-llm-profile-sync";
 import { useBotBackground } from "#/hooks/use-bot-background";
+import { useOutletScroll } from "#/hooks/use-outlet-scroll";
 import { useGithubSelfHeal } from "#/hooks/use-github-self-heal";
 
 const EnvironmentSwitchOverlay = React.lazy(
@@ -101,6 +102,7 @@ function BotBackground() {
 
 export default function MainApp() {
   const location = useLocation();
+  const outletScroll = useOutletScroll();
   const appTitle = useAppTitle();
   const { data: settings } = useSettings();
   const config = useConfig();
@@ -170,6 +172,8 @@ export default function MainApp() {
             </React.Suspense>
             <div
               id="root-outlet"
+              ref={outletScroll.ref}
+              onScroll={outletScroll.onScroll}
               className="relative flex-1 overflow-auto px-0 custom-scrollbar"
             >
               <Outlet />

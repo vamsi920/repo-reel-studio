@@ -327,7 +327,7 @@ function EnvironmentConnectionsScreen() {
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t(I18nKey.ENVIRONMENT$SEARCH_PROVIDERS)}
             aria-label={t(I18nKey.ENVIRONMENT$SEARCH_PROVIDERS)}
-            className="ame-input w-full min-w-[220px] pl-8"
+            className="ame-input w-full min-w-[220px] pl-8!"
           />
         </label>
       </div>
