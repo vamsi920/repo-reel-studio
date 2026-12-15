@@ -83,8 +83,51 @@ describe("Dockerfile automation install", () => {
     // Unpinned, a rebuild picked up acp 1.x and the service never started.
     for (const name of ["ACP", "FASTAPI", "FASTMCP", "CRYPTOGRAPHY"]) {
       expect(install).toContain(`$CONFIG_${name}_CONSTRAINT`);
-      expect(dockerfile).toContain(`'CONFIG_${name}_CONSTRAINT="'`);
     }
     expect(install).toContain("from openhands.automation.app import app");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "generates a defaults file a shell can source, pins intact",
+    () => {
+      const dir = mkdtempSync(path.join(tmpdir(), "oh-defaults-env-"));
+      try {
+        const out = path.join(dir, "defaults.env");
+        // The RUN line exactly as Docker hands it to the shell.
+        const command = dockerfile
+          .slice(dockerfile.indexOf('RUN node -e " \\') + "RUN ".length)
+          .split('\n"\n')[0]
+          .concat('\n"')
+          .replace("/tmp/defaults.json", "config/defaults.json")
+          .replace("/tmp/defaults.env", out)
+          .replace(/\\\n/g, "");
+        const result = spawnSync(
+          "sh",
+          [
+            "-c",
+            `${command}\n. "${out}" && printf '%s|%s|%s|%s' "$CONFIG_ACP_CONSTRAINT" "$CONFIG_FASTMCP_CONSTRAINT" "$CONFIG_FASTAPI_CONSTRAINT" "$CONFIG_CRYPTOGRAPHY_CONSTRAINT"`,
+          ],
+          { cwd: path.join(__dirname, "../.."), encoding: "utf-8" },
+        );
+
+        const { constraints } = JSON.parse(
+          readFileSync(
+            path.join(__dirname, "../../config/defaults.json"),
+            "utf-8",
+          ),
+        );
+        expect(result.stderr).toBe("");
+        expect(result.stdout).toBe(
+          [
+            constraints.agentClientProtocol,
+            constraints.fastmcp,
+            constraints.fastapi,
+            constraints.cryptography,
+          ].join("|"),
+        );
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

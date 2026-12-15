@@ -50,6 +50,8 @@ RUN npm run build
 # This avoids needing jq/python at container runtime to parse the JSON.
 FROM node:24-slim AS config-gen
 COPY config/defaults.json /tmp/
+# The script sits inside a double-quoted shell string: write a double quote as
+# \x22, a literal one ends the string and silently corrupts the generated file.
 RUN node -e " \
   const c = JSON.parse(require('fs').readFileSync('/tmp/defaults.json','utf-8')); \
   const lines = [ \
@@ -64,10 +66,10 @@ RUN node -e " \
     'CONFIG_CANVAS_BASE_PATH=' + c.paths.canvasBasePath, \
     'CONFIG_POSTHOG_API_KEY=' + c.telemetry.posthogApiKey, \
     'CONFIG_POSTHOG_HOST=' + c.telemetry.posthogHost, \
-    'CONFIG_ACP_CONSTRAINT="' + ((c.constraints || {}).agentClientProtocol || '') + '"', \
-    'CONFIG_FASTMCP_CONSTRAINT="' + ((c.constraints || {}).fastmcp || '') + '"', \
-    'CONFIG_FASTAPI_CONSTRAINT="' + ((c.constraints || {}).fastapi || '') + '"', \
-    'CONFIG_CRYPTOGRAPHY_CONSTRAINT="' + ((c.constraints || {}).cryptography || '') + '"', \
+    'CONFIG_ACP_CONSTRAINT=\x22' + ((c.constraints || {}).agentClientProtocol || '') + '\x22', \
+    'CONFIG_FASTMCP_CONSTRAINT=\x22' + ((c.constraints || {}).fastmcp || '') + '\x22', \
+    'CONFIG_FASTAPI_CONSTRAINT=\x22' + ((c.constraints || {}).fastapi || '') + '\x22', \
+    'CONFIG_CRYPTOGRAPHY_CONSTRAINT=\x22' + ((c.constraints || {}).cryptography || '') + '\x22', \
   ]; \
   require('fs').writeFileSync('/tmp/defaults.env', lines.join('\n') + '\n'); \
 "
