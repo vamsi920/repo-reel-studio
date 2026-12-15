@@ -5,7 +5,7 @@ import { recordModelSwitchMessage } from "#/hooks/chat/record-model-switch-messa
 import { useModelRoutingStore } from "#/stores/model-routing-store";
 import { buildCandidates } from "./catalog";
 import { routeSync } from "./router";
-import type { RoutingDecision } from "./types";
+import type { RoutingDecision, RoutingMode } from "./types";
 
 /**
  * Routes a new conversation's first message before the conversation exists,
@@ -18,10 +18,13 @@ import type { RoutingDecision } from "./types";
 export function routeConversationStart(args: {
   text: string | null | undefined;
   activeProfile: string | null;
+  /** Overrides the global Auto/manual preference for this start. */
+  mode?: RoutingMode;
 }): RoutingDecision | null {
   const s = useModelRoutingStore.getState();
   const text = args.text?.trim();
-  if (s.prefs.mode !== "auto" || !text || s.profiles.length === 0) return null;
+  const mode = args.mode ?? s.prefs.mode;
+  if (mode !== "auto" || !text || s.profiles.length === 0) return null;
   const { decision } = routeSync(
     {
       task: "conversation_start",

@@ -5,12 +5,15 @@ import {
   Copy,
   Download,
   Footprints,
+  Pin,
   Plus,
+  Search,
   Settings2,
   Trash2,
   Upload,
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { cn } from "#/utils/utils";
 import { useNavigation } from "#/context/navigation-context";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
@@ -18,9 +21,15 @@ import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation"
 import {
   botConversationIds,
   openDecisions,
+  rankBots,
   useBotsStore,
   type BotRecord,
 } from "#/stores/bots-store";
+import {
+  presenceOf,
+  useBotsLiveStore,
+  type BotPresence,
+} from "#/stores/bots-live-store";
 import {
   MAX_BOTS,
   exportBot,
@@ -30,17 +39,41 @@ import {
 } from "#/lib/bots/model";
 import {
   BLANK_TEMPLATE_ID,
-  BOT_TEMPLATES,
+  TEMPLATE_LIBRARY,
   draftFromTemplate,
   findTemplate,
   type BotTemplate,
 } from "#/lib/bots/templates";
 import { BotAvatar } from "./bot-avatar";
 import { BotBuilder } from "./bot-builder";
-import { MODULE_LABEL, RANK_LABEL, relativeTime } from "./labels";
+import { BotGoalBox } from "./bot-goal-box";
+import { BotInbox } from "./bot-inbox";
+import {
+  MODULE_LABEL,
+  PRESENCE_LABEL,
+  RANK_LABEL,
+  relativeTime,
+} from "./labels";
 import "./bots.css";
 
 const EXPORT_MIME = "application/json";
+
+const FILTERS = ["all", "needs_you", "working", "ready"] as const;
+type Filter = (typeof FILTERS)[number];
+const FILTER_LABEL: Record<Filter, I18nKey> = {
+  all: I18nKey.BOTS$FILTER_ALL,
+  needs_you: I18nKey.BOTS$PRESENCE_NEEDS_YOU,
+  working: I18nKey.BOTS$PRESENCE_WORKING,
+  ready: I18nKey.BOTS$PRESENCE_READY,
+};
+
+const PRESENCE_BADGE: Record<BotPresence, string> = {
+  needs_you: "ame-badge-warning",
+  working: "ame-badge-primary",
+  failed: "ame-badge-danger",
+  ready: "ame-badge-success",
+  new: "ame-badge-neutral",
+};
 
 function downloadBot(bot: BotRecord) {
   const blob = new Blob([exportBot(bot)], { type: EXPORT_MIME });
@@ -61,13 +94,17 @@ function stageStyle(look: { primary: string; secondary: string }) {
 
 function BotCard({
   bot,
+  presence,
   onOpen,
+  onPin,
   onEdit,
   onDuplicate,
   onDelete,
 }: {
   bot: BotRecord;
+  presence: BotPresence;
   onOpen: () => void;
+  onPin: () => void;
   onEdit: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
@@ -103,7 +140,12 @@ function BotCard({
             </span>
           ) : null}
           <span className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="ame-badge ame-badge-primary">
+            {presence !== "needs_you" ? (
+              <span className={cn("ame-badge", PRESENCE_BADGE[presence])}>
+                {t(PRESENCE_LABEL[presence])}
+              </span>
+            ) : null}
+            <span className="ame-badge ame-badge-neutral">
               {t(I18nKey.BOTS$LEVEL, { level: level.level })}
             </span>
             <span className="ame-badge ame-badge-neutral">
@@ -137,6 +179,20 @@ function BotCard({
             : t(I18nKey.BOTS$NEVER_ACTIVE)}
         </span>
         <div className="flex shrink-0 gap-1">
+          <button
+            type="button"
+            data-testid={`bot-pin-${bot.id}`}
+            aria-pressed={bot.pinned}
+            aria-label={t(bot.pinned ? I18nKey.BOTS$UNPIN : I18nKey.BOTS$PIN)}
+            title={t(bot.pinned ? I18nKey.BOTS$UNPIN : I18nKey.BOTS$PIN)}
+            onClick={onPin}
+            className={cn(
+              "ame-btn-icon ame-btn-icon-sm",
+              bot.pinned && "ame-btn-icon-primary",
+            )}
+          >
+            <Pin size={14} aria-hidden />
+          </button>
           <button
             type="button"
             data-testid={`bot-edit-${bot.id}`}
@@ -249,7 +305,7 @@ type BuilderState =
   | { mode: "edit"; botId: string; draft: BotDraft };
 
 /** `/bots`: every bot in this workspace, plus the starters to make more. */
-export function BotGallery() {
+export function BotGallery({ creating = false }: { creating?: boolean }) {
   const { t } = useTranslation("openhands");
   const { navigate } = useNavigation();
   const botsById = useBotsStore((s) => s.bots);
@@ -259,17 +315,26 @@ export function BotGallery() {
   const removeBot = useBotsStore((s) => s.removeBot);
   const { mutate: deleteConversation } = useDeleteConversation();
   const bots = React.useMemo(
-    () =>
-      Object.values(botsById).sort((a, b) =>
-        b.updatedAt.localeCompare(a.updatedAt),
-      ),
+    () => rankBots(Object.values(botsById)),
     [botsById],
+  );
+  const setPinned = useBotsStore((s) => s.setPinned);
+  const live = useBotsLiveStore((s) => s.byBot);
+  const [filter, setFilter] = React.useState<Filter>("all");
+  const [search, setSearch] = React.useState("");
+  const shown = bots.filter(
+    (bot) => filter === "all" || presenceOf(bot, live[bot.id]) === filter,
   );
   const [builder, setBuilder] = React.useState<BuilderState | null>(null);
   const [deleting, setDeleting] = React.useState<BotRecord | null>(null);
   const fileRef = React.useRef<HTMLInputElement>(null);
   const full = bots.length >= MAX_BOTS;
-  const starters = BOT_TEMPLATES.filter((tpl) => tpl.id !== BLANK_TEMPLATE_ID);
+  const wanted = search.trim().toLowerCase();
+  const templates = TEMPLATE_LIBRARY.filter((template) =>
+    `${template.name} ${template.tagline} ${template.owns} ${template.mission} ${template.keywords ?? ""}`
+      .toLowerCase()
+      .includes(wanted),
+  );
 
   const openTemplate = (template: BotTemplate) =>
     setBuilder({ mode: "create", draft: draftFromTemplate(template) });
@@ -363,10 +428,47 @@ export function BotGallery() {
         </div>
       </header>
 
+      <div className="px-8 py-4">
+        <BotGoalBox
+          key={String(creating)}
+          focusOnMount={creating}
+          disabled={full}
+          onCreated={(id) => navigate(`/bots/${id}?wake=1`)}
+        />
+      </div>
+
+      <BotInbox bots={bots} />
+
       <section className="flex flex-col gap-3 px-8 py-4">
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-          {t(I18nKey.BOTS$YOUR_BOTS)}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+            {t(I18nKey.BOTS$YOUR_BOTS)}
+          </h2>
+          {bots.length > 1 ? (
+            <div className="flex gap-1">
+              {FILTERS.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={filter === id}
+                  data-testid={`bots-filter-${id}`}
+                  onClick={() => setFilter(id)}
+                  className={cn(
+                    "ame-btn-xs",
+                    filter === id ? "ame-btn-secondary" : "ame-btn-ghost",
+                  )}
+                >
+                  {t(FILTER_LABEL[id])}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {bots.length > 0 && shown.length === 0 ? (
+          <p className="text-sm text-[var(--text-tertiary)]">
+            {t(I18nKey.BOTS$FILTER_EMPTY)}
+          </p>
+        ) : null}
         {bots.length === 0 ? (
           <div
             data-testid="bots-empty"
@@ -381,10 +483,12 @@ export function BotGallery() {
           </div>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {bots.map((bot) => (
+            {shown.map((bot) => (
               <BotCard
                 key={bot.id}
                 bot={bot}
+                presence={presenceOf(bot, live[bot.id])}
+                onPin={() => setPinned(bot.id, !bot.pinned)}
                 onOpen={() => navigate(`/bots/${bot.id}`)}
                 onEdit={() =>
                   setBuilder({ mode: "edit", botId: bot.id, draft: bot })
@@ -407,16 +511,34 @@ export function BotGallery() {
       </section>
 
       <section className="flex flex-col gap-3 px-8 pt-4 pb-10">
-        <div>
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-            {t(I18nKey.BOTS$TEMPLATES_TITLE)}
-          </h2>
-          <p className="text-xs text-[var(--text-tertiary)]">
-            {t(I18nKey.BOTS$TEMPLATES_SUBTITLE)}
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              {t(I18nKey.BOTS$TEMPLATES_TITLE)}
+            </h2>
+            <p className="text-xs text-[var(--text-tertiary)]">
+              {t(I18nKey.BOTS$TEMPLATES_SUBTITLE)}
+            </p>
+          </div>
+          <label className="flex items-center gap-2 rounded-lg border border-[var(--border-color)] bg-base-secondary px-2.5 py-1.5 text-sm">
+            <Search size={13} aria-hidden />
+            <input
+              data-testid="bots-template-search"
+              value={search}
+              aria-label={t(I18nKey.BOTS$TEMPLATE_SEARCH)}
+              placeholder={t(I18nKey.BOTS$TEMPLATE_SEARCH)}
+              onChange={(event) => setSearch(event.target.value)}
+              className="w-44 bg-transparent text-[var(--text-primary)] outline-none"
+            />
+          </label>
         </div>
+        {templates.length === 0 ? (
+          <p className="text-sm text-[var(--text-tertiary)]">
+            {t(I18nKey.BOTS$TEMPLATE_SEARCH_EMPTY)}
+          </p>
+        ) : null}
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {starters.map((template) => (
+          {templates.map((template) => (
             <TemplateCard
               key={template.id}
               template={template}

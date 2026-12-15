@@ -16,6 +16,8 @@ export interface ChatSurface {
   showGitControls: boolean;
   /** Messages this surface does not show (they still reach the agent). */
   hideEvent?: (event: OpenHandsEvent) => boolean;
+  /** Shown between the messages and the composer (open cards, notices). */
+  aboveComposer?: React.ReactNode;
 }
 
 const DEFAULT_SURFACE: ChatSurface = { showGitControls: true };

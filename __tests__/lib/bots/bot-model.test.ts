@@ -18,7 +18,9 @@ import {
 } from "#/lib/bots/model";
 import {
   BLANK_TEMPLATE_ID,
-  BOT_TEMPLATES,
+  TEMPLATE_LIBRARY,
+  draftFromGoal,
+  matchTemplate,
   draftFromTemplate,
   findTemplate,
 } from "#/lib/bots/templates";
@@ -171,10 +173,11 @@ describe("bot model", () => {
 
 describe("bot templates", () => {
   it("every template has a unique id, valid modules and starters, and yields a creatable draft", () => {
-    const ids = BOT_TEMPLATES.map((template) => template.id);
+    const all = [...TEMPLATE_LIBRARY, findTemplate(BLANK_TEMPLATE_ID)];
+    const ids = all.map((template) => template.id);
     expect(new Set(ids).size).toBe(ids.length);
 
-    for (const template of BOT_TEMPLATES) {
+    for (const template of all) {
       const bot = createBot(draftFromTemplate(template), NOW);
 
       expect(template.modules.length).toBeGreaterThan(0);
@@ -193,6 +196,27 @@ describe("bot templates", () => {
       });
       expect([...bot.modules].sort()).toEqual([...template.modules].sort());
     }
+  });
+
+  // @spec NB-017 — Goal-first creation
+  it.each([
+    ["Keep main green: find why CI fails and fix flaky tests", "ci-doctor"],
+    ["get every open pull request reviewed and merged", "pr-shepherd"],
+    ["write documentation for our API", "tech-writer"],
+    ["upgrade outdated dependencies every week", "dependency-keeper"],
+    ["find security vulnerabilities and leaked secrets", "security-bot"],
+    ["make the checkout page faster", "performance"],
+    ["water my plants", BLANK_TEMPLATE_ID],
+    ["", BLANK_TEMPLATE_ID],
+  ])("matches the goal %j to %s", (goal, id) => {
+    expect(matchTemplate(goal).id).toBe(id);
+  });
+
+  it("gives a goal-made bot the user's words as its mission", () => {
+    const bot = createBot(draftFromGoal("  Fix our flaky CI.  "), NOW);
+    expect(bot.mission).toBe("Fix our flaky CI.");
+    expect(bot.checkIn).toBe("daily");
+    expect(bot.modules).toContain("team");
   });
 
   it("findTemplate falls back to the blank template", () => {

@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import AgentServerConversationService, {
+  type ConversationModelChoice,
+} from "#/api/conversation-service/agent-server-conversation-service.api";
 import { PluginSpec } from "#/api/conversation-service/agent-server-conversation-service.types";
 import type { StudioClientToolName } from "#/api/agent-server-adapter";
 import SettingsService from "#/api/settings-service/settings-service.api";
@@ -139,6 +141,14 @@ export interface CreateConversationVariables {
   // active AgentProfile (if any) is used so home-composed conversations
   // launch from the user's selected profile (#3727).
   agentProfileId?: string;
+  /**
+   * Ignore the user's active AgentProfile. A profile launch drops the
+   * system-prompt suffix, so anything that is nothing without its brief (a
+   * Neo Bot) has to launch from the plain settings.
+   */
+  skipAgentProfile?: boolean;
+  /** Which model to run on; the user's defaults when omitted. */
+  model?: ConversationModelChoice;
   entryPoint?: string; // analytics only; not forwarded to the service
 }
 
@@ -184,6 +194,8 @@ export const useCreateConversation = () => {
         parentConversationId,
         agentType,
         agentProfileId,
+        skipAgentProfile,
+        model,
       } = variables;
 
       // The active AgentProfile is the default launch profile for new
@@ -205,8 +217,11 @@ export const useCreateConversation = () => {
         // Profiles unavailable → legacy agent_settings launch.
       }
 
-      const requestedAgentProfileId =
-        agentProfileId ?? agentProfiles?.active_agent_profile_id ?? undefined;
+      const requestedAgentProfileId = skipAgentProfile
+        ? undefined
+        : (agentProfileId ??
+          agentProfiles?.active_agent_profile_id ??
+          undefined);
 
       // Fall back to the legacy agent_settings launch when the resolved agent
       // profile can't resolve its LLM. The agent-server seeds a `default`
@@ -443,6 +458,7 @@ export const useCreateConversation = () => {
           workspaceMode: effectiveWorkspaceMode,
           parentConversationId,
           agentType,
+          ...(model ? { model } : {}),
           ...(effectiveAgentProfileId
             ? {
                 agentProfileId: effectiveAgentProfileId,

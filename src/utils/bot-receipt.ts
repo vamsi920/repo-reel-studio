@@ -1,4 +1,7 @@
-import { BOT_RESULT_PREFIX } from "#/constants/bot-control";
+import {
+  BOT_CHECK_IN_PREFIX,
+  BOT_RESULT_PREFIX,
+} from "#/constants/bot-control";
 import { BOT_CONTINUE_MESSAGE } from "#/services/bot-control";
 import { LLM_RECOVERY_MESSAGE } from "#/lib/llm-recovery";
 import { isMessageEvent } from "#/types/agent-server/type-guards";
@@ -16,5 +19,7 @@ export function isBotReceiptEvent(event: OpenHandsEvent): boolean {
   const text = parseMessageFromEvent(event).trim();
   if (text === BOT_CONTINUE_MESSAGE || text === LLM_RECOVERY_MESSAGE)
     return true;
-  return text.startsWith(BOT_RESULT_PREFIX.trim());
+  return [BOT_RESULT_PREFIX, BOT_CHECK_IN_PREFIX].some((prefix) =>
+    text.startsWith(prefix.trim()),
+  );
 }

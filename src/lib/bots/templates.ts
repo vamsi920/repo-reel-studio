@@ -5,6 +5,7 @@ import type {
   BotModule,
   BotPersonality,
 } from "./model";
+import { MORE_TEMPLATES } from "./more-templates";
 
 /**
  * Starting points for a bot. Names, taglines, missions and starter prompts
@@ -26,6 +27,8 @@ export interface BotTemplate {
   /** First messages offered on an empty bot. */
   starters: string[];
   /** A schedule the builder offers to set up (cron, in the user's zone). */
+  /** Other words people use for this job, for search and goal matching. */
+  keywords?: string;
   suggestedSchedule?: { name: string; cron: string; prompt: string };
 }
 
@@ -367,9 +370,15 @@ export const BOT_TEMPLATES: BotTemplate[] = [
   },
 ];
 
+/** Every template on offer: the starters first, the blank one left out. */
+export const TEMPLATE_LIBRARY: BotTemplate[] = [
+  ...BOT_TEMPLATES.filter((template) => template.id !== BLANK_TEMPLATE_ID),
+  ...MORE_TEMPLATES,
+];
+
 export function findTemplate(id: string | undefined): BotTemplate {
   return (
-    BOT_TEMPLATES.find((t) => t.id === id) ??
+    [...TEMPLATE_LIBRARY, ...BOT_TEMPLATES].find((t) => t.id === id) ??
     BOT_TEMPLATES.find((t) => t.id === BLANK_TEMPLATE_ID)!
   );
 }
@@ -388,5 +397,58 @@ export function draftFromTemplate(template: BotTemplate): BotDraft {
     autonomy: template.autonomy,
     budgetUsd: null,
     home: { kind: "none" },
+  };
+}
+
+const COMMON_WORDS = new Set(
+  "about after again all and any are can code every find for from get have help into its keep look make need new not our out own project repo repository should that the their them then this use user users want was what when which will with work you your".split(
+    " ",
+  ),
+);
+
+/** Word stems, so "tests" finds "testing" and "deps" does not find "deploy". */
+function stems(text: string): Set<string> {
+  return new Set(
+    (text.toLowerCase().match(/[a-z]{3,}/g) ?? [])
+      .filter((word) => !COMMON_WORDS.has(word))
+      .map((word) => word.replace(/(ing|ies|ed|es|e|s|y)$/, ""))
+      .filter((word) => word.length >= 2),
+  );
+}
+
+/**
+ * The template closest to a goal in plain words, or the blank one when none
+ * is clearly about it. What a template is for counts more than how it works.
+ */
+export function matchTemplate(goal: string): BotTemplate {
+  const wanted = stems(goal);
+  const score = (template: BotTemplate) => {
+    const purpose = stems(
+      `${template.id} ${template.tagline} ${template.owns} ${template.mission} ${template.keywords ?? ""}`,
+    );
+    const habits = stems(
+      `${template.instructions} ${template.starters.join(" ")}`,
+    );
+    return [...wanted].reduce((sum, word) => {
+      if (purpose.has(word)) return sum + 2;
+      return habits.has(word) ? sum + 1 : sum;
+    }, 0);
+  };
+  const best = TEMPLATE_LIBRARY.map((template) => ({
+    template,
+    points: score(template),
+  })).sort((a, b) => b.points - a.points)[0];
+  return best.points >= 2 ? best.template : findTemplate(BLANK_TEMPLATE_ID);
+}
+
+/** A bot for a goal: the user's words are its mission, not the template's. */
+export function draftFromGoal(goal: string): BotDraft {
+  const template = matchTemplate(goal);
+  return {
+    ...draftFromTemplate(template),
+    tagline: goal.trim().split("\n")[0].slice(0, 90),
+    mission: goal.trim(),
+    // The goal may need more than the template's own modules.
+    modules: [...findTemplate(BLANK_TEMPLATE_ID).modules],
   };
 }

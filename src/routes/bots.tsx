@@ -1,7 +1,7 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router";
-import { ArrowLeft, Sparkles } from "lucide-react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import { ArrowLeft, PanelRight, Sparkles } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import {
@@ -25,7 +25,9 @@ import { BOT_CONTROL_TOOL_NAME } from "#/constants/bot-control";
 import { isBotReceiptEvent } from "#/utils/bot-receipt";
 import {
   BOT_CONTINUE_MESSAGE,
+  answerBotDecision,
   createBotResultPoster,
+  refreshTeammates,
   replayMissedBotCommands,
   setBotNavigator,
   unansweredReceiptId,
@@ -33,15 +35,28 @@ import {
 import { buildBotBrief } from "#/lib/bots/brief";
 import { findTemplate } from "#/lib/bots/templates";
 import type { BotDraft, BotHome } from "#/lib/bots/model";
-import { displayMood, useBotsStore, type BotRecord } from "#/stores/bots-store";
+import {
+  displayMood,
+  openDecisions,
+  useBotsStore,
+  type BotRecord,
+} from "#/stores/bots-store";
+import { presenceOf, useBotsLiveStore } from "#/stores/bots-live-store";
+import { readBotLive } from "#/services/bot-background";
+import { modelChoice } from "#/services/bot-model";
+import { useBotModelSync } from "#/hooks/use-bot-model-sync";
+import { useHoldBotLock } from "#/hooks/use-bot-background";
 import { useEventStore } from "#/stores/use-event-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import useMetricsStore from "#/stores/metrics-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { BotAvatar } from "#/components/features/bots/bot-avatar";
 import { BotBuilder } from "#/components/features/bots/bot-builder";
+import { BotDecisionCard } from "#/components/features/bots/bot-decision-card";
 import { BotDeck } from "#/components/features/bots/bot-deck";
 import { BotGallery } from "#/components/features/bots/bot-gallery";
+import { BotStallNotice } from "#/components/features/bots/bot-stall-notice";
+import { PRESENCE_LABEL } from "#/components/features/bots/labels";
 import { useBotSpeech } from "#/components/features/bots/bot-voice";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import type { Provider } from "#/types/settings";
@@ -52,10 +67,15 @@ const RESTART_PROMPT =
   "You are resuming after your previous conversation was lost. Call describe first, then continue from your saved mission.";
 
 const ENTRY_POINT = "neo_bot";
+/** Set by the sidebar's + to land in the goal box. */
+const NEW_PARAM = "new";
+/** Set by the gallery after creating a bot from a goal. */
+const WAKE_PARAM = "wake";
 const MOBILE_TABS = ["chat", "deck"] as const;
+const DECK_OPEN_KEY = "neodevex-bot-deck-open";
 const REPLAY_SETTLE_MS = 1500;
+const TEAM_POLL_MS = 6000;
 const CONTINUE_DELAY_MS = 2500;
-const CONTINUE_WINDOW_MS = 120_000;
 
 /* ── Conversation launch ───────────────────────────────────────────────── */
 
@@ -88,6 +108,10 @@ function useLaunchBotConversation() {
         extraSystemSuffix: buildBotBrief(bot),
         studioTool: BOT_CONTROL_TOOL_NAME,
         entryPoint: ENTRY_POINT,
+        // An agent-profile launch drops the brief, and a bot without its
+        // brief is a stranger.
+        skipAgentProfile: true,
+        model: modelChoice(bot.model),
       });
       setConversationId(bot.id, created.conversation_id);
       void AgentServerConversationService.updateConversationTitle(
@@ -109,23 +133,63 @@ function stageStyle(bot: BotRecord) {
 
 /* ── Shared chrome ─────────────────────────────────────────────────────── */
 
-function BotTopBar({ bot }: { bot: BotRecord }) {
+function BotTopBar({
+  bot,
+  deckOpen,
+  onToggleDeck,
+}: {
+  bot: BotRecord;
+  deckOpen?: boolean;
+  onToggleDeck?: () => void;
+}) {
   const { t } = useTranslation("openhands");
   const navigate = useNavigate();
+  const live = useBotsLiveStore((s) => s.byBot[bot.id]);
+  const presence = presenceOf(bot, live);
+  const waiting = openDecisions(bot).length;
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border-color)] px-4 py-2">
       <button
         type="button"
         data-testid="bot-back"
+        aria-label={t(I18nKey.BOTS$BACK)}
+        title={t(I18nKey.BOTS$BACK)}
         onClick={() => navigate("/bots")}
-        className="ame-btn-ghost ame-btn-xs flex items-center gap-1"
+        className="ame-btn-icon ame-btn-icon-sm"
       >
-        <ArrowLeft size={13} aria-hidden />
-        {t(I18nKey.BOTS$BACK)}
+        <ArrowLeft size={14} aria-hidden />
       </button>
-      <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-        {bot.name}
+      <BotAvatar look={bot.look} mood="idle" size={30} still />
+      <span className="flex min-w-0 flex-1 flex-col leading-tight">
+        <span className="truncate text-sm font-semibold text-[var(--text-primary)]">
+          {bot.name}
+        </span>
+        <span
+          data-testid="bot-presence"
+          data-presence={presence}
+          className="truncate text-xs text-[var(--text-tertiary)]"
+        >
+          {waiting > 0
+            ? t(I18nKey.BOTS$COMPANION_NEEDS_YOU, { count: waiting })
+            : t(PRESENCE_LABEL[presence])}
+        </span>
       </span>
+      {onToggleDeck ? (
+        <button
+          type="button"
+          data-testid="bot-deck-toggle"
+          aria-pressed={deckOpen}
+          aria-label={t(I18nKey.BOTS$DECK_TOGGLE)}
+          title={t(I18nKey.BOTS$DECK_TOGGLE)}
+          onClick={onToggleDeck}
+          className={cn(
+            "ame-btn-icon ame-btn-icon-sm",
+            deckOpen && "ame-btn-icon-primary",
+          )}
+        >
+          <PanelRight size={15} aria-hidden />
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -158,6 +222,10 @@ function WakeScreen({ bot, lost }: { bot: BotRecord; lost: boolean }) {
   const [starting, setStarting] = React.useState(false);
   const starters = findTemplate(bot.templateId).starters;
 
+  const [params, setParams] = useSearchParams();
+  const wakeNow = params.get(WAKE_PARAM) !== null;
+  const wokenRef = React.useRef(false);
+
   const start = async (query: string) => {
     if (starting) return;
     setStarting(true);
@@ -173,6 +241,19 @@ function WakeScreen({ bot, lost }: { bot: BotRecord; lost: boolean }) {
       setStarting(false);
     }
   };
+
+  // A bot made from a goal starts on it at once: nobody wants to say it twice.
+  React.useEffect(() => {
+    if (!wakeNow || lost || wokenRef.current) return;
+    wokenRef.current = true;
+    // Dropped first, so a reload never starts it a second time.
+    setParams({}, { replace: true });
+    void start(
+      t(I18nKey.BOTS$GOAL_FIRST_MESSAGE, {
+        goal: bot.mission.replace(/[.\s]+$/, ""),
+      }),
+    );
+  }, [wakeNow, lost]);
 
   return (
     <main
@@ -276,16 +357,49 @@ function WakeScreen({ bot, lost }: { bot: BotRecord; lost: boolean }) {
 
 /* ── Live bot ──────────────────────────────────────────────────────────── */
 
-function BotChat({ bot }: { bot: BotRecord }) {
+function BotChat({
+  bot,
+  conversationId,
+  postResult,
+}: {
+  bot: BotRecord;
+  conversationId: string;
+  postResult: ReturnType<typeof createBotResultPoster>;
+}) {
   const { t } = useTranslation("openhands");
-  const surface = React.useMemo(
-    () => ({
-      showGitControls: false,
-      placeholder: t(I18nKey.BOTS$COMPOSER_PLACEHOLDER, { name: bot.name }),
-      hideEvent: isBotReceiptEvent,
-    }),
-    [t, bot.name],
-  );
+  const navigate = useNavigate();
+  const decisions = openDecisions(bot);
+  const surface = {
+    showGitControls: false,
+    placeholder: t(I18nKey.BOTS$COMPOSER_PLACEHOLDER, { name: bot.name }),
+    hideEvent: isBotReceiptEvent,
+    aboveComposer: (
+      <>
+        <BotStallNotice bot={bot} conversationId={conversationId} />
+        {decisions.length > 0 ? (
+          <div
+            data-testid="bot-chat-decisions"
+            // Room for the status pill that floats above the composer.
+            className="mx-1 mb-9 flex max-h-[40vh] flex-col gap-2 overflow-y-auto"
+          >
+            {decisions.map((decision) => (
+              <BotDecisionCard
+                key={decision.id}
+                decision={decision}
+                onAnswer={(optionId) => {
+                  void answerBotDecision(bot.id, decision.id, optionId, {
+                    postResult,
+                    conversationId,
+                    navigate,
+                  });
+                }}
+              />
+            ))}
+          </div>
+        ) : null}
+      </>
+    ),
+  };
   return (
     <ChatSurfaceProvider value={surface}>
       <ChatInterface />
@@ -314,39 +428,24 @@ function useReplayMissedCommands(conversationId: string) {
 }
 
 /**
- * One nudge when the agent sits idle right after the user answered a card, or
- * with a receipt it never acted on: a receipt that lands mid-turn starts no
- * new run.
+ * One nudge when the agent sits idle with a receipt it never acted on (the
+ * answer to a card included): a receipt that lands mid-turn starts no new run.
  */
-function useContinueAfterReceipt(bot: BotRecord, agentIdle: boolean) {
-  const conversationId = bot.conversationId!;
-  const answered = bot.decisions.filter((d) => d.status === "answered").length;
-  const seenRef = React.useRef(answered);
-  const answeredAtRef = React.useRef<number | null>(null);
-  const nudgedForRef = React.useRef<number | null>(null);
+function useContinueAfterReceipt(conversationId: string, agentIdle: boolean) {
   const nudgedReceiptRef = React.useRef<string | null>(null);
   const eventCount = useEventStore((s) => s.events.length);
 
   React.useEffect(() => {
-    if (answered > seenRef.current) answeredAtRef.current = Date.now();
-    seenRef.current = answered;
-    const answeredAt = answeredAtRef.current;
     if (!agentIdle) return undefined;
-    const answerDue =
-      answeredAt !== null &&
-      nudgedForRef.current !== answeredAt &&
-      Date.now() - answeredAt <= CONTINUE_WINDOW_MS;
     const receiptId = unansweredReceiptId(
       useEventStore.getState().events,
       Date.now(),
     );
-    const receiptDue =
-      receiptId !== null && nudgedReceiptRef.current !== receiptId;
-    if (!answerDue && !receiptDue) return undefined;
+    if (receiptId === null || nudgedReceiptRef.current === receiptId)
+      return undefined;
     const timer = setTimeout(() => {
       // Marked only when sent: if the receipt itself starts a run, or another
       // event arrives first, the cleanup cancels this and it is judged again.
-      nudgedForRef.current = answeredAt;
       nudgedReceiptRef.current = receiptId;
       void AgentServerConversationService.sendMessage(conversationId, {
         role: "user",
@@ -354,10 +453,27 @@ function useContinueAfterReceipt(bot: BotRecord, agentIdle: boolean) {
       }).catch(() => {});
     }, CONTINUE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [agentIdle, answered, conversationId, eventCount]);
+  }, [agentIdle, conversationId, eventCount]);
 }
 
-function BotPanes({ bot }: { bot: BotRecord }) {
+/** Teammates live in their own conversations: poll them while any is busy. */
+function useTeammateReports(
+  bot: BotRecord,
+  report: ReturnType<typeof createBotResultPoster>,
+) {
+  const busy = bot.teammates.filter(
+    (mate) => mate.status === "starting" || mate.status === "working",
+  ).length;
+  React.useEffect(() => {
+    if (busy === 0) return undefined;
+    const look = () => void refreshTeammates(bot.id, report).catch(() => {});
+    look();
+    const timer = setInterval(look, TEAM_POLL_MS);
+    return () => clearInterval(timer);
+  }, [bot.id, busy, report]);
+}
+
+function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
   const { t } = useTranslation("openhands");
   const navigate = useNavigate();
   const isMobile = useBreakpoint();
@@ -366,13 +482,15 @@ function BotPanes({ bot }: { bot: BotRecord }) {
   const setConversationId = useBotsStore((s) => s.setConversationId);
   const { builder, edit } = useEditBot(bot);
   useTrackRealUsage();
+  useHoldBotLock(bot.id);
+  useBotModelSync(bot, conversationId);
 
   const { leftWidth, rightWidth, isDragging, containerRef, handleMouseDown } =
     useResizablePanels({
-      defaultLeftWidth: 56,
-      minLeftWidth: 35,
-      maxLeftWidth: 70,
-      storageKey: "bots-panel-width",
+      defaultLeftWidth: 64,
+      minLeftWidth: 40,
+      maxLeftWidth: 78,
+      storageKey: "bots-chat-width",
     });
 
   const postResult = React.useMemo(
@@ -380,6 +498,7 @@ function BotPanes({ bot }: { bot: BotRecord }) {
     [conversationId],
   );
   useReplayMissedCommands(conversationId);
+  useTeammateReports(bot, postResult);
 
   // `open {go: true}` from the bot navigates through the real router.
   React.useEffect(() => {
@@ -391,9 +510,23 @@ function BotPanes({ bot }: { bot: BotRecord }) {
   const agentIdle =
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
-  useContinueAfterReceipt(bot, agentIdle);
+  useContinueAfterReceipt(conversationId, agentIdle);
 
-  const costUsd = useMetricsStore((s) => s.cost);
+  // The socket reports spend with the next model call; until then, what the
+  // background runner last read is the truth.
+  const metricsCost = useMetricsStore((s) => s.cost);
+  const lastCost = useBotsLiveStore((s) => s.byBot[bot.id]?.costUsd ?? null);
+  const costUsd = metricsCost ?? lastCost;
+  React.useEffect(() => {
+    void readBotLive(bot.id, conversationId).catch(() => {});
+  }, [bot.id, conversationId]);
+  // This page has the live socket, so it reports what the runner cannot see.
+  React.useEffect(() => {
+    if (!executionStatus) return;
+    useBotsLiveStore
+      .getState()
+      .setLive(bot.id, { status: executionStatus, costUsd });
+  }, [bot.id, executionStatus, costUsd]);
   const speaking = useBotSpeech(bot.voice, bot.saying);
 
   // What the avatar shows: a failed run first, then a waiting card, live
@@ -411,6 +544,14 @@ function BotPanes({ bot }: { bot: BotRecord }) {
       costUsd={costUsd}
       onEdit={edit}
       onNewChat={() => setConversationId(bot.id, null)}
+      decisionsInChat={!isMobile}
+    />
+  );
+  const chat = (
+    <BotChat
+      bot={bot}
+      conversationId={conversationId}
+      postResult={postResult}
     />
   );
 
@@ -439,7 +580,7 @@ function BotPanes({ bot }: { bot: BotRecord }) {
             ))}
           </div>
           <div className="min-h-0 flex-1">
-            {mobileTab === "chat" ? <BotChat bot={bot} /> : deck}
+            {mobileTab === "chat" ? chat : deck}
           </div>
         </div>
         {builder}
@@ -451,19 +592,26 @@ function BotPanes({ bot }: { bot: BotRecord }) {
     <>
       <div ref={containerRef} className="flex min-h-0 flex-1">
         <div
-          style={{ width: `${leftWidth}%` }}
+          style={{ width: deckOpen ? `${leftWidth}%` : "100%" }}
           className="flex min-h-0 min-w-0 flex-col"
         >
-          <BotChat bot={bot} />
+          {chat}
         </div>
-        <ResizeHandle onMouseDown={handleMouseDown} isDragging={isDragging} />
-        <div
-          style={{ width: `${rightWidth}%` }}
-          data-testid="bot-deck-pane"
-          className="min-h-0 min-w-0 border-l border-[var(--border-color)]"
-        >
-          {deck}
-        </div>
+        {deckOpen ? (
+          <>
+            <ResizeHandle
+              onMouseDown={handleMouseDown}
+              isDragging={isDragging}
+            />
+            <div
+              style={{ width: `${rightWidth}%` }}
+              data-testid="bot-deck-pane"
+              className="min-h-0 min-w-0 border-l border-[var(--border-color)]"
+            >
+              {deck}
+            </div>
+          </>
+        ) : null}
       </div>
       {builder}
     </>
@@ -479,6 +627,14 @@ function BotShell({
   outerNavigation: NavigationContextValue;
 }) {
   const conversationId = bot.conversationId!;
+  const isMobile = useBreakpoint();
+  const [deckOpen, setDeckOpen] = React.useState(
+    () => localStorage.getItem(DECK_OPEN_KEY) !== "false",
+  );
+  const toggleDeck = () => {
+    localStorage.setItem(DECK_OPEN_KEY, String(!deckOpen));
+    setDeckOpen(!deckOpen);
+  };
   const value = React.useMemo<NavigationContextValue>(
     () => ({ ...outerNavigation, conversationId }),
     [outerNavigation, conversationId],
@@ -492,8 +648,12 @@ function BotShell({
             style={stageStyle(bot)}
             className="flex h-full min-h-0 flex-col"
           >
-            <BotTopBar bot={bot} />
-            <BotPanes bot={bot} />
+            <BotTopBar
+              bot={bot}
+              deckOpen={deckOpen}
+              onToggleDeck={isMobile ? undefined : toggleDeck}
+            />
+            <BotPanes bot={bot} deckOpen={deckOpen} />
           </main>
         </EventHandler>
       </WebSocketProviderWrapper>
@@ -507,7 +667,7 @@ function BotShell({
  * Neo Bots.
  *
  * `/bots` is the gallery (your bots, starters, builder); `/bots/:botId` is
- * one bot's home: its chat on the left, its command deck on the right. A
+ * one bot's home: its chat, with a command deck beside it. A
  * top-level route, never co-mounted with `/conversations/:id` (global event
  * stores).
  */
@@ -515,6 +675,7 @@ function BotsScreen() {
   const { t } = useTranslation("openhands");
   const navigate = useNavigate();
   const { botId } = useParams<{ botId?: string }>();
+  const [params] = useSearchParams();
   const outerNavigation = useNavigation();
   const active = useActiveBackend();
   const bot = useBotsStore((s) => (botId ? s.bots[botId] : undefined));
@@ -537,7 +698,7 @@ function BotsScreen() {
   const conversationMissing =
     Boolean(conversationId) && isFetched && !error && !conversation;
 
-  if (!botId) return <BotGallery />;
+  if (!botId) return <BotGallery creating={params.get(NEW_PARAM) !== null} />;
   if (backendChanged) return <main className="p-6" data-testid="bot-missing" />;
   if (!bot)
     return (

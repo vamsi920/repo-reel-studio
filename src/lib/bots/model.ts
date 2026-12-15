@@ -150,6 +150,30 @@ export type BotHome =
       gitProvider?: string;
     };
 
+/** A model setting that lets Neo choose per message. */
+export const AUTO_MODEL = "auto";
+
+/**
+ * How often the bot looks at its mission without being asked. The studio's
+ * sidecar sends the check-in, so it happens with every browser tab closed.
+ */
+export const BOT_CHECK_INS = [
+  "off",
+  "hourly",
+  "every_4h",
+  "daily",
+  "weekly",
+] as const;
+export type BotCheckIn = (typeof BOT_CHECK_INS)[number];
+
+export const CHECK_IN_MINUTES: Record<BotCheckIn, number> = {
+  off: 0,
+  hourly: 60,
+  every_4h: 240,
+  daily: 1440,
+  weekly: 10080,
+};
+
 export interface BotStats {
   /** Module actions the studio actually executed for this bot. */
   actions: number;
@@ -177,6 +201,13 @@ export interface Bot {
   /** Spend cap for the bot's own conversation, USD; null = none. */
   budgetUsd: number | null;
   home: BotHome;
+  /** Model of the bot's own chat: an LLM profile name, or `AUTO_MODEL`. */
+  model: string;
+  /** Model its teammates start on, unless it asks for another per job. */
+  teamModel: string;
+  checkIn: BotCheckIn;
+  /** Kept at the top of the sidebar and the gallery. */
+  pinned: boolean;
   conversationId: string | null;
   /** Show the floating companion on every page. */
   follow: boolean;
@@ -205,6 +236,19 @@ export interface MissionStep {
   status: StepStatus;
 }
 
+/**
+ * The number a mission is judged by. The bot reports readings with where each
+ * came from; the deck charts them.
+ */
+export interface MissionMetric {
+  name: string;
+  unit: string;
+  target: number | null;
+  readings: Array<{ at: string; value: number; source: string }>;
+}
+
+export const MAX_METRIC_READINGS = 60;
+
 export interface BotMission {
   id: string;
   botId: string;
@@ -212,6 +256,7 @@ export interface BotMission {
   status: MissionStatus;
   steps: MissionStep[];
   summary: string;
+  metric?: MissionMetric;
   startedAt: string;
   endedAt: string | null;
 }
@@ -283,6 +328,8 @@ export interface BotTeammate {
   title: string;
   task: string;
   conversationId: string;
+  /** What it runs on: a profile name, or `AUTO_MODEL`. */
+  model?: string;
   status: TeammateStatus;
   /** The teammate's latest agent message, trimmed. */
   lastMessage: string;
@@ -304,7 +351,7 @@ export interface BotSchedule {
 
 export const BOT_NAME_MAX = 32;
 export const BOT_TEXT_MAX = 2000;
-export const MAX_BOTS = 24;
+export const MAX_BOTS = 40;
 export const MAX_TEAMMATES_PER_BOT = 6;
 
 export function clamp(value: number, min: number, max: number): number {
@@ -452,6 +499,22 @@ export interface BotDraft {
   autonomy?: BotAutonomy;
   budgetUsd?: number | null;
   home?: BotHome;
+  model?: string;
+  teamModel?: string;
+  checkIn?: BotCheckIn;
+}
+
+export function normalizeModel(value: unknown): string {
+  return typeof value === "string" && value.trim()
+    ? value.trim().slice(0, 200)
+    : AUTO_MODEL;
+}
+
+export function normalizeCheckIn(
+  value: unknown,
+  fallback: BotCheckIn = "off",
+): BotCheckIn {
+  return oneOf(BOT_CHECK_INS, value, fallback);
 }
 
 export function normalizeBudget(value: unknown): number | null {
@@ -484,6 +547,10 @@ export function createBot(
     autonomy: oneOf(BOT_AUTONOMY_LEVELS, draft.autonomy, "balanced"),
     budgetUsd: normalizeBudget(draft.budgetUsd),
     home: normalizeHome(draft.home),
+    model: normalizeModel(draft.model),
+    teamModel: normalizeModel(draft.teamModel),
+    checkIn: normalizeCheckIn(draft.checkIn, "daily"),
+    pinned: false,
     conversationId: null,
     follow: false,
     mood: "idle",
@@ -624,6 +691,8 @@ export function importBot(text: string): ImportResult {
       // imports it decides that, not the file.
       autonomy:
         bot.autonomy === "ask_first" ? "ask_first" : ("balanced" as const),
+      // Nor does a file decide that a bot spends money while nobody looks.
+      checkIn: "off",
       budgetUsd: normalizeBudget(bot.budgetUsd),
     },
   };

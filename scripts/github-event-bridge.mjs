@@ -21,7 +21,8 @@
  * the app's forms, runs automation-run-recovery.mjs, which resumes runs
  * that died on a transient LLM error (429 / quota / overloaded), and
  * automation-guard.mjs, which enforces spend caps, rate limits and overlap
- * policies and sends failure alerts.
+ * policies and sends failure alerts, and bot-check-ins.mjs, which wakes Neo
+ * Bots on the schedule their owner chose.
  *
  * Dependency-free (node: builtins only) so it ships in the Docker image and
  * the desktop app unchanged. It never throws out of the loop: a GitHub or
@@ -50,6 +51,7 @@ import {
   scopeTriggerToRepo,
 } from "./automation-event-trigger.mjs";
 import { createAutomationGuard } from "./automation-guard.mjs";
+import { createBotCheckIns } from "./bot-check-ins.mjs";
 import { createRunRecovery } from "./automation-run-recovery.mjs";
 
 export { CI_SOURCE, repoSlug };
@@ -518,6 +520,16 @@ export function createBridge(
     log,
   });
 
+  // Neo Bots that asked for check-ins are woken here, app open or not.
+  const botCheckIns = createBotCheckIns({
+    agentUrl,
+    key,
+    state,
+    save: () => saveState(statePath, state),
+    fetchImpl,
+    log,
+  });
+
   /**
    * Give every prompt automation the current delivery contract. The app's
    * forms add it on save, but an automation created any other way -- by the
@@ -566,6 +578,7 @@ export function createBridge(
     await backfillDeliveryContract();
     await recovery.tick();
     await guard.tick();
+    await botCheckIns.tick();
     if (!secret) {
       log.error(
         "[github-bridge] AUTOMATION_WEBHOOK_SECRET is not set; GitHub triggers are off.",

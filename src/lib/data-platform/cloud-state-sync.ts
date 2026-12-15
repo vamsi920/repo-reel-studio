@@ -23,6 +23,7 @@ export const CLOUD_SYNCED_KEYS = [
   "openhands-kt-tutorial-scripts",
   "neodevex_workspace_memory_v1",
   "neodevex-bots",
+  "neodevex-sidebar-layout",
 ] as const;
 
 const TABLE = "user_app_state";

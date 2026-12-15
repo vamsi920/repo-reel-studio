@@ -9,8 +9,10 @@ import {
   createBot,
   newBotId,
   normalizeBudget,
+  normalizeCheckIn,
   normalizeHome,
   normalizeLook,
+  normalizeModel,
   normalizeModules,
   normalizePersonality,
   normalizeVoice,
@@ -71,6 +73,9 @@ export type BotEdit = Partial<
     | "autonomy"
     | "budgetUsd"
     | "home"
+    | "model"
+    | "teamModel"
+    | "checkIn"
   >
 >;
 
@@ -84,6 +89,7 @@ interface BotsActions {
   setMood: (botId: string, mood: BotMood, saying?: string) => void;
   /** At most one bot follows the user around the app. */
   setFollow: (botId: string, follow: boolean) => void;
+  setPinned: (botId: string, pinned: boolean) => void;
   appendActivity: (botId: string, entry: Omit<BotActivity, "botId">) => void;
   bumpStat: (
     botId: string,
@@ -123,6 +129,16 @@ function emptyRecord(bot: Bot): BotRecord {
   };
 }
 
+function withDefaults(bot: BotRecord): BotRecord {
+  return {
+    ...bot,
+    model: normalizeModel(bot.model),
+    teamModel: normalizeModel(bot.teamModel),
+    checkIn: normalizeCheckIn(bot.checkIn),
+    pinned: bot.pinned === true,
+  };
+}
+
 function applyEdit(bot: BotRecord, edit: BotEdit): BotRecord {
   const next = { ...bot };
   if (typeof edit.name === "string") {
@@ -151,6 +167,9 @@ function applyEdit(bot: BotRecord, edit: BotEdit): BotRecord {
   }
   if ("budgetUsd" in edit) next.budgetUsd = normalizeBudget(edit.budgetUsd);
   if (edit.home) next.home = normalizeHome(edit.home);
+  if (edit.model) next.model = normalizeModel(edit.model);
+  if (edit.teamModel) next.teamModel = normalizeModel(edit.teamModel);
+  if (edit.checkIn) next.checkIn = normalizeCheckIn(edit.checkIn, bot.checkIn);
   return next;
 }
 
@@ -196,6 +215,9 @@ export const useBotsStore = create<BotsStore>()(
             autonomy: source.autonomy,
             budgetUsd: source.budgetUsd,
             home: source.home,
+            model: source.model,
+            teamModel: source.teamModel,
+            checkIn: source.checkIn,
           });
         },
 
@@ -233,6 +255,9 @@ export const useBotsStore = create<BotsStore>()(
             }
             return { bots };
           }),
+
+        setPinned: (botId, pinned) =>
+          patch(botId, (bot) => ({ ...bot, pinned })),
 
         appendActivity: (botId, entry) =>
           patch(botId, (bot) => ({
@@ -333,6 +358,16 @@ export const useBotsStore = create<BotsStore>()(
       name: BOTS_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
+      // A bot saved before a field existed (here, or by an older browser
+      // through the cloud copy) gets that field's quiet default on load.
+      merge: (persisted, current) => ({
+        ...current,
+        bots: Object.fromEntries(
+          Object.entries(
+            (persisted as Partial<BotsState> | undefined)?.bots ?? {},
+          ).map(([id, bot]) => [id, withDefaults(bot)]),
+        ),
+      }),
     },
   ),
 );
@@ -418,3 +453,25 @@ export { newBotId, BOT_MODULES };
 registerCloudSyncedStore(BOTS_STORAGE_KEY, () => {
   useBotsStore.persist.rehydrate();
 });
+
+// Another tab of the same browser wrote the store: without this, this tab's
+// older copy would overwrite what that tab just recorded.
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key === BOTS_STORAGE_KEY && event.newValue)
+      void useBotsStore.persist.rehydrate();
+  });
+}
+
+/** Sidebar and gallery order: pinned, then waiting on you, then recent. */
+export function rankBots(bots: readonly BotRecord[]): BotRecord[] {
+  return [...bots].sort(
+    (a, b) =>
+      Number(b.pinned) - Number(a.pinned) ||
+      Number(openDecisions(b).length > 0) -
+        Number(openDecisions(a).length > 0) ||
+      (b.stats.lastActiveAt ?? b.createdAt).localeCompare(
+        a.stats.lastActiveAt ?? a.createdAt,
+      ),
+  );
+}

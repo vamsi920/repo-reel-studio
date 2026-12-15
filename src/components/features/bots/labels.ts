@@ -1,8 +1,11 @@
 import { I18nKey } from "#/i18n/declaration";
+import type { BotPresence } from "#/stores/bots-live-store";
+import type { BotCheckInOutcome } from "#/api/bot-check-in-service";
 import type {
   BotAccessory,
   BotAura,
   BotAutonomy,
+  BotCheckIn,
   BotEyes,
   BotModule,
   BotMood,
@@ -217,3 +220,26 @@ export function relativeTime(iso: string, locale: string, now = Date.now()) {
 export function formatUsd(value: number): string {
   return `$${value.toFixed(value < 10 ? 2 : 0)}`;
 }
+
+export const PRESENCE_LABEL: Record<BotPresence, I18nKey> = {
+  needs_you: I18nKey.BOTS$PRESENCE_NEEDS_YOU,
+  working: I18nKey.BOTS$PRESENCE_WORKING,
+  failed: I18nKey.BOTS$RUN_FAILED,
+  ready: I18nKey.BOTS$PRESENCE_READY,
+  new: I18nKey.BOTS$PRESENCE_NEW,
+};
+
+export const CHECK_IN_LABEL: Record<BotCheckIn, I18nKey> = {
+  off: I18nKey.BOTS$CHECK_IN_OFF,
+  hourly: I18nKey.BOTS$CHECK_IN_HOURLY,
+  every_4h: I18nKey.BOTS$CHECK_IN_4H,
+  daily: I18nKey.BOTS$CHECK_IN_DAILY,
+  weekly: I18nKey.BOTS$CHECK_IN_WEEKLY,
+};
+
+export const CHECK_IN_OUTCOME_LABEL: Record<BotCheckInOutcome, I18nKey> = {
+  sent: I18nKey.BOTS$CHECK_IN_SENT,
+  over_budget: I18nKey.BOTS$CHECK_IN_OVER_BUDGET,
+  paused_no_reply: I18nKey.BOTS$CHECK_IN_PAUSED,
+  no_chat: I18nKey.BOTS$CHECK_IN_NO_CHAT,
+};

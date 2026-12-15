@@ -12,6 +12,7 @@ import {
   Settings2,
   ShieldQuestion,
   SkipForward,
+  SlidersHorizontal,
   Target,
   Trash2,
   Users,
@@ -27,24 +28,23 @@ import {
   type BotRecord,
 } from "#/stores/bots-store";
 import {
-  APPROVE_OPTION_ID,
-  DENY_OPTION_ID,
   answerBotDecision,
   budgetSpent,
   createBotSchedule,
-  refreshTeammates,
   removeBotSchedule,
   type PostResultFn,
 } from "#/services/bot-control";
 import {
   levelOf,
-  type BotDecision,
   type BotMood,
   type StepStatus,
   type TeammateStatus,
 } from "#/lib/bots/model";
 import { findTemplate } from "#/lib/bots/templates";
 import { BotAvatar } from "./bot-avatar";
+import { BotDecisionCard } from "./bot-decision-card";
+import { BotSetup } from "./bot-setup";
+import { MetricChart } from "./metric-chart";
 import {
   MISSION_STATUS_LABEL,
   MOOD_LABEL,
@@ -54,8 +54,6 @@ import {
   relativeTime,
 } from "./labels";
 import "./bots.css";
-
-const TEAM_POLL_MS = 8000;
 
 function Section({
   icon,
@@ -110,68 +108,6 @@ const TEAMMATE_BADGE: Record<TeammateStatus, string> = {
   lost: "ame-badge-danger",
 };
 
-function DecisionCard({
-  decision,
-  onAnswer,
-}: {
-  decision: BotDecision;
-  onAnswer: (optionId: string) => void;
-}) {
-  const { t } = useTranslation("openhands");
-  const [busy, setBusy] = React.useState(false);
-  const answer = (optionId: string) => {
-    setBusy(true);
-    onAnswer(optionId);
-  };
-  // The studio wrote an approval's two options; the bot wrote a question's.
-  const label = (optionId: string, fallback: string) => {
-    if (decision.kind !== "approval") return fallback;
-    if (optionId === APPROVE_OPTION_ID) return t(I18nKey.BOTS$APPROVE);
-    if (optionId === DENY_OPTION_ID) return t(I18nKey.BOTS$DENY);
-    return fallback;
-  };
-  return (
-    <div
-      data-testid={`bot-decision-${decision.id}`}
-      className="flex flex-col gap-3 rounded-xl border border-[var(--nb-primary)] bg-[color-mix(in_srgb,var(--nb-primary)_8%,transparent)] p-3"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-[var(--text-primary)]">
-          {decision.title}
-        </span>
-        <span className="ame-badge ame-badge-primary shrink-0">
-          {decision.kind === "approval"
-            ? t(I18nKey.BOTS$APPROVAL_BADGE)
-            : t(I18nKey.BOTS$QUESTION_BADGE)}
-        </span>
-      </div>
-      {decision.detail ? (
-        <p className="whitespace-pre-wrap break-words text-xs text-[var(--text-secondary)]">
-          {decision.detail}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        {decision.options.map((option, index) => (
-          <button
-            key={option.id}
-            type="button"
-            disabled={busy}
-            title={option.detail}
-            data-testid={`bot-decision-${decision.id}-${option.id}`}
-            onClick={() => answer(option.id)}
-            className={cn(
-              "ame-btn-sm",
-              index === 0 ? "ame-btn-primary" : "ame-btn-secondary",
-            )}
-          >
-            {label(option.id, option.label)}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 interface BotDeckProps {
   bot: BotRecord;
   /** The bot's live conversation; null before it has been woken. */
@@ -186,6 +122,8 @@ interface BotDeckProps {
   costUsd: number | null;
   onEdit: () => void;
   onNewChat?: () => void;
+  /** The chat beside the deck already shows the open cards. */
+  decisionsInChat?: boolean;
 }
 
 /** Everything a bot is doing, and everything waiting on its owner. */
@@ -199,13 +137,14 @@ export function BotDeck({
   costUsd,
   onEdit,
   onNewChat,
+  decisionsInChat = false,
 }: BotDeckProps) {
   const { t, i18n } = useTranslation("openhands");
   const { navigate } = useNavigation();
   const setFollow = useBotsStore((s) => s.setFollow);
   const level = levelOf(bot.stats);
   const decisions = openDecisions(bot);
-  const mission = activeMission(bot) ?? bot.missions[0] ?? null;
+  const mission = activeMission(bot) ?? bot.missions.at(-1) ?? null;
   const overBudget = budgetSpent(bot, costUsd);
   const template = findTemplate(bot.templateId);
   const suggested =
@@ -214,20 +153,6 @@ export function BotDeck({
       ? template.suggestedSchedule
       : null;
   const [scheduleBusy, setScheduleBusy] = React.useState(false);
-
-  // Teammates live in their own conversations: poll them while any is busy.
-  const busyTeammates = bot.teammates.filter(
-    (m) => m.status === "starting" || m.status === "working",
-  ).length;
-  React.useEffect(() => {
-    if (bot.teammates.length === 0) return undefined;
-    void refreshTeammates(bot.id).catch(() => {});
-    if (busyTeammates === 0) return undefined;
-    const timer = setInterval(() => {
-      void refreshTeammates(bot.id).catch(() => {});
-    }, TEAM_POLL_MS);
-    return () => clearInterval(timer);
-  }, [bot.id, bot.teammates.length, busyTeammates]);
 
   const answer = (decisionId: string, optionId: string) => {
     void answerBotDecision(bot.id, decisionId, optionId, {
@@ -429,7 +354,7 @@ export function BotDeck({
       </div>
 
       <div className="flex flex-col gap-6 p-5">
-        {decisions.length > 0 ? (
+        {decisions.length > 0 && !decisionsInChat ? (
           <Section
             icon={<ShieldQuestion size={14} aria-hidden />}
             title={t(I18nKey.BOTS$DECK_DECISIONS)}
@@ -437,7 +362,7 @@ export function BotDeck({
             testId="bot-deck-decisions"
           >
             {decisions.map((decision) => (
-              <DecisionCard
+              <BotDecisionCard
                 key={decision.id}
                 decision={decision}
                 onAnswer={(optionId) => answer(decision.id, optionId)}
@@ -507,6 +432,7 @@ export function BotDeck({
                   </ol>
                 </>
               ) : null}
+              {mission.metric ? <MetricChart metric={mission.metric} /> : null}
               {mission.summary ? (
                 <p className="whitespace-pre-wrap text-xs text-[var(--text-secondary)]">
                   {mission.summary}
@@ -516,6 +442,14 @@ export function BotDeck({
           ) : (
             <Empty>{t(I18nKey.BOTS$MISSION_EMPTY)}</Empty>
           )}
+        </Section>
+
+        <Section
+          icon={<SlidersHorizontal size={14} aria-hidden />}
+          title={t(I18nKey.BOTS$DECK_SETUP)}
+          testId="bot-deck-setup"
+        >
+          <BotSetup bot={bot} conversationId={conversationId} />
         </Section>
 
         <Section
@@ -635,43 +569,46 @@ export function BotDeck({
             <Empty>{t(I18nKey.BOTS$ACTIVITY_EMPTY)}</Empty>
           ) : (
             <ul className="flex flex-col">
-              {bot.activity.slice(0, 40).map((entry) => (
-                <li
-                  key={entry.id}
-                  data-kind={entry.kind}
-                  className="flex items-start gap-2 border-l border-[var(--border-color)] py-1.5 pl-3 text-xs"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "-ml-[15px] mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
-                      entry.kind === "error" || entry.kind === "refused"
-                        ? "bg-[var(--danger-500,#ef4444)]"
-                        : "bg-[var(--nb-primary)]",
-                    )}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="break-words text-[var(--text-secondary)]">
-                      {entry.text}
-                    </span>
-                    {entry.link ? (
-                      <button
-                        type="button"
-                        onClick={() => navigate(entry.link!.path)}
-                        className="ame-btn-link ml-1 text-xs"
-                      >
-                        {entry.link.label}
-                      </button>
-                    ) : null}
-                  </span>
-                  <time
-                    dateTime={entry.at}
-                    className="shrink-0 text-[var(--text-tertiary)]"
+              {bot.activity
+                .slice(-40)
+                .reverse()
+                .map((entry) => (
+                  <li
+                    key={entry.id}
+                    data-kind={entry.kind}
+                    className="flex items-start gap-2 border-l border-[var(--border-color)] py-1.5 pl-3 text-xs"
                   >
-                    {relativeTime(entry.at, i18n.language)}
-                  </time>
-                </li>
-              ))}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "-ml-[15px] mt-1 h-1.5 w-1.5 shrink-0 rounded-full",
+                        entry.kind === "error" || entry.kind === "refused"
+                          ? "bg-[var(--danger-500,#ef4444)]"
+                          : "bg-[var(--nb-primary)]",
+                      )}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="break-words text-[var(--text-secondary)]">
+                        {entry.text}
+                      </span>
+                      {entry.link ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate(entry.link!.path)}
+                          className="ame-btn-link ml-1 text-xs"
+                        >
+                          {entry.link.label}
+                        </button>
+                      ) : null}
+                    </span>
+                    <time
+                      dateTime={entry.at}
+                      className="shrink-0 text-[var(--text-tertiary)]"
+                    >
+                      {relativeTime(entry.at, i18n.language)}
+                    </time>
+                  </li>
+                ))}
             </ul>
           )}
         </Section>

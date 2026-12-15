@@ -19,6 +19,58 @@ export interface ModelPricing {
  * longest-first at lookup time, not here.
  */
 const PRICING_TABLE: Record<string, ModelPricing> = {
+  // Anthropic list prices (2026-11). Haiku 5.5 costs five times this for
+  // prompts above 100K tokens.
+  "claude-fable-5-2": {
+    inputPerMTok: 8,
+    outputPerMTok: 40,
+    cacheReadPerMTok: 0.2,
+  },
+  "claude-opus-5-5": {
+    inputPerMTok: 4,
+    outputPerMTok: 20,
+    cacheReadPerMTok: 0.2,
+  },
+  "claude-opus-5": {
+    inputPerMTok: 5,
+    outputPerMTok: 25,
+    cacheReadPerMTok: 0.5,
+  },
+  "claude-sonnet-5-5": {
+    inputPerMTok: 2,
+    outputPerMTok: 10,
+    cacheReadPerMTok: 0.1,
+  },
+  "claude-sonnet-5": {
+    inputPerMTok: 2,
+    outputPerMTok: 10,
+    cacheReadPerMTok: 0.2,
+  },
+  "claude-haiku-5-5": {
+    inputPerMTok: 0.1,
+    outputPerMTok: 0.5,
+    cacheReadPerMTok: 0.01,
+  },
+  "claude-opus-4-5": {
+    inputPerMTok: 5,
+    outputPerMTok: 25,
+    cacheReadPerMTok: 0.5,
+  },
+  "claude-opus-4-6": {
+    inputPerMTok: 5,
+    outputPerMTok: 25,
+    cacheReadPerMTok: 0.5,
+  },
+  "claude-opus-4-7": {
+    inputPerMTok: 5,
+    outputPerMTok: 25,
+    cacheReadPerMTok: 0.5,
+  },
+  "claude-opus-4-8": {
+    inputPerMTok: 5,
+    outputPerMTok: 25,
+    cacheReadPerMTok: 0.5,
+  },
   "claude-opus-4-1": {
     inputPerMTok: 15,
     outputPerMTok: 75,

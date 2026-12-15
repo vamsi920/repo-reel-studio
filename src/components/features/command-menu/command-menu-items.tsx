@@ -1,13 +1,20 @@
 import React from "react";
 import {
+  Activity,
+  BookOpen,
   Bot,
+  Dices,
+  FlaskConical,
+  Gauge,
   GraduationCap,
   Home,
   Keyboard,
   KeyRound,
+  Library,
   ListTodo,
   PanelsTopLeft,
   PlugZap,
+  Replace,
   Search,
   Settings,
   ShieldCheck,
@@ -37,6 +44,14 @@ export const COMMAND_MENU_ROUTE = {
   secretsSettings: "/settings/secrets",
   environment: "/environment",
   bots: "/bots",
+  security: "/security",
+  modernize: "/modernize",
+  synth: "/synth",
+  testing: "/testing",
+  agentops: "/agentops",
+  knowledge: "/kt",
+  rag: "/rag",
+  usage: "/usage",
 } as const;
 
 export type CommandMenuGroupId = "navigation" | "settings" | "actions";
@@ -54,6 +69,14 @@ export type CommandMenuItemId =
   | "app-settings"
   | "secrets-settings"
   | "environment"
+  | "security"
+  | "modernize"
+  | "synth"
+  | "testing"
+  | "agentops"
+  | "knowledge"
+  | "rag"
+  | "usage"
   | "onboarding-agent"
   | "start-tutorial"
   | "ai-guide"
@@ -84,6 +107,68 @@ export const COMMAND_MENU_GROUP_ORDER: CommandMenuGroupId[] = [
   "navigation",
   "settings",
   "actions",
+];
+
+/**
+ * The sidebar's other sections. They must stay reachable here, because the
+ * user can hide any of them from the sidebar.
+ */
+const SECTIONS: Array<
+  [
+    id: CommandMenuItemId & keyof typeof COMMAND_MENU_ROUTE,
+    icon: React.ReactElement,
+    title: I18nKey,
+    description: I18nKey,
+  ]
+> = [
+  [
+    "security",
+    <ShieldCheck key="security" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$SECURITY,
+    I18nKey.SIDEBAR$SECURITY,
+  ],
+  [
+    "modernize",
+    <Replace key="modernize" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$NEOME,
+    I18nKey.BOTS$MODULE_MODERNIZE,
+  ],
+  [
+    "synth",
+    <Dices key="synth" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$SYNTH,
+    I18nKey.BOTS$MODULE_SYNTH_DESC,
+  ],
+  [
+    "testing",
+    <FlaskConical key="testing" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$TESTING,
+    I18nKey.BOTS$MODULE_TESTING_DESC,
+  ],
+  [
+    "agentops",
+    <Activity key="agentops" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$AGENTOPS,
+    I18nKey.BOTS$MODULE_AGENTOPS_DESC,
+  ],
+  [
+    "knowledge",
+    <BookOpen key="knowledge" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$KNOWLEDGE,
+    I18nKey.BOTS$MODULE_KNOWLEDGE_DESC,
+  ],
+  [
+    "rag",
+    <Library key="rag" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$RAG,
+    I18nKey.BOTS$MODULE_RAG_DESC,
+  ],
+  [
+    "usage",
+    <Gauge key="usage" size={ICON_SIZE} />,
+    I18nKey.SIDEBAR$USAGE,
+    I18nKey.BOTS$MODULE_USAGE_DESC,
+  ],
 ];
 
 export const createCommandMenuItems = ({
@@ -254,4 +339,15 @@ export const createCommandMenuItems = ({
     icon: <Sparkles size={ICON_SIZE} />,
     perform: openAiGuide,
   },
+  ...SECTIONS.map(
+    ([id, icon, titleKey, descriptionKey]): CommandMenuItemDefinition => ({
+      id,
+      group: "navigation",
+      titleKey,
+      descriptionKey,
+      keywordsKey: titleKey,
+      icon,
+      to: COMMAND_MENU_ROUTE[id],
+    }),
+  ),
 ];

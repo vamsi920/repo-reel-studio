@@ -29,6 +29,7 @@ import { TutorialHost } from "#/components/features/tutorial";
 import { ConnectionSyncSentinel } from "#/components/features/environment/connection-sync-sentinel";
 import { useConversationArchiveSync } from "#/hooks/use-conversation-archive-sync";
 import { useLlmProfileSync } from "#/hooks/use-llm-profile-sync";
+import { useBotBackground } from "#/hooks/use-bot-background";
 import { useGithubSelfHeal } from "#/hooks/use-github-self-heal";
 
 const EnvironmentSwitchOverlay = React.lazy(
@@ -95,6 +96,12 @@ export function ErrorBoundary() {
       <h1>{t(I18nKey.ERROR$UNKNOWN)}</h1>
     </div>
   );
+}
+
+/** Needs the navigation context, so it cannot be a hook call in MainApp. */
+function BotBackground() {
+  useBotBackground();
+  return null;
 }
 
 export default function MainApp() {
@@ -180,6 +187,7 @@ export default function MainApp() {
           <OnboardingDock />
           <BotCompanion />
         </React.Suspense>
+        <BotBackground />
         <ConnectionSyncSentinel />
         <OnboardingHost />
         <TutorialHost />

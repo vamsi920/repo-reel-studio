@@ -86,7 +86,7 @@ export function ChatInterface() {
     hasSubstantiveAgentActions,
     userEventsExist,
   } = useFilteredEvents();
-  const { hideEvent } = useChatSurface();
+  const { hideEvent, aboveComposer } = useChatSurface();
   const shownEvents = React.useMemo(
     () =>
       hideEvent
@@ -645,6 +645,7 @@ export function ChatInterface() {
         <div className="flex shrink-0 flex-col gap-[6px] pb-4">
           <SkillInstallRestartBanner conversationId={conversationId} />
           <BtwMessages conversationId={conversationId} />
+          {aboveComposer}
           {errorMessage && (
             <ErrorMessageBanner
               message={errorMessage}

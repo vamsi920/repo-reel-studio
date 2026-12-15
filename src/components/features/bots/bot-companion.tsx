@@ -10,9 +10,8 @@ import "./bots.css";
 
 /**
  * The bot the user asked to follow them, floating above every page except
- * bot pages. It shows the bot's stored state only: no second live socket is
- * opened, so it updates when the bot's own page (or a reload) writes the
- * store. Clicking it opens the bot.
+ * bot pages. It shows the bot's stored state, which the background runner
+ * (services/bot-background.ts) keeps current. Clicking it opens the bot.
  */
 export function BotCompanion() {
   const { t } = useTranslation("openhands");

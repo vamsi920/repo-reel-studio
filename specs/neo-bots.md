@@ -109,3 +109,47 @@ to `/meet-bots`.
 
 A signed-out visitor who opens `/bots` lands on `/meet-bots` instead of
 `/login` (`signedOutDestination`); `/bots/<id>` still asks for sign-in.
+
+## NB-014 Models
+
+A bot has two model settings: its own chat and the default its teammates start
+on. Each is a saved LLM profile or Auto, which routes per message for that chat
+whatever the user's global preference is. The picker in the chat box and the
+setup card in the deck change the same setting. `delegate {model}` takes
+`fast`, `balanced`, `strongest` or a profile name for one job. A bot never
+launches through a named agent profile, because that drops its brief. When a
+model gives no answer for 45 seconds the chat says so and offers another one;
+on Auto it switches by itself after two minutes.
+
+## NB-015 Check-ins
+
+A bot can look at its mission on its own (hourly, every 4 hours, daily,
+weekly; new bots start on daily, imported and older ones on off). The sidecar
+`scripts/bot-check-ins.mjs` sends it as a message, so it happens with Neo
+closed. It waits while the bot works, waits for the user or was used in the
+last 20 minutes, stops at the bot's budget, and pauses after 7 check-ins the
+user did not answer.
+
+## NB-016 Background work
+
+While Neo is open on any page, every started bot's commands are answered, its
+teammates are followed and its spend is read. A teammate that stops wakes its
+bot with the report. One browser tab drives a bot at a time. A command that
+would change something is never run more than two minutes late.
+
+## NB-017 Goal-first creation
+
+One sentence creates a bot: the closest template gives its look and habits,
+the sentence is its mission, and it starts working at once. Templates are
+searchable by what people call the job.
+
+## NB-018 Measured missions
+
+A mission may carry a metric with a target. A reading without a source is
+refused. The deck charts readings against the target.
+
+## NB-019 Place in the app
+
+Bots are the first section of the sidebar, with a roster that shows what each
+is doing and how many decisions wait. Every section can be moved or hidden,
+the choice follows the account, and hidden sections stay in the command menu.

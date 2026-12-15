@@ -1,11 +1,9 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { FolderOpen, GitBranch, Shuffle, Volume2, X } from "lucide-react";
+import { Shuffle, Volume2, X } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
-import { OpenRepositoryDialog } from "#/components/features/home/open-repository-dialog";
-import { FolderBrowserModal } from "#/components/features/home/workspace-dropdown/folder-browser-modal";
 import {
   BOT_ACCESSORIES,
   BOT_AURAS,
@@ -20,12 +18,15 @@ import {
   PERSONALITY_TRAITS,
   isHexColor,
   normalizeBudget,
+  normalizeCheckIn,
   normalizeHome,
   normalizeLook,
+  normalizeModel,
   normalizeModules,
   normalizePersonality,
   normalizeVoice,
   type BotAutonomy,
+  type BotCheckIn,
   type BotDraft,
   type BotHome,
   type BotLook,
@@ -35,6 +36,8 @@ import {
   type BotVoice,
 } from "#/lib/bots/model";
 import { BotAvatar } from "./bot-avatar";
+import { BotHomePicker } from "./bot-home-picker";
+import { BotCheckInSelect, BotModelSelect } from "./bot-setup";
 import { speakAs, useSpeechVoices, voicesSupported } from "./bot-voice";
 import {
   ACCESSORY_LABEL,
@@ -73,6 +76,9 @@ interface FullDraft {
   autonomy: BotAutonomy;
   budget: string;
   home: BotHome;
+  model: string;
+  teamModel: string;
+  checkIn: BotCheckIn;
 }
 
 function fill(draft: BotDraft): FullDraft {
@@ -92,6 +98,9 @@ function fill(draft: BotDraft): FullDraft {
         ? ""
         : String(draft.budgetUsd),
     home: normalizeHome(draft.home),
+    model: normalizeModel(draft.model),
+    teamModel: normalizeModel(draft.teamModel),
+    checkIn: normalizeCheckIn(draft.checkIn, "daily"),
   };
 }
 
@@ -187,8 +196,6 @@ export function BotBuilder({
   const [tab, setTab] = React.useState<Tab>("look");
   const [previewMood, setPreviewMood] = React.useState<BotMood>("happy");
   const [speaking, setSpeaking] = React.useState(false);
-  const [folderOpen, setFolderOpen] = React.useState(false);
-  const [repoOpen, setRepoOpen] = React.useState(false);
   const voices = useSpeechVoices();
 
   const patch = (edit: Partial<FullDraft>) =>
@@ -226,6 +233,9 @@ export function BotBuilder({
         draft.budget.trim() === "" ? null : Number(draft.budget),
       ),
       home: draft.home,
+      model: draft.model,
+      teamModel: draft.teamModel,
+      checkIn: draft.checkIn,
     });
   };
 
@@ -240,9 +250,6 @@ export function BotBuilder({
     "--nb-primary": draft.look.primary,
     "--nb-secondary": draft.look.secondary,
   } as React.CSSProperties;
-
-  const homeLabel =
-    draft.home.kind === "none" ? t(I18nKey.BOTS$HOME_NONE) : draft.home.name;
 
   return (
     <ModalBackdrop
@@ -591,42 +598,11 @@ export function BotBuilder({
                   label={t(I18nKey.BOTS$FIELD_HOME)}
                   hint={t(I18nKey.BOTS$HOME_HINT)}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      data-testid="bot-builder-home"
-                      className="ame-badge ame-badge-neutral max-w-full truncate"
-                    >
-                      {homeLabel}
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="bot-builder-home-folder"
-                      onClick={() => setFolderOpen(true)}
-                      className="ame-btn-secondary ame-btn-xs flex items-center gap-1"
-                    >
-                      <FolderOpen size={12} aria-hidden />
-                      {t(I18nKey.BOTS$HOME_FOLDER)}
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="bot-builder-home-repository"
-                      onClick={() => setRepoOpen(true)}
-                      className="ame-btn-secondary ame-btn-xs flex items-center gap-1"
-                    >
-                      <GitBranch size={12} aria-hidden />
-                      {t(I18nKey.BOTS$HOME_REPOSITORY)}
-                    </button>
-                    {draft.home.kind !== "none" ? (
-                      <button
-                        type="button"
-                        data-testid="bot-builder-home-clear"
-                        onClick={() => patch({ home: { kind: "none" } })}
-                        className="ame-btn-ghost ame-btn-xs"
-                      >
-                        {t(I18nKey.BOTS$HOME_CLEAR)}
-                      </button>
-                    ) : null}
-                  </div>
+                  <BotHomePicker
+                    testId="bot-builder-home"
+                    home={draft.home}
+                    onChange={(home) => patch({ home })}
+                  />
                 </Field>
               </>
             ) : null}
@@ -722,6 +698,40 @@ export function BotBuilder({
                       </button>
                     ))}
                   </div>
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label={t(I18nKey.BOTS$MODEL_OWN)}
+                    hint={t(I18nKey.BOTS$MODEL_OWN_HINT)}
+                  >
+                    <BotModelSelect
+                      testId="bot-builder-model"
+                      label={t(I18nKey.BOTS$MODEL_OWN)}
+                      value={draft.model}
+                      onChange={(model) => patch({ model })}
+                    />
+                  </Field>
+                  <Field
+                    label={t(I18nKey.BOTS$MODEL_TEAM)}
+                    hint={t(I18nKey.BOTS$MODEL_TEAM_HINT)}
+                  >
+                    <BotModelSelect
+                      testId="bot-builder-team-model"
+                      label={t(I18nKey.BOTS$MODEL_TEAM)}
+                      value={draft.teamModel}
+                      onChange={(teamModel) => patch({ teamModel })}
+                    />
+                  </Field>
+                </div>
+                <Field
+                  label={t(I18nKey.BOTS$CHECK_IN)}
+                  hint={t(I18nKey.BOTS$CHECK_IN_HINT)}
+                >
+                  <BotCheckInSelect
+                    testId="bot-builder-check-in"
+                    value={draft.checkIn}
+                    onChange={(checkIn) => patch({ checkIn })}
+                  />
                 </Field>
                 <Field
                   label={t(I18nKey.BOTS$FIELD_BUDGET)}
@@ -864,32 +874,6 @@ export function BotBuilder({
           </div>
         </div>
       </div>
-
-      <FolderBrowserModal
-        isOpen={folderOpen}
-        onClose={() => setFolderOpen(false)}
-        onAdd={(items) => {
-          setFolderOpen(false);
-          const folder = items[0];
-          if (folder) patch({ home: { kind: "folder", name: folder.path } });
-        }}
-      />
-      <OpenRepositoryDialog
-        isOpen={repoOpen}
-        onClose={() => setRepoOpen(false)}
-        onConfirm={(selection) => {
-          setRepoOpen(false);
-          patch({
-            home: {
-              kind: "repository",
-              name: selection.repository.full_name,
-              branch: selection.branch.name,
-              gitProvider:
-                selection.provider ?? selection.repository.git_provider,
-            },
-          });
-        }}
-      />
     </ModalBackdrop>
   );
 }

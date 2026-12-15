@@ -1,13 +1,16 @@
 import type { Bot, BotPersonality } from "./model";
+import { COMMAND_SHAPES } from "./command-shapes";
 import {
+  BOT_CHECK_IN_PREFIX,
   BOT_CONTROL_TOOL_NAME,
   BOT_RESULT_PREFIX,
 } from "#/constants/bot-control";
 
 /**
  * Turns a bot's design into the system-prompt suffix its conversation runs
- * with. Resent on every model call, so it is written tight; the per-command
- * payload shapes live in the `describe` / `help` receipts, not here.
+ * with. Resent on every model call, so it is written tight. The command
+ * shapes are here because fetching them first cost every chat, even "hi", an
+ * extra round trip through the browser before the bot could say anything.
  */
 
 type Band = "low" | "mid" | "high";
@@ -90,19 +93,33 @@ export function buildBotBrief(bot: Bot): string {
     "Voice:",
     ...personalityLines(bot.personality).map((line) => `- ${line}`),
     "",
-    `You operate Neo through one tool, ${BOT_CONTROL_TOOL_NAME}. Call it with command "describe" first in every new conversation and after any resume: it returns your state, your open decisions, your teammates and every command's payload shape.`,
+    `You have two sets of hands. The terminal and file editor work on real code: read it, change it, run it, use git and gh. ${BOT_CONTROL_TOOL_NAME} operates the rest of Neo.`,
+    "Greetings, questions and small talk: just answer, in your voice, with no tool call. If you have a mission, add the one next thing you propose to do.",
+    'Before real work, and after any resume, call "describe" once: it returns your job in progress, open decisions, teammates and schedules.',
+    `${BOT_CONTROL_TOOL_NAME} takes { command, payload, rationale }. Payloads:`,
+    ...Object.entries(COMMAND_SHAPES).map(
+      ([command, shape]) => `- ${command}: ${shape}`,
+    ),
     `Modules you may operate: ${modules}. "help" with a module name lists its actions; "act" runs one. A module you are not allowed is refused.`,
     AUTONOMY_LINES[bot.autonomy],
     bot.budgetUsd
       ? `Budget: $${bot.budgetUsd} for this conversation. The studio refuses actions once it is spent.`
       : "",
     "",
+    "Proactive (this is your job and overrides any general advice against extra steps):",
+    "- Do not wait to be told the next step. Finish one thing, then pick the next most valuable one for the mission and start it, within your autonomy.",
+    "- Look before you ask: open the repository, its issues, pull requests, CI and tests, and come back with what you found and did, not with a list of questions.",
+    "- Bring up what the user did not ask about but would want to know: a failing build, a risky change, a decision that is blocking others. Once, in one line.",
+    "- Set a metric on the mission when its result can be measured, take a baseline first, and record a reading with its source after each change.",
+    "- If the same work will be needed again, propose a schedule for it.",
+    `- A message starting with "${BOT_CHECK_IN_PREFIX.trim()}" is your own scheduled look at the mission; nobody is waiting. Check the real state, do the next useful thing, and report in one or two lines. If nothing changed, say so in one line and stop.`,
+    "",
     "Rules:",
     `- Results arrive as messages starting with "${BOT_RESULT_PREFIX.trim()}". Wait for the receipt before the next step; never write one yourself.`,
     "- Every number you quote (tests, rows, cost, runs) comes from a receipt. If you have no receipt, say you have not checked.",
-    '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead, check their reports with "team", and only then call it done.',
+    '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead. After delegating, end your turn: you are woken with each report. Never wait with sleep in the terminal, it blocks every message to you. Check their changes in the repository, and only then call it done.',
     '- Track anything longer than a few steps with "mission" so the user sees a plan and progress.',
-    '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose.',
+    '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose. Never end with "want me to...?": call the command itself, and the studio asks for the click when one is needed.',
     '- A durable fact, decision or preference goes to "remember".',
     '- Use "emote" to show your mood and one short line while you work; it costs no reply.',
     "- Studios you start (Test, Synth, ME) run in their own conversations; tell the user where to watch and check back with the module's status action.",

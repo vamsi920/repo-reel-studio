@@ -444,7 +444,16 @@ export interface CreateConversationOptions {
   // encrypted-settings builder; cloud sends it as a flat request field.
   agentProfileId?: string;
   agentProfileKind?: AgentKind;
+  /**
+   * Which model this conversation runs on, when the caller decides it instead
+   * of the user's defaults: a saved LLM profile, or Auto for this chat only.
+   */
+  model?: ConversationModelChoice;
 }
+
+export type ConversationModelChoice =
+  | { mode: "auto" }
+  | { mode: "manual"; profile: string };
 
 class AgentServerConversationService {
   static async sendMessage(
@@ -510,6 +519,7 @@ class AgentServerConversationService {
       sandboxId,
       agentProfileId,
       agentProfileKind,
+      model,
     } = options;
 
     if (getActiveBackend().backend.kind === "cloud") {
@@ -562,13 +572,21 @@ class AgentServerConversationService {
         : routeConversationStart({
             text: initialUserMsg,
             activeProfile: profiles?.active_profile ?? null,
+            mode: model?.mode,
           });
     let settings = baseSettings;
     let routedProfile: string | null = null;
-    if (startDecision?.switched && startDecision.profileName) {
+    const pickedProfile =
+      model?.mode === "manual" && !agentProfileId && !isAcpLaunch
+        ? model.profile
+        : null;
+    const launchProfile =
+      pickedProfile ??
+      (startDecision?.switched ? startDecision.profileName : null);
+    if (launchProfile) {
       try {
         const detail = await ProfilesService.getProfile(
-          startDecision.profileName,
+          launchProfile,
           "encrypted",
         );
         settings = {
@@ -578,7 +596,7 @@ class AgentServerConversationService {
             llm: detail.config,
           },
         } as typeof baseSettings;
-        routedProfile = startDecision.profileName;
+        routedProfile = launchProfile;
       } catch {
         // Without the encrypted config (e.g. no OH_SECRET_KEY) the run starts
         // on the active profile, exactly as in manual mode.
@@ -681,11 +699,12 @@ class AgentServerConversationService {
               switched: false,
             },
       );
-      if (routedProfile) {
-        patchStoredConversationMetadata(data.id, {
-          active_profile: routedProfile,
-        });
-      }
+    }
+    if (routedProfile || model) {
+      patchStoredConversationMetadata(data.id, {
+        ...(routedProfile ? { active_profile: routedProfile } : {}),
+        ...(model ? { routing_mode: model.mode } : {}),
+      });
     }
 
     return {

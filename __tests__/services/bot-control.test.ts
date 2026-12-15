@@ -474,6 +474,30 @@ describe("bot_control dispatcher", () => {
     expect(botOf(id).stats.decisionsAnswered).toBe(1);
   });
 
+  // @spec NB-018 — Measured missions
+  it("mission: charts a number only when it says where it came from", async () => {
+    const id = seedBot();
+    await dispatch("mission", {
+      title: "Faster builds",
+      metric: { name: "Build time", unit: "s", target: 60 },
+    });
+    const [unsourced] = await dispatch("mission", { reading: { value: 90 } });
+    const [saved] = await dispatch("mission", {
+      reading: { value: 90, source: "npm run build" },
+    });
+    await dispatch("mission", {
+      reading: { value: 71, source: "npm run build" },
+    });
+
+    expect(unsourced).toMatchObject({ reason: "bad_reading" });
+    expect(saved).toMatchObject({ status: "ok" });
+    expect(botOf(id).missions[0].metric).toMatchObject({
+      name: "Build time",
+      target: 60,
+      readings: [{ value: 90 }, { value: 71, source: "npm run build" }],
+    });
+  });
+
   it("mission: a saved plan is the active job and cannot close with unfinished steps or an open decision", async () => {
     const id = seedBot();
 
@@ -923,6 +947,7 @@ describe("bot_control regressions", () => {
     ["the turn was already finishing", "ok", [["FinishAction", 1]], 5, "r1"],
     ["the bot replied to it", "ok", [["message", 20]], 30, null],
     ["the bot acted on it", "ok", [["BotControlAction", 1]], 5, null],
+    ["it only saved the plan", 'ok","mission":"', [["message", 1]], 5, null],
     ["it waits for the user", "pending_user", [], 5, null],
     ["it is from an earlier visit", "ok", [], 600, null],
   ] as [string, string, [string, number][], number, string | null][])(

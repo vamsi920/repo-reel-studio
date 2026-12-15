@@ -43,7 +43,13 @@ const CAPABILITY_TABLE: Record<string, ModelCapabilities> = {
   "gemini-2.5-flash": cap("light", M),
   "gemini-flash-latest": cap("light", M),
   "gemini-2.0-flash": cap("light", M),
-  // Anthropic
+  // Anthropic. The 5.x line is one ladder (Haiku, Sonnet, Opus, Fable), so
+  // Sonnet is `standard` there: otherwise Auto has no middle step and every
+  // ordinary turn costs as much as a hard one.
+  "claude-fable": cap("frontier", M),
+  "claude-opus-5": cap("frontier", M),
+  "claude-sonnet-5": cap("standard", M),
+  "claude-haiku-5": cap("light", M),
   "claude-opus": cap("frontier", 200 * K),
   "claude-sonnet": cap("frontier", 200 * K),
   "claude-3-7-sonnet": cap("standard", 200 * K),

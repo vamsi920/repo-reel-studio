@@ -1,10 +1,25 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { BotAvatar } from "#/components/features/bots/bot-avatar";
 import { BotBuilder } from "#/components/features/bots/bot-builder";
 import { BotCompanion } from "#/components/features/bots/bot-companion";
 import { BotDeck } from "#/components/features/bots/bot-deck";
+import {
+  BotStallNotice,
+  STALL_NOTICE_MS,
+  awaitingModelSince,
+} from "#/components/features/bots/bot-stall-notice";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useEventStore } from "#/stores/use-event-store";
+import { useModelRoutingStore } from "#/stores/model-routing-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { BotGallery } from "#/components/features/bots/bot-gallery";
 import { useBotsStore, type BotRecord } from "#/stores/bots-store";
 import {
@@ -446,5 +461,170 @@ describe("BotCompanion", () => {
     renderWithProviders(<BotCompanion />, { navigation: { currentPath } });
 
     expect(screen.queryByTestId("bot-companion")).not.toBeInTheDocument();
+  });
+});
+
+// @spec NB-017 — Goal-first creation
+describe("BotGoalBox", () => {
+  it("turns a sentence into a bot that owns it and starts it", () => {
+    const navigate = vi.fn();
+    renderWithProviders(<BotGallery />, {
+      navigation: { currentPath: "/bots", navigate },
+    });
+    const create = screen.getByTestId("bot-goal-create");
+    expect(create).toBeDisabled();
+
+    fireEvent.change(screen.getByTestId("bot-goal-input"), {
+      target: { value: "Keep CI green and fix flaky tests" },
+    });
+    expect(screen.getByTestId("bot-goal-match")).toHaveTextContent("Pulse");
+    fireEvent.click(create);
+
+    const [id] = botIds();
+    expect(fresh(id)).toMatchObject({
+      mission: "Keep CI green and fix flaky tests",
+      model: "auto",
+      checkIn: "daily",
+    });
+    expect(navigate.mock.calls[0][0]).toBe(`/bots/${id}?wake=1`);
+  });
+
+  it("filters the template library by what people call the job", () => {
+    renderWithProviders(<BotGallery />);
+    fireEvent.change(screen.getByTestId("bots-template-search"), {
+      target: { value: "a11y" },
+    });
+    expect(
+      screen.getByTestId("bot-template-accessibility"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("bot-template-ci-doctor"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("BotInbox", () => {
+  it("answers a waiting decision without opening the bot", () => {
+    const bot = seed();
+    useBotsStore.getState().setConversationId(bot.id, "conv-1");
+    useBotsStore.getState().addDecision(bot.id, {
+      id: "d1",
+      kind: "question",
+      title: "Merge it?",
+      detail: "",
+      options: [{ id: "yes", label: "Yes" }],
+      status: "open",
+      askedAt: NOW,
+    } as never);
+    renderWithProviders(<BotGallery />);
+    fireEvent.click(
+      within(screen.getByTestId("bots-inbox")).getByRole("button", {
+        name: "Yes",
+      }),
+    );
+    expect(vi.mocked(answerBotDecision).mock.calls[0].slice(0, 3)).toEqual([
+      bot.id,
+      "d1",
+      "yes",
+    ]);
+  });
+});
+
+describe("BotDeck record", () => {
+  it("shows the newest activity first and the latest finished mission", () => {
+    const bot = seed();
+    const store = useBotsStore.getState();
+    for (let i = 0; i < 60; i += 1)
+      store.appendActivity(bot.id, {
+        id: `a${i}`,
+        at: NOW,
+        kind: "act",
+        text: `entry ${i}`,
+      } as never);
+    renderWithProviders(
+      <BotDeck
+        bot={fresh(bot.id)}
+        conversationId={null}
+        postResult={vi.fn()}
+        mood="idle"
+        costUsd={null}
+        onEdit={vi.fn()}
+      />,
+    );
+    const rows = within(screen.getByTestId("bot-deck-activity")).getAllByRole(
+      "listitem",
+    );
+    expect(rows[0]).toHaveTextContent("entry 59");
+  });
+
+  it("changes the team model and check-in from the setup card", () => {
+    const bot = seed();
+    renderWithProviders(
+      <BotDeck
+        bot={bot}
+        conversationId={null}
+        postResult={vi.fn()}
+        mood="idle"
+        costUsd={null}
+        onEdit={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByTestId("bot-setup-check-in"), {
+      target: { value: "hourly" },
+    });
+    expect(fresh(bot.id).checkIn).toBe("hourly");
+  });
+});
+
+describe("BotStallNotice", () => {
+  const userMessage = {
+    id: "m1",
+    kind: "MessageEvent",
+    source: "user",
+    timestamp: NOW,
+    llm_message: { role: "user", content: [{ type: "text", text: "hi" }] },
+  };
+
+  it("says which model is silent and offers another one", () => {
+    vi.useFakeTimers();
+    try {
+      const bot = seed({ model: "gemini" });
+      useConversationStateStore.setState({
+        execution_status: ExecutionStatus.RUNNING,
+      });
+      useEventStore.setState({ events: [userMessage as never] });
+      useModelRoutingStore.setState({
+        profiles: [
+          { name: "gemini", model: "gemini/gemini-pro-latest" },
+          { name: "sonnet", model: "anthropic/claude-sonnet-5-5" },
+        ] as never,
+        currentProfileByConversation: { c1: "gemini" },
+        health: {},
+      });
+      renderWithProviders(<BotStallNotice bot={bot} conversationId="c1" />);
+      act(() => vi.advanceTimersByTime(STALL_NOTICE_MS - 1));
+      expect(screen.queryByTestId("bot-stall")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByTestId("bot-stall")).toBeInTheDocument();
+      expect(screen.getByTestId("bot-stall-switch")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+      useEventStore.setState({ events: [] });
+      useConversationStateStore.getState().reset();
+    }
+  });
+
+  it("does not call a long-running command a silent model", () => {
+    const running = {
+      ...userMessage,
+      id: "a1",
+      kind: "ActionEvent",
+      source: "agent",
+      tool_name: "terminal",
+      tool_call_id: "t",
+      action: { kind: "ExecuteBashAction" },
+    };
+    expect(awaitingModelSince([userMessage, running] as never)).toBeNull();
+    expect(awaitingModelSince([running, userMessage] as never)).toBe("m1");
   });
 });

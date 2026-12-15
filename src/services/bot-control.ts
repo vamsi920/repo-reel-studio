@@ -9,9 +9,11 @@ import { learningKey } from "#/lib/neo-brain/learning-key";
 import type { BrainLayer, BrainLearning } from "#/lib/neo-brain/types";
 import { LAYER_TO_KIND } from "#/lib/neo-brain/types";
 import { learn } from "#/services/neo-brain";
+import { COMMAND_SHAPES } from "#/lib/bots/command-shapes";
 import {
   BOT_MODULES,
   BOT_MOODS,
+  MAX_METRIC_READINGS,
   MAX_TEAMMATES_PER_BOT,
   MISSION_STATUSES,
   STEP_STATUSES,
@@ -23,6 +25,7 @@ import {
   type BotModule,
   type BotMood,
   type BotTeammate,
+  type MissionMetric,
   type MissionStatus,
   type MissionStep,
   type StepStatus,
@@ -35,6 +38,7 @@ import {
   useBotsStore,
   type BotRecord,
 } from "#/stores/bots-store";
+import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
 import {
@@ -138,25 +142,7 @@ export const BOT_CONTINUE_MESSAGE =
 export const APPROVE_OPTION_ID = "approve";
 export const DENY_OPTION_ID = "deny";
 
-/** Payload shapes, returned by `describe` (never encoded in the schema). */
-export const COMMAND_SHAPES: Record<BotControlCommand, string> = {
-  describe: "{}",
-  help: "{ module: string }",
-  act: "{ module: string, action: string, args?: object } — see help for each module's actions",
-  open: "{ path: string (an in-app path such as /testing/<id>), label?: string, go?: boolean (navigate now; only when the user asked to be taken there) }",
-  delegate:
-    '{ role: string, task: string (self-contained brief), title?: string, isolation?: "worktree" | "shared" }',
-  team: "{ to?: teammate id, message?: string } — no payload lists every teammate with status and latest report",
-  ask: "{ title: string, detail?: string, options: [{ id: string, label: string, detail?: string }] (2 to 6) }",
-  remember:
-    '{ statement: string, kind?: "fact" | "decision" | "convention" | "policy" | "gate", subject?: string }',
-  mission:
-    '{ title?: string, steps?: [{ id?: string, title: string }], update?: [{ id: string, status: "pending" | "active" | "done" | "skipped" }], status?: "active" | "blocked" | "done" | "failed", summary?: string, new?: boolean }',
-  schedule:
-    '{ name: string, prompt: string, cron?: "m h dom mon dow", github?: { event: "issue_opened" | "issue_comment" | "pr_opened" | "push" | "ci_failed", repository: "owner/repo", match?: string } }',
-  emote: `{ mood: ${BOT_MOODS.map((m) => `"${m}"`).join(" | ")}, say?: string (one short line) }`,
-  log: "{ text: string }",
-};
+export { COMMAND_SHAPES };
 
 /* ── Policy ────────────────────────────────────────────────────────────── */
 
@@ -266,10 +252,22 @@ function teammateStatusFrom(
   return previous;
 }
 
-/** Reads every live teammate's status and latest report over REST. */
-export async function refreshTeammates(botId: string): Promise<BotTeammate[]> {
+const BUSY_TEAMMATE: ReadonlySet<string> = new Set(["starting", "working"]);
+
+/**
+ * Reads every live teammate's status and latest report over REST. With
+ * `report`, a teammate that just stopped is announced to the bot, which wakes
+ * it: without that a lead had to sit in `sleep` to notice its team was done.
+ */
+export async function refreshTeammates(
+  botId: string,
+  report?: PostResultFn,
+): Promise<BotTeammate[]> {
   const bot = freshBot(botId);
   if (!bot) return [];
+  const wasBusy = new Set(
+    bot.teammates.filter((m) => BUSY_TEAMMATE.has(m.status)).map((m) => m.id),
+  );
   await Promise.all(
     bot.teammates
       .filter((mate) => mate.status !== "lost")
@@ -291,7 +289,24 @@ export async function refreshTeammates(botId: string): Promise<BotTeammate[]> {
         }
       }),
   );
-  return freshBot(botId)?.teammates ?? [];
+  const teammates = freshBot(botId)?.teammates ?? [];
+  const stopped = teammates.filter(
+    (mate) => wasBusy.has(mate.id) && !BUSY_TEAMMATE.has(mate.status),
+  );
+  if (report && stopped.length > 0) {
+    report(
+      BOT_RESULT_PREFIX +
+        JSON.stringify({
+          status: "ok",
+          teammates_stopped: stopped.map(teammateReadout),
+          still_working: teammates.filter((m) => BUSY_TEAMMATE.has(m.status))
+            .length,
+          guidance:
+            "Check what they changed in the repository before you call it done. If others are still working and you have nothing else to do, end your turn: you are told when they stop.",
+        }),
+    );
+  }
+  return teammates;
 }
 
 function teammateReadout(mate: BotTeammate) {
@@ -300,6 +315,7 @@ function teammateReadout(mate: BotTeammate) {
     role: mate.role,
     title: mate.title,
     status: mate.status,
+    ...(mate.model ? { model: mate.model } : {}),
     conversation_id: mate.conversationId,
     latest_report: mate.lastMessage,
   };
@@ -331,7 +347,9 @@ async function runDelegate(
   };
   const folder = await botWorkingDir(moduleContext);
   const shared = payload.isolation === "shared";
+  const model = teammateModel(text(payload.model), bot.teamModel);
   const base = {
+    model: modelChoice(model),
     initialUserMsg: task,
     extraSystemSuffix: teammateBrief(bot, role),
     ...(moduleContext.conversationId
@@ -389,6 +407,7 @@ async function runDelegate(
     title,
     task: clip(task, 600),
     conversationId,
+    model,
     status: "starting",
     lastMessage: "",
     startedAt: at,
@@ -407,7 +426,7 @@ async function runDelegate(
     teammate: teammateReadout(teammate),
     isolation,
     guidance:
-      "The teammate works on its own. Go on with your own part, then call team to read its status and report before you call the job done.",
+      "The teammate works on its own. Go on with your own part, then end your turn: you are woken with its report when it stops. Never wait with sleep; it blocks every message to you.",
   };
 }
 
@@ -702,6 +721,7 @@ async function describeBot(
           title: mission.title,
           status: mission.status,
           steps: mission.steps,
+          ...(mission.metric ? { metric: mission.metric } : {}),
         }
       : null,
     open_decisions: openDecisions(bot).map((decision) => ({
@@ -710,6 +730,9 @@ async function describeBot(
       title: decision.title,
     })),
     teammates: teammates.map(teammateReadout),
+    model: bot.model,
+    team_model: bot.teamModel,
+    check_in: bot.checkIn,
     schedules: bot.schedules.map((schedule) => ({
       name: schedule.name,
       trigger: schedule.trigger,
@@ -737,6 +760,53 @@ function stepsFrom(input: unknown): MissionStep[] {
     })
     .filter((step): step is MissionStep => step !== null)
     .slice(0, 20);
+}
+
+const finite = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/**
+ * The mission's number. A reading needs a source, because a figure nobody can
+ * trace is the one thing this chart must not show.
+ */
+function metricFrom(
+  current: MissionMetric | undefined,
+  payload: Record<string, unknown>,
+  at: string,
+): { metric?: MissionMetric; rejected?: Record<string, unknown> } {
+  const wanted = (payload.metric ?? null) as Record<string, unknown> | null;
+  let metric = current;
+  if (wanted && text(wanted.name)) {
+    const name = clip(text(wanted.name), 80);
+    metric = {
+      name,
+      unit: clip(text(wanted.unit), 16),
+      target: finite(wanted.target),
+      readings: current?.name === name ? current.readings : [],
+    };
+  }
+  const reading = (payload.reading ?? null) as Record<string, unknown> | null;
+  if (!reading) return { metric };
+  const value = finite(reading.value);
+  const source = clip(text(reading.source), 160);
+  if (!metric || value === null || !source) {
+    return {
+      rejected: {
+        status: "rejected",
+        reason: "bad_reading",
+        guidance:
+          "A reading needs a metric on the mission, a number, and the source it came from (a command you ran or a receipt).",
+      },
+    };
+  }
+  return {
+    metric: {
+      ...metric,
+      readings: [...metric.readings, { at, value, source }].slice(
+        -MAX_METRIC_READINGS,
+      ),
+    },
+  };
 }
 
 function applyMission(
@@ -843,6 +913,9 @@ function applyMission(
       endedAt: status === "done" || status === "failed" ? at : null,
     };
   }
+  const measured = metricFrom(mission.metric, payload, at);
+  if (measured.rejected) return measured.rejected;
+  if (measured.metric) mission = { ...mission, metric: measured.metric };
   const summary = text(payload.summary);
   if (summary) mission = { ...mission, summary: clip(summary, 1200) };
   store.saveMission(bot.id, mission);
@@ -873,6 +946,7 @@ function applyMission(
       title: mission.title,
       status: mission.status,
       steps: mission.steps,
+      ...(mission.metric ? { metric: mission.metric } : {}),
     },
   };
 }
@@ -1362,6 +1436,7 @@ export async function answerBotDecision(
  * receipt landed, so the bot has not read it.
  */
 const IN_FLIGHT_REPLY_MS = 4_000;
+const SAVED_PLAN_RECEIPT = `${BOT_RESULT_PREFIX}{"status":"ok","mission":`;
 /** Older receipts belong to a past visit; opening the page must not spend. */
 export const RECEIPT_CONTINUE_WINDOW_MS = 120_000;
 
@@ -1390,6 +1465,9 @@ export function unansweredReceiptId(
       // A held command or a question waits for the user, not for the bot.
       if (said.includes('"status":"pending_user"')) return null;
       const landedAt = agentServerTimestampMs(event.timestamp ?? "");
+      // Saving the plan changes nothing the bot has to react to: once it has
+      // replied, asking it to continue only buys the same report twice.
+      if (replyAt !== null && said.startsWith(SAVED_PLAN_RECEIPT)) return null;
       const recent = now - landedAt <= RECEIPT_CONTINUE_WINDOW_MS;
       const unread =
         replyAt === null || replyAt - landedAt < IN_FLIGHT_REPLY_MS;

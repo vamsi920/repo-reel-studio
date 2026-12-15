@@ -22,6 +22,12 @@ export const BOT_CONTROL_ACTION_KIND =
 export const BOT_RESULT_PREFIX = "[neobot result] ";
 
 /**
+ * Starts a check-in: a turn the studio's sidecar starts on the bot's own
+ * schedule (`scripts/bot-check-ins.mjs` sends it; keep the two equal).
+ */
+export const BOT_CHECK_IN_PREFIX = "[neobot check-in] ";
+
+/**
  * The complete command set ships at once: the agent-server caches a client
  * tool's schema per tool NAME for its whole life (see
  * `src/constants/onboarding-control.ts`), so this enum must never grow.

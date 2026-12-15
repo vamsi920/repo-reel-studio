@@ -186,7 +186,7 @@ COPY vendor/agentops/ /opt/agent-canvas/vendor/agentops/
 # the bridge a container has no way to receive GitHub events, so GitHub- and
 # CI-triggered automations never fire; recovery resumes runs that die on a
 # transient LLM error.
-COPY scripts/github-event-bridge.mjs scripts/automation-run-recovery.mjs scripts/automation-guard.mjs scripts/automation-guard-policy.mjs scripts/automation-delivery-contract.mjs scripts/automation-event-trigger.mjs /opt/agent-canvas/scripts/
+COPY scripts/github-event-bridge.mjs scripts/automation-run-recovery.mjs scripts/automation-guard.mjs scripts/automation-guard-policy.mjs scripts/bot-check-ins.mjs scripts/automation-delivery-contract.mjs scripts/automation-event-trigger.mjs /opt/agent-canvas/scripts/
 
 # The collector's only real dependency: the Supabase client used by
 # scripts/agentops/supabase-store.mjs (the real Postgres store — used
