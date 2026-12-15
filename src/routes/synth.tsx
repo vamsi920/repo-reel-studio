@@ -848,10 +848,11 @@ function ProjectsScreen() {
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-xs text-[var(--text-tertiary)]">
-                    {t(I18nKey.SYNTH$PROJECT_SUMMARY, {
-                      entities: project.model.entities.length,
-                      runs: project.runs.length,
-                    })}
+                    {t(I18nKey.SYNTH$ENTITY_COUNT, {
+                      count: project.model.entities.length,
+                    })}{" "}
+                    ·{" "}
+                    {t(I18nKey.SYNTH$RUN_COUNT, { count: project.runs.length })}
                   </span>
                   <div className="flex gap-1">
                     <button

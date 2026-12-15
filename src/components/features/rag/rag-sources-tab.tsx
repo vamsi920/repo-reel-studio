@@ -435,11 +435,8 @@ function SourceRow({
       </div>
       <p className="text-xs text-[var(--text-secondary)]">
         {t(SOURCE_KIND_LABEL[source.kind])} ·{" "}
-        {t(I18nKey.RAG$SOURCE_STATS, {
-          documents: source.document_count,
-          chunks: source.chunk_count,
-        })}{" "}
-        ·{" "}
+        {t(I18nKey.RAG$DOCUMENT_COUNT, { count: source.document_count })} ·{" "}
+        {t(I18nKey.RAG$PASSAGE_COUNT, { count: source.chunk_count })} ·{" "}
         {source.last_synced_at
           ? t(I18nKey.RAG$LAST_SYNCED, {
               time: formatWhen(source.last_synced_at),

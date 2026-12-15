@@ -85,10 +85,16 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
                 <p className={ragMutedClassName}>{collection.description}</p>
               ) : null}
               <p className="text-xs text-[var(--text-secondary)]">
-                {t(I18nKey.RAG$STATS, {
-                  sources: collection.source_count,
-                  documents: collection.document_count,
-                  chunks: collection.chunk_count,
+                {t(I18nKey.RAG$SOURCE_COUNT, {
+                  count: collection.source_count,
+                })}{" "}
+                ·{" "}
+                {t(I18nKey.RAG$DOCUMENT_COUNT, {
+                  count: collection.document_count,
+                })}{" "}
+                ·{" "}
+                {t(I18nKey.RAG$PASSAGE_COUNT, {
+                  count: collection.chunk_count,
                 })}
               </p>
             </div>
