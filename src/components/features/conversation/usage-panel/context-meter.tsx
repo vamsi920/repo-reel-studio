@@ -69,7 +69,7 @@ export function ContextMeter({
             isDanger
               ? "text-red-500"
               : isWarning
-                ? "text-amber-500"
+                ? "text-[var(--warning-500)]"
                 : "text-[var(--oh-muted)]",
           )}
         >

@@ -276,7 +276,7 @@ export function PasswordAuthForm() {
             error={passwordError ?? undefined}
           />
         ) : passwordError ? (
-          <p role="alert" className="-mt-2 text-xs text-red-400">
+          <p role="alert" className="-mt-2 text-xs text-danger">
             {passwordError}
           </p>
         ) : null}
@@ -295,7 +295,7 @@ export function PasswordAuthForm() {
           <div
             role="alert"
             data-testid="auth-already-exists"
-            className="flex flex-col gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 p-3 text-sm text-yellow-200"
+            className="flex flex-col gap-2 rounded-md border border-yellow-500/40 bg-yellow-500/10 p-3 text-sm text-[var(--warning-500)]"
           >
             <span>{t(I18nKey.NEODEVEX_AUTH$ALREADY_EXISTS)}</span>
             <button

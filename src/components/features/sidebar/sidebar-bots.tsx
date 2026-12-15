@@ -126,7 +126,7 @@ export function SidebarBots({
             {decisions > 0 ? (
               <span
                 data-testid={`sidebar-bot-waiting-${bot.id}`}
-                className="shrink-0 rounded-full bg-[var(--warning-500,#f59e0b)] px-1.5 text-[10px] font-semibold leading-4 text-white tabular-nums"
+                className="shrink-0 rounded-full bg-[var(--warning-500,#f59e0b)] px-1.5 text-[10px] font-semibold leading-4 text-[var(--cool-grey-950)] tabular-nums"
               >
                 {decisions}
               </span>

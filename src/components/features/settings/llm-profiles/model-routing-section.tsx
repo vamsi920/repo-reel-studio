@@ -52,10 +52,10 @@ function HealthBadge({ profileName }: { profileName: string }) {
       Math.ceil(((health?.openedUntil ?? now) - now) / 1000),
     );
     label = t(I18nKey.MODEL_ROUTING$HEALTH_COOLING, { seconds });
-    tone = "text-amber-400";
+    tone = "text-[var(--warning-500)]";
   } else if (state === "half_open") {
     label = t(I18nKey.MODEL_ROUTING$HEALTH_RECOVERING);
-    tone = "text-amber-300";
+    tone = "text-[var(--warning-500)]";
   }
 
   const isHealthy = !health?.misconfigured && state === "closed";

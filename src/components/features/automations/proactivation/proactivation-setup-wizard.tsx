@@ -633,7 +633,7 @@ export function ProactivationSetupWizard({
                 </div>
               </div>
               {submitError && (
-                <p className="text-xs text-red-400">{submitError}</p>
+                <p className="text-xs text-danger">{submitError}</p>
               )}
             </div>
           )}

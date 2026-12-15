@@ -44,7 +44,8 @@ export function FieldHelp({ field }: { field: SettingsFieldSchema }) {
     t,
     field.key,
     field.description,
-  );
+    // SDK docstrings mark up code (``llm_summarizing``); this is plain text.
+  )?.replace(/`+/g, "");
 
   return (
     <>

@@ -336,7 +336,7 @@ export function FolderBrowserModal({
               )}
               {isError && !isChatWorkspaceMissing && (
                 <li
-                  className="px-4 py-2 text-sm text-red-400"
+                  className="px-4 py-2 text-sm text-danger"
                   data-testid="folder-browser-error"
                 >
                   {(error as Error | undefined)?.message ??

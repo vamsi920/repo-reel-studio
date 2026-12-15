@@ -110,7 +110,7 @@ describe("CriticResultDisplay", () => {
     );
 
     const stars = screen.getByText("★☆☆☆☆");
-    expect(stars.className).toContain("text-red-400");
+    expect(stars.className).toContain("text-danger");
   });
 
   it("renders label text", () => {

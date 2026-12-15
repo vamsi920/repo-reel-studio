@@ -101,7 +101,7 @@ export function AddPluginModal({ onClose, onInstalled }: AddPluginModalProps) {
             <p
               role="alert"
               data-testid="add-plugin-error"
-              className="text-sm text-red-400"
+              className="text-sm text-danger"
             >
               {installError}
             </p>

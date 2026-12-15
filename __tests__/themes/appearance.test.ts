@@ -92,6 +92,7 @@ describe("status and link colours", () => {
     "--oh-color-danger",
     "--oh-status-error",
     "--neo-link",
+    "--warning-500",
   ];
 
   const hexOf = (css: string, token: string) =>

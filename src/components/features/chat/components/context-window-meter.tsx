@@ -30,7 +30,7 @@ const TONE_BAR_CLASS = {
 
 const TONE_LABEL_CLASS = {
   neutral: "text-[var(--oh-muted)]",
-  warning: "text-amber-500",
+  warning: "text-[var(--warning-500)]",
   danger: "text-red-500",
 } as const;
 

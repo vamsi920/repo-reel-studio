@@ -33,17 +33,17 @@ function getStarRating(normalizedScore: number): {
  * Get the color class for the star rating based on score.
  */
 function getScoreColorClass(score: number): string {
-  if (score >= 0.6) return "text-green-400";
-  if (score >= 0.4) return "text-yellow-400";
-  return "text-red-400";
+  if (score >= 0.6) return "text-success";
+  if (score >= 0.4) return "text-[var(--warning-500)]";
+  return "text-danger";
 }
 
 /**
  * Get the color class for an issue probability.
  */
 function getIssueColorClass(probability: number): string {
-  if (probability >= 0.7) return "text-red-400 font-semibold";
-  if (probability >= 0.5) return "text-yellow-400";
+  if (probability >= 0.7) return "text-danger font-semibold";
+  if (probability >= 0.5) return "text-[var(--warning-500)]";
   return "text-neutral-400";
 }
 

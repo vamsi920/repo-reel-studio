@@ -50,7 +50,7 @@
 
   --success-500: var(--oh-status-success);
   --success-bg-subtle: rgba(24, 140, 66, 0.12);
-  --warning-500: #db7706;
+  --warning-500: #8f4700;
   --warning-bg-subtle: rgba(219, 119, 6, 0.12);
   --error-500: var(--oh-status-error);
   --error-bg-subtle: rgba(211, 34, 34, 0.12);

@@ -90,7 +90,7 @@ export const SettingsInput = forwardRef<HTMLInputElement, SettingsInputProps>(
           {startContent}
           <span className={cn("text-sm", labelClassName)}>{label}</span>
           {showRequiredTag && (
-            <span className="text-red-400 text-sm leading-none" aria-hidden>
+            <span className="text-danger text-sm leading-none" aria-hidden>
               *
             </span>
           )}
@@ -137,7 +137,7 @@ export const SettingsInput = forwardRef<HTMLInputElement, SettingsInputProps>(
             id={errorId}
             role="alert"
             data-testid={testId ? `${testId}-error` : undefined}
-            className="text-xs text-red-400 -mt-1"
+            className="text-xs text-danger -mt-1"
           >
             {error}
           </p>
