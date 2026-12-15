@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { RagService } from "#/api/rag/rag-service.api";
+import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
 import { useNavigation } from "#/context/navigation-context";
 import { RAG_BASE_PATH, RagPageHeader } from "./rag-home";
 import { RagSourcesTab } from "./rag-sources-tab";
@@ -39,6 +40,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
   const collection = collections.data?.find((c) => c.id === collectionId);
   const [tab, setTab] = React.useState<RagTab>("sources");
   const [error, setError] = React.useState<unknown>(null);
+  const [confirming, setConfirming] = React.useState(false);
 
   // A brand-new collection has nothing to ask yet; one with passages opens on Ask.
   const initialised = React.useRef(false);
@@ -94,15 +96,20 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
               type="button"
               data-testid="rag-delete-collection"
               className={`${ragSecondaryButtonClassName} text-red-600`}
-              onClick={async () => {
-                if (
-                  !window.confirm(
-                    t(I18nKey.RAG$CONFIRM_DELETE_COLLECTION, {
-                      name: collection.name,
-                    }),
-                  )
-                )
-                  return;
+              onClick={() => setConfirming(true)}
+            >
+              {t(I18nKey.RAG$DELETE_COLLECTION)}
+            </button>
+          </div>
+          {confirming ? (
+            <ProjectDeleteConfirm
+              name={collection.name}
+              body={t(I18nKey.RAG$CONFIRM_DELETE_COLLECTION, {
+                name: collection.name,
+              })}
+              onCancel={() => setConfirming(false)}
+              onConfirm={async () => {
+                setConfirming(false);
                 try {
                   await RagService.deleteCollection(collection.id);
                   await queryClient.invalidateQueries({
@@ -113,10 +120,8 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
                   setError(e);
                 }
               }}
-            >
-              {t(I18nKey.RAG$DELETE_COLLECTION)}
-            </button>
-          </div>
+            />
+          ) : null}
           <ErrorNote error={error} />
           <div
             role="tablist"

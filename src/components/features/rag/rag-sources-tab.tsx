@@ -16,6 +16,7 @@ import {
   type SyncProgress,
   type SyncResult,
 } from "#/services/rag-sync";
+import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
 import { useUsageWorkspaceOptions } from "#/components/features/usage/usage-workspace-select";
 import { DOCUMENT_EXTENSIONS } from "#/lib/synth/documents/read";
@@ -396,6 +397,7 @@ function SourceRow({
   const [result, setResult] = React.useState<SyncResult | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [showDocs, setShowDocs] = React.useState(false);
+  const [confirming, setConfirming] = React.useState(false);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const errorMessage = useErrorMessage();
   const documents = useQuery({
@@ -500,13 +502,18 @@ function SourceRow({
           data-testid="rag-remove-source"
           className={`${ragSecondaryButtonClassName} text-red-600`}
           disabled={progress !== null}
-          onClick={async () => {
-            if (
-              !window.confirm(
-                t(I18nKey.RAG$CONFIRM_REMOVE_SOURCE, { name: source.name }),
-              )
-            )
-              return;
+          onClick={() => setConfirming(true)}
+        >
+          {t(I18nKey.RAG$REMOVE)}
+        </button>
+      </div>
+      {confirming ? (
+        <ProjectDeleteConfirm
+          name={source.name}
+          body={t(I18nKey.RAG$CONFIRM_REMOVE_SOURCE, { name: source.name })}
+          onCancel={() => setConfirming(false)}
+          onConfirm={async () => {
+            setConfirming(false);
             try {
               await RagService.deleteSource(source.id);
             } catch (e) {
@@ -514,10 +521,8 @@ function SourceRow({
             }
             onChanged();
           }}
-        >
-          {t(I18nKey.RAG$REMOVE)}
-        </button>
-      </div>
+        />
+      ) : null}
       {showDocs ? (
         <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {(documents.data ?? []).map((doc) => (

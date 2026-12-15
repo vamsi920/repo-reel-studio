@@ -14,6 +14,7 @@ const ragService = vi.hoisted(() => ({
   answer: vi.fn(),
   search: vi.fn(),
   listSources: vi.fn(),
+  deleteCollection: vi.fn(),
 }));
 const addAndSyncSource = vi.hoisted(() => vi.fn());
 
@@ -86,6 +87,21 @@ describe("RagCollectionPage", () => {
 
     // A tall Add source form used to squeeze the tab bar to 1px (BF-33).
     expect(await screen.findByRole("tablist")).toHaveClass("shrink-0");
+  });
+
+  it("deletes a collection only after its own dialog is confirmed", async () => {
+    ragService.listCollections.mockResolvedValue([COLLECTION]);
+    ragService.deleteCollection.mockResolvedValue(undefined);
+    renderWithProviders(<RagCollectionPage collectionId="col-1" />);
+    const remove = await screen.findByTestId("rag-delete-collection");
+
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByTestId("project-delete-cancel"));
+    expect(ragService.deleteCollection).not.toHaveBeenCalled();
+
+    fireEvent.click(remove);
+    fireEvent.click(screen.getByTestId("project-delete-confirm-button"));
+    expect(ragService.deleteCollection).toHaveBeenCalledWith("col-1");
   });
 });
 

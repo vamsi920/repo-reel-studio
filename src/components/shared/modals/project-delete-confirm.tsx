@@ -4,17 +4,20 @@ import { ModalBackdrop } from "./modal-backdrop";
 
 interface ProjectDeleteConfirmProps {
   name: string;
+  /** What deleting takes with it; defaults to the studio-project text. */
+  body?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
 /**
- * Confirm step before a studio (Synth / Neo ME / Test) project is removed
- * from its list. Escape, a backdrop click and Cancel all close it without
+ * Confirm step before a studio (Synth / Neo ME / Test) project, or a RAG
+ * collection or source, is removed. Escape, a backdrop click and Cancel all close it without
  * deleting; only the danger button calls `onConfirm`.
  */
 export function ProjectDeleteConfirm({
   name,
+  body,
   onConfirm,
   onCancel,
 }: ProjectDeleteConfirmProps) {
@@ -29,7 +32,7 @@ export function ProjectDeleteConfirm({
           {t(I18nKey.STUDIO_PROJECT$DELETE_CONFIRM_TITLE, { name })}
         </h2>
         <p className="text-sm text-[var(--text-secondary)]">
-          {t(I18nKey.STUDIO_PROJECT$DELETE_CONFIRM_BODY)}
+          {body ?? t(I18nKey.STUDIO_PROJECT$DELETE_CONFIRM_BODY)}
         </p>
         <div className="flex justify-end gap-2">
           <button
