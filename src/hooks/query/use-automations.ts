@@ -9,7 +9,11 @@ import AutomationPolicyService from "#/api/automation-policy-service";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useTracking } from "#/hooks/use-tracking";
 import { mintLocalGithubCloneCredential } from "#/api/git-service/mint-local-github-clone-credential";
-import type { Automation, AutomationSpec } from "#/types/automation";
+import type {
+  Automation,
+  AutomationsResponse,
+  AutomationSpec,
+} from "#/types/automation";
 import { isCustomWebhookSource } from "#/utils/automation-webhook";
 import {
   AUTOMATION_DETAIL_QUERY_KEY,
@@ -162,6 +166,20 @@ export function useDeleteAutomation() {
       }
     },
     onSuccess: (_data, id) => {
+      // Take it out of the cached lists first: the list page shows its cached
+      // copy while it reloads, and asked for the runs of the automation that
+      // was just deleted ("Automation not found").
+      queryClient.setQueriesData<AutomationsResponse>(
+        { queryKey: AUTOMATIONS_QUERY_KEY },
+        (list) => {
+          const automations = list?.automations?.filter(
+            (automation) => automation.id !== id,
+          );
+          if (!list || !automations) return list;
+          const removed = list.automations.length - automations.length;
+          return { ...list, automations, total: list.total - removed };
+        },
+      );
       queryClient.invalidateQueries({ queryKey: AUTOMATIONS_QUERY_KEY });
       // The detail query is cached for minutes; without this a link back to
       // the deleted automation rendered it with buttons that all 404.
