@@ -1,4 +1,6 @@
 import type { MCPConfig, MCPConfigPatch } from "@openhands/typescript-client";
+import type { Settings } from "#/types/settings";
+import { parseMcpConfig } from "#/utils/mcp-config";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import {
   fetchBackendRuntimeServicesInfo,
@@ -14,6 +16,17 @@ import {
 export * from "./rea-server";
 
 /**
+ * The MCP servers saved on the agent-server. `SettingsService.getSettings()`
+ * leaves the top-level `mcp_config` at its empty default, so reading that one
+ * made REA look absent: it was never taken out after a Neo ME launch.
+ */
+export function storedMcpConfig(
+  settings: Pick<Settings, "agent_settings"> | null | undefined,
+): MCPConfig {
+  return parseMcpConfig(settings?.agent_settings?.mcp_config);
+}
+
+/**
  * Add (or upgrade) the REA MCP server in the agent-server's settings so the
  * next Neo ME conversation can call its tools. Idempotent; never throws
  * (a failure only means the agent falls back to the REA CLI via `npx`).
@@ -27,7 +40,7 @@ export async function ensureReaMcpServer(): Promise<
     const mode = getDeploymentMode(await fetchBackendRuntimeServicesInfo());
     const server = reaServerForMode(mode);
     const settings = await SettingsService.getSettings();
-    const current = (settings?.mcp_config ?? {}) as MCPConfig;
+    const current = storedMcpConfig(settings);
     if (hasReaMcpServer(current, server)) return "present";
     // Name-keyed RFC 7386 merge patches: a stale entry is removed first,
     // because a merge cannot drop keys (an old `env` would survive a plain
@@ -56,7 +69,7 @@ export async function ensureReaMcpServer(): Promise<
 export async function withdrawReaMcpServer(): Promise<void> {
   try {
     const settings = await SettingsService.getSettings();
-    const current = (settings?.mcp_config ?? {}) as MCPConfig;
+    const current = storedMcpConfig(settings);
     if (!hasNeoReaServer(current)) return;
     await SettingsService.patchMcpConfig({
       [REA_MCP_SERVER_NAME]: null,

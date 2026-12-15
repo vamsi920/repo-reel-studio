@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBtwInterceptor } from "#/hooks/chat/use-btw-interceptor";
+import {
+  getConversationState,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 import { useBtwStore } from "#/stores/btw-store";
 
 const mockAskAgent = vi.hoisted(() =>
@@ -45,6 +49,16 @@ describe("useBtwInterceptor", () => {
       response: "because",
       status: "done",
     });
+  });
+
+  it("forgets the saved draft, so a reload does not bring the command back", () => {
+    mockAskAgent.mockResolvedValueOnce({ response: "because" });
+    setConversationState(CONV, { draftMessage: "/btw why?" });
+    const { result } = renderHook(() => useBtwInterceptor(CONV, vi.fn()));
+
+    act(() => result.current("/btw why?"));
+
+    expect(getConversationState(CONV).draftMessage).toBeNull();
   });
 
   it("marks the entry as error when askAgent rejects", async () => {

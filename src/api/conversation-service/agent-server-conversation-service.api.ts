@@ -8,10 +8,10 @@ import {
   type HookDefinition as SdkHookDefinition,
   type HookMatcher as SdkHookMatcher,
   type LLMConfig,
-  type MCPConfig,
 } from "@openhands/typescript-client";
 import {
   hasNeoReaServer,
+  storedMcpConfig,
   withdrawReaMcpServer,
 } from "#/lib/modernization/rea-mcp";
 import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-control";
@@ -570,7 +570,7 @@ class AgentServerConversationService {
     // runs through the server, not through the payload built below.
     if (
       studioTool !== MODERNIZATION_CONTROL_TOOL_NAME &&
-      hasNeoReaServer(settings.mcp_config as MCPConfig | undefined)
+      hasNeoReaServer(storedMcpConfig(settings))
     ) {
       await withdrawReaMcpServer();
     }

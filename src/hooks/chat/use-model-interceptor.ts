@@ -10,6 +10,7 @@ import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useModelStore } from "#/stores/model-store";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { MODEL_AUTO_ARG, MODEL_COMMAND } from "#/utils/constants";
+import { setConversationState } from "#/utils/conversation-local-storage";
 import { useRoutingMode } from "#/hooks/use-routing-mode";
 
 const MODEL_PREFIX = `${MODEL_COMMAND} `;
@@ -43,6 +44,12 @@ export const useModelInterceptor = (
       if (!isModel) {
         onSubmit(message);
         return;
+      }
+
+      // No chat message comes back for this command, so nothing else clears
+      // its saved draft and a reload would put it back in the box.
+      if (conversationId) {
+        setConversationState(conversationId, { draftMessage: null });
       }
 
       const arg = trimmed.slice(MODEL_COMMAND.length).trim();
