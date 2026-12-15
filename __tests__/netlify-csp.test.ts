@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const netlifyToml = readFileSync(
-  join(__dirname, "../netlify.toml"),
-  "utf-8",
-);
+const netlifyToml = readFileSync(join(__dirname, "../netlify.toml"), "utf-8");
 
 function getDirectiveSources(directive: string): string[] {
   const match = netlifyToml.match(
@@ -99,5 +96,39 @@ describe("netlify.toml Content-Security-Policy", () => {
     expect(getDirectiveSources("frame-src").sort()).toEqual(
       ["'self'", "https:"].sort(),
     );
+  });
+});
+
+describe("netlify.toml asset caching and redirects", () => {
+  /** The [[redirects]] / [[headers]] tables, in file order. */
+  const tables = (name: string) =>
+    netlifyToml
+      .split(/^(?=\[\[)/m)
+      .filter((block) => block.startsWith(`[[${name}]]`));
+
+  it("lets browsers keep content-hashed build files", () => {
+    // Netlify's default is max-age=0: every visit revalidated ~200 files,
+    // about five seconds before the app could start.
+    const assets = tables("headers").find((t) => t.includes('"/assets/*"'));
+    expect(assets).toMatch(
+      /Cache-Control = "[^"]*max-age=31536000, immutable"/,
+    );
+  });
+
+  it("answers a missing build file with 404 and sends old-domain OAuth landings home, ahead of the SPA rule", () => {
+    const redirects = tables("redirects");
+    const spa = redirects.findIndex((t) => t.includes('from = "/*"'));
+    const asset = redirects.findIndex((t) => t.includes('from = "/assets/*"'));
+    const oauth = redirects.findIndex((t) =>
+      t.includes('from = "https://neo.neodevex.com/settings/connections"'),
+    );
+
+    expect(redirects[asset]).toContain("status = 404");
+    expect(redirects[oauth]).toContain(
+      'to = "https://neo.neodevx.com/settings/connections?connected=:provider"',
+    );
+    expect(asset).toBeLessThan(spa);
+    expect(oauth).toBeLessThan(spa);
+    expect(Math.min(asset, oauth)).toBeGreaterThanOrEqual(0);
   });
 });

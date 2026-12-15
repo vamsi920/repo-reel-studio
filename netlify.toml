@@ -22,6 +22,24 @@
   # automation-service call from production to 401 while unauthenticated
   # endpoints keep working, which looks like random breakage.
 
+# The deployed GitHub/Jira OAuth callbacks still return to the old domain, so
+# a connect or self-heal that started on neo.neodevx.com ended on
+# neo.neodevex.com. Send that landing back; the rest of the old alias keeps
+# working. Must stay ahead of the SPA rule.
+[[redirects]]
+  from = "https://neo.neodevex.com/settings/connections"
+  to = "https://neo.neodevx.com/settings/connections?connected=:provider"
+  status = 302
+  force = true
+  query = {connected = ":provider"}
+
+# A build file that no longer exists must be a 404, not the app's HTML with a
+# 200: the browser refuses HTML as a script and the real cause is hidden.
+[[redirects]]
+  from = "/assets/*"
+  to = "/index.html"
+  status = 404
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
@@ -45,3 +63,11 @@
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://z.openhands.dev https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: wss: https://generativelanguage.googleapis.com https://texttospeech.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+
+# Build files carry a content hash in their name, so a browser may keep them.
+# Netlify's default (max-age=0) made every visit revalidate ~200 files, about
+# five seconds before the app could start.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
