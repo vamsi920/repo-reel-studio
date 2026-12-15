@@ -3,7 +3,8 @@
 // chapters ("Bots that ... for you"), each followed by the bot doing that
 // job in a real-looking piece of product UI, and a celebration at the end.
 import React from "react";
-import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { makeFilm } from "./score";
 import { BotAvatar } from "../bots/bot-avatar";
 import { BOT_PALETTES, BOT_SPECIES, type BotLook } from "../bots/model";
 import {
@@ -15,6 +16,7 @@ import {
   Confetti,
   CREW,
   Cursor,
+  EndCard,
   INK,
   MUTED,
   Mascot,
@@ -452,45 +454,6 @@ function Loop() {
   );
 }
 
-function EndCard() {
-  const frame = useCurrentFrame();
-  const url = useIn(40, 14, 150);
-  return (
-    <Shot dur={160} zoom={[1, 1.03]} fadeOut={0}>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 190, display: "flex", justifyContent: "center", gap: 30 }}>
-        {CREW.map((c, i) => {
-          const p = interpolate(frame, [i * 3, i * 3 + 14], [0, 1], { ...clamp, easing: (t) => 1 - (1 - t) ** 3 });
-          const bob = Math.sin((frame + i * 9) / 12) * 8;
-          return (
-            <div key={c.id} style={{ transform: `translateY(${(1 - p) * 60 + bob}px) scale(${p})` }}>
-              <BotAvatar look={c.look} mood="happy" size={130} still />
-            </div>
-          );
-        })}
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 430, display: "flex", justifyContent: "center", alignItems: "center", gap: 40 }}>
-        <NeoIcon size={170} at={10} />
-        <Wordmark at={14} />
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 690, textAlign: "center", fontSize: 44, fontWeight: 600, color: MUTED, opacity: interpolate(frame, [28, 44], [0, 1], clamp) }}>
-        Build a teammate. Give it a goal.
-      </div>
-      <div style={{ position: "absolute", left: 0, right: 0, top: 790, display: "flex", justifyContent: "center" }}>
-        <div style={{ background: INK, color: "#fff", borderRadius: 999, padding: "22px 54px", fontSize: 42, fontWeight: 700, transform: `scale(${url})` }}>neo.neodevx.com/bots</div>
-      </div>
-    </Shot>
-  );
-}
-
-function Wordmark({ at }: { at: number }) {
-  const p = useIn(at, 200, 120);
-  return (
-    <div style={{ fontSize: 190, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 1, opacity: p, transform: `translateX(${(1 - p) * -40}px)`, filter: `blur(${(1 - p) * 10}px)` }}>
-      Neo Bots
-    </div>
-  );
-}
-
 // ------------------------------------------------------------ timeline
 
 const SCENES: Array<[React.FC, number]> = [
@@ -512,25 +475,6 @@ const SCENES: Array<[React.FC, number]> = [
   [Modules, 130],
   [GetItDone, 110],
   [Loop, 110],
-  [EndCard, 160],
+  [() => <EndCard />, 160],
 ];
-const OVERLAP = 8;
-export const LAUNCH_FRAMES = SCENES.reduce((s, [, d]) => s + d - OVERLAP, OVERLAP);
-
-export function Launch() {
-  let at = 0;
-  return (
-    <AbsoluteFill style={{ background: "#fff" }}>
-      <Audio src={staticFile("launch.wav")} />
-      {SCENES.map(([Scene, dur], i) => {
-        const from = at;
-        at += dur - OVERLAP;
-        return (
-          <Sequence key={i} from={from} durationInFrames={dur}>
-            <Scene />
-          </Sequence>
-        );
-      })}
-    </AbsoluteFill>
-  );
-}
+export const { Film: Launch, frames: LAUNCH_FRAMES } = makeFilm(SCENES, "launch", { overlap: 8 });

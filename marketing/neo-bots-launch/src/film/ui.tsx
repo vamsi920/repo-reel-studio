@@ -359,3 +359,141 @@ export function Chip({ children, tone = "grey" }: { children: React.ReactNode; t
 }
 
 export { ease };
+
+// ------------------------------------------------------------ beat sync
+
+/** Where the current scene starts on the film's timeline, and the music's hits. */
+export const SceneCtx = React.createContext<{ from: number; hits: readonly number[] }>({ from: 0, hits: [] });
+
+/** The soundtrack's strong hits, as frames relative to the current scene. */
+export function useSceneHits(): number[] {
+  const { from, hits } = React.useContext(SceneCtx);
+  return hits.map((h) => h - from).filter((h) => h >= -2);
+}
+
+/** 1 on every hit of the music, decaying to 0 before the next one. */
+export function useBeatPulse(decay = 6) {
+  const frame = useCurrentFrame();
+  const hits = useSceneHits();
+  let last = -1e9;
+  for (const h of hits) {
+    if (h <= frame) last = h;
+    else break;
+  }
+  return Math.exp(-(frame - last) / decay);
+}
+
+/** Frame of the n-th hit in this scene at or after `after`, or a fallback. */
+export function hitAt(hits: number[], n: number, after = 0, fallback = after + n * 12) {
+  const list = hits.filter((h) => h >= after);
+  return list[n] ?? fallback;
+}
+
+export function springAt(frame: number, at: number, damping = 14, stiffness = 170) {
+  return spring({ frame: frame - at, fps: FPS, config: { damping, stiffness, mass: 1 } });
+}
+
+// ------------------------------------------------------------ shared scenes
+
+export function ApproveCard({
+  who,
+  title,
+  items,
+  action = "Approve",
+  clickAt = 100,
+  at = 0,
+}: {
+  who: string;
+  title: string;
+  items: string[];
+  action?: string;
+  clickAt?: number;
+  at?: number;
+}) {
+  const frame = useCurrentFrame();
+  const done = frame >= clickAt + 4;
+  const cx = interpolate(frame, [clickAt - 45, clickAt - 5], [1500, 1272], { ...clamp, easing: ease });
+  const cy = interpolate(frame, [clickAt - 45, clickAt - 5], [1010, 764], { ...clamp, easing: ease });
+  const press = frame >= clickAt && frame < clickAt + 6;
+  const pulse = interpolate(frame, [clickAt, clickAt + 6, clickAt + 16], [1, 0.94, 1], clamp);
+  return (
+    <>
+      <Card at={at} style={{ left: 460, top: 210, width: 1000, padding: "44px 52px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 22 }}>
+          <BotAvatar look={bot(who).look} mood={done ? "celebrating" : "thinking"} size={96} still />
+          <div>
+            <div style={{ fontSize: 30, color: MUTED, fontWeight: 600 }}>{who} needs your OK</div>
+            <div style={{ fontSize: 46, fontWeight: 800, letterSpacing: "-0.02em" }}>{title}</div>
+          </div>
+        </div>
+        <div style={{ marginTop: 30, display: "flex", flexDirection: "column", gap: 16 }}>
+          {items.map((it, i) => (
+            <div key={it} style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 32, fontWeight: 600, opacity: interpolate(frame, [at + 14 + i * 8, at + 24 + i * 8], [0, 1], clamp) }}>
+              <Check size={30} />
+              {it}
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 40, display: "flex", justifyContent: "flex-end", gap: 18 }}>
+          <div style={{ padding: "20px 40px", borderRadius: 999, background: "#f1f3f5", fontSize: 32, fontWeight: 700, color: "#4b5563" }}>Not now</div>
+          <div
+            style={{
+              padding: "20px 44px",
+              borderRadius: 999,
+              background: done ? "#16a34a" : INK,
+              color: "#fff",
+              fontSize: 32,
+              fontWeight: 700,
+              transform: `scale(${pulse})`,
+              minWidth: 230,
+              textAlign: "center",
+            }}
+          >
+            {done ? "Approved ✓" : action}
+          </div>
+        </div>
+      </Card>
+      {frame < clickAt + 40 && <Cursor x={cx} y={cy} pressed={press} />}
+      {done && <Confetti at={clickAt + 4} count={90} />}
+    </>
+  );
+}
+
+export function Wordmark({ at, size = 190 }: { at: number; size?: number }) {
+  const p = useIn(at, 200, 120);
+  return (
+    <div style={{ fontSize: size, fontWeight: 800, letterSpacing: "-0.045em", lineHeight: 1, opacity: p, transform: `translateX(${(1 - p) * -40}px)`, filter: `blur(${(1 - p) * 10}px)` }}>
+      Neo Bots
+    </div>
+  );
+}
+
+export function EndCard({ tagline = "Build a teammate. Give it a goal.", dur = 160 }: { tagline?: string; dur?: number }) {
+  const frame = useCurrentFrame();
+  const url = useIn(40, 14, 150);
+  return (
+    <Shot dur={dur} zoom={[1, 1.03]} fadeOut={0}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 190, display: "flex", justifyContent: "center", gap: 30 }}>
+        {CREW.map((c, i) => {
+          const p = interpolate(frame, [i * 3, i * 3 + 14], [0, 1], { ...clamp, easing: (t) => 1 - (1 - t) ** 3 });
+          const bob = Math.sin((frame + i * 9) / 12) * 8;
+          return (
+            <div key={c.id} style={{ transform: `translateY(${(1 - p) * 60 + bob}px) scale(${p})` }}>
+              <BotAvatar look={c.look} mood="happy" size={130} still />
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 430, display: "flex", justifyContent: "center", alignItems: "center", gap: 40 }}>
+        <NeoIcon size={170} at={10} />
+        <Wordmark at={14} />
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 690, textAlign: "center", fontSize: 44, fontWeight: 600, color: MUTED, opacity: interpolate(frame, [28, 44], [0, 1], clamp) }}>
+        {tagline}
+      </div>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 790, display: "flex", justifyContent: "center" }}>
+        <div style={{ background: INK, color: "#fff", borderRadius: 999, padding: "22px 54px", fontSize: 42, fontWeight: 700, transform: `scale(${url})` }}>neo.neodevx.com/bots</div>
+      </div>
+    </Shot>
+  );
+}
