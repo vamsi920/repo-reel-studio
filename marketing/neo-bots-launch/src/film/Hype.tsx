@@ -10,7 +10,7 @@ function Field({ bg, children }: { bg: string; children: React.ReactNode }) {
   return <AbsoluteFill style={{ background: bg, fontFamily: FONT, color: INK, overflow: "hidden" }}>{children}</AbsoluteFill>;
 }
 
-function Punch({ word, bg = "#fff", color = INK, size = 330 }: { word: string; bg?: string; color?: string; size?: number }) {
+export function Punch({ word, bg = "#fff", color = INK, size = 330 }: { word: string; bg?: string; color?: string; size?: number }) {
   const frame = useCurrentFrame();
   const s = springAt(frame, 0, 12, 320);
   const pulse = useBeatPulse(4);
@@ -34,7 +34,7 @@ const JOBS: Record<string, string> = {
   Kraken: "watches production",
 };
 
-function BotCut({ i }: { i: number }) {
+export function BotCut({ i }: { i: number }) {
   const frame = useCurrentFrame();
   const c = CREW[i];
   const s = springAt(frame, 0, 9, 260);
@@ -118,7 +118,7 @@ function Ship() {
   );
 }
 
-function YouApprove() {
+export function YouApprove() {
   const frame = useCurrentFrame();
   const press = frame >= 22 && frame < 28;
   const done = frame >= 26;
@@ -133,7 +133,7 @@ function YouApprove() {
   );
 }
 
-function Slam() {
+export function Slam() {
   const frame = useCurrentFrame();
   const s = springAt(frame, 0, 10, 260);
   return (
@@ -155,14 +155,9 @@ function Slam() {
   );
 }
 
-const B = 18; // one beat of this track, in frames
-
-const scenes: SceneDef[] = [
-  [() => <Punch word="Meet" />, B],
-  [() => <Punch word="your" bg="#e8efff" />, B],
-  [() => <Punch word="new" bg="#fff1e6" />, B],
-  [() => <Punch word="team." bg="#fff" color={BLUE} size={380} />, B * 2],
-  ...CREW.map((_, i): SceneDef => [() => <BotCut i={i} />, B * 2]),
+/** "It plans. It builds. It tests. It ships." with a small product moment each. */
+export function verbScenes(len: number): SceneDef[] {
+  return [
   [
     () => (
       <Verb word="It plans." bg="#f4f6ff">
@@ -171,7 +166,7 @@ const scenes: SceneDef[] = [
         <Row at={12}>Start the team</Row>
       </Verb>
     ),
-    B * 2,
+    len,
   ],
   [
     () => (
@@ -179,7 +174,7 @@ const scenes: SceneDef[] = [
         <Code />
       </Verb>
     ),
-    B * 2,
+    len,
   ],
   [
     () => (
@@ -190,7 +185,7 @@ const scenes: SceneDef[] = [
         <Row at={15}>safari login</Row>
       </Verb>
     ),
-    B * 2,
+    len,
   ],
   [
     () => (
@@ -198,8 +193,20 @@ const scenes: SceneDef[] = [
         <Ship />
       </Verb>
     ),
-    B * 2,
+    len,
   ],
+  ];
+}
+
+const B = 18; // one beat of this track, in frames
+
+const scenes: SceneDef[] = [
+  [() => <Punch word="Meet" />, B],
+  [() => <Punch word="your" bg="#e8efff" />, B],
+  [() => <Punch word="new" bg="#fff1e6" />, B],
+  [() => <Punch word="team." bg="#fff" color={BLUE} size={380} />, B * 2],
+  ...CREW.map((_, i): SceneDef => [() => <BotCut i={i} />, B * 2]),
+  ...verbScenes(B * 2),
   [YouApprove, B * 3],
   [Slam, B * 4],
   [() => <EndCard tagline="Meet your new team." dur={130} />, 130],

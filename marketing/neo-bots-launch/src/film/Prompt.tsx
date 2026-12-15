@@ -65,7 +65,7 @@ function Tilt({ rx, rz, z, x = 0, y = 0, children }: { rx: number; rz: number; z
   );
 }
 
-function FlyIn() {
+export function FlyIn() {
   const frame = useCurrentFrame();
   const t = interpolate(frame, [0, 70], [0, 1], { ...clamp, easing: ease });
   const drift = interpolate(frame, [70, 130], [0, 1], clamp);
@@ -80,7 +80,7 @@ function FlyIn() {
   );
 }
 
-function PromptScene() {
+export function PromptScene() {
   const frame = useCurrentFrame();
   const press = interpolate(frame, [118, 124, 132], [1, 0.94, 1], clamp);
   const sent = frame >= 124;
@@ -125,7 +125,7 @@ function bez(a: { x: number; y: number }, b: { x: number; y: number }, t: number
   };
 }
 
-function Graph() {
+export function Graph() {
   const frame = useCurrentFrame();
   const pulse = useBeatPulse(5);
   const pan = interpolate(frame, [0, 300], [160, -160], { ...clamp, easing: ease });
@@ -178,11 +178,11 @@ function Graph() {
   );
 }
 
-function Closeup({ i }: { i: number }) {
+export function Closeup({ i, dur = 84 }: { i: number; dur?: number }) {
   const frame = useCurrentFrame();
   const t = TEAM[i];
   return (
-    <Shot dur={84} zoom={[1.03, 1]} fadeIn={4} fadeOut={4}>
+    <Shot dur={dur} zoom={[1.03, 1]} fadeIn={4} fadeOut={4}>
       <Mascot look={bot(t.who).look} name={t.who} status={t.job} done={frame > 50} at={0} size={300} x={-470} y={-20} mood={frame > 50 ? "celebrating" : "working"} />
       <div style={{ position: "absolute", left: 820, top: 300, width: 900, background: "#fff", borderRadius: 36, boxShadow: SHADOW, padding: "40px 46px", fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
         {t.log.map((l, k) => (
@@ -208,7 +208,7 @@ function Approve() {
   );
 }
 
-function OnePrompt() {
+export function OnePrompt() {
   return (
     <Shot dur={110} zoom={[1, 1.06]}>
       <Words lines={[{ tokens: ["One", "prompt."], size: 190, weight: 800 }, { tokens: ["A", "whole", "team."], size: 190, weight: 800, color: BLUE }]} at={0} stagger={6} />

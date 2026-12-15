@@ -1,6 +1,6 @@
 # Neo Bots launch films
 
-Five launch films for Neo Bots (1920x1080, 30 fps), made with Remotion. All
+Six launch films for Neo Bots (1920x1080, 30 fps), made with Remotion. All
 light themed, each with its own script, style and soundtrack:
 
 | Film | Style | Length | Music |
@@ -9,6 +9,7 @@ light themed, each with its own script, style and soundtrack:
 | 2 Chaos to Calm | A week of tasks slams in; the crew sorts the board | ~43 s | Product Launch (funk) |
 | 3 One Prompt, A Whole Team | Tilted 3D product window, one prompt, the team it starts | ~42 s | Modern Techno Electronic |
 | 4 Meet Your New Team | Hype cut: one word or one bot per beat | ~25 s | Energetic |
+| 6 Introducing Neo Bots, 1 min | Opens on the name, meets the crew at hype speed, then the One Prompt story (films 3 + 4) | ~59 s | Modern Techno Electronic |
 | 5 A Day With Your Bots | A clock from 9 AM to the next morning; the sky follows | ~51 s | Upbeat Electronic |
 
 The bots are the product's own avatar rig (`src/bots/` is a copy of

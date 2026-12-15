@@ -6,6 +6,7 @@ import { Chaos, CHAOS_FRAMES } from "./film/Chaos";
 import { Prompt, PROMPT_FRAMES } from "./film/Prompt";
 import { Hype, HYPE_FRAMES } from "./film/Hype";
 import { Day, DAY_FRAMES } from "./film/Day";
+import { Merged, MERGED_FRAMES } from "./film/Merged";
 
 const FILMS = [
   { id: "1-Introducing-Neo-Bots", component: Launch, frames: LAUNCH_FRAMES },
@@ -13,6 +14,7 @@ const FILMS = [
   { id: "3-One-Prompt-A-Whole-Team", component: Prompt, frames: PROMPT_FRAMES },
   { id: "4-Meet-Your-New-Team", component: Hype, frames: HYPE_FRAMES },
   { id: "5-A-Day-With-Your-Bots", component: Day, frames: DAY_FRAMES },
+  { id: "6-Introducing-Neo-Bots-1min", component: Merged, frames: MERGED_FRAMES },
 ];
 
 export function Root() {
