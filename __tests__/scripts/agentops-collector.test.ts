@@ -2140,51 +2140,62 @@ describe("Collector orphaned-run close-out", () => {
     expect(store.upsertRun).not.toHaveBeenCalled();
   });
 
-  it("closes out a run it was tracking once its conversation disappears", async () => {
-    // The explorer's exact sequence: the collector had the run on its page
-    // (paused), the conversation was deleted, the next tick's page is empty.
-    const store = orphanStore();
-    const searchConversations = vi.fn().mockResolvedValue({
-      items: [
-        {
-          id: "run-1",
-          title: "Test Sequential Sleep Commands",
-          execution_status: "paused",
-          workspace: { working_dir: "ws" },
-          updated_at: "2026-09-14T22:38:49.000Z",
-          created_at: "2026-09-14T22:30:00.000Z",
-        },
-      ],
-    });
-    const getConversation = vi.fn().mockResolvedValue({
-      id: "run-1",
-      execution_status: "paused",
-    });
-    const client = makeClient({ searchConversations, getConversation });
-    const collector = new Collector({
-      client,
-      store,
-      now: () => "2026-09-14T22:50:00.000Z",
-    });
+  it.each([
+    ["kept", "ws"],
+    // Deleting a chat can delete its folder; the run was then mistaken for
+    // another machine's and stayed in Live Runs.
+    ["deleted with it", "/projects/deleted-with-the-chat"],
+  ])(
+    "closes out a run it was tracking once its conversation disappears (folder %s)",
+    async (_, workspaceId) => {
+      // The explorer's exact sequence: the collector had the run on its page
+      // (paused), the conversation was deleted, the next tick's page is empty.
+      const store = orphanStore();
+      await store.upsertRun({ ...pausedRun, workspaceId });
+      const searchConversations = vi.fn().mockResolvedValue({
+        items: [
+          {
+            id: "run-1",
+            title: "Test Sequential Sleep Commands",
+            execution_status: "paused",
+            workspace: { working_dir: workspaceId },
+            updated_at: "2026-09-14T22:38:49.000Z",
+            created_at: "2026-09-14T22:30:00.000Z",
+          },
+        ],
+      });
+      const getConversation = vi.fn().mockResolvedValue({
+        id: "run-1",
+        execution_status: "paused",
+      });
+      const client = makeClient({ searchConversations, getConversation });
+      const collector = new Collector({
+        client,
+        store,
+        now: () => "2026-09-14T22:50:00.000Z",
+      });
 
-    await collector.tick();
-    expect(collector.tracked.has("run-1")).toBe(true);
-    // On the page, so never asked about individually.
-    expect(getConversation).not.toHaveBeenCalled();
+      await collector.tick();
+      expect(collector.tracked.has("run-1")).toBe(true);
+      // On the page, so never asked about individually.
+      expect(getConversation).not.toHaveBeenCalled();
 
-    searchConversations.mockResolvedValue({ items: [] });
-    getConversation.mockRejectedValue(notFound);
-    await collector.tick();
+      searchConversations.mockResolvedValue({ items: [] });
+      getConversation.mockRejectedValue(notFound);
+      await collector.tick();
 
-    expect(collector.tracked.has("run-1")).toBe(false);
-    expect(await store.getRun("run-1")).toMatchObject({
-      status: "cancelled",
-      endedAt: "2026-09-14T22:50:00.000Z",
-    });
-    expect(
-      store.appendedAudit.filter((record) => record.action === "run.cancelled"),
-    ).toHaveLength(1);
-  });
+      expect(collector.tracked.has("run-1")).toBe(false);
+      expect(await store.getRun("run-1")).toMatchObject({
+        status: "cancelled",
+        endedAt: "2026-09-14T22:50:00.000Z",
+      });
+      expect(
+        store.appendedAudit.filter(
+          (record) => record.action === "run.cancelled",
+        ),
+      ).toHaveLength(1);
+    },
+  );
 
   it("leaves a run alone when it merely fell off the search page", async () => {
     // The page is capped at 50: absence from it is not proof of deletion.

@@ -116,6 +116,8 @@ export class Collector {
 
     /** runId → { aggregator, cursor } */
     this.tracked = new Map();
+    /** Ids of still-active runs this runtime has reported to us. */
+    this.seenActive = new Set();
     this.timer = null;
     this.stopped = false;
     this.lastError = null;
@@ -171,7 +173,12 @@ export class Collector {
       if (!conversation?.id) continue;
       seen.add(conversation.id);
       const status = normalizeRunStatus(conversation.execution_status);
-      if (isActiveStatus(status)) hasActive = true;
+      if (isActiveStatus(status)) {
+        hasActive = true;
+        this.seenActive.add(conversation.id);
+      } else {
+        this.seenActive.delete(conversation.id);
+      }
       await this.#syncConversation(conversation, observedAt);
     }
     // Trackers are kept for finished runs (see #syncConversation), so drop
@@ -206,9 +213,13 @@ export class Collector {
    */
   /**
    * Whether a stored run belongs to this machine's runtime: its workspace
-   * folder exists here. Runs without an absolute path keep the old behaviour.
+   * folder exists here, or this runtime reported it before. Runs without an
+   * absolute path keep the old behaviour.
    */
   #runsOnThisMachine(run) {
+    // Deleting a chat often deletes its folder too, so a run this runtime
+    // reported earlier is ours whether or not the folder is still there.
+    if (this.seenActive.has(run.runId)) return true;
     const path = run.workspaceId;
     if (typeof path !== "string" || !path.startsWith("/")) return true;
     return existsSync(path);
@@ -252,6 +263,7 @@ export class Collector {
         workspaceId: run.workspaceId,
       });
       await this.store.upsertRun(run);
+      this.seenActive.delete(run.runId);
       this.logger.info(
         `[agentops] closed out ${run.runId}: conversation no longer exists at the runtime`,
       );
