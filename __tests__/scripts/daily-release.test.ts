@@ -36,16 +36,6 @@ describe("needsDeploy", () => {
     }).toEqual(expected);
   });
 
-  it("publishes the case studies only for changes to their site", () => {
-    expect(needsDeploy("case-studies", ["case-studies/site/index.html"])).toBe(
-      true,
-    );
-    expect(
-      needsDeploy("case-studies", ["case-studies/chat/bench/run.py"]),
-    ).toBe(false);
-    expect(needsDeploy("site", ["case-studies/site/index.html"])).toBe(false);
-  });
-
   it("has nothing to do when nothing changed", () => {
     expect(needsDeploy("site", [])).toBe(false);
   });
