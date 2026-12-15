@@ -14,7 +14,9 @@ import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import {
+  botConversationIds,
   openDecisions,
   useBotsStore,
   type BotRecord,
@@ -255,6 +257,7 @@ export function BotGallery() {
   const updateBot = useBotsStore((s) => s.updateBot);
   const duplicateBot = useBotsStore((s) => s.duplicateBot);
   const removeBot = useBotsStore((s) => s.removeBot);
+  const { mutate: deleteConversation } = useDeleteConversation();
   const bots = React.useMemo(
     () =>
       Object.values(botsById).sort((a, b) =>
@@ -457,6 +460,11 @@ export function BotGallery() {
                 type="button"
                 data-testid="bot-delete-confirm-button"
                 onClick={() => {
+                  // The bot's chat and its teammates' chats go with it, so
+                  // no orphaned "Bot: <name>" conversation stays behind.
+                  botConversationIds(deleting).forEach((id) =>
+                    deleteConversation({ conversationId: id }),
+                  );
                   removeBot(deleting.id);
                   setDeleting(null);
                 }}

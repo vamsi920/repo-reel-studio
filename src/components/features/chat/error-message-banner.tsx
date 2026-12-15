@@ -5,6 +5,10 @@ import { OH_STATUS_ERROR_COLOR } from "#/constants/status-colors";
 import { I18nKey } from "#/i18n/declaration";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { getAcpErrorHeaderKey } from "#/utils/acp-error-codes";
+import {
+  cleanRawErrorDetail,
+  getLlmErrorHintKey,
+} from "#/utils/llm-error-detail";
 import { cn } from "#/utils/utils";
 
 interface ErrorMessageBannerProps {
@@ -35,7 +39,12 @@ export function ErrorMessageBanner({
 
   const isI18nKey = i18n.exists(message, { ns: "openhands" });
   const displayTextForLength = isI18nKey ? String(t(message)) : message;
+  // A known cause (e.g. the provider's credits ran out) is explained in plain
+  // words; the raw provider text stays one click away behind View More.
+  const hintKey = isI18nKey ? null : getLlmErrorHintKey(message);
+  const rawDetail = isI18nKey ? message : cleanRawErrorDetail(message);
   const shouldShowToggle =
+    hintKey !== null ||
     displayTextForLength.length > DEFAULT_MAX_COLLAPSED_CHARS;
 
   const isCollapsed = shouldShowToggle && !isExpanded;
@@ -125,7 +134,23 @@ export function ErrorMessageBanner({
           )}
           data-testid="error-message-banner-content"
         >
-          {isI18nKey ? <Trans ns="openhands" i18nKey={message} /> : message}
+          {hintKey ? (
+            <>
+              <span data-testid="error-message-banner-hint">{t(hintKey)}</span>
+              {isExpanded ? (
+                <span
+                  className="mt-1 block"
+                  data-testid="error-message-banner-raw"
+                >
+                  {rawDetail}
+                </span>
+              ) : null}
+            </>
+          ) : null}
+          {!hintKey && isI18nKey ? (
+            <Trans ns="openhands" i18nKey={message} />
+          ) : null}
+          {!hintKey && !isI18nKey ? rawDetail : null}
         </div>
 
         {onReauth && (

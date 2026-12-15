@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_ACTIVITY,
   activeMission,
+  botConversationIds,
+  displayMood,
   findBotForConversation,
   listBots,
   openDecisions,
@@ -227,5 +229,44 @@ describe("bots store", () => {
     expect(findBotForConversation("conv-a")?.id).toBe(a.id);
     expect(findBotForConversation("conv-other")).toBeNull();
     expect(findBotForConversation(null)).toBeNull();
+  });
+
+  it("shows a failed run instead of the stored mood while the conversation errored", () => {
+    const { id } = store().createBot({ name: "Forge" })!;
+    store().setMood(id, "happy");
+
+    expect(displayMood(bot(id), "error")).toEqual({
+      mood: "confused",
+      runFailed: true,
+    });
+    expect(displayMood(bot(id), "stuck").runFailed).toBe(true);
+    expect(displayMood(bot(id), "running")).toEqual({
+      mood: "working",
+      runFailed: false,
+    });
+    expect(displayMood(bot(id), "finished")).toEqual({
+      mood: "happy",
+      runFailed: false,
+    });
+  });
+
+  it("lists the bot's own conversation and its teammates' conversations", () => {
+    const { id } = store().createBot({ name: "Forge" })!;
+    expect(botConversationIds(bot(id))).toEqual([]);
+    store().setConversationId(id, "conv-main");
+    store().saveTeammate(id, {
+      id: "mate-1",
+      botId: id,
+      role: "Engineer",
+      title: "Mate",
+      task: "Busy",
+      conversationId: "conv-mate",
+      status: "finished",
+      lastMessage: "",
+      startedAt: "2026-12-01T09:00:00.000Z",
+      updatedAt: "2026-12-01T09:00:00.000Z",
+    });
+
+    expect(botConversationIds(bot(id))).toEqual(["conv-main", "conv-mate"]);
   });
 });

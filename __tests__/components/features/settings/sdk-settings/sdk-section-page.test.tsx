@@ -697,6 +697,73 @@ describe("SdkSectionPage", () => {
     expect(screen.getByTestId("sdk-section-all-toggle")).toBeInTheDocument();
   });
 
+  it("refuses an out-of-range condenser max size with a translated reason instead of saving", async () => {
+    const schema: NonNullable<Settings["agent_settings_schema"]> = {
+      model_name: "AgentSettings",
+      sections: [
+        {
+          key: "condenser",
+          label: "Condenser",
+          fields: [
+            {
+              key: "condenser.enabled",
+              label: "Enable memory condensation",
+              section: "condenser",
+              section_label: "Condenser",
+              value_type: "boolean",
+              default: true,
+              choices: [],
+              depends_on: [],
+              prominence: "critical",
+              secret: false,
+              required: true,
+            },
+            {
+              key: "condenser.max_size",
+              label: "Max size",
+              section: "condenser",
+              section_label: "Condenser",
+              value_type: "integer",
+              default: 240,
+              choices: [],
+              depends_on: [],
+              prominence: "minor",
+              secret: false,
+              required: true,
+            },
+          ],
+        },
+      ],
+    };
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      buildSettings({
+        agent_settings_schema: schema,
+        agent_settings: {
+          "condenser.enabled": true,
+          "condenser.max_size": 240,
+        },
+      }),
+    );
+    const saveSpy = vi
+      .spyOn(SettingsService, "saveSettings")
+      .mockResolvedValue(true);
+    const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
+
+    renderSdkSectionPage({
+      settingsSources: [
+        { settingsSource: "agent_settings", sectionKeys: ["condenser"] },
+      ],
+    });
+    await userEvent.click(await screen.findByTestId("sdk-section-all-toggle"));
+    const input = await screen.findByTestId("sdk-settings-condenser.max_size");
+    await userEvent.clear(input);
+    await userEvent.type(input, "-5");
+    await userEvent.click(screen.getByTestId("save-button"));
+
+    expect(toastSpy).toHaveBeenCalledWith("SETTINGS$FIELD_MIN_VALUE");
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
   it("floors a critical-less schema at advanced under StrictMode", async () => {
     // StrictMode double-invokes state updaters, so the hydration updater must
     // stay pure: an impure one takes its already-hydrated branch on the second

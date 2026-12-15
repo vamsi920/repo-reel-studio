@@ -179,6 +179,8 @@ interface BotDeckProps {
   postResult: PostResultFn;
   /** What the avatar shows right now (stored mood, or busy while it runs). */
   mood: BotMood;
+  /** The bot's conversation ended in an error; shown instead of the mood. */
+  runFailed?: boolean;
   speaking?: boolean;
   /** Spend of the bot's conversation as the runtime reports it. */
   costUsd: number | null;
@@ -192,6 +194,7 @@ export function BotDeck({
   conversationId,
   postResult,
   mood,
+  runFailed = false,
   speaking = false,
   costUsd,
   onEdit,
@@ -374,9 +377,12 @@ export function BotDeck({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
                 data-testid="bot-deck-mood"
-                className="ame-badge ame-badge-primary"
+                className={cn(
+                  "ame-badge",
+                  runFailed ? "ame-badge-danger" : "ame-badge-primary",
+                )}
               >
-                {t(MOOD_LABEL[mood])}
+                {t(runFailed ? I18nKey.BOTS$RUN_FAILED : MOOD_LABEL[mood])}
               </span>
               <span className="flex items-center gap-2">
                 <span className="nb-ring flex h-7 w-7 items-center justify-center rounded-full">

@@ -61,6 +61,37 @@ const FIELD_METADATA: Record<string, SettingsFieldMetadata> = {
       step: 0.1,
     },
   },
+  // The SDK settings model declares these (openhands/sdk/settings/model.py,
+  // ``CondenserSettings`` / ``LLMSummarizingCondenserSettings`` /
+  // ``VerificationSettings``) but the schema it serves carries no bounds, so
+  // an out-of-range value only came back as a bare 422.
+  // ``max_size`` is ``ge=20`` on the settings model (stricter than the
+  // condenser's own ``gt=0``).
+  "condenser.max_size": { constraints: { min: 20, step: 1 } },
+  "condenser.max_tokens": { constraints: { min: 1, step: 1 } },
+  "condenser.keep_first": { constraints: { min: 0, step: 1 } },
+  // ``gt=0, lt=1``: open interval, so the inclusive bounds sit one step in.
+  "condenser.minimum_progress": {
+    constraints: { min: 0.01, max: 0.99, step: 0.01 },
+  },
+  "condenser.hard_context_reset_max_retries": {
+    constraints: { min: 1, step: 1 },
+  },
+  "condenser.hard_context_reset_context_scaling": {
+    constraints: { min: 0.01, max: 0.99, step: 0.01 },
+  },
+  "verification.critic_threshold": {
+    constraints: { min: 0, max: 1, step: 0.01 },
+  },
+  "verification.max_refinement_iterations": {
+    constraints: { min: 1, step: 1 },
+  },
+  // openhands/sdk/llm/llm.py: all ``ge=0``.
+  "llm.num_retries": { constraints: { min: 0, step: 1 } },
+  "llm.retry_multiplier": { constraints: { min: 0 } },
+  "llm.retry_min_wait": { constraints: { min: 0, step: 1 } },
+  "llm.retry_max_wait": { constraints: { min: 0, step: 1 } },
+  "llm.timeout": { constraints: { min: 0, step: 1 } },
 };
 
 export function getSettingsFieldConstraints(fieldKey: string) {

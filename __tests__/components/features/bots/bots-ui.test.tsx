@@ -21,6 +21,7 @@ import {
   createBotSchedule,
 } from "#/services/bot-control";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 vi.mock("#/services/bot-control", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#/services/bot-control")>()),
@@ -116,6 +117,35 @@ describe("BotGallery", () => {
     expect(fresh(ada.id)).toBeUndefined();
     expect(screen.queryByTestId(`bot-card-${ada.id}`)).not.toBeInTheDocument();
     expect(screen.getAllByTestId(/^bot-card-/)).toHaveLength(2);
+  });
+
+  it("deletes the bot's own and teammate conversations along with the bot", async () => {
+    const deleteConversation = vi
+      .spyOn(AgentServerConversationService, "deleteConversation")
+      .mockResolvedValue(undefined);
+    const rex = seed();
+    useBotsStore.getState().setConversationId(rex.id, "conv-rex");
+    useBotsStore.getState().saveTeammate(rex.id, {
+      id: "mate-1",
+      botId: rex.id,
+      role: "Engineer",
+      title: "Mate",
+      task: "Busy",
+      conversationId: "conv-mate",
+      status: "finished",
+      lastMessage: "",
+      startedAt: NOW,
+      updatedAt: NOW,
+    });
+    renderWithProviders(<BotGallery />);
+
+    fireEvent.click(screen.getByTestId(`bot-delete-${rex.id}`));
+    fireEvent.click(screen.getByTestId("bot-delete-confirm-button"));
+
+    await waitFor(() => expect(deleteConversation).toHaveBeenCalledTimes(2));
+    expect(deleteConversation).toHaveBeenCalledWith("conv-rex");
+    expect(deleteConversation).toHaveBeenCalledWith("conv-mate");
+    expect(fresh(rex.id)).toBeUndefined();
   });
 
   it("stops offering new bots at the workspace limit", () => {
@@ -228,6 +258,25 @@ describe("BotDeck", () => {
         onEdit={vi.fn()}
       />,
     );
+
+  it("shows that the last run failed instead of the stored mood", () => {
+    const bot = seed();
+    renderWithProviders(
+      <BotDeck
+        bot={fresh(bot.id)}
+        conversationId="conv-1"
+        postResult={vi.fn()}
+        mood="confused"
+        runFailed
+        costUsd={null}
+        onEdit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("bot-deck-mood")).toHaveTextContent(
+      "BOTS$RUN_FAILED",
+    );
+  });
 
   it("answers an open approval through the dispatcher", () => {
     const bot = seed();

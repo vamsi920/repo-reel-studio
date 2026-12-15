@@ -31,12 +31,8 @@ import {
 } from "#/services/bot-control";
 import { buildBotBrief } from "#/lib/bots/brief";
 import { findTemplate } from "#/lib/bots/templates";
-import type { BotDraft, BotHome, BotMood } from "#/lib/bots/model";
-import {
-  openDecisions,
-  useBotsStore,
-  type BotRecord,
-} from "#/stores/bots-store";
+import type { BotDraft, BotHome } from "#/lib/bots/model";
+import { displayMood, useBotsStore, type BotRecord } from "#/stores/bots-store";
 import { useEventStore } from "#/stores/use-event-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import useMetricsStore from "#/stores/metrics-store";
@@ -382,7 +378,6 @@ function BotPanes({ bot }: { bot: BotRecord }) {
   }, [navigate]);
 
   const executionStatus = useConversationStateStore((s) => s.execution_status);
-  const running = executionStatus === ExecutionStatus.RUNNING;
   const agentIdle =
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
@@ -391,12 +386,9 @@ function BotPanes({ bot }: { bot: BotRecord }) {
   const costUsd = useMetricsStore((s) => s.cost);
   const speaking = useBotSpeech(bot.voice, bot.saying);
 
-  // What the avatar shows: a waiting card wins, then live work, then the
-  // mood the bot last set for itself.
-  let mood: BotMood = bot.mood;
-  if (openDecisions(bot).length > 0) mood = "alert";
-  else if (running && (bot.mood === "idle" || bot.mood === "happy"))
-    mood = "working";
+  // What the avatar shows: a failed run first, then a waiting card, live
+  // work, and finally the mood the bot last set for itself.
+  const { mood, runFailed } = displayMood(bot, executionStatus);
 
   const deck = (
     <BotDeck
@@ -404,6 +396,7 @@ function BotPanes({ bot }: { bot: BotRecord }) {
       conversationId={conversationId}
       postResult={postResult}
       mood={mood}
+      runFailed={runFailed}
       speaking={speaking}
       costUsd={costUsd}
       onEdit={edit}

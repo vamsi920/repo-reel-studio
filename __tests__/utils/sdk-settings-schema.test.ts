@@ -8,6 +8,7 @@ import {
   hasAdvancedSettingsOverrides,
   inferInitialView,
   isValidSettingsSchema,
+  SettingsFieldValidationError,
   SPECIALLY_RENDERED_KEYS,
 } from "#/utils/sdk-settings-schema";
 import { DEFAULT_SETTINGS } from "#/services/settings";
@@ -337,6 +338,85 @@ describe("sdk settings schema helpers", () => {
         litellm_extra_body: { metadata: { tier: "sample" } },
       },
       verification: { critic_enabled: true, critic_mode: "all_actions" },
+    });
+  });
+
+  describe("condenser constraints", () => {
+    const condenserField = (
+      key: string,
+      valueType: "integer" | "number",
+      defaultValue: number,
+    ) => ({
+      key,
+      label: key,
+      section: "condenser",
+      section_label: "Condenser",
+      value_type: valueType,
+      default: defaultValue,
+      choices: [],
+      depends_on: [],
+      prominence: "minor" as const,
+      secret: false,
+      required: true,
+    });
+    const condenserSchema: SettingsSchema = {
+      model_name: "AgentSettings",
+      sections: [
+        {
+          key: "condenser",
+          label: "Condenser",
+          fields: [
+            condenserField("condenser.max_size", "integer", 240),
+            condenserField("condenser.keep_first", "integer", 2),
+            condenserField("condenser.minimum_progress", "number", 0.1),
+          ],
+        },
+      ],
+    };
+    const save = (values: Record<string, string>) => () =>
+      buildSdkSettingsPayloadForView(
+        condenserSchema,
+        {
+          "condenser.max_size": "240",
+          "condenser.keep_first": "2",
+          "condenser.minimum_progress": "0.1",
+          ...values,
+        },
+        Object.fromEntries(Object.keys(values).map((key) => [key, true])),
+        "all",
+      );
+
+    it("refuses values the SDK would reject, with a translatable reason", () => {
+      expect(save({ "condenser.max_size": "-5" })).toThrow(
+        SettingsFieldValidationError,
+      );
+      expect(save({ "condenser.keep_first": "-1" })).toThrow(
+        SettingsFieldValidationError,
+      );
+      expect(save({ "condenser.minimum_progress": "1" })).toThrow(
+        SettingsFieldValidationError,
+      );
+      try {
+        save({ "condenser.max_size": "-5" })();
+      } catch (error) {
+        expect(error).toMatchObject({
+          i18nKey: "SETTINGS$FIELD_MIN_VALUE",
+          values: { field: "condenser.max_size", min: 20 },
+        });
+      }
+    });
+
+    it("refuses keep_first that leaves no room for condensation", () => {
+      expect(
+        save({ "condenser.max_size": "20", "condenser.keep_first": "9" }),
+      ).toThrow(
+        expect.objectContaining({
+          i18nKey: "SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE",
+        }),
+      );
+      expect(
+        save({ "condenser.max_size": "20", "condenser.keep_first": "8" }),
+      ).not.toThrow();
     });
   });
 

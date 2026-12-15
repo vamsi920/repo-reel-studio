@@ -25,6 +25,7 @@ import {
   type BotTeammate,
 } from "#/lib/bots/model";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 /**
  * Neo Bots state.
@@ -358,6 +359,45 @@ export function openDecisions(
   bot: Pick<BotRecord, "decisions">,
 ): BotDecision[] {
   return bot.decisions.filter((d) => d.status === "open");
+}
+
+/** Runtime states that mean the bot's last run ended in failure. */
+const FAILED_RUN_STATUSES: ReadonlySet<string> = new Set([
+  ExecutionStatus.ERROR,
+  ExecutionStatus.STUCK,
+]);
+
+/**
+ * What the deck shows for a bot given its conversation's live status: a
+ * failed run wins (the stored mood may still say "happy" from before the run),
+ * then a waiting card, then live work, then the mood the bot set for itself.
+ */
+export function displayMood(
+  bot: Pick<BotRecord, "decisions" | "mood">,
+  executionStatus: string | null | undefined,
+): { mood: BotMood; runFailed: boolean } {
+  if (executionStatus && FAILED_RUN_STATUSES.has(executionStatus)) {
+    return { mood: "confused", runFailed: true };
+  }
+  if (openDecisions(bot).length > 0) return { mood: "alert", runFailed: false };
+  if (
+    executionStatus === ExecutionStatus.RUNNING &&
+    (bot.mood === "idle" || bot.mood === "happy")
+  ) {
+    return { mood: "working", runFailed: false };
+  }
+  return { mood: bot.mood, runFailed: false };
+}
+
+/** Conversations that belong to the bot: its own chat and its teammates'. */
+export function botConversationIds(
+  bot: Pick<BotRecord, "conversationId" | "teammates">,
+): string[] {
+  const ids = [
+    bot.conversationId,
+    ...bot.teammates.map((m) => m.conversationId),
+  ].filter((id): id is string => Boolean(id));
+  return [...new Set(ids)];
 }
 
 export function activeMission(

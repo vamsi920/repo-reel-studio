@@ -6,6 +6,7 @@ import {
   SettingsSectionSchema,
   SettingsValue,
 } from "#/types/settings";
+import { I18nKey } from "#/i18n/declaration";
 import { getSettingsFieldConstraints } from "#/utils/sdk-settings-field-metadata";
 import {
   LLM_AUTH_TYPE_KEY,
@@ -336,6 +337,43 @@ function parseBooleanFieldValue(rawValue: string | boolean): boolean | null {
   throw new Error(`Expected a boolean value, received: ${rawValue}`);
 }
 
+/**
+ * A form value the SDK would reject. Carries an i18n key + interpolation
+ * values so the save path can show a translated reason; `message` stays an
+ * English fallback for non-UI callers.
+ */
+export class SettingsFieldValidationError extends Error {
+  constructor(
+    message: string,
+    readonly i18nKey: I18nKey,
+    readonly values: Record<string, string | number> = {},
+  ) {
+    super(message);
+    this.name = "SettingsFieldValidationError";
+  }
+}
+
+const CONDENSER_MAX_SIZE_KEY = "condenser.max_size";
+const CONDENSER_KEEP_FIRST_KEY = "condenser.keep_first";
+
+/**
+ * The SDK's LLMSummarizingCondenser rule `max_size // 2 - keep_first - 1 > 0`
+ * ("keep_first must be less than max_size // 2 to leave room for
+ * condensation"), checked against the values that will actually be saved.
+ */
+function assertCondenserLeavesRoom(
+  maxSize: SettingsValue | undefined,
+  keepFirst: SettingsValue | undefined,
+) {
+  if (typeof maxSize !== "number" || typeof keepFirst !== "number") return;
+  if (Math.floor(maxSize / 2) - keepFirst - 1 > 0) return;
+  throw new SettingsFieldValidationError(
+    "keep_first must be less than max_size // 2 to leave room for condensation",
+    I18nKey.SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE,
+    { max: Math.max(Math.floor(maxSize / 2) - 2, 0) },
+  );
+}
+
 export function coerceFieldValue(
   field: SettingsFieldSchema,
   rawValue: string | boolean,
@@ -360,10 +398,18 @@ export function coerceFieldValue(
 
     const constraints = getSettingsFieldConstraints(field.key);
     if (constraints?.min != null && parsedValue < constraints.min) {
-      throw new Error(`${field.label} must be at least ${constraints.min}`);
+      throw new SettingsFieldValidationError(
+        `${field.label} must be at least ${constraints.min}`,
+        I18nKey.SETTINGS$FIELD_MIN_VALUE,
+        { field: field.label, min: constraints.min },
+      );
     }
     if (constraints?.max != null && parsedValue > constraints.max) {
-      throw new Error(`${field.label} must be at most ${constraints.max}`);
+      throw new SettingsFieldValidationError(
+        `${field.label} must be at most ${constraints.max}`,
+        I18nKey.SETTINGS$FIELD_MAX_VALUE,
+        { field: field.label, max: constraints.max },
+      );
     }
 
     return parsedValue;
@@ -447,6 +493,21 @@ export function buildSdkSettingsPayloadForView(
       setDotted(payload, field.key, field.default ?? null);
     }
   }
+
+  // Check the condenser's cross-field rule on what will actually be saved:
+  // the outgoing value when the payload carries one, else the form value.
+  const fields = getSchemaFields(schema);
+  const effective = (key: string): SettingsValue | undefined => {
+    const field = fields.find((f) => f.key === key);
+    if (!field) return undefined;
+    const outgoing = lookupDotted(payload, key);
+    if (outgoing !== undefined) return outgoing as SettingsValue;
+    return coerceFieldValue(field, values[key] ?? "");
+  };
+  assertCondenserLeavesRoom(
+    effective(CONDENSER_MAX_SIZE_KEY),
+    effective(CONDENSER_KEEP_FIRST_KEY),
+  );
 
   return payload as SdkSettingsPayload;
 }
