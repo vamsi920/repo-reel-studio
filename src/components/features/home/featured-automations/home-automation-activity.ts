@@ -33,7 +33,7 @@ export function buildHomeAutomationActivityItem(
   return {
     id: automation.id,
     name: automation.name,
-    triggerSummary: getTriggerSummary(automation),
+    triggerSummary: getTriggerSummary(automation, locale, t),
     status: latestRun?.status ?? null,
     whenLabel: timestamp ? formatRelativeTime(timestamp, locale, t) : null,
     conversationId: latestRun?.conversation_id ?? null,

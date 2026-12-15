@@ -2,11 +2,23 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2, MessageSquare } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
-import DeepWikiService from "#/api/deepwiki-service/deepwiki-service.api";
+import DeepWikiService, {
+  DeepWikiServiceError,
+} from "#/api/deepwiki-service/deepwiki-service.api";
 import { MarkdownRenderer } from "#/components/features/markdown/markdown-renderer";
 import { resolveDeepWikiRepoTarget } from "#/lib/knowledge/deepwiki-repo-target";
 import type { RepositorySnapshot } from "#/lib/knowledge/knowledge-engine";
 import { withAppRoute } from "#/lib/model-routing/app-side";
+
+/** DeepWiki's answer when it has no usable embeddings for the repository. */
+const INDEX_NOT_BUILT = /no valid document embeddings/i;
+
+/** Copy for a failed HTTP call; its message carries the endpoint and raw body. */
+function serviceErrorKey(error: DeepWikiServiceError): I18nKey {
+  return INDEX_NOT_BUILT.test(error.message)
+    ? I18nKey.KT$ASK_ERROR_INDEX
+    : I18nKey.KT$ASK_ERROR_SERVICE;
+}
 
 /**
  * Repository Q&A next to the generated docs. The KT service answers from the
@@ -42,7 +54,13 @@ export function KtAskPanel({ snapshot }: { snapshot: RepositorySnapshot }) {
       );
       setAnswer(text);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      console.error("KT question failed:", e);
+      if (e instanceof DeepWikiServiceError) {
+        setError(t(serviceErrorKey(e)));
+      } else {
+        const detail = e instanceof Error ? e.message : String(e);
+        setError(t(I18nKey.KT$ASK_ERROR, { error: detail }));
+      }
     } finally {
       setIsAsking(false);
     }
@@ -88,7 +106,7 @@ export function KtAskPanel({ snapshot }: { snapshot: RepositorySnapshot }) {
       )}
       {error && (
         <p role="alert" className="mt-3 text-sm text-[var(--error-500)]">
-          {t(I18nKey.KT$ASK_ERROR, { error })}
+          {error}
         </p>
       )}
       {answer && (

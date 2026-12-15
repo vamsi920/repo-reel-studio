@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
@@ -138,6 +139,30 @@ describe("ProfileNameInput", () => {
       "aria-invalid",
       "false",
     );
+  });
+
+  it("shows the rule of a required name as a hint until the field was edited", async () => {
+    // Arrange
+    function Form() {
+      const [name, setName] = useState("");
+      return (
+        <ProfileNameInput
+          testId="profile-name"
+          value={name}
+          onChange={setName}
+          isRequired
+        />
+      );
+    }
+    render(<Form />);
+    const input = screen.getByTestId("profile-name");
+    expect(input).toHaveAttribute("aria-invalid", "false");
+
+    // Act
+    await userEvent.type(input, "a{Backspace}");
+
+    // Assert: emptied again, the missing name is now a mistake.
+    expect(input).toHaveAttribute("aria-invalid", "true");
   });
 
   it("marks whitespace-only values as invalid", () => {

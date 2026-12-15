@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SecretsSettingsScreen } from "#/routes/secrets-settings";
@@ -77,5 +77,26 @@ describe("SecretsSettingsScreen", () => {
     expect(await screen.findByText("MY_SECRET")).toBeInTheDocument();
     expect(screen.queryByTestId("secrets-error")).not.toBeInTheDocument();
     expect(getSecrets).toHaveBeenCalledTimes(2);
+  });
+
+  it("deletes a secret once for a double click on Confirm", async () => {
+    // Arrange
+    vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([
+      { name: "MY_SECRET", description: "Demo secret" },
+    ]);
+    const deleteSecret = vi
+      .spyOn(SecretsService, "deleteSecret")
+      .mockResolvedValue(undefined as never);
+    renderSecretsSettingsScreen();
+    await userEvent.click(await screen.findByTestId("delete-secret-button"));
+    const confirm = screen.getByTestId("confirm-button");
+
+    // Act
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    // Assert
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(deleteSecret).toHaveBeenCalledTimes(1);
   });
 });

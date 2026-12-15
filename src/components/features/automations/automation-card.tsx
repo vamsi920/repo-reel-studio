@@ -26,6 +26,7 @@ import {
   type RunSummaryState,
 } from "#/manifests/automation-insights";
 import type { InterfaceListInsights } from "#/manifests/types";
+import { describeSchedule } from "#/utils/automation-schedule";
 import { isUnsupportedEventTrigger } from "#/utils/automation-trigger";
 import { useSupportedEventSources } from "#/hooks/query/use-supported-event-sources";
 
@@ -60,11 +61,11 @@ export function AutomationCard({
 }: AutomationCardProps) {
   const supportedSources = useSupportedEventSources();
   const { navigate } = useNavigation();
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const canManage = useHasPermission("manage_automations");
 
   const scheduleLabel =
-    automation.trigger.schedule_human || automation.trigger.type;
+    describeSchedule(automation, i18n?.language, t) || automation.trigger.type;
   const pills = useMemo(
     () => buildAutomationMetadataPills(automation, scheduleLabel),
     [automation, scheduleLabel],

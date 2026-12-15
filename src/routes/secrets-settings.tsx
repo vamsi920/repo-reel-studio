@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { useSearchSecrets } from "#/hooks/query/use-get-secrets";
 import { useDeleteSecret } from "#/hooks/mutation/use-delete-secret";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { SecretForm } from "#/components/features/settings/secrets-settings/secret-form";
 import {
   SecretListItem,
@@ -34,7 +35,9 @@ export function SecretsSettingsScreen() {
     refetch: refetchSecrets,
   } = useSearchSecrets();
 
-  const { mutate: deleteSecret } = useDeleteSecret();
+  const { mutateAsync: deleteSecret, isPending: isDeletingSecret } =
+    useDeleteSecret();
+  const singleFlight = useSingleFlight();
 
   const [view, setView] = React.useState<
     "list" | "add-secret-form" | "edit-secret-form"
@@ -51,18 +54,20 @@ export function SecretsSettingsScreen() {
     });
   };
 
-  const handleDeleteSecret = (secret: string) => {
-    deleteSecret(secret, {
-      onSettled: () => {
+  const handleDeleteSecret = (secret: string) =>
+    singleFlight(secret, async () => {
+      try {
+        await deleteSecret(secret);
+      } catch {
+        // The query client's global handler already shows the error toast.
+      } finally {
+        invalidateSecrets();
         setConfirmationModalIsVisible(false);
-      },
-      onSuccess: invalidateSecrets,
-      onError: invalidateSecrets,
+      }
     });
-  };
 
   const onConfirmDeleteSecret = () => {
-    if (selectedSecret) handleDeleteSecret(selectedSecret);
+    if (selectedSecret) void handleDeleteSecret(selectedSecret);
   };
 
   const onCancelDeleteSecret = () => {
@@ -222,6 +227,7 @@ export function SecretsSettingsScreen() {
           text={t(I18nKey.SECRETS$CONFIRM_DELETE_KEY)}
           onConfirm={onConfirmDeleteSecret}
           onCancel={onCancelDeleteSecret}
+          isConfirming={isDeletingSecret}
         />
       )}
     </div>

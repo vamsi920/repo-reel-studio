@@ -2,7 +2,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import DeepWikiService from "#/api/deepwiki-service/deepwiki-service.api";
+import DeepWikiService, {
+  DeepWikiServiceError,
+} from "#/api/deepwiki-service/deepwiki-service.api";
 import { KtAskPanel } from "#/components/features/knowledge/kt-ask-panel";
 import type { RepositorySnapshot } from "#/lib/knowledge/knowledge-engine";
 
@@ -55,6 +57,43 @@ describe("KtAskPanel", () => {
       }),
     );
   });
+
+  it.each([
+    {
+      failure: "an index that could not be built",
+      status: 500,
+      body: '{"detail":"No valid document embeddings found. This may be due to embedding size inconsistencies or API errors"}',
+      messageKey: "KT$ASK_ERROR_INDEX",
+    },
+    {
+      failure: "any other HTTP failure",
+      status: 502,
+      body: "<html>Bad Gateway</html>",
+      messageKey: "KT$ASK_ERROR_SERVICE",
+    },
+  ])(
+    "explains $failure in plain words and logs the detail",
+    async ({ status, body, messageKey }) => {
+      // Arrange
+      const error = new DeepWikiServiceError(
+        `DeepWiki request to /chat/completions/stream failed: ${status} ${body}`,
+        status,
+      );
+      vi.spyOn(DeepWikiService, "chatCompletion").mockRejectedValue(error);
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      render(<KtAskPanel snapshot={snapshot} />);
+
+      // Act
+      await userEvent.type(screen.getByRole("textbox"), "Anything?");
+      await userEvent.click(
+        screen.getByRole("button", { name: "KT$ASK_SUBMIT" }),
+      );
+
+      // Assert
+      expect((await screen.findByRole("alert")).textContent).toBe(messageKey);
+      expect(log).toHaveBeenCalledWith(expect.any(String), error);
+    },
+  );
 
   it("shows the service error instead of an empty answer", async () => {
     // Arrange

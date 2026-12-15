@@ -42,6 +42,11 @@ import { useKnowledgeRehydration } from "#/lib/knowledge/use-knowledge-rehydrati
 
 type ViewMode = "read" | "watch";
 
+// The player area is black in both themes, so its text cannot use theme tokens
+// (even text-white turns dark in the light theme).
+const PLAYER_TEXT = "text-[#cbd5e1]";
+const PLAYER_WARNING_TEXT = "text-[#fbbf24]";
+
 function KtPage() {
   const { t } = useTranslation("openhands");
   const { repositoryId, pageId } = useParams<{
@@ -450,7 +455,7 @@ function KtPage() {
           <div className="flex flex-col items-center justify-center gap-3 bg-black p-4">
             {isGeneratingVideo || !tutorial ? (
               <p
-                className="flex items-center gap-2 py-16 text-sm text-[var(--oh-muted)]"
+                className={`flex items-center gap-2 py-16 text-sm ${PLAYER_TEXT}`}
                 data-testid="kt-page-generating"
                 role="status"
               >
@@ -490,7 +495,7 @@ function KtPage() {
                   />
                 </div>
                 <p
-                  className="flex w-full max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--oh-muted)]"
+                  className={`flex w-full max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 text-xs ${PLAYER_TEXT}`}
                   data-testid="kt-page-tutorial-meta"
                 >
                   <span>
@@ -506,7 +511,7 @@ function KtPage() {
                     })}
                   </span>
                   {tutorial.scriptSource === "deterministic" ? (
-                    <span className="text-[var(--warning-500)]">
+                    <span className={PLAYER_WARNING_TEXT}>
                       {t(I18nKey.KT$TUTORIAL_SCRIPT_FALLBACK)}
                     </span>
                   ) : null}

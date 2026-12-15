@@ -7,6 +7,7 @@ import {
   useDispatchAutomation,
   useToggleAutomation,
 } from "#/hooks/query/use-automations";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { useHasPermission } from "#/hooks/use-has-permission";
 import { isHomeAutomationsDemoEnabled } from "#/fixtures/home-automations-demo";
 import { I18nKey } from "#/i18n/declaration";
@@ -47,6 +48,7 @@ export function useHomeAutomationActions(
 
   const dispatchMutation = useDispatchAutomation();
   const toggleMutation = useToggleAutomation();
+  const singleFlight = useSingleFlight();
   const cancelMutation = useCancelAutomationRun();
 
   const [editOpen, setEditOpen] = useState(false);
@@ -64,20 +66,18 @@ export function useHomeAutomationActions(
       displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
       return;
     }
-    try {
-      // `mutateAsync` returns this call's own promise, unlike `.mutate()`
-      // whose per-call onSuccess/onError get dropped by react-query's
-      // shared mutation observer when a second call fires before the first
-      // settles (see the same fix already applied to automation-detail.tsx
-      // and automations-list.tsx's sibling handlers).
-      await dispatchMutation.mutateAsync(automation.id);
-      displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
-    } catch (error) {
-      displayErrorToast(
-        getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
-      );
-    }
-  }, [automation.id, dispatchMutation, isDemo, t]);
+    // Every dispatch is a paid run, so a double click must not start two.
+    await singleFlight(automation.id, async () => {
+      try {
+        await dispatchMutation.mutateAsync(automation.id);
+        displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
+      } catch (error) {
+        displayErrorToast(
+          getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
+        );
+      }
+    });
+  }, [automation.id, dispatchMutation, isDemo, singleFlight, t]);
 
   const viewDetails = useCallback(() => {
     navigate?.(`/automations/${automation.id}`);

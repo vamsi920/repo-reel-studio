@@ -88,7 +88,10 @@ describe("ConfigurationSection", () => {
     expect(
       screen.getByText("AUTOMATIONS$DETAIL$TRIGGER_SCHEDULE"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Daily at 09:00 (UTC)")).toBeInTheDocument();
+    // Derived from the cron, not the service's English `schedule_human`.
+    expect(
+      screen.getByText("AUTOMATIONS$SCHEDULE_DAILY_AT (UTC)"),
+    ).toBeInTheDocument();
     expect(screen.getByText("fast-model")).toBeInTheDocument();
     expect(screen.getByText("acme/app")).toBeInTheDocument();
   });

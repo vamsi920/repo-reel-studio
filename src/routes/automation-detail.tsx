@@ -32,6 +32,7 @@ import { ErrorState } from "#/components/features/automations/error-state";
 import { BackendNotConfigured } from "#/components/features/automations/backend-not-configured";
 import { DeleteConfirmationModal } from "#/components/features/automations/delete-confirmation-modal";
 import { EditAutomationModal } from "#/components/features/automations/detail/edit-automation-modal";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { useTracking } from "#/hooks/use-tracking";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { parseProactivationMarker } from "#/utils/proactivation-prompt";
@@ -104,6 +105,7 @@ export default function AutomationDetail() {
     useTracking();
   const toggleMutation = useToggleAutomation();
   const dispatchMutation = useDispatchAutomation();
+  const singleFlight = useSingleFlight();
 
   const is404 = isError && getErrorStatus(error) === 404;
 
@@ -219,16 +221,18 @@ export default function AutomationDetail() {
     }
   };
 
-  const handleRunNow = async () => {
-    try {
-      await dispatchMutation.mutateAsync(automation.id);
-      displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
-    } catch (error) {
-      displayErrorToast(
-        getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
-      );
-    }
-  };
+  // Every dispatch is a paid run, so a double click must not start two.
+  const handleRunNow = () =>
+    singleFlight(automation.id, async () => {
+      try {
+        await dispatchMutation.mutateAsync(automation.id);
+        displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
+      } catch (error) {
+        displayErrorToast(
+          getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
+        );
+      }
+    });
 
   // `downloadTarball` is async: returning its promise to the menu left a
   // rejected download as an unhandled rejection and a menu click that did

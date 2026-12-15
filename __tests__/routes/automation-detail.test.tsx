@@ -345,6 +345,25 @@ describe("AutomationDetail — backend-change guard", () => {
     expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
   });
 
+  it("starts one run for a double click on Run now", async () => {
+    // Arrange
+    renderDetail();
+    const runNow = await screen.findByRole("button", {
+      name: I18nKey.AUTOMATIONS$RUN_NOW,
+    });
+
+    // Act — the second click lands before react-query reports "pending".
+    fireEvent.click(runNow);
+    fireEvent.click(runNow);
+
+    // Assert
+    const { displaySuccessToast } = await import(
+      "#/utils/custom-toast-handlers"
+    );
+    await waitFor(() => expect(displaySuccessToast).toHaveBeenCalled());
+    expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
+  });
+
   it("does not dispatch when Run now is clicked on a disabled automation", async () => {
     // Arrange — the detail page loads a turned-off automation.
     vi.mocked(AutomationService.getAutomation).mockResolvedValue({

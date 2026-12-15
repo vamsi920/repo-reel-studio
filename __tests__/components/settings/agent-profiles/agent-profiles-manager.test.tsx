@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AgentProfilesManager } from "#/components/features/settings/agent-profiles/agent-profiles-manager";
+import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import AgentProfilesService, {
   type AgentProfileSummary,
 } from "#/api/agent-profiles-service/agent-profiles-service.api";
@@ -241,5 +242,32 @@ describe("AgentProfilesManager", () => {
     expect(
       screen.getByText('Are you sure you want to delete "my-claude"?'),
     ).toBeInTheDocument();
+  });
+
+  it("deletes once and confirms once for a double click on Delete", async () => {
+    // Arrange
+    vi.mocked(AgentProfilesService.listProfiles).mockResolvedValue({
+      profiles: mockProfiles,
+      active_agent_profile_id: "id-oh",
+    });
+    vi.mocked(AgentProfilesService.deleteProfile).mockResolvedValue({
+      name: "my-claude",
+      message: "deleted",
+    });
+    renderManager();
+    await screen.findByText("my-claude");
+    const user = userEvent.setup();
+    await user.click(screen.getAllByTestId("agent-profile-menu-trigger")[1]);
+    await user.click(screen.getByText("Delete"));
+    const confirm = screen.getByTestId("delete-agent-profile-confirm");
+
+    // Act
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    // Assert
+    await waitFor(() => expect(confirm).not.toBeInTheDocument());
+    expect(AgentProfilesService.deleteProfile).toHaveBeenCalledTimes(1);
+    expect(displaySuccessToast).toHaveBeenCalledTimes(1);
   });
 });

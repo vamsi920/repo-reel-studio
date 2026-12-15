@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
@@ -250,6 +250,29 @@ describe("AutomationsList — Run now toasts", () => {
       );
     });
     expect(displayErrorToast).not.toHaveBeenCalled();
+  });
+
+  it("starts one run for a double click on a row's Run now", async () => {
+    // Arrange
+    vi.mocked(AutomationService.dispatchAutomation).mockReturnValue(
+      new Promise(() => {}),
+    );
+    renderList();
+    const runNow = await screen.findByTestId(
+      `automation-run-now-${automation.id}`,
+    );
+
+    // Act: both clicks arrive before React re-renders the disabled button.
+    await act(async () => {
+      runNow.click();
+      runNow.click();
+    });
+
+    // Assert
+    await waitFor(() =>
+      expect(AutomationService.dispatchAutomation).toHaveBeenCalled(),
+    );
+    expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
   });
 
   it("does not dispatch when Run now is clicked on a disabled automation (grid view)", async () => {

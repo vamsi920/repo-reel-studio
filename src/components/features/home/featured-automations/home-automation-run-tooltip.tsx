@@ -68,7 +68,9 @@ export function HomeAutomationRunTooltip({
               className="mt-0.5 size-3 shrink-0"
               aria-hidden="true"
             />
-            <span className="break-all">{getTriggerSummary(automation)}</span>
+            <span className="[overflow-wrap:anywhere]">
+              {getTriggerSummary(automation, i18n?.language, t)}
+            </span>
           </span>
         </PreviewRow>
 

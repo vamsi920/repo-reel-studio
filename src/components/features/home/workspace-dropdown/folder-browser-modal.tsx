@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BaseModalTitle } from "#/components/shared/modals/confirmation-modals/base-modal";
@@ -15,6 +15,8 @@ import {
   useHomeDirectory,
   useSearchSubdirs,
 } from "#/hooks/query/use-search-subdirs";
+import { getErrorStatus } from "#/hooks/query/use-settings";
+import { DEFAULT_WORKING_DIR } from "#/api/agent-server-config";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { cn } from "#/utils/utils";
 import { modalTitleSmClassName } from "#/utils/modal-classes";
@@ -22,6 +24,9 @@ import FolderIcon from "#/icons/folder.svg?react";
 import ChevronLeft from "#/icons/chevron-left-small.svg?react";
 
 const PROJECTS_PATH = "/projects";
+const CONTAINER_HOME = "/home/openhands";
+/** Where a chat without a workspace works: `<this>/<conversation id>`. */
+const CHAT_WORKSPACE_PATH = `${CONTAINER_HOME}/${DEFAULT_WORKING_DIR}`;
 
 interface FolderBrowserModalProps {
   isOpen: boolean;
@@ -33,6 +38,8 @@ interface FolderBrowserModalProps {
 interface SidebarEntry {
   label: string;
   path: string;
+  /** Stable test id suffix for a translated label. */
+  id?: string;
 }
 
 interface SidebarSectionProps {
@@ -62,7 +69,7 @@ function SidebarSection({
               <button
                 type="button"
                 onClick={() => onPick(entry.path)}
-                data-testid={`folder-browser-sidebar-${entry.label.toLowerCase()}`}
+                data-testid={`folder-browser-sidebar-${entry.id ?? entry.label.toLowerCase()}`}
                 className={cn(
                   "flex items-center gap-2 w-full px-2 py-1 rounded text-sm cursor-pointer",
                   isActive
@@ -110,10 +117,8 @@ function trimTrailingSeparators(path: string): string {
   return trimmed;
 }
 
-function shouldDefaultToProjectsPath(
-  homeData: HomeDirectoryResponse | undefined,
-): boolean {
-  return homeData?.home === "/home/openhands";
+function isContainerHome(homeData: HomeDirectoryResponse | undefined): boolean {
+  return homeData?.home === CONTAINER_HOME;
 }
 
 export function FolderBrowserModal({
@@ -125,15 +130,19 @@ export function FolderBrowserModal({
   const { t } = useTranslation("openhands");
   const [currentPath, setCurrentPath] = useState<string | null>(null);
   const active = useActiveBackend();
+  // The modal closes on the next render, so the second click of a double
+  // click still lands here; in a studio it would start a second paid chat.
+  const isSubmitted = useRef(false);
+  useEffect(() => {
+    isSubmitted.current = false;
+  }, [isOpen]);
 
   const { data: homeData } = useHomeDirectory();
 
   // Initialize / reset to home each time the modal is opened
   useEffect(() => {
     if (isOpen && homeData?.home && currentPath === null) {
-      setCurrentPath(
-        shouldDefaultToProjectsPath(homeData) ? PROJECTS_PATH : homeData.home,
-      );
+      setCurrentPath(isContainerHome(homeData) ? PROJECTS_PATH : homeData.home);
     }
     if (!isOpen) {
       setCurrentPath(null);
@@ -156,22 +165,29 @@ export function FolderBrowserModal({
   const favorites: SidebarEntry[] = useMemo(() => {
     if (!homeData?.home) return [];
     const trimmed = trimTrailingSeparators(homeData.home) || homeData.home;
-    const backendFavorites = [
+    const backendFavorites: SidebarEntry[] = [
       { label: "Home", path: trimmed },
       ...(homeData.favorites ?? []),
     ];
-    if (
-      shouldDefaultToProjectsPath(homeData) &&
-      !backendFavorites.some((entry) => entry.path === PROJECTS_PATH)
-    ) {
-      backendFavorites.push({
-        label: PROJECTS_PATH,
-        path: PROJECTS_PATH,
-      });
-    }
+    if (!isContainerHome(homeData)) return backendFavorites;
 
-    return backendFavorites;
-  }, [homeData]);
+    // The hosted image links ~/workspace into its volume, and the server's
+    // listing skips links: the chats' folders can only be reached by path.
+    const containerFavorites: SidebarEntry[] = [
+      {
+        id: "workspace",
+        label: t(I18nKey.WORKSPACE$TITLE),
+        path: CHAT_WORKSPACE_PATH,
+      },
+      { label: PROJECTS_PATH, path: PROJECTS_PATH },
+    ];
+    return [
+      ...backendFavorites,
+      ...containerFavorites.filter(
+        ({ path }) => !backendFavorites.some((entry) => entry.path === path),
+      ),
+    ];
+  }, [homeData, t]);
 
   const locations: SidebarEntry[] = homeData?.locations ?? [];
 
@@ -180,18 +196,21 @@ export function FolderBrowserModal({
   const subdirs = listing?.items ?? [];
   const parent = currentPath ? getParentPath(currentPath) : null;
 
-  // Signal that we're inside a container environment without the host
-  // home mounted: the agent server reports `/home/openhands` as home and
-  // returns no favorites (the only contents are hidden credential dirs).
-  // In that case there's nothing useful for the user to browse, so we
-  // surface a hint instead of the generic empty state.
+  // The container's home lists no folders (only hidden ones and links), so
+  // point at the sidebar entries that do instead of the generic empty state.
   const showHostHomeHint =
-    homeData?.home === "/home/openhands" &&
+    isContainerHome(homeData) &&
     (homeData?.favorites?.length ?? 0) === 0 &&
     currentPath === homeData?.home &&
     !isLoading &&
     !isError &&
     subdirs.length === 0;
+
+  // On a fresh container the first chat creates this folder.
+  const isChatWorkspaceMissing =
+    isError &&
+    currentPath === CHAT_WORKSPACE_PATH &&
+    getErrorStatus(error) === 404;
 
   const getBasename = (path: string): string => {
     const trimmed = trimTrailingSeparators(path);
@@ -202,7 +221,8 @@ export function FolderBrowserModal({
   };
 
   const handleAddDirectory = () => {
-    if (!currentPath) return;
+    if (!currentPath || isSubmitted.current) return;
+    isSubmitted.current = true;
     const item: LocalWorkspace = {
       id: currentPath,
       name: getBasename(currentPath),
@@ -213,7 +233,8 @@ export function FolderBrowserModal({
   };
 
   const handleAddAllSubdirectories = () => {
-    if (!currentPath || !onAddParent) return;
+    if (!currentPath || !onAddParent || isSubmitted.current) return;
+    isSubmitted.current = true;
     onAddParent([
       {
         id: currentPath,
@@ -305,7 +326,15 @@ export function FolderBrowserModal({
                   {t(I18nKey.HOME$LOADING)}
                 </li>
               )}
-              {isError && (
+              {isChatWorkspaceMissing && (
+                <li
+                  className="px-4 py-2 text-sm text-[var(--oh-text-secondary)]"
+                  data-testid="folder-browser-workspace-not-created"
+                >
+                  {t(I18nKey.HOME$CHAT_WORKSPACE_NOT_CREATED)}
+                </li>
+              )}
+              {isError && !isChatWorkspaceMissing && (
                 <li
                   className="px-4 py-2 text-sm text-red-400"
                   data-testid="folder-browser-error"
@@ -324,7 +353,10 @@ export function FolderBrowserModal({
                   }
                 >
                   {showHostHomeHint
-                    ? t(I18nKey.HOME$HOST_HOME_NOT_MOUNTED_HINT)
+                    ? t(I18nKey.HOME$CONTAINER_HOME_EMPTY_HINT, {
+                        workspace: t(I18nKey.WORKSPACE$TITLE),
+                        projects: PROJECTS_PATH,
+                      })
                     : t(I18nKey.HOME$NO_WORKSPACES)}
                 </li>
               )}
@@ -365,7 +397,7 @@ export function FolderBrowserModal({
               type="button"
               variant="secondary"
               onClick={handleAddAllSubdirectories}
-              isDisabled={!currentPath || isLoading}
+              isDisabled={!currentPath || isLoading || isChatWorkspaceMissing}
               testId="folder-browser-add-all-subdirs"
             >
               {t(I18nKey.HOME$ADD_ALL_SUBDIRECTORIES)}
@@ -375,7 +407,7 @@ export function FolderBrowserModal({
             type="button"
             variant="primary"
             onClick={handleAddDirectory}
-            isDisabled={!currentPath || isLoading}
+            isDisabled={!currentPath || isLoading || isChatWorkspaceMissing}
             testId="folder-browser-use"
           >
             {t(I18nKey.HOME$ADD_THIS_DIRECTORY)}

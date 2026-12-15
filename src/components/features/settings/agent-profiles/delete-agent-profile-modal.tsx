@@ -5,6 +5,7 @@ import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { ApiKeyModalBase } from "#/components/features/settings/api-key-modal-base";
 import { type AgentProfileSummary } from "#/api/agent-profiles-service/agent-profiles-service.api";
 import { useDeleteAgentProfile } from "#/hooks/mutation/use-delete-agent-profile";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import {
   displayErrorToast,
   displaySuccessToast,
@@ -22,23 +23,25 @@ export function DeleteAgentProfileModal({
 }: DeleteAgentProfileModalProps) {
   const { t } = useTranslation("openhands");
   const deleteProfile = useDeleteAgentProfile();
+  const singleFlight = useSingleFlight();
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
 
   if (!profile) return null;
 
-  const handleDelete = async () => {
-    try {
-      await deleteProfile.mutateAsync(profile.name);
-      displaySuccessToast(
-        t(I18nKey.SETTINGS$PROFILE_DELETED, { name: profile.name }),
-      );
-      onClose();
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC);
-      displayErrorToast(message);
-    }
-  };
+  const handleDelete = () =>
+    singleFlight(profile.name, async () => {
+      try {
+        await deleteProfile.mutateAsync(profile.name);
+        displaySuccessToast(
+          t(I18nKey.SETTINGS$PROFILE_DELETED, { name: profile.name }),
+        );
+        onClose();
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC);
+        displayErrorToast(message);
+      }
+    });
 
   const handleClose = () => {
     if (!deleteProfile.isPending) {
@@ -85,7 +88,7 @@ export function DeleteAgentProfileModal({
       onClose={handleClose}
       initialFocusRef={cancelButtonRef}
     >
-      <p className="text-sm break-all">
+      <p className="text-sm [overflow-wrap:anywhere]">
         {t(I18nKey.SETTINGS$PROFILE_DELETE_CONFIRMATION, {
           name: profile.name,
         })}

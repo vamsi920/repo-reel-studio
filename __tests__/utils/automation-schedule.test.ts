@@ -1,13 +1,56 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCronSchedule,
+  describeSchedule,
   parseCronSchedule,
   parseTimeOfDay,
   replaceCronTime,
   isValidCronExpression,
 } from "#/utils/automation-schedule";
+import translations from "#/i18n/translation.json";
+
+const translate =
+  (language: string) => (key: string, values?: Record<string, unknown>) =>
+    (translations as Record<string, Record<string, string>>)[key][
+      language
+    ].replace(/{{(\w+)}}/g, (_, name) => String(values?.[name]));
+
+const describeIn = (language: string, schedule: string) =>
+  describeSchedule(
+    { trigger: { type: "cron", schedule }, timezone: "Europe/Paris" },
+    language,
+    translate(language),
+  )
+    // Intl puts a narrow no-break space before AM/PM.
+    ?.replace(/\u202f/g, " ");
 
 describe("automation-schedule", () => {
+  describe("describeSchedule", () => {
+    it.each([
+      ["en", "0 9 * * *", "Every day at 9:00 AM (Europe/Paris)"],
+      ["en", "30 8 * * 1-5", "Every weekday at 8:30 AM (Europe/Paris)"],
+      ["en", "5 14 * * 0", "Every Sunday at 2:05 PM (Europe/Paris)"],
+      ["en", "5 * * * *", "Every hour at :05 (Europe/Paris)"],
+      ["de", "0 14 * * 1", "Jeden Montag um 14:00 Uhr (Europe/Paris)"],
+      ["en", "0 9 1 * *", "0 9 1 * * (Europe/Paris)"],
+      ["en", "*/15 * * * *", "*/15 * * * * (Europe/Paris)"],
+    ])("in %s reads %s as %s", (language, cron, expected) => {
+      expect(describeIn(language, cron)).toBe(expected);
+    });
+
+    it("uses the service's description only when the cron has no plain form", () => {
+      const trigger = {
+        type: "cron",
+        schedule: "0 9 1 * *",
+        schedule_human: "Monthly on the 1st",
+      };
+
+      expect(describeSchedule({ trigger }, "en", translate("en"))).toBe(
+        "Monthly on the 1st",
+      );
+    });
+  });
+
   describe("parseCronSchedule", () => {
     it("decodes Daily / Weekdays / Weekly preset cron expressions", () => {
       // Arrange — three representative preset strings the edit modal

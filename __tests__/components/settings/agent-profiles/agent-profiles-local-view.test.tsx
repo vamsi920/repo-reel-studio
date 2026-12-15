@@ -124,6 +124,24 @@ describe("AgentProfilesLocalView save mapping", () => {
     };
   });
 
+  it("opens the create form with agent copy, a neutral name hint and Save off", async () => {
+    // Arrange
+    render(<AgentProfilesLocalView />);
+
+    // Act
+    await userEvent.click(screen.getByTestId("add-agent-profile"));
+
+    // Assert
+    expect(
+      screen.getByTestId("agent-profile-editor-description"),
+    ).toHaveTextContent("SETTINGS$AGENT_PROFILE_SAVE_HINT");
+    expect(screen.getByTestId("agent-profile-name-input")).toHaveAttribute(
+      "aria-invalid",
+      "false",
+    );
+    expect(screen.getByTestId("save-agent-profile-btn")).toBeDisabled();
+  });
+
   it("saves an OpenHands profile with the selected llm_profile_ref", async () => {
     emitControl = {
       agentType: "openhands",

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -134,6 +134,23 @@ describe("DeleteProfileModal", () => {
       'Profile "profile-to-delete" deleted',
     );
     expect(handleClose).toHaveBeenCalled();
+  });
+
+  it("deletes once and confirms once for a double click on Delete", async () => {
+    vi.mocked(ProfilesService.deleteProfile).mockResolvedValue({
+      name: "profile-to-delete",
+      message: "Profile deleted",
+    });
+    const handleClose = vi.fn();
+    renderModal(mockProfile, handleClose);
+    const confirm = screen.getByTestId("delete-profile-confirm");
+
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(handleClose).toHaveBeenCalled());
+    expect(ProfilesService.deleteProfile).toHaveBeenCalledTimes(1);
+    expect(toastHandlers.displaySuccessToast).toHaveBeenCalledTimes(1);
   });
 
   it("shows error toast on delete failure", async () => {

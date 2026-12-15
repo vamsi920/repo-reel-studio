@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   CommandMenu,
+  CommandMenuHost,
   CommandMenuTrigger,
 } from "#/components/features/command-menu";
 import { COMMAND_MENU_ROUTE } from "#/components/features/command-menu/command-menu-items";
@@ -31,8 +32,8 @@ const BEHIND_LINK_TEXT = "behind";
 
 const navigateMock = vi.fn();
 
-function renderCommandMenu(navigate = navigateMock) {
-  const view = renderWithProviders(<CommandMenu />, {
+function renderCommandMenu(navigate = navigateMock, menu = <CommandMenu />) {
+  const view = renderWithProviders(menu, {
     navigation: { navigate },
   });
 
@@ -42,14 +43,14 @@ function renderCommandMenu(navigate = navigateMock) {
 beforeEach(() => {
   navigateMock.mockReset();
   window.localStorage.clear();
-  useCommandMenuStore.setState({ isOpen: false });
+  useCommandMenuStore.setState({ isOpen: false, query: "" });
   useSidebarStore.setState({ collapsed: false });
   useTutorialStore.setState({ isOpen: false, stepIndex: 0, isPlaying: false });
 });
 
 describe("CommandMenu", () => {
   it("opens from the global command-k shortcut and closes with escape", async () => {
-    renderCommandMenu();
+    renderCommandMenu(navigateMock, <CommandMenuHost />);
 
     fireEvent.keyDown(window, { key: "k", metaKey: true });
 
@@ -98,7 +99,7 @@ describe("CommandMenu", () => {
   });
 
   it("opens from the global ctrl-k shortcut", async () => {
-    renderCommandMenu();
+    renderCommandMenu(navigateMock, <CommandMenuHost />);
 
     fireEvent.keyDown(window, { key: "k", ctrlKey: true });
 

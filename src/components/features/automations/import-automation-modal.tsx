@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import type { AutomationSpec } from "#/types/automation";
-import { formatEventOn } from "#/utils/automation-schedule";
+import { describeSchedule, formatEventOn } from "#/utils/automation-schedule";
 import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import { BrandButton } from "#/components/features/settings/brand-button";
@@ -36,7 +36,7 @@ export function ImportAutomationModal({
   onClose,
   onImport,
 }: ImportAutomationModalProps) {
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
 
   if (!isOpen || !spec) return null;
 
@@ -45,12 +45,7 @@ export function ImportAutomationModal({
       ? [spec.trigger.source, formatEventOn(spec.trigger.on)]
           .filter(Boolean)
           .join(": ")
-      : [
-          spec.trigger.schedule_human ?? spec.trigger.schedule,
-          spec.timezone ?? spec.trigger.timezone,
-        ]
-          .filter(Boolean)
-          .join(" · ");
+      : (describeSchedule(spec, i18n?.language, t) ?? "");
 
   return (
     <ModalBackdrop

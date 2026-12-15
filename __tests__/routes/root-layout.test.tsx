@@ -1,8 +1,26 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import MainApp from "#/routes/root-layout";
+
+// Holds the lazy command menu chunk back, like a slow connection does.
+const commandMenuChunk = vi.hoisted(() => {
+  let arrive = () => {};
+  const arrived = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  return { arrived, arrive: () => arrive() };
+});
+
+vi.mock(
+  "#/components/features/command-menu/command-menu",
+  async (importOriginal) => {
+    await commandMenuChunk.arrived;
+    return importOriginal();
+  },
+);
 
 const useConfigMock = vi.fn();
 const useSettingsMock = vi.fn();
@@ -72,6 +90,10 @@ const RouterStub = createRoutesStub([
       {
         path: "/conversations/:id",
         Component: () => <div data-testid="outlet-content" />,
+      },
+      {
+        path: "/composer",
+        Component: () => <textarea data-testid="composer" />,
       },
       {
         path: "/settings",
@@ -171,5 +193,30 @@ describe("root layout", () => {
     });
 
     expect(new Set(classNames).size).toBe(1);
+  });
+
+  it("sends what is typed right after Ctrl+K to the command menu, not the composer behind it", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterStub initialEntries={["/composer"]} />
+      </QueryClientProvider>,
+    );
+    const composer = screen.getByTestId("composer");
+    await user.click(composer);
+
+    // Act: the menu's code arrives only after the query was typed.
+    await user.keyboard("{Control>}k{/Control}secretx{Backspace}");
+    commandMenuChunk.arrive();
+    const search = await screen.findByRole("combobox", {
+      name: "COMMAND_MENU$SEARCH_LABEL",
+    });
+    await waitFor(() => expect(search).toHaveFocus());
+    await user.keyboard("s");
+
+    // Assert
+    expect(search).toHaveValue("secrets");
+    expect(composer).toHaveValue("");
   });
 });

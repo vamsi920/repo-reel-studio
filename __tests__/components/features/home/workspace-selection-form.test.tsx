@@ -1,4 +1,7 @@
+import { HttpError } from "@openhands/typescript-client";
+import { DEFAULT_WORKING_DIR } from "#/api/agent-server-config";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -369,7 +372,11 @@ describe("WorkspaceSelectionForm (server-backed workspaces)", () => {
     await user.click(await screen.findByTestId("add-workspaces-button"));
     await screen.findByTestId("folder-browser-modal");
     await user.click(await screen.findByTestId("folder-browser-entry-dev"));
-    await user.click(screen.getByTestId("folder-browser-use"));
+    // Both clicks of a double click arrive before the dialog re-renders.
+    act(() => {
+      screen.getByTestId("folder-browser-use").click();
+      screen.getByTestId("folder-browser-use").click();
+    });
 
     // Assert
     await waitFor(() => expect(addSpy).toHaveBeenCalledTimes(1));
@@ -467,6 +474,76 @@ describe("WorkspaceSelectionForm (server-backed workspaces)", () => {
     expect(addSpy).toHaveBeenCalledWith([
       { id: devPath, name: "dev", path: devPath },
     ]);
+  });
+
+  describe("on a hosted container", () => {
+    const CONTAINER_HOME = "/home/openhands";
+    const CHAT_WORKSPACE = `${CONTAINER_HOME}/${DEFAULT_WORKING_DIR}`;
+
+    // The server skips symlinks, so the home that links `workspace` into the
+    // volume lists nothing, while the linked path itself lists fine.
+    async function openContainerPicker(
+      listChatWorkspace: () => Promise<unknown>,
+    ) {
+      mockGetHome.mockResolvedValue({
+        home: CONTAINER_HOME,
+        favorites: [],
+        locations: [{ label: "/", path: "/" }],
+      });
+      mockSearchSubdirectories.mockImplementation(async (dir: string) =>
+        dir === CHAT_WORKSPACE
+          ? listChatWorkspace()
+          : { items: [], next_page_id: null },
+      );
+      renderForm();
+      const user = userEvent.setup();
+      await user.click(await screen.findByTestId("workspace-dropdown"));
+      await user.click(await screen.findByTestId("add-workspaces-button"));
+      await screen.findByTestId("folder-browser-modal");
+      return user;
+    }
+
+    it("reaches the folders chats create from the sidebar", async () => {
+      // Arrange
+      const user = await openContainerPicker(async () => ({
+        items: [{ name: "chat-1", path: `${CHAT_WORKSPACE}/chat-1` }],
+        next_page_id: null,
+      }));
+
+      // Act
+      await user.click(
+        await screen.findByTestId("folder-browser-sidebar-workspace"),
+      );
+
+      // Assert
+      expect(
+        await screen.findByTestId("folder-browser-entry-chat-1"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByTestId("folder-browser-current-path"),
+      ).toHaveTextContent(CHAT_WORKSPACE);
+    });
+
+    it("explains a chat workspace that does not exist yet instead of failing", async () => {
+      // Arrange: a fresh container, no chat has run.
+      const user = await openContainerPicker(async () => {
+        throw new HttpError(404, "Not Found", { detail: "Directory not found" });
+      });
+
+      // Act
+      await user.click(
+        await screen.findByTestId("folder-browser-sidebar-workspace"),
+      );
+
+      // Assert
+      expect(
+        await screen.findByTestId("folder-browser-workspace-not-created"),
+      ).toHaveTextContent("HOME$CHAT_WORKSPACE_NOT_CREATED");
+      expect(
+        screen.queryByTestId("folder-browser-error"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("folder-browser-use")).toBeDisabled();
+    });
   });
 
   it("auto-selects the newly added workspace after Add Workspace", async () => {

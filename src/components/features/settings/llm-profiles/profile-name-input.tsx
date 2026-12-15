@@ -15,7 +15,10 @@ interface ProfileNameInputProps {
   isDisabled?: boolean;
   /** Render label as "Name (Optional)" when this field isn't required. */
   isOptional?: boolean;
-  /** When true, empty values will show red validation styling (required field behavior). */
+  /**
+   * An emptied name is marked invalid. Until the first edit the rule stays a
+   * neutral hint: an untouched form has no mistake in it yet.
+   */
   isRequired?: boolean;
   /**
    * Set when the name is well-formed but unusable (e.g. another profile
@@ -44,7 +47,10 @@ export const ProfileNameInput = forwardRef<
   ref,
 ) {
   const { t } = useTranslation("openhands");
-  const isValid = isProfileNameValid(value, { isRequired }) && !errorMessage;
+  const [isEdited, setIsEdited] = React.useState(false);
+  const isValid =
+    isProfileNameValid(value, { isRequired: isRequired && isEdited }) &&
+    !errorMessage;
   const label = isOptional
     ? `${t(I18nKey.SETTINGS$PROFILE_NAME_LABEL)} (${t(I18nKey.COMMON$OPTIONAL)})`
     : t(I18nKey.SETTINGS$PROFILE_NAME_LABEL);
@@ -52,6 +58,11 @@ export const ProfileNameInput = forwardRef<
   // Generate a stable ID for the rule element to link with aria-describedby
   const ruleId = React.useId();
   const describedById = ruleTestId ?? `${ruleId}-rule`;
+
+  const handleChange = (next: string) => {
+    setIsEdited(true);
+    onChange(next);
+  };
 
   return (
     <div className="flex flex-col gap-2">
@@ -65,7 +76,7 @@ export const ProfileNameInput = forwardRef<
         placeholder={
           placeholder ?? t(I18nKey.SETTINGS$PROFILE_NAME_PLACEHOLDER)
         }
-        onChange={onChange}
+        onChange={handleChange}
         onKeyDown={onKeyDown}
         isDisabled={isDisabled}
         ariaDescribedBy={describedById}

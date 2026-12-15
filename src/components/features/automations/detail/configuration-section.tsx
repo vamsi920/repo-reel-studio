@@ -11,7 +11,7 @@ import { Zap } from "lucide-react";
 import BellIcon from "#/icons/bell.svg?react";
 import CodeTagIcon from "#/icons/code-tag.svg?react";
 import LinkExternalIcon from "#/icons/link-external.svg?react";
-import { formatEventOn } from "#/utils/automation-schedule";
+import { describeSchedule, formatEventOn } from "#/utils/automation-schedule";
 import { isUnsupportedEventTrigger } from "#/utils/automation-trigger";
 import { useSupportedEventSources } from "#/hooks/query/use-supported-event-sources";
 import { SectionCard } from "./section-card";
@@ -58,20 +58,12 @@ export function ConfigurationSection({
   automation,
 }: ConfigurationSectionProps) {
   const supportedSources = useSupportedEventSources();
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const isEvent = automation.trigger.type === "event";
   const isUnsupported = isUnsupportedEventTrigger(
     automation.trigger,
     supportedSources,
   );
-
-  // The app writes the zone onto the trigger; older records carry it on the
-  // automation. Without it the schedule read as if it were in local time.
-  const timezone = automation.timezone ?? automation.trigger.timezone;
-  const schedule =
-    automation.trigger.schedule_human ?? automation.trigger.schedule ?? "";
-  const scheduleDisplay =
-    schedule && timezone ? `${schedule} (${timezone})` : schedule;
 
   const isWebhook = isEvent && isCustomWebhookSource(automation.trigger.source);
   let triggerDisplay = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_SCHEDULE);
@@ -118,7 +110,7 @@ export function ConfigurationSection({
             icon={<CalendarIcon className="size-3.5" />}
             label={t(I18nKey.AUTOMATIONS$DETAIL$SCHEDULE)}
           >
-            {scheduleDisplay}
+            {describeSchedule(automation, i18n?.language, t)}
           </ConfigField>
         )}
 

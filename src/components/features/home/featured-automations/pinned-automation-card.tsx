@@ -81,7 +81,11 @@ export function PinnedAutomationCard({
   const isEventTrigger = automation.trigger.type === "event";
   const TriggerIcon = isEventTrigger ? Zap : ClockIcon;
   const triggerEventLabel = getTriggerEventLabel(automation);
-  const triggerScheduleLabel = getTriggerScheduleLabel(automation);
+  const triggerScheduleLabel = getTriggerScheduleLabel(
+    automation,
+    i18n?.language,
+    t,
+  );
   const triggerSource = getTriggerSource(automation);
   const errorDetail =
     latestRun?.status === AutomationRunStatus.FAILED

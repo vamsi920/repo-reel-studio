@@ -25,6 +25,7 @@ import { isConversationPagePath } from "#/utils/mobile-section-nav";
 import { useAppTitle } from "#/hooks/use-app-title";
 import { ReactRouterNavigationProvider } from "./react-router-navigation-provider";
 import { OnboardingHost } from "#/components/features/onboarding";
+import { CommandMenuHost } from "#/components/features/command-menu/command-menu-host";
 import { TutorialHost } from "#/components/features/tutorial";
 import { ConnectionSyncSentinel } from "#/components/features/environment/connection-sync-sentinel";
 import { useConversationArchiveSync } from "#/hooks/use-conversation-archive-sync";
@@ -57,12 +58,6 @@ const ConnectionHealthBanner = React.lazy(() =>
   import("#/components/features/environment/connection-health-banner").then(
     (m) => ({ default: m.ConnectionHealthBanner }),
   ),
-);
-
-const CommandMenu = React.lazy(() =>
-  import("#/components/features/command-menu/command-menu").then((m) => ({
-    default: m.CommandMenu,
-  })),
 );
 
 export function ErrorBoundary() {
@@ -183,10 +178,10 @@ export default function MainApp() {
         </div>
         <React.Suspense fallback={null}>
           <EnvironmentSwitchOverlay />
-          <CommandMenu />
           <OnboardingDock />
           <BotCompanion />
         </React.Suspense>
+        <CommandMenuHost />
         <BotBackground />
         <ConnectionSyncSentinel />
         <OnboardingHost />

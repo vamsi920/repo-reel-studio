@@ -7,6 +7,7 @@ import {
   useToggleAutomation,
   useDispatchAutomation,
 } from "#/hooks/query/use-automations";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { useAutomationRunSummaries } from "#/hooks/query/use-automation-run-summaries";
 import { getLastRunTimestamp } from "#/components/features/home/featured-automations/automation-run-health";
 import { useNavigation } from "#/context/navigation-context";
@@ -28,6 +29,8 @@ import { ProactivationSetupWizard } from "./proactivation-setup-wizard";
 interface ProactivationFeatureCardProps {
   automations: Automation[];
 }
+
+const RUN_ALL_KEY = "run-all";
 
 const AUTONOMY_LABEL_KEYS: Record<string, I18nKey> = {
   recommend: I18nKey.AUTOMATIONS$PROACTIVATION_AUTONOMY_RECOMMEND_LABEL,
@@ -60,6 +63,7 @@ export function ProactivationFeatureCard({
   const [isTogglingAll, setIsTogglingAll] = useState(false);
   const toggleMutation = useToggleAutomation();
   const dispatchMutation = useDispatchAutomation();
+  const singleFlight = useSingleFlight();
 
   const proactivationAutomations = useMemo(
     () => automations.filter((a) => isProactivationAutomation(a.prompt)),
@@ -277,7 +281,7 @@ export function ProactivationFeatureCard({
         <BrandButton
           type="button"
           variant="secondary"
-          onClick={handleRunAll}
+          onClick={() => void singleFlight(RUN_ALL_KEY, handleRunAll)}
           isDisabled={isRunningAll}
         >
           {t(I18nKey.AUTOMATIONS$RUN_NOW)}

@@ -5,7 +5,7 @@ import {
   type Automation,
   type AutomationRun,
 } from "#/types/automation";
-import { formatEventOn } from "#/utils/automation-schedule";
+import { describeSchedule, formatEventOn } from "#/utils/automation-schedule";
 
 export type AutomationRunHealth =
   | "success"
@@ -78,13 +78,23 @@ export function getTriggerSource(automation: Automation): string | null {
   return trigger.source?.trim() || null;
 }
 
-export function getTriggerScheduleLabel(automation: Automation): string | null {
+type Translate = (key: I18nKey, options?: Record<string, unknown>) => string;
+
+export function getTriggerScheduleLabel(
+  automation: Automation,
+  locale: string | undefined,
+  t: Translate,
+): string | null {
   const { trigger } = automation;
   if (trigger.type === "event") return null;
-  return trigger.schedule_human || trigger.schedule || trigger.type || null;
+  return describeSchedule(automation, locale, t) || trigger.type || null;
 }
 
-export function getTriggerSummary(automation: Automation): string {
+export function getTriggerSummary(
+  automation: Automation,
+  locale: string | undefined,
+  t: Translate,
+): string {
   const { trigger } = automation;
   if (trigger.type === "event") {
     const source = getTriggerSource(automation);
@@ -95,7 +105,7 @@ export function getTriggerSummary(automation: Automation): string {
       .filter(Boolean)
       .join(" ");
   }
-  return getTriggerScheduleLabel(automation) ?? trigger.type;
+  return getTriggerScheduleLabel(automation, locale, t) ?? trigger.type;
 }
 
 /** Inline status-row preview length (keeps the status area to one line). */

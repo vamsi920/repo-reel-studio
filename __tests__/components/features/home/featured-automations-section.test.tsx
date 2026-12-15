@@ -315,7 +315,7 @@ describe("home automations composer layout", () => {
       "/automations/auto-2",
     );
     expect(
-      screen.getByText("Daily at 09:00", { exact: false }),
+      screen.getByText("AUTOMATIONS$SCHEDULE_DAILY_AT", { exact: false }),
     ).toBeInTheDocument();
   });
 

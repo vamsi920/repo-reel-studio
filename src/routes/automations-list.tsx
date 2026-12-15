@@ -24,6 +24,7 @@ import {
   useImportAutomation,
 } from "#/hooks/query/use-automations";
 import { useAutomationHealth } from "#/hooks/query/use-automation-health";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useNavigation } from "#/context/navigation-context";
 import { SearchInput } from "#/components/features/automations/search-input";
@@ -153,6 +154,7 @@ export default function AutomationsList() {
   const toggleMutation = useToggleAutomation();
   const deleteMutation = useDeleteAutomation();
   const dispatchMutation = useDispatchAutomation();
+  const singleFlight = useSingleFlight();
   const importMutation = useImportAutomation();
 
   const visible = useMemo(() => {
@@ -265,31 +267,33 @@ export default function AutomationsList() {
     () => new Set(),
   );
 
-  const handleRunNow = async (id: string) => {
-    // `dispatchMutation` is one mutation shared by every row (see
-    // `pendingRunIds` above), and react-query's mutation observer keeps only
-    // the *last* `mutate()` call's per-call `onSuccess`/`onError`/`onSettled`
-    // -- dispatching a second automation while the first is still in flight
-    // silently drops the first call's callbacks (no toast, stuck spinner).
-    // `mutateAsync` sidesteps that: it returns the promise for this specific
-    // call's own execution, so awaiting it here is safe under concurrency.
-    setPendingRunIds((prev) => new Set(prev).add(id));
-    try {
-      await dispatchMutation.mutateAsync(id);
-      displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
-    } catch (error) {
-      displayErrorToast(
-        getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
-      );
-    } finally {
-      setPendingRunIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
-  };
+  // Every dispatch is a paid run, so a double click must not start two.
+  const handleRunNow = (id: string) =>
+    singleFlight(id, async () => {
+      // `dispatchMutation` is one mutation shared by every row (see
+      // `pendingRunIds` above), and react-query's mutation observer keeps only
+      // the *last* `mutate()` call's per-call `onSuccess`/`onError`/`onSettled`
+      // -- dispatching a second automation while the first is still in flight
+      // silently drops the first call's callbacks (no toast, stuck spinner).
+      // `mutateAsync` sidesteps that: it returns the promise for this specific
+      // call's own execution, so awaiting it here is safe under concurrency.
+      setPendingRunIds((prev) => new Set(prev).add(id));
+      try {
+        await dispatchMutation.mutateAsync(id);
+        displaySuccessToast(t(I18nKey.AUTOMATIONS$RUN_NOW_SUCCESS));
+      } catch (error) {
+        displayErrorToast(
+          getApiErrorMessage(error, t(I18nKey.AUTOMATIONS$RUN_NOW_ERROR)),
+        );
+      } finally {
+        setPendingRunIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }
+    });
 
   const handleDeleteRequest = (id: string) => {
     const automation = data?.automations.find((a) => a.id === id);

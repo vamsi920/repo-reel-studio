@@ -1,3 +1,6 @@
+import { I18nKey } from "#/i18n/declaration";
+import type { Automation } from "#/types/automation";
+
 export type SchedulePresetKind = "daily" | "weekdays" | "weekly";
 
 export interface PresetSchedule {
@@ -148,4 +151,73 @@ export function formatEventOn(on: string | string[] | undefined): string {
   if (!on) return "—";
   if (Array.isArray(on)) return on.join(", ");
   return on;
+}
+
+type Translate = (key: I18nKey, options?: Record<string, unknown>) => string;
+
+/** Minute-only cron ("5 * * * *"), what the create form writes for "Hourly". */
+const HOURLY_CRON = /^(\d+) \* \* \* \*$/;
+/** A Sunday; cron's weekday 0 is Sunday too. */
+const REFERENCE_SUNDAY_UTC = Date.UTC(2023, 0, 1);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function describeCron(
+  cron: string | undefined,
+  locale: string,
+  t: Translate,
+): string | null {
+  const hourlyMinute = cron?.trim().replace(/\s+/g, " ").match(HOURLY_CRON);
+  if (hourlyMinute && Number(hourlyMinute[1]) <= 59) {
+    return t(I18nKey.AUTOMATIONS$SCHEDULE_HOURLY_AT, {
+      minute: hourlyMinute[1].padStart(2, "0"),
+    });
+  }
+
+  const parsed = parseCronSchedule(cron);
+  if (parsed.kind === "custom") return null;
+
+  const { kind, hour, minute } = parsed;
+  const weekdayOffset = kind === "weekly" ? (parsed.weekday ?? 0) : 0;
+  const moment = new Date(
+    REFERENCE_SUNDAY_UTC +
+      weekdayOffset * DAY_MS +
+      (hour * 60 + minute) * 60 * 1000,
+  );
+  const time = new Intl.DateTimeFormat(locale, {
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(moment);
+
+  if (kind === "daily")
+    return t(I18nKey.AUTOMATIONS$SCHEDULE_DAILY_AT, { time });
+  if (kind === "weekdays")
+    return t(I18nKey.AUTOMATIONS$SCHEDULE_WEEKDAYS_AT, { time });
+  const weekday = new Intl.DateTimeFormat(locale, {
+    weekday: "long",
+    timeZone: "UTC",
+  }).format(moment);
+  return t(I18nKey.AUTOMATIONS$SCHEDULE_WEEKLY_AT, { weekday, time });
+}
+
+/**
+ * A schedule in the reader's language with its time zone, e.g. "Every day at
+ * 9:00 AM (Europe/Paris)". Covers the shapes the create form offers; any other
+ * schedule shows the service's own description, else the raw cron. Null when
+ * the trigger has no schedule at all.
+ */
+export function describeSchedule(
+  automation: Pick<Automation, "trigger" | "timezone">,
+  locale: string | undefined,
+  t: Translate,
+): string | null {
+  const { trigger } = automation;
+  const schedule =
+    describeCron(trigger.schedule, locale || "en", t) ||
+    trigger.schedule_human ||
+    trigger.schedule;
+  if (!schedule) return null;
+  // The app writes the zone onto the trigger; older records carry it on the
+  // automation. Without it the schedule reads as if it were in local time.
+  const timezone = automation.timezone ?? trigger.timezone;
+  return timezone ? `${schedule} (${timezone})` : schedule;
 }

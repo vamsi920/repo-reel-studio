@@ -104,7 +104,7 @@ afterEach(() => {
   __resetActiveStoreForTests();
 });
 
-// These three handlers used to call `.mutate()` with per-call
+// These handlers used to call `.mutate()` with per-call
 // onSuccess/onError on a mutation instance shared across every consumer
 // (pinned home cards, running-automations rows). react-query's mutation
 // observer keeps only the *latest* call's per-call callbacks, so a
@@ -114,40 +114,42 @@ afterEach(() => {
 // mutateAsync returns each call's own promise, making the toast reliable
 // regardless of ordering.
 describe("useHomeAutomationActions — reliable toasts under re-entrant calls", () => {
-  it("runNow surfaces this call's own error even if an earlier dispatch on the same shared mutation is still pending", async () => {
-    let resolveFirst: (() => void) | undefined;
-    vi.mocked(AutomationService.dispatchAutomation)
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            resolveFirst = () => resolve(runningRun);
-          }),
-      )
-      .mockRejectedValueOnce(new Error("scheduler offline"));
-
+  it("runNow starts one paid run for a double click, even when the dispatch answers between the clicks", async () => {
+    // Arrange
+    vi.mocked(AutomationService.dispatchAutomation).mockResolvedValue(
+      runningRun,
+    );
     const { result } = renderHook(
       () => useHomeAutomationActions(automation, null),
       { wrapper: makeWrapper() },
     );
 
-    // First call, deliberately left unresolved.
-    act(() => {
-      void result.current.runNow();
+    // Act
+    await act(async () => {
+      await Promise.all([result.current.runNow(), result.current.runNow()]);
     });
-    await waitFor(() => {
-      expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
-    });
-
-    // Second call on the same shared mutation instance, this one rejects.
     await act(async () => {
       await result.current.runNow();
     });
 
-    await waitFor(() => {
-      expect(displayErrorToast).toHaveBeenCalledWith("scheduler offline");
+    // Assert
+    expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
+  });
+
+  it("runNow reports a failed dispatch", async () => {
+    vi.mocked(AutomationService.dispatchAutomation).mockRejectedValue(
+      new Error("scheduler offline"),
+    );
+    const { result } = renderHook(
+      () => useHomeAutomationActions(automation, null),
+      { wrapper: makeWrapper() },
+    );
+
+    await act(async () => {
+      await result.current.runNow();
     });
 
-    resolveFirst?.();
+    expect(displayErrorToast).toHaveBeenCalledWith("scheduler offline");
   });
 
   it("confirmTurnOff surfaces an error toast for a rejected toggle even after an earlier toggle on the same mutation is still in flight", async () => {

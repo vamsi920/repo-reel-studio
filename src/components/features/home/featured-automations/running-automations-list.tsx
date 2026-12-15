@@ -53,14 +53,18 @@ function RunningAutomationRow({
   automation,
   runState,
 }: RunningAutomationRowProps) {
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const { isPinned, togglePin } = useHomePinnedAutomations();
   const actions = useHomeAutomationActions(automation, runState.latestRun);
   const pinned = isPinned(item.id);
   const isEventTrigger = automation.trigger.type === "event";
   const TriggerIcon = isEventTrigger ? Zap : ClockIcon;
   const triggerEventLabel = getTriggerEventLabel(automation);
-  const triggerScheduleLabel = getTriggerScheduleLabel(automation);
+  const triggerScheduleLabel = getTriggerScheduleLabel(
+    automation,
+    i18n?.language,
+    t,
+  );
   const triggerSource = getTriggerSource(automation);
   const hasTriggerMeta = Boolean(
     triggerEventLabel || triggerScheduleLabel || triggerSource,

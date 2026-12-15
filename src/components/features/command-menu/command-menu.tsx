@@ -4,7 +4,10 @@ import { Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
-import { useCommandMenuStore } from "#/stores/command-menu-store";
+import {
+  COMMAND_MENU_SEARCH_INPUT_ID,
+  useCommandMenuStore,
+} from "#/stores/command-menu-store";
 import { useSidebarStore } from "#/stores/sidebar-store";
 import { useOnboardingCopilotStore } from "#/stores/onboarding-copilot-store";
 import { useTutorialStore } from "#/components/features/tutorial/tutorial-store";
@@ -18,11 +21,9 @@ import {
   createCommandMenuItems,
 } from "./command-menu-items";
 
-const COMMAND_MENU_SEARCH_INPUT_ID = "command-menu-search";
 const COMMAND_MENU_LISTBOX_ID = "command-menu-results";
 const COMMAND_MENU_OPTION_ID_PREFIX = "command-menu-option";
 const COMMAND_MENU_TEST_ID = "command-menu";
-const COMMAND_MENU_SHORTCUT_KEY = "k";
 const COMMAND_MENU_ARROW_DOWN_KEY = "ArrowDown";
 const COMMAND_MENU_ARROW_UP_KEY = "ArrowUp";
 const COMMAND_MENU_ENTER_KEY = "Enter";
@@ -68,28 +69,13 @@ export function CommandMenu() {
   const { navigate } = useNavigation();
   const { trackTutorialStarted } = useTracking();
   const isOpen = useCommandMenuStore((state) => state.isOpen);
-  const open = useCommandMenuStore((state) => state.open);
   const close = useCommandMenuStore((state) => state.close);
-  const [query, setQuery] = React.useState(EMPTY_QUERY);
+  const query = useCommandMenuStore((state) => state.query);
+  const setQuery = useCommandMenuStore((state) => state.setQuery);
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const dialogRef = React.useRef<HTMLDivElement>(null);
   const optionRefs = React.useRef(new Map<string, HTMLElement>());
-
-  React.useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key.toLocaleLowerCase() === COMMAND_MENU_SHORTCUT_KEY
-      ) {
-        event.preventDefault();
-        open();
-      }
-    };
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
 
   // Keyboard handling while the menu is open lives on the window so focus
   // that wanders (a click on the backdrop, a stray Tab) can never leave the
@@ -143,9 +129,15 @@ export function CommandMenu() {
       return undefined;
     }
 
-    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      // Continue after what was typed while the menu was still loading.
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
     return () => cancelAnimationFrame(frame);
-  }, [isOpen]);
+  }, [isOpen, setQuery]);
 
   const items = React.useMemo(
     () =>
