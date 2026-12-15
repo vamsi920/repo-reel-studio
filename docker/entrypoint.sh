@@ -127,6 +127,12 @@ if [ -n "${CONFIG_ACP_CONSTRAINT:-}${CONFIG_FASTMCP_CONSTRAINT:-}${CONFIG_CRYPTO
   fi
 fi
 
+# Every automation run installs the SDK into its own venv under
+# ~/.openhands/workspaces. uv hard-links from its cache only within one
+# filesystem; with the cache on the container disk and the runs on the volume
+# each run copied 449 MB, so about twenty runs filled a 10 GB volume.
+export UV_CACHE_DIR="${UV_CACHE_DIR:-${OPENHANDS_DIR}/uv-cache}"
+
 # OH_SECRET_KEY is required for settings/secrets encryption. Without it the
 # agent-server refuses to return encrypted secrets → conversation creation
 # fails with a 503.  Auto-generate and persist (just like the session API key)
@@ -320,6 +326,18 @@ export AUTOMATION_WEBHOOK_SECRET
 # entry point as scripts/dev-with-automation.mjs::AUTOMATION_SERVER_ENTRY).
 export AUTOMATION_SCHEDULER_INTERVAL_SECONDS="${AUTOMATION_SCHEDULER_INTERVAL_SECONDS:-5}"
 export AUTOMATION_DISPATCHER_INTERVAL_SECONDS="${AUTOMATION_DISPATCHER_INTERVAL_SECONDS:-2}"
+
+# One automation run at a time per 2 GB of memory. Every run installs and
+# imports its own copy of the SDK (~410 MB resident before it does any work)
+# next to the agent-server, and the dispatcher starts every pending run at
+# once: two runs on the 2 GB host took the whole server down (2026-12-15).
+# Runs over the limit stay PENDING and start when one finishes. 0 = no limit.
+if [ -z "${NEODEVEX_MAX_CONCURRENT_RUNS:-}" ]; then
+  MEMORY_KB="$(awk '/^MemTotal:/ { print $2 }' "${MEMINFO_FILE:-/proc/meminfo}" 2>/dev/null || true)"
+  NEODEVEX_MAX_CONCURRENT_RUNS=$(( ${MEMORY_KB:-0} / 2000000 ))
+  [ "$NEODEVEX_MAX_CONCURRENT_RUNS" -ge 1 ] || NEODEVEX_MAX_CONCURRENT_RUNS=1
+fi
+export NEODEVEX_MAX_CONCURRENT_RUNS
 AUTOMATION_SERVER_BOOT="import os, sys, uvicorn
 try:
     import openhands.automation.scheduler as scheduler
@@ -327,6 +345,20 @@ try:
         scheduler.POLL_INTERVAL_SECONDS = int(os.environ.get('NEODEVEX_SCHEDULE_POLL_SECONDS', '5'))
 except Exception as error:
     print('neodevex: scheduler poll patch skipped:', error, file=sys.stderr)
+try:
+    import openhands.automation.dispatcher as dispatcher
+    from openhands.automation.models import AutomationRun, AutomationRunStatus
+    from sqlalchemy import func, select
+    limit = int(os.environ.get('NEODEVEX_MAX_CONCURRENT_RUNS', '0'))
+    poll = dispatcher._poll_pending_runs
+    async def poll_within_limit(session, batch_size):
+        running = (await session.execute(select(func.count()).select_from(AutomationRun).where(AutomationRun.status == AutomationRunStatus.RUNNING))).scalar_one()
+        free = limit - running
+        return await poll(session, min(batch_size, free)) if free > 0 else []
+    if limit > 0:
+        dispatcher._poll_pending_runs = poll_within_limit
+except Exception as error:
+    print('neodevex: run limit skipped:', error, file=sys.stderr)
 uvicorn.main(args=['openhands.automation.app:app', *sys.argv[1:]])"
 
 # The automation server uses uvicorn. Set AUTOMATION_PORT via its CLI.
