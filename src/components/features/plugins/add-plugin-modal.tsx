@@ -5,6 +5,7 @@ import { ModalCloseButton } from "#/components/shared/modals/modal-close-button"
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { SettingsInput } from "#/components/features/settings/settings-input";
 import { useInstallPlugin } from "#/hooks/mutation/use-install-plugin";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
@@ -18,6 +19,7 @@ interface AddPluginModalProps {
 export function AddPluginModal({ onClose, onInstalled }: AddPluginModalProps) {
   const { t } = useTranslation("openhands");
   const installPlugin = useInstallPlugin();
+  const singleFlight = useSingleFlight();
 
   const [source, setSource] = React.useState("");
   const [ref, setRef] = React.useState("");
@@ -35,19 +37,20 @@ export function AddPluginModal({ onClose, onInstalled }: AddPluginModalProps) {
     event.preventDefault();
     if (!canSubmit) return;
 
-    installPlugin.mutate(
-      {
-        source: trimmedSource,
-        ref: ref.trim() || null,
-        repo_path: repoPath.trim() || null,
-      },
-      {
-        onSuccess: () => {
-          onInstalled?.();
-          onClose();
-        },
-      },
-    );
+    void singleFlight("install", async () => {
+      try {
+        await installPlugin.mutateAsync({
+          source: trimmedSource,
+          ref: ref.trim() || null,
+          repo_path: repoPath.trim() || null,
+        });
+      } catch {
+        // Toasted by the hook and shown inline below.
+        return;
+      }
+      onInstalled?.();
+      onClose();
+    });
   };
 
   return (

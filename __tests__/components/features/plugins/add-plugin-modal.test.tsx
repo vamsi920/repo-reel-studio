@@ -59,6 +59,26 @@ describe("AddPluginModal", () => {
     );
   });
 
+  it("installs once when Install is double-clicked and fails fast", async () => {
+    const user = userEvent.setup();
+    const installSpy = vi
+      .spyOn(PluginsManagementService, "installPlugin")
+      .mockRejectedValue(new Error("nope"));
+    vi.spyOn(ToastHandlers, "displayErrorToast").mockImplementation(
+      () => undefined,
+    );
+
+    renderAddPluginModal();
+    await user.type(
+      screen.getByTestId("add-plugin-source-input"),
+      "github:acme/missing",
+    );
+    await user.dblClick(screen.getByTestId("add-plugin-submit"));
+
+    await screen.findByTestId("add-plugin-error");
+    expect(installSpy).toHaveBeenCalledTimes(1);
+  });
+
   it("disables the submit button while the source field is empty", () => {
     renderAddPluginModal();
 

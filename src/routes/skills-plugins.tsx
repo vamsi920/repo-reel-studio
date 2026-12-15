@@ -20,6 +20,7 @@ import { useInstallPlugin } from "#/hooks/mutation/use-install-plugin";
 import { useSetPluginEnabled } from "#/hooks/mutation/use-set-plugin-enabled";
 import { useUninstallPlugin } from "#/hooks/mutation/use-uninstall-plugin";
 import { useRefreshPlugin } from "#/hooks/mutation/use-refresh-plugin";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useNavigation } from "#/context/navigation-context";
 import { I18nKey } from "#/i18n/declaration";
@@ -67,6 +68,7 @@ export default function SkillsPluginsScreen() {
   } = useLocalPlugins();
 
   const installPlugin = useInstallPlugin();
+  const singleFlight = useSingleFlight();
   const setPluginEnabled = useSetPluginEnabled();
   const uninstallPlugin = useUninstallPlugin();
   const refreshPlugin = useRefreshPlugin();
@@ -147,18 +149,17 @@ export default function SkillsPluginsScreen() {
     pendingBusyNames.has(plugin.name);
 
   const handleInstall = (plugin: PluginViewModel) => {
-    if (!plugin.source) return;
-    markBusy(plugin.name);
-    installPlugin
-      .mutateAsync({
-        source: plugin.source,
-        ref: plugin.ref,
-        repo_path: plugin.repoPath,
-      })
-      .catch(() => {
-        // Already reported via the hook's own onError toast.
-      })
-      .finally(() => clearBusy(plugin.name));
+    const { name, source, ref, repoPath } = plugin;
+    if (!source) return;
+    void singleFlight(name, async () => {
+      markBusy(name);
+      await installPlugin
+        .mutateAsync({ source, ref, repo_path: repoPath })
+        .catch(() => {
+          // Already reported via the hook's own onError toast.
+        })
+        .finally(() => clearBusy(name));
+    });
   };
 
   const handleToggle = (plugin: PluginViewModel, enabled: boolean) => {
