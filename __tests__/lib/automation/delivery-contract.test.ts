@@ -63,6 +63,10 @@ describe("parseRunOutcome", () => {
       "RESULT: FAILED repository not found",
       { kind: "failed", reason: "repository not found" },
     ],
+    [
+      "hi\n`RESULT: NONE` the task asked for no change",
+      { kind: "nothing_to_deliver" },
+    ],
     // GitHub's "create a PR" page is what a run printed when it never opened one.
     [
       "Opened it: RESULT: https://github.com/o/r/pull/new/my-branch",

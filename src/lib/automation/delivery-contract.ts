@@ -22,6 +22,7 @@ export {
 export type RunOutcome =
   | { kind: "delivered"; url: string }
   | { kind: "failed"; reason: string }
+  | { kind: "nothing_to_deliver" }
   | { kind: "unreported" };
 
 export type RunErrorKind =

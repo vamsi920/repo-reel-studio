@@ -17,7 +17,7 @@
  */
 
 export const DELIVERY_CONTRACT_MARKER =
-  "<!-- neodevex:delivery-contract v6 -->";
+  "<!-- neodevex:delivery-contract v7 -->";
 
 /** Matches the marker of any contract version, so older prompts upgrade. */
 const ANY_CONTRACT_MARKER = /<!-- neodevex:delivery-contract v\d+ -->/;
@@ -47,6 +47,9 @@ export const AUTOMATION_SIGNATURE = "_Posted by a NeoDevX automation._";
 // section names, signature and RESULT lines byte-for-byte, about 30% fewer
 // tokens -- the contract rides in the first user message, which is resent on
 // every model call of the run. Adds a Layman brief-narration rule.
+// v7: a task that asks for no change ("run the check and tell me") had no
+// honest RESULT line, so a successful run reported FAILED, showed "Not
+// delivered" and raised a failure alert. It now ends with RESULT: NONE.
 export const DELIVERY_CONTRACT = `${DELIVERY_CONTRACT_MARKER}
 ## How to do this automation run well
 Unattended run. Work like careful senior engineer; deliver; prove it.
@@ -87,6 +90,8 @@ NEODEVEX_EOF
   \`RESULT: <url of the pull request, comment or commit you created>\`
   or if not delivered
   \`RESULT: FAILED <one-sentence reason>\`
+  or if task is done and itself asks for no change, PR or comment (answer or report only, or check found nothing to act on)
+  \`RESULT: NONE <one-sentence summary>\`
 - Never report unverified success. Auth still failing, repo missing, or task impossible without breaking a rule: stop, report FAILED with specific reason.`;
 
 /**
@@ -176,10 +181,11 @@ const DELIVERY_URL =
  * Read the outcome a run reported in its final agent message. A run that
  * "completed" but reported nothing, a `/pull/new/` link, or a link that is
  * not a pull request, commit, comment or branch, is not a delivery -- the
- * app shows it as unverified instead of as a success.
+ * app shows it as unverified instead of as a success. `nothing_to_deliver`
+ * is a finished run whose task asked for no change, so there is no link.
  *
  * @param {string | null | undefined} finalMessage
- * @returns {{ kind: "delivered", url: string } | { kind: "failed", reason: string } | { kind: "unreported" }}
+ * @returns {{ kind: "delivered", url: string } | { kind: "failed", reason: string } | { kind: "nothing_to_deliver" } | { kind: "unreported" }}
  */
 export function parseRunOutcome(finalMessage) {
   if (!finalMessage) return { kind: "unreported" };
@@ -192,6 +198,7 @@ export function parseRunOutcome(finalMessage) {
       reason: last.replace(/^FAILED\b[:\s-]*/i, "") || "No reason given",
     };
   }
+  if (/^NONE\b/i.test(last)) return { kind: "nothing_to_deliver" };
   const url = last.match(URL_PATTERN)?.[0]?.replace(/[).,;`'"*_]+$/, "");
   if (!url || NOT_A_PULL_REQUEST.test(url) || !DELIVERY_URL.test(url)) {
     return { kind: "unreported" };

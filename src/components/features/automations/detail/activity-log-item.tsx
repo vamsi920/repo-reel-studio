@@ -199,6 +199,8 @@ function shouldShowOutcome(
   run: AutomationRun,
 ): outcome is RunOutcome {
   if (!outcome) return false;
+  // The task asked for no change: the run's own status says it all.
+  if (outcome.kind === "nothing_to_deliver") return false;
   if (run.status === AutomationRunStatus.COMPLETED) return true;
   // A FAILED run only changes meaning when it was recovered and delivered;
   // otherwise its own failure (and rate-limit hint) is the right message.

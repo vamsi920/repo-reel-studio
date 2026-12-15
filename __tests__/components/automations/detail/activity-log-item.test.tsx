@@ -680,6 +680,20 @@ describe("ActivityLogItem — delivered outcome", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a run whose task asked for no change as successful", async () => {
+    vi.mocked(EventService.searchEvents).mockResolvedValue(
+      finalMessage("hi\nRESULT: NONE ran `echo hi` as asked") as never,
+    );
+
+    renderItem(makeRun(), contractAutomation());
+
+    await screen.findByTestId("run-report");
+    expect(screen.queryByTestId("run-outcome-unverified")).toBeNull();
+    expect(
+      screen.getByText(I18nKey.AUTOMATIONS$DETAIL$SUCCESSFUL),
+    ).toBeInTheDocument();
+  });
+
   it("shows a FAILED run that was resumed and then delivered as recovered", async () => {
     vi.mocked(EventService.searchEvents).mockResolvedValue(
       finalMessage(

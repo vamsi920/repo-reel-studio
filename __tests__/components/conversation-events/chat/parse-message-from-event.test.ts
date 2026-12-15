@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
+import { withDeliveryContract } from "#/lib/automation/delivery-contract";
 import { MEMORY_BLOCK_END, MEMORY_BLOCK_START } from "#/lib/workspace-memory";
 import type { MessageEvent } from "#/types/agent-server/core";
 
@@ -26,6 +27,12 @@ describe("parseMessageFromEvent", () => {
     expect(parseMessageFromEvent(userMessage(text))).toBe(
       "Fix the checkout bug",
     );
+  });
+
+  it("hides the delivery contract of an automation run", () => {
+    expect(
+      parseMessageFromEvent(userMessage(withDeliveryContract("Run the tests"))),
+    ).toBe("Run the tests");
   });
 
   it("leaves agent messages untouched", () => {
