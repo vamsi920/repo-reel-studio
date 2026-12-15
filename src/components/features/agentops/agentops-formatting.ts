@@ -9,6 +9,7 @@
 import { formatCompactTokenCount } from "#/utils/format-token-count";
 import { I18nKey } from "#/i18n/declaration";
 import type {
+  AgentOpsRun,
   AgentOpsRunPhase,
   AgentOpsRunStatus,
 } from "#/api/agentops-service/agentops-service.types";
@@ -50,15 +51,36 @@ export function parseTimestamp(value: string): number {
 export function formatElapsed(
   startedAt: string,
   endedAt: string | null,
+  now: number = Date.now(),
 ): string {
   const start = parseTimestamp(startedAt);
-  const end = endedAt ? parseTimestamp(endedAt) : Date.now();
+  const end = endedAt ? parseTimestamp(endedAt) : now;
   const seconds = Math.max(0, Math.round((end - start) / 1000));
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
   const hours = Math.floor(minutes / 60);
   return `${hours}h ${minutes % 60}m`;
+}
+
+/**
+ * Elapsed time of a run, with the clock stopped while it is paused.
+ *
+ * A paused run has no `endedAt`, so `formatElapsed` alone counted up to now
+ * and a run paused for weeks read "1296h 56m". For a paused run the clock
+ * stops at `updatedAt`: the collector sets it from the runtime's own
+ * `conversation.updated_at` (last state change, i.e. when it was paused or
+ * last did something) or from a status/event change it observed, and does
+ * not bump it on idle polls — so it is the honest "last active" time, not
+ * the time of the last poll.
+ */
+export function formatRunElapsed(
+  run: Pick<AgentOpsRun, "startedAt" | "endedAt" | "updatedAt" | "status">,
+  now: number = Date.now(),
+): string {
+  const stoppedAt =
+    run.endedAt ?? (run.status === "paused" ? run.updatedAt : null);
+  return formatElapsed(run.startedAt, stoppedAt, now);
 }
 
 export function formatTimestamp(value: string): string {

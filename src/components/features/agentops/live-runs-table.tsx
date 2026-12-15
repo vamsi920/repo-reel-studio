@@ -5,7 +5,7 @@ import type { AgentOpsRun } from "#/api/agentops-service/agentops-service.types"
 import {
   RUN_PHASE_LABEL_KEYS,
   formatCostUsd,
-  formatElapsed,
+  formatRunElapsed,
   phaseProgressPercent,
   shortWorkspace,
 } from "./agentops-formatting";
@@ -123,7 +123,7 @@ export function LiveRunsTable({
               </td>
               {showElapsed ? (
                 <td className="whitespace-nowrap px-4 py-3 text-[var(--text-secondary)]">
-                  {formatElapsed(run.startedAt, run.endedAt)}
+                  {formatRunElapsed(run)}
                 </td>
               ) : null}
               <td className="whitespace-nowrap px-4 py-3 text-right text-[var(--text-primary)]">

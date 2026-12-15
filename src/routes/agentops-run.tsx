@@ -16,7 +16,7 @@ import { RunTimeline } from "#/components/features/agentops/run-timeline";
 import {
   formatCompactTokenCount,
   formatCostUsd,
-  formatElapsed,
+  formatRunElapsed,
 } from "#/components/features/agentops/agentops-formatting";
 
 interface StatProps {
@@ -102,7 +102,7 @@ function AgentOpsRunDetailScreen() {
             />
             <Stat
               label={t(I18nKey.AGENTOPS$COL_ELAPSED)}
-              value={formatElapsed(data.run.startedAt, data.run.endedAt)}
+              value={formatRunElapsed(data.run)}
             />
             <Stat
               label={t(I18nKey.AGENTOPS$RUN_TOKENS)}

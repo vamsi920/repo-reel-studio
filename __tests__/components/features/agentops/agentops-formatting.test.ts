@@ -6,6 +6,7 @@ import {
   ACTIVE_RUN_STATUSES,
   ACTIVE_RUN_STATUSES_QUERY,
   formatElapsed,
+  formatRunElapsed,
   parseTimestamp,
 } from "#/components/features/agentops/agentops-formatting";
 
@@ -88,5 +89,37 @@ describe("agentops-overview and agentops-live-runs share one active-status list"
   it("neither route redefines its own local status list", () => {
     expect(overviewSource).not.toMatch(/const ACTIVE_STATUSES\s*=/);
     expect(liveRunsSource).not.toMatch(/const ACTIVE_STATUSES\s*=/);
+  });
+});
+
+describe("formatRunElapsed", () => {
+  const now = Date.UTC(2026, 11, 14, 12, 0, 0);
+  const base = {
+    startedAt: "2026-10-21T10:00:00.000Z",
+    endedAt: null,
+    updatedAt: "2026-10-21T10:05:30.000Z",
+  };
+
+  // Regression: a run paused 54 days ago showed "1296h 56m" and kept ticking.
+  it("stops the clock of a paused run at its last recorded change", () => {
+    expect(formatRunElapsed({ ...base, status: "paused" }, now)).toBe("5m 30s");
+  });
+
+  it("keeps a running run's clock going until now", () => {
+    expect(formatRunElapsed({ ...base, status: "running" }, now)).toBe(
+      formatElapsed(base.startedAt, null, now),
+    );
+    expect(formatRunElapsed({ ...base, status: "running" }, now)).not.toBe(
+      "5m 30s",
+    );
+  });
+
+  it("uses endedAt when the run has ended", () => {
+    expect(
+      formatRunElapsed(
+        { ...base, status: "finished", endedAt: "2026-10-21T10:00:42Z" },
+        now,
+      ),
+    ).toBe("42s");
   });
 });
