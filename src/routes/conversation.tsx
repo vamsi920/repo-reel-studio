@@ -33,7 +33,10 @@ import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
 import { useSupabaseIdentity } from "#/hooks/use-supabase-identity";
 import { useRealUsageRealtime } from "#/hooks/use-real-usage-realtime";
 import { useWorkspaceId } from "#/hooks/use-workspace-id";
-import { getArchivedConversation } from "#/lib/data-platform/conversation-archive";
+import {
+  getArchivedConversation,
+  isConversationDeleted,
+} from "#/lib/data-platform/conversation-archive";
 
 function AppContent() {
   const { t } = useTranslation("openhands");
@@ -110,13 +113,19 @@ function AppContent() {
   }, [isTask, taskStatus, taskDetail, t, navigate, location.state]);
 
   React.useEffect(() => {
-    if (!isFetched || !isAuthed) return;
+    if (!isFetched || !isAuthed) return undefined;
     // The BackendSelector is in the middle of redirecting us away from
     // this route — don't toast/navigate based on a 404 that's just
     // "this id doesn't exist on the new backend".
-    if (backendChanged) return;
+    if (backendChanged) return undefined;
 
-    if (!conversation) {
+    // Leaving the page (or finding the chat after all) drops a late answer.
+    let stale = false;
+    if (!conversation && isConversationDeleted(conversationId ?? "")) {
+      // The user deleted this chat themselves: no error, no saved copy.
+      clearLastConversationId(active.backend.id, active.orgId);
+      navigate("/conversations", { replace: true });
+    } else if (!conversation) {
       // Clear the per-backend "last selected" slot so the next switch
       // to this backend doesn't try to revisit a stale id.
       clearLastConversationId(active.backend.id, active.orgId);
@@ -125,6 +134,7 @@ function AppContent() {
       const id = conversationId;
       getArchivedConversation(id ?? "")
         .then((archived) => {
+          if (stale) return;
           if (archived && id) {
             navigate(`/conversations/archived/${id}`, { replace: true });
             return;
@@ -132,8 +142,13 @@ function AppContent() {
           displayErrorToast(t(I18nKey.CONVERSATION$NOT_EXIST_OR_NO_PERMISSION));
           navigate("/conversations");
         })
-        .catch(() => navigate("/conversations"));
+        .catch(() => {
+          if (!stale) navigate("/conversations");
+        });
     }
+    return () => {
+      stale = true;
+    };
   }, [
     conversation,
     isFetched,

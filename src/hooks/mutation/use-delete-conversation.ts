@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import { deleteConversationAndArchive } from "#/lib/data-platform/conversation-archive";
 import { clearConversationLocalStorage } from "#/utils/conversation-local-storage";
 
 export const useDeleteConversation = () => {
@@ -7,8 +8,10 @@ export const useDeleteConversation = () => {
 
   return useMutation({
     mutationFn: (variables: { conversationId: string }) =>
-      AgentServerConversationService.deleteConversation(
-        variables.conversationId,
+      deleteConversationAndArchive(variables.conversationId, () =>
+        AgentServerConversationService.deleteConversation(
+          variables.conversationId,
+        ),
       ),
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ["user", "conversations"] });

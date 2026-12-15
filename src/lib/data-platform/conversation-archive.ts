@@ -75,6 +75,42 @@ export function archivablePayload(event: unknown): Record<string, unknown> {
 }
 
 const indexedAt = new Map<string, string>();
+/** Chats deleted in this tab: a late list refresh must not save them again. */
+const deletedIds = new Set<string>();
+
+export function isConversationDeleted(conversationId: string): boolean {
+  return deletedIds.has(conversationId);
+}
+
+/**
+ * Deletes a chat everywhere: its saved copy (index row and transcript) first,
+ * then the chat itself through `deleteOriginal`. In that order a failure
+ * leaves something the user can still see and delete again, never a hidden
+ * transcript of a chat they were told is gone.
+ */
+export async function deleteConversationAndArchive(
+  conversationId: string,
+  deleteOriginal: () => Promise<void>,
+): Promise<void> {
+  deletedIds.add(conversationId);
+  try {
+    if (supabase && (await signedInUserId())) {
+      for (const table of [EVENTS_TABLE, INDEX_TABLE]) {
+        // eslint-disable-next-line no-await-in-loop
+        const { error } = await supabase
+          .from(table)
+          .delete()
+          .eq("conversation_id", conversationId);
+        if (error) throw new Error(error.message);
+      }
+    }
+    await deleteOriginal();
+  } catch (error) {
+    deletedIds.delete(conversationId);
+    indexedAt.delete(conversationId);
+    throw error;
+  }
+}
 
 /** Upserts the index rows of conversations whose updated_at changed. */
 export async function indexConversations(
@@ -84,7 +120,9 @@ export async function indexConversations(
   if (!userId || !supabase || conversations.length === 0) return;
   const origin = currentOrigin();
   const rows = conversations
-    .filter((c) => indexedAt.get(c.id) !== c.updated_at)
+    .filter(
+      (c) => !deletedIds.has(c.id) && indexedAt.get(c.id) !== c.updated_at,
+    )
     .map((c) => ({
       user_id: userId,
       conversation_id: c.id,
@@ -159,6 +197,7 @@ export async function archiveConversationEvents(
         ts: e.timestamp as string,
         payload: archivablePayload(e),
       }));
+    if (deletedIds.has(conversation.id)) return stored;
     if (rows.length > 0) {
       const { error } = await supabase.from(EVENTS_TABLE).upsert(rows);
       if (error) {

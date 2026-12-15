@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -62,6 +62,16 @@ vi.mock("#/api/cloud/conversation-service.api", () => ({
   resumeCloudSandbox: vi.fn(),
 }));
 
+const archive = vi.hoisted(() => ({
+  getArchivedConversation: vi.fn(),
+  isConversationDeleted: vi.fn(() => false),
+}));
+vi.mock("#/lib/data-platform/conversation-archive", () => archive);
+
+function CurrentPath() {
+  return <output data-testid="path">{useLocation().pathname}</output>;
+}
+
 const localBackend: Backend = {
   id: "local-1",
   name: "Local 1",
@@ -119,7 +129,14 @@ function renderConversation() {
               navigate: vi.fn(),
             }}
           >
-            <ConversationView />
+            <Routes>
+              <Route
+                path="/conversations/:conversationId"
+                element={<ConversationView />}
+              />
+              <Route path="*" element={null} />
+            </Routes>
+            <CurrentPath />
           </NavigationProvider>
         </ActiveBackendProvider>
       </QueryClientProvider>
@@ -149,9 +166,7 @@ describe("conversation route — backend switch", () => {
     // Arrange — the cloud conversation renders while the cloud backend is active.
     setActiveSelection({ backendId: cloudBackend.id });
     renderConversation();
-    expect(
-      await screen.findByTestId("conversation-main"),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("conversation-main")).toBeInTheDocument();
 
     // Act — switch to the local backend without leaving the conversation.
     setActiveSelection({ backendId: localBackend.id });
@@ -162,5 +177,31 @@ describe("conversation route — backend switch", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("conversation-main")).not.toBeInTheDocument();
     });
+  });
+});
+
+describe("conversation route — missing chat", () => {
+  it.each([
+    ["opens the saved transcript of a chat from another environment", false],
+    ["returns to the list when the user deleted the chat", true],
+  ])("%s", async (_case, deleted) => {
+    setActiveSelection({ backendId: localBackend.id });
+    vi.mocked(
+      AgentServerConversationService.batchGetAppConversations,
+    ).mockResolvedValue([null]);
+    archive.getArchivedConversation.mockResolvedValue({
+      conversation_id: CLOUD_CONVERSATION_ID,
+    });
+    archive.isConversationDeleted.mockReturnValue(deleted);
+
+    renderConversation();
+
+    await waitFor(() =>
+      expect(screen.getByTestId("path")).toHaveTextContent(
+        deleted
+          ? /^\/conversations$/
+          : `/conversations/archived/${CLOUD_CONVERSATION_ID}`,
+      ),
+    );
   });
 });
