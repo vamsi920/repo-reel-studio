@@ -88,7 +88,13 @@ const appBuildConfig = {
   },
 };
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
+  // A built page is public, so a build never contains the server's session
+  // key, even when the machine that builds has it set. Set to empty rather
+  // than deleted: an empty variable also wins over a value in `.env`.
+  // `scripts/check-build-secrets.mjs` verifies the result.
+  if (command === "build") process.env.VITE_SESSION_API_KEY = "";
+
   const {
     VITE_BACKEND_HOST = "127.0.0.1:8000",
     VITE_USE_TLS = "false",

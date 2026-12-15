@@ -8,6 +8,7 @@
   "build": {
     "env": {
       "VITE_BACKEND_BASE_URL": "https://neo-agent-server.fly.dev",
+      "VITE_AGENT_ACCESS": "user-session",
       "VITE_DEEPWIKI_SERVICE_URL": "https://neo-deepwiki.fly.dev"
     }
   },

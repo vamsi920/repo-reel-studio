@@ -22,12 +22,14 @@ import {
   isAgentServerUnavailableError,
   isAgentServerUnreachableError,
   isAgentServerAuthError,
+  isSdkHttpStatusError,
 } from "#/api/agent-server-compatibility";
 import {
   getLockedCloudAuthMode,
   getLockedCloudHost,
   isAuthRequiredAndMissing,
   isSameCloudHost,
+  usesUserSessions,
 } from "#/api/agent-server-config";
 import {
   authenticateWithMainAppCookie,
@@ -505,6 +507,11 @@ export default function App() {
     navigate(signedOutDestination(location.pathname), { replace: true });
   }, [supabaseSessionMissing, navigate, location.pathname]);
 
+  // On the hosted site the server only answers signed-in people, so nothing
+  // is asked before the sign-in is known.
+  const waitingForSession =
+    requiresSupabaseSession && supabaseSessionStatus !== "real";
+
   // Skip the /server_info probe entirely when we already know auth is
   // required and missing — it would just 401 and waste time. Also keep the
   // root bootstrap quiet while the locked-Cloud first-run modal owns backend
@@ -512,10 +519,19 @@ export default function App() {
   const config = useConfig({
     enabled:
       !isMarketingPage &&
+      !waitingForSession &&
       !authMissing &&
       !showFirstRunOnboardingBlocking &&
       mainAppAuthAllowsBackendQueries,
   });
+  // The browser thinks it is signed in but the server refuses the sign-in
+  // (ended elsewhere, or the account is gone). Signing out fixes it; asking
+  // for a server key, which nobody has here, would not.
+  const signInRefused =
+    usesUserSessions() && isSdkHttpStatusError(config.error, 401);
+  React.useEffect(() => {
+    if (signInRefused) navigate("/logout", { replace: true });
+  }, [signInRefused, navigate]);
   const activeCloudHealth = useBackendsHealth(
     !isMarketingPage &&
       active.backend.kind === "cloud" &&
@@ -557,7 +573,7 @@ export default function App() {
     );
   }
 
-  if (waitingForMainAppAuth || redirectingToMainAppLogin) {
+  if (waitingForMainAppAuth || redirectingToMainAppLogin || signInRefused) {
     return <AgentServerBootstrapLoading />;
   }
 

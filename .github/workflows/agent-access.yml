@@ -1,0 +1,82 @@
+name: Agent access
+
+# Builds the hosted agent server's image and checks, from the outside, that
+# only a signed-in person gets in and that two people cannot reach each
+# other's files, keys or the host's secrets. See AGENTS.md, "Agent access".
+
+on:
+  pull_request:
+    paths:
+      - "docker/**"
+      - "scripts/**"
+      - "config/defaults.json"
+      - "package-lock.json"
+      - "fly.agent-server.toml"
+      - "tests/e2e/agent-access/**"
+      - ".github/workflows/agent-access.yml"
+  push:
+    branches: [main]
+    paths:
+      - "docker/**"
+      - "scripts/**"
+      - "config/defaults.json"
+      - "package-lock.json"
+      - "fly.agent-server.toml"
+      - "tests/e2e/agent-access/**"
+      - ".github/workflows/agent-access.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: agent-access-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Two people on one server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24.15"
+      - name: Install the WebSocket client
+        run: |
+          version="$(node -p "require('./package.json').devDependencies.ws")"
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp tests/e2e/agent-access/smoke.mjs "$RUNNER_TEMP/smoke/"
+          npm install --prefix "$RUNNER_TEMP/smoke" --ignore-scripts "ws@$version"
+      - name: Build the image
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          args=()
+          while read -r pair; do args+=(--build-arg "$pair"); done < <(
+            sed -n '/\[build.args\]/,/^$/s/^ *\([A-Z_]*\) = "\(.*\)"$/\1=\2/p' fly.agent-server.toml)
+          docker build -f docker/Dockerfile "${args[@]}" -t agent-access-test .
+      # Every value is made up. The test looks for "planted-host-secret" from
+      # inside a person's stack and must not find it.
+      - name: Start it the way Fly does
+        run: |
+          docker run -d --name neo --network host \
+            -v neo_agent_data:/home/openhands/.openhands \
+            -e PORT=8000 \
+            -e NEO_MULTI_USER=1 \
+            -e NEO_MAX_TENANTS=3 \
+            -e NEO_PUBLIC_URL=http://127.0.0.1:8000 \
+            -e SUPABASE_URL=http://127.0.0.1:19099 \
+            -e SUPABASE_PUBLISHABLE_KEY=public \
+            -e SUPABASE_SERVICE_ROLE_KEY=planted-host-secret-1 \
+            -e NEO_LLM_GATEWAY_TOKEN=planted-host-secret-2 \
+            -e NEO_LLM_GATEWAY_URL=http://127.0.0.1:19099 \
+            -e OH_SECRET_KEY=planted-host-secret-3 \
+            -e SOME_OTHER_TOKEN=planted-host-secret-4 \
+            -e LOCAL_BACKEND_API_KEY=old-shared-session-key \
+            agent-access-test
+      - name: Check it from the outside
+        run: node "$RUNNER_TEMP/smoke/smoke.mjs" http://127.0.0.1:8000 --isolation
+      - name: Server log
+        if: failure()
+        run: docker logs neo 2>&1 | tail -300

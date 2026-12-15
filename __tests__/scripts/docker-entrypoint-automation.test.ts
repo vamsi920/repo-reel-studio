@@ -117,6 +117,40 @@ describe.skipIf(process.platform === "win32" || !hasPython)(
       },
     );
 
+    it("shows people the public address for their webhooks", () => {
+      writeFileSync(
+        path.join(dir, "openhands/automation/webhook_router.py"),
+        "def _build_webhook_url(org_id, source): return 'http://127.0.0.1'\n",
+      );
+      writeFileSync(
+        path.join(dir, "uvicorn.py"),
+        [
+          "from openhands.automation import webhook_router",
+          "def main(args): print(webhook_router._build_webhook_url('org', 'jira'), end='')",
+        ].join("\n"),
+      );
+      const result = spawnSync(
+        "bash",
+        [
+          "-c",
+          `set -euo pipefail\n${bootSetup}\npython3 -c "$AUTOMATION_SERVER_BOOT"`,
+        ],
+        {
+          env: {
+            NODE_ENV: "test",
+            PATH: process.env.PATH ?? "",
+            PYTHONPATH: dir,
+            NEO_PUBLIC_WEBHOOK_URL: "https://agents.example.com/t/abc",
+          },
+          encoding: "utf-8",
+        },
+      );
+      expect(result.stderr).toBe("");
+      expect(result.stdout).toBe(
+        "https://agents.example.com/t/abc/api/automation/v1/events/org/jira",
+      );
+    });
+
     it("has no limit when the operator sets 0", () => {
       expect(
         startedRuns(2_014_000, 5, { NEODEVEX_MAX_CONCURRENT_RUNS: "0" }),

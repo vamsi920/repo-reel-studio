@@ -12,7 +12,7 @@ import {
  *
  * Environment variable and host names are rendered verbatim rather than
  * translated: whoever fixes this will be typing the literal string into a
- * dashboard, and a localised approximation of `VITE_SESSION_API_KEY` would be
+ * dashboard, and a localised approximation of `VITE_AGENT_ACCESS` would be
  * actively harmful.
  */
 export function useRequirementLabel(): (node: RequirementNode) => string {
@@ -54,6 +54,9 @@ export function useRequirementLabel(): (node: RequirementNode) => string {
 /** Scope hint shown beside an env requirement, so people know where to look. */
 export function requirementScopeHint(node: RequirementNode): string | null {
   if (node.kind === "env") return node.scope;
-  if (node.kind === "env-pair") return "netlify + fly";
+  if (node.kind === "env-pair") {
+    const pair = getEnvPair(node.id);
+    return pair ? `${pair.a.scope} + ${pair.b.scope}` : null;
+  }
   return null;
 }

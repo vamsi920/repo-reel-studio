@@ -41,6 +41,10 @@
 #                          Override in production when the external URL differs.
 #   AUTOMATION_WORKSPACE_BASE – Directory for automation run workspaces
 #                          (default: ~/.openhands/workspaces)
+#   NEO_MULTI_USER       – "1" turns this host into one private stack per
+#                          signed-in person behind scripts/agent-access/
+#                          (see AGENTS.md, "Agent access"). This script then
+#                          runs once per person, as that person's Unix user.
 #   Any agent-server or automation env vars are passed through.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -uo pipefail
@@ -60,7 +64,9 @@ if [ "$(id -u)" = "0" ]; then
   mkdir -p "${APP_HOME}/.openhands"
   # Only a root-owned mount (a fresh volume) is taken over; a folder the user
   # bind-mounted from their own machine keeps its ownership.
-  if [ "$(stat -c %u "${APP_HOME}/.openhands")" = "0" ]; then
+  # On a multi-user host root owns the folder on purpose (supervisor.mjs).
+  if [ "${NEO_MULTI_USER:-}" != "1" ] \
+    && [ "$(stat -c %u "${APP_HOME}/.openhands")" = "0" ]; then
     chown -R openhands:openhands "${APP_HOME}/.openhands"
   fi
   # The user's work -- repository checkouts and every file the agent writes
@@ -86,6 +92,9 @@ if [ "$(id -u)" = "0" ]; then
       chown -h openhands:openhands "$dir"
       chown openhands:openhands "$target"
     done
+  fi
+  if [ "${NEO_MULTI_USER:-}" = "1" ]; then
+    exec node /opt/agent-canvas/scripts/agent-access/supervisor.mjs
   fi
   export HOME="${APP_HOME}" USER=openhands LOGNAME=openhands
   exec setpriv --reuid=openhands --regid=openhands --init-groups -- "$0" "$@"
@@ -359,6 +368,14 @@ try:
         dispatcher._poll_pending_runs = poll_within_limit
 except Exception as error:
     print('neodevex: run limit skipped:', error, file=sys.stderr)
+try:
+    public = os.environ.get('NEO_PUBLIC_WEBHOOK_URL', '').rstrip('/')
+    if public:
+        import openhands.automation.webhook_router as webhook_router
+        getattr(webhook_router, '_build_webhook_url')
+        webhook_router._build_webhook_url = lambda org_id, source: f'{public}/api/automation/v1/events/{org_id}/{source}'
+except Exception as error:
+    print('neodevex: public webhook address skipped:', error, file=sys.stderr)
 uvicorn.main(args=['openhands.automation.app:app', *sys.argv[1:]])"
 
 # The automation server uses uvicorn. Set AUTOMATION_PORT via its CLI.
@@ -465,7 +482,7 @@ else
 fi
 node /opt/agent-canvas/static-server.mjs \
   --port "$PORT" \
-  --host :: \
+  --host "${LISTEN_HOST:-::}" \
   --dir /opt/agent-canvas/frontend \
   --base-path "$AGENT_CANVAS_BASE_PATH" \
   "${FRONTEND_AUTH_ARGS[@]}" \

@@ -44,6 +44,23 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # GitHub holds the values, so changing one is: new repository secret,
+      # then run this workflow. Staged: they apply with the deploy below.
+      - name: Copy the access settings to Fly
+        run: |
+          for name in NEO_OWNER_EMAILS NEO_LLM_GATEWAY_TOKEN AGENT_BRIDGE_API_KEY; do
+            if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
+          done | flyctl secrets import --stage --app neo-agent-server
+          # Without an owner nobody could open the existing chats and data.
+          if ! flyctl secrets list --app neo-agent-server --json | jq -e 'any(.[]; (.Name // .name) == "NEO_OWNER_EMAILS")' > /dev/null; then
+            echo "::error::Not deployed. Add the repository secret NEO_OWNER_EMAILS first."
+            exit 1
+          fi
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          NEO_OWNER_EMAILS: ${{ secrets.NEO_OWNER_EMAILS }}
+          NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
+          AGENT_BRIDGE_API_KEY: ${{ secrets.AGENT_BRIDGE_API_KEY }}
       # fly.agent-server.toml mounts neo_agent_data over ~/.openhands; deploy
       # refuses to start a machine whose volume does not exist yet.
       - name: Ensure the data volume exists
@@ -65,10 +82,12 @@ jobs:
           for _ in $(seq 1 20); do
             automations="$(code "$base/api/automation/health")"
             settings="$(code "$base/api/settings")"
-            [ "$automations" = 200 ] && [ "$settings" = 401 ] && exit 0
+            info="$(code "$base/server_info")"
+            docs="$(code "$base/docs")"
+            [ "$automations $settings $info $docs" = "200 401 401 404" ] && exit 0
             sleep 15
           done
-          echo "::error::automations answered $automations (want 200), settings without a key answered $settings (want 401)"
+          echo "::error::automations answered $automations (want 200), without signing in: settings $settings (want 401), server_info $info (want 401), docs $docs (want 404)"
           exit 1
       - name: Record what is live
         run: |
@@ -82,11 +101,19 @@ jobs:
     concurrency:
       group: fly-deploy-neo-deepwiki
       cancel-in-progress: false
+    env:
+      NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # Must match the agent server's copy; both come from this one secret.
+      - name: Copy the gateway token to Fly
+        if: env.NEO_LLM_GATEWAY_TOKEN != ''
+        run: printf 'NEO_LLM_GATEWAY_TOKEN=%s\n' "$NEO_LLM_GATEWAY_TOKEN" | flyctl secrets import --stage --app neo-deepwiki
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_DEEPWIKI }}
       - run: flyctl deploy --config fly.toml --app neo-deepwiki --remote-only --ha=false
         working-directory: vendor/deepwiki-open
         env:

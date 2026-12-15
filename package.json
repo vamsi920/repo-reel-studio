@@ -112,8 +112,8 @@
     "typecheck": "react-router typegen && tsc",
     "typecheck:staged": "react-router typegen && npx tsc --noEmit --skipLibCheck",
     "check-translation-completeness": "node scripts/check-translation-completeness.cjs",
-    "build:app": "npm run make-i18n && npm run build:codegraph-analyzer && react-router build",
-    "build:lib": "npm run make-i18n && react-router typegen && cross-env BUILD_LIB=true vite build && node scripts/build-lib-types.mjs",
+    "build:app": "npm run make-i18n && npm run build:codegraph-analyzer && react-router build && node scripts/check-build-secrets.mjs build",
+    "build:lib": "npm run make-i18n && react-router typegen && cross-env BUILD_LIB=true vite build && node scripts/build-lib-types.mjs && node scripts/check-build-secrets.mjs dist",
     "build:docker": "node scripts/docker-build.mjs",
     "example:acp-docker:env": "node scripts/gen-acp-docker-env.mjs",
     "predesktop": "node scripts/brand-dev-electron.mjs",
@@ -199,6 +199,7 @@
     "vite-plugin-svgr": "5.2.0",
     "vitest": "4.1.10",
     "web-tree-sitter": "0.26.12",
+    "ws": "8.21.0",
     "yaml": "2.9.0",
     "zod": "4.4.3"
   },

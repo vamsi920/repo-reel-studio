@@ -2,13 +2,19 @@
 # unified behind docker/Dockerfile's ingress proxy). Distinct from fly.toml,
 # which targets the separate ingestion backend (app "repo-reel-backend").
 #
-# This app's LOCAL_BACKEND_API_KEY secret (set via `fly secrets set`, not
-# tracked here) MUST match the Netlify frontend's VITE_SESSION_API_KEY env
-# var (see netlify.toml) -- nothing keeps the two in sync automatically. If
-# you ever rotate this secret, update Netlify's value too and trigger a
-# fresh Netlify build, or every authenticated call from production silently
-# starts 401ing while unauthenticated endpoints (e.g. /api/settings) keep
-# working fine, which looks like random breakage rather than one drifted key.
+# Nobody reaches it with a shared key. The gateway in scripts/agent-access/
+# checks the caller's Supabase sign-in and gives each person their own Unix
+# user, processes and data (AGENTS.md, "Agent access").
+#
+# Secrets (names only; values never go here). The first three are copied from
+# the GitHub repository secrets of the same name by every deploy
+# (.github/workflows/fly-deploy.yml); set the others with `fly secrets set`.
+#   NEO_OWNER_EMAILS       required: who opens the data from before this change
+#   NEO_LLM_GATEWAY_TOKEN  the Claude gateway; stays in the gateway process
+#   AGENT_BRIDGE_API_KEY   optional: our Edge Functions (Jira token refresh)
+#   OH_SECRET_KEY          only if the owner's saved secrets were made with it
+#   NEO_ACCESS_EMAILS      optional: only these addresses or "@domains"
+# Not used here any more: LOCAL_BACKEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY.
 app = "neo-agent-server"
 primary_region = "iad"
 
@@ -22,27 +28,17 @@ primary_region = "iad"
 
 [env]
   PORT = "8000"
-  # Anyone can open this host's bundled /canvas page: never put the session
-  # key in it (docker/entrypoint.sh). Users work on the Netlify frontend.
-  AGENT_CANVAS_AUTH_REQUIRED = "1"
-  # Netlify (neo.neodevx.com, the old neo.neodevex.com alias and the
-  # neo-neodevx.netlify.app address) calls this app cross-origin — without this the
-  # automation backend's CORS middleware has nothing to allow and every
-  # browser call gets blocked before the app sees it ("Failed to fetch").
-  # scripts/agentops-server.mjs reads the equivalent AGENTOPS_CORS_ORIGINS
-  # (see scripts/agentops/cors.mjs); set explicitly here too so both
-  # sidecars' allowed origins are visible in one place and stay in sync.
-  AUTOMATION_CORS_ORIGINS = "https://neo.neodevx.com,https://neo.neodevex.com,https://neo-neodevx.netlify.app"
-  AGENTOPS_CORS_ORIGINS = "https://neo.neodevx.com,https://neo.neodevex.com,https://neo-neodevx.netlify.app"
-  # Without this, openhands/automation/webhook_router.py's _build_webhook_url()
-  # falls back to its http://127.0.0.1:<port> default (see app.py's own startup
-  # warning), so every webhook-triggered automation (e.g. Jira "Instant
-  # triggers") is registered with a loopback URL that no external service can
-  # ever reach.
-  AUTOMATION_BASE_URL = "https://neo-agent-server.fly.dev"
+  NEO_MULTI_USER = "1"
+  # Both public: every visitor's browser gets them too.
+  SUPABASE_URL = "https://hyirnyyqwyvplwvuekda.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_y_ovob1YXyV7g8rCaV0dLw_K-WB3TjB"
+  NEO_PUBLIC_URL = "https://neo-agent-server.fly.dev"
+  NEODEVEX_APP_URL = "https://neo.neodevx.com"
+  # The sites whose pages may call this server.
+  NEO_APP_ORIGINS = "https://neo.neodevx.com,https://neo.neodevex.com"
 
 # Settings, LLM profiles, secrets, conversations, the automation DB and the
-# session/secret keys all live under ~/.openhands. Without a volume every
+# keys all live under ~/.openhands. Without a volume every
 # deploy or machine restart started the app with an empty disk: chats gone,
 # automations gone, GITHUB_TOKEN gone. One machine, one volume.
 [mounts]
