@@ -117,12 +117,12 @@ export OH_BASH_EVENTS_DIR="${OH_BASH_EVENTS_DIR:-${OPENHANDS_DIR}/${CONFIG_BASH_
 # crashes every run on import, and fastmcp 4.2 dropped its authlib dependency,
 # which the SDK imports without declaring. uv applies UV_CONSTRAINT files to
 # every `uv pip install`, and the shell inherits this environment. Only these
-# two are pinned, so a user's own project installs are otherwise unaffected.
+# three are pinned, so a user's own project installs are otherwise unaffected.
 # Same rule as scripts/dev-safe.mjs (prepareRunInstallConstraints).
-if [ -n "${CONFIG_ACP_CONSTRAINT:-}${CONFIG_FASTMCP_CONSTRAINT:-}" ]; then
+if [ -n "${CONFIG_ACP_CONSTRAINT:-}${CONFIG_FASTMCP_CONSTRAINT:-}${CONFIG_CRYPTOGRAPHY_CONSTRAINT:-}" ]; then
   UV_CONSTRAINT_FILE="${STATE_DIR}/uv-constraints.txt"
   if mkdir -p "${STATE_DIR}" 2>/dev/null \
-    && printf '%s\n' "${CONFIG_ACP_CONSTRAINT:-}" "${CONFIG_FASTMCP_CONSTRAINT:-}" > "${UV_CONSTRAINT_FILE}" 2>/dev/null; then
+    && printf '%s\n' "${CONFIG_ACP_CONSTRAINT:-}" "${CONFIG_FASTMCP_CONSTRAINT:-}" "${CONFIG_CRYPTOGRAPHY_CONSTRAINT:-}" > "${UV_CONSTRAINT_FILE}" 2>/dev/null; then
     export UV_CONSTRAINT="${UV_CONSTRAINT:+${UV_CONSTRAINT} }${UV_CONSTRAINT_FILE}"
   fi
 fi

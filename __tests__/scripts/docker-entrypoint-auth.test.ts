@@ -81,7 +81,7 @@ describe("Dockerfile automation install", () => {
       .find((step) => step.includes('"openhands-automation=='));
 
     // Unpinned, a rebuild picked up acp 1.x and the service never started.
-    for (const name of ["ACP", "FASTAPI", "FASTMCP"]) {
+    for (const name of ["ACP", "FASTAPI", "FASTMCP", "CRYPTOGRAPHY"]) {
       expect(install).toContain(`$CONFIG_${name}_CONSTRAINT`);
       expect(dockerfile).toContain(`'CONFIG_${name}_CONSTRAINT="'`);
     }

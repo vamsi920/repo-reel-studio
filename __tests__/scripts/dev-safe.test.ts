@@ -431,7 +431,7 @@ describe("buildAgentServerTelemetryEnv", () => {
     });
   });
 
-  it("pins acp and fastmcp for packages that automation runs install in the agent-server shell", () => {
+  it("pins acp, fastmcp and cryptography for packages that automation runs install in the agent-server shell", () => {
     const stateDir = mkdtempSync(path.join(tmpdir(), "oh-uv-constraints-"));
     try {
       const env = buildAgentServerEnv(
@@ -457,6 +457,8 @@ describe("buildAgentServerTelemetryEnv", () => {
           defaults.constraints.agentClientProtocol,
           // 4.2 dropped authlib, which openhands-sdk imports undeclared.
           defaults.constraints.fastmcp,
+          // 51 rejects the key openhands-sdk 1.42.1 derives for most secrets.
+          defaults.constraints.cryptography,
         ].join("\n"),
       );
     } finally {
@@ -509,6 +511,8 @@ describe("buildAgentServerCommand", () => {
       "--with",
       "fastmcp<4.1.3",
       "--with",
+      "cryptography<51",
+      "--with",
       "posthog>=6,<7",
       "agent-server",
     ]);
@@ -536,6 +540,8 @@ describe("buildAgentServerCommand", () => {
       "fastapi<0.153",
       "--with",
       "fastmcp<4.1.3",
+      "--with",
+      "cryptography<51",
       "--with",
       "posthog>=6,<7",
       "agent-server",

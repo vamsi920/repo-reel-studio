@@ -67,6 +67,7 @@ RUN node -e " \
     'CONFIG_ACP_CONSTRAINT="' + ((c.constraints || {}).agentClientProtocol || '') + '"', \
     'CONFIG_FASTMCP_CONSTRAINT="' + ((c.constraints || {}).fastmcp || '') + '"', \
     'CONFIG_FASTAPI_CONSTRAINT="' + ((c.constraints || {}).fastapi || '') + '"', \
+    'CONFIG_CRYPTOGRAPHY_CONSTRAINT="' + ((c.constraints || {}).cryptography || '') + '"', \
   ]; \
   require('fs').writeFileSync('/tmp/defaults.env', lines.join('\n') + '\n'); \
 "
@@ -129,6 +130,7 @@ COPY --from=config-gen /tmp/defaults.env /tmp/install-pins.env
 RUN . /tmp/install-pins.env && rm /tmp/install-pins.env \
  && set -- "openhands-automation==${AUTOMATION_VERSION}" \
       "$CONFIG_ACP_CONSTRAINT" "$CONFIG_FASTAPI_CONSTRAINT" "$CONFIG_FASTMCP_CONSTRAINT" \
+      "$CONFIG_CRYPTOGRAPHY_CONSTRAINT" \
  && { uv pip install --system "$@" 2>/dev/null || pip install --no-cache-dir "$@"; } \
  && python -c "from openhands.automation.app import app"
 

@@ -342,6 +342,7 @@ export const AUTOMATION_TIMING_ENV = {
 export const AUTOMATION_DEPENDENCY_CONSTRAINTS = [
   SHARED_DEFAULTS.constraints?.agentClientProtocol,
   SHARED_DEFAULTS.constraints?.fastapi,
+  SHARED_DEFAULTS.constraints?.cryptography,
 ].filter(Boolean);
 
 function constraintArgs() {

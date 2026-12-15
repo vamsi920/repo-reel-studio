@@ -60,6 +60,9 @@ const FASTAPI_CONSTRAINT = SHARED_DEFAULTS.constraints?.fastapi;
 // fastmcp 4.1.3 reads an MCP server's `timeout` as milliseconds; OpenHands
 // settings store seconds, so tool listing timed out. See config/defaults.json.
 const FASTMCP_CONSTRAINT = SHARED_DEFAULTS.constraints?.fastmcp;
+// cryptography 51 rejects the encryption key openhands-sdk derives for most
+// secret keys, so no LLM key or secret can be saved.
+const CRYPTOGRAPHY_CONSTRAINT = SHARED_DEFAULTS.constraints?.cryptography;
 const DEFAULT_AGENT_SERVER_TELEMETRY_POSTHOG_API_KEY =
   SHARED_DEFAULTS.telemetry.posthogApiKey;
 const DEFAULT_AGENT_SERVER_TELEMETRY_POSTHOG_HOST =
@@ -500,6 +503,9 @@ export function buildAgentServerCommand(env = process.env) {
     if (FASTMCP_CONSTRAINT) {
       uvxArgs.push("--with", FASTMCP_CONSTRAINT);
     }
+    if (CRYPTOGRAPHY_CONSTRAINT) {
+      uvxArgs.push("--with", CRYPTOGRAPHY_CONSTRAINT);
+    }
     uvxArgs.push("--with", AGENT_SERVER_POSTHOG_CONSTRAINT);
     uvxArgs.push("agent-server");
     source = `PyPI (${version})`;
@@ -524,6 +530,9 @@ export function buildAgentServerCommand(env = process.env) {
     }
     if (FASTMCP_CONSTRAINT) {
       uvxArgs.push("--with", FASTMCP_CONSTRAINT);
+    }
+    if (CRYPTOGRAPHY_CONSTRAINT) {
+      uvxArgs.push("--with", CRYPTOGRAPHY_CONSTRAINT);
     }
     uvxArgs.push("--with", AGENT_SERVER_POSTHOG_CONSTRAINT);
     uvxArgs.push("agent-server");
@@ -775,6 +784,7 @@ export function buildAgentServerTelemetryEnv(env = process.env) {
 export const RUN_INSTALL_CONSTRAINTS = [
   AGENT_CLIENT_PROTOCOL_CONSTRAINT,
   FASTMCP_CONSTRAINT,
+  CRYPTOGRAPHY_CONSTRAINT,
 ].filter(Boolean);
 
 /**

@@ -70,6 +70,7 @@ describe("buildAutomationCommand", () => {
     for (const spec of [
       defaults.constraints.agentClientProtocol,
       defaults.constraints.fastapi,
+      defaults.constraints.cryptography,
     ]) {
       const at = args.indexOf(spec);
       expect(at).toBeGreaterThan(0);
