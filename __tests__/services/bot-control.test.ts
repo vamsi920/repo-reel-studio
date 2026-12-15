@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVE_OPTION_ID,
   DENY_OPTION_ID,
+  RECEIPT_RETRY_DELAYS_MS,
   answerBotDecision,
   budgetSpent,
+  createBotResultPoster,
   createBotSchedule,
   handleBotControlAction,
   needsApproval,
   removeBotSchedule,
   replayMissedBotCommands,
+  unansweredReceiptId,
   type BotDispatchContext,
 } from "#/services/bot-control";
 import { botWorkspaceId } from "#/services/bot-modules";
@@ -895,4 +898,80 @@ describe("bot_control regressions", () => {
     expect(result).toMatchObject({ status: "rejected", reason: "module_off" });
     expect(automationApi.toggleAutomation).not.toHaveBeenCalled();
   });
+
+  it("delivers a receipt again when the server refuses the first try", async () => {
+    vi.useFakeTimers();
+    try {
+      conversationApi.sendMessage
+        .mockRejectedValueOnce(new Error("timeout"))
+        .mockResolvedValue(undefined);
+
+      createBotResultPoster(CONVERSATION)("[neobot result] {}");
+      await vi.advanceTimersByTimeAsync(RECEIPT_RETRY_DELAYS_MS[0]);
+      await vi.runAllTimersAsync();
+
+      expect(conversationApi.sendMessage).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // @spec NB-003 — One client tool, twelve frozen commands
+  it.each([
+    ["nothing followed it", "ok", [], 5, "r1"],
+    ["the reply was already being written", "ok", [["message", 1]], 5, "r1"],
+    ["the turn was already finishing", "ok", [["FinishAction", 1]], 5, "r1"],
+    ["the bot replied to it", "ok", [["message", 20]], 30, null],
+    ["the bot acted on it", "ok", [["BotControlAction", 1]], 5, null],
+    ["it waits for the user", "pending_user", [], 5, null],
+    ["it is from an earlier visit", "ok", [], 600, null],
+  ] as [string, string, [string, number][], number, string | null][])(
+    "finds a receipt the bot still owes an answer when %s",
+    (_case, status, followers, nowSeconds, expected) => {
+      const at = (seconds: number) =>
+        new Date(NOW + seconds * 1000).toISOString();
+      const message = (
+        id: string,
+        source: string,
+        text: string,
+        timestamp: string,
+      ) => ({
+        id,
+        kind: "MessageEvent",
+        source,
+        timestamp,
+        llm_message: {
+          role: source === "agent" ? "assistant" : "user",
+          content: [{ type: "text", text }],
+        },
+      });
+      const events = [
+        message(
+          "r1",
+          "user",
+          `${BOT_RESULT_PREFIX}{"status":"${status}"}`,
+          at(0),
+        ),
+        ...followers.map(([kind, seconds], index) =>
+          kind === "message"
+            ? message(`f${index}`, "agent", "I will confirm.", at(seconds))
+            : {
+                id: `f${index}`,
+                source: "agent",
+                timestamp: at(seconds),
+                tool_name: "tool",
+                tool_call_id: "call",
+                action: { kind },
+              },
+        ),
+      ];
+
+      const found = unansweredReceiptId(
+        events as never,
+        NOW + nowSeconds * 1000,
+      );
+
+      expect(found).toBe(expected);
+    },
+  );
 });

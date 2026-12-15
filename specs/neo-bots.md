@@ -26,6 +26,11 @@ pre-fills the builder; everything can be changed before the bot is created.
 the schema per tool name. New abilities are new module actions, which live
 behind `act` and are listed by `help`.
 
+Answers are receipts posted as messages. A refused receipt is sent again
+(`RECEIPT_RETRY_DELAYS_MS`), and when the bot goes idle without having read
+its newest receipt, the open bot page tells it once to continue. Receipts that
+wait for the user, or are older than two minutes, never trigger that.
+
 ## NB-004 Module control
 
 `act {module, action, args}` runs an action from `BOT_MODULE_SPECS`

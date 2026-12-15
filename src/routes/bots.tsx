@@ -28,6 +28,7 @@ import {
   createBotResultPoster,
   replayMissedBotCommands,
   setBotNavigator,
+  unansweredReceiptId,
 } from "#/services/bot-control";
 import { buildBotBrief } from "#/lib/bots/brief";
 import { findTemplate } from "#/lib/bots/templates";
@@ -313,38 +314,47 @@ function useReplayMissedCommands(conversationId: string) {
 }
 
 /**
- * One nudge when the agent sits idle right after the user answered a card: a
- * receipt that lands mid-turn is otherwise never acted on.
+ * One nudge when the agent sits idle right after the user answered a card, or
+ * with a receipt it never acted on: a receipt that lands mid-turn starts no
+ * new run.
  */
-function useContinueAfterAnswer(bot: BotRecord, agentIdle: boolean) {
+function useContinueAfterReceipt(bot: BotRecord, agentIdle: boolean) {
   const conversationId = bot.conversationId!;
   const answered = bot.decisions.filter((d) => d.status === "answered").length;
   const seenRef = React.useRef(answered);
   const answeredAtRef = React.useRef<number | null>(null);
   const nudgedForRef = React.useRef<number | null>(null);
+  const nudgedReceiptRef = React.useRef<string | null>(null);
+  const eventCount = useEventStore((s) => s.events.length);
 
   React.useEffect(() => {
     if (answered > seenRef.current) answeredAtRef.current = Date.now();
     seenRef.current = answered;
     const answeredAt = answeredAtRef.current;
-    if (
-      !agentIdle ||
-      answeredAt === null ||
-      nudgedForRef.current === answeredAt ||
-      Date.now() - answeredAt > CONTINUE_WINDOW_MS
-    )
-      return undefined;
-    // Marked before the timer fires: if the receipt itself starts a run, the
-    // cleanup cancels this nudge and it is not sent later.
-    nudgedForRef.current = answeredAt;
+    if (!agentIdle) return undefined;
+    const answerDue =
+      answeredAt !== null &&
+      nudgedForRef.current !== answeredAt &&
+      Date.now() - answeredAt <= CONTINUE_WINDOW_MS;
+    const receiptId = unansweredReceiptId(
+      useEventStore.getState().events,
+      Date.now(),
+    );
+    const receiptDue =
+      receiptId !== null && nudgedReceiptRef.current !== receiptId;
+    if (!answerDue && !receiptDue) return undefined;
     const timer = setTimeout(() => {
+      // Marked only when sent: if the receipt itself starts a run, or another
+      // event arrives first, the cleanup cancels this and it is judged again.
+      nudgedForRef.current = answeredAt;
+      nudgedReceiptRef.current = receiptId;
       void AgentServerConversationService.sendMessage(conversationId, {
         role: "user",
         content: [{ type: "text", text: BOT_CONTINUE_MESSAGE }],
       }).catch(() => {});
     }, CONTINUE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [agentIdle, answered, conversationId]);
+  }, [agentIdle, answered, conversationId, eventCount]);
 }
 
 function BotPanes({ bot }: { bot: BotRecord }) {
@@ -381,7 +391,7 @@ function BotPanes({ bot }: { bot: BotRecord }) {
   const agentIdle =
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
-  useContinueAfterAnswer(bot, agentIdle);
+  useContinueAfterReceipt(bot, agentIdle);
 
   const costUsd = useMetricsStore((s) => s.cost);
   const speaking = useBotSpeech(bot.voice, bot.saying);
