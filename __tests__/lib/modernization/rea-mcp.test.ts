@@ -7,7 +7,12 @@ const server = vi.hoisted(() => ({ mcp: {} as Record<string, unknown> }));
 
 vi.mock("#/api/settings-service/settings-service.api", () => ({
   default: {
-    getSettings: async () => ({ mcp_config: { ...server.mcp } }),
+    // The real service fills the top-level field with the empty default; the
+    // stored servers are only in agent_settings.
+    getSettings: async () => ({
+      mcp_config: {},
+      agent_settings: { mcp_config: { ...server.mcp } },
+    }),
     patchMcpConfig: async (patch: Record<string, unknown>) => {
       for (const [name, entry] of Object.entries(patch)) {
         if (entry === null) delete server.mcp[name];

@@ -11,6 +11,10 @@ import {
 } from "#/api/backend-registry/active-store";
 import type { Backend } from "#/api/backend-registry/types";
 import { useModelInterceptor } from "#/hooks/chat/use-model-interceptor";
+import {
+  getConversationState,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 import { useEventStore } from "#/stores/use-event-store";
 import { useModelStore } from "#/stores/model-store";
 
@@ -86,6 +90,18 @@ describe("useModelInterceptor", () => {
     __resetActiveStoreForTests();
     useEventStore.getState().clearEvents();
     useModelStore.setState({ entriesByConversation: {} });
+  });
+
+  it("forgets the saved draft, so a reload does not bring the command back", () => {
+    setConversationState(CONVERSATION_ID, { draftMessage: "/model" });
+    const { result } = renderHook(
+      () => useModelInterceptor(CONVERSATION_ID, vi.fn()),
+      { wrapper: makeWrapper() },
+    );
+
+    act(() => result.current("/model"));
+
+    expect(getConversationState(CONVERSATION_ID).draftMessage).toBeNull();
   });
 
   it("lists profiles inline for bare /model submissions", async () => {

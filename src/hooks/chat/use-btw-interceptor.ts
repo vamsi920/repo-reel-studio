@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { askAgent } from "#/hooks/mutation/conversation-mutation-utils";
 import { useBtwStore } from "#/stores/btw-store";
 import { BTW_COMMAND } from "#/utils/constants";
+import { setConversationState } from "#/utils/conversation-local-storage";
 
 const BTW_PREFIX = `${BTW_COMMAND} `;
 
@@ -28,6 +29,10 @@ export const useBtwInterceptor = (
       }
       const question = trimmed.slice(BTW_COMMAND.length).trim();
       if (!question) return;
+
+      // No chat message comes back for this command, so nothing else clears
+      // its saved draft and a reload would put it back in the box.
+      setConversationState(conversationId, { draftMessage: null });
 
       const entryId = addPending(conversationId, question);
       askAgent(conversationId, question)
