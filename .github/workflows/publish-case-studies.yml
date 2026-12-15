@@ -1,0 +1,71 @@
+name: Publish case studies
+
+# Publishes case-studies/site to https://case-studies.neodevx.com (Vercel
+# project neodevx-case-studies), once a day and only when it changed since the
+# last publish (moving tag deployed/case-studies). The site is static files, so
+# it shares nothing with the app's daily release. Run by hand to publish now.
+
+on:
+  schedule:
+    - cron: "30 11 * * *" # after the daily release
+  workflow_dispatch:
+
+concurrency:
+  group: publish-case-studies
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Did the site change?
+        id: plan
+        run: |
+          if git rev-parse -q --verify refs/tags/deployed/case-studies >/dev/null \
+            && git diff --quiet refs/tags/deployed/case-studies HEAD -- case-studies/site; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish to Vercel
+        if: steps.plan.outputs.changed == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The VERCEL_TOKEN repository secret is missing."
+            exit 1
+          fi
+          # A copy outside the checkout: Vercel refuses a deploy whose commit
+          # author is not a team member.
+          cp -R case-studies/site /tmp/case-studies-site
+          cd /tmp/case-studies-site
+          # The scope flag, not VERCEL_ORG_ID: the CLI wants that variable only
+          # together with a project id, which linking looks up by name.
+          SCOPE="$VERCEL_ORG_ID"
+          unset VERCEL_ORG_ID
+          npx --yes vercel@65 link --yes --project neodevx-case-studies --scope "$SCOPE" --token "$VERCEL_TOKEN"
+          npx --yes vercel@65 deploy --prod --yes --scope "$SCOPE" --token "$VERCEL_TOKEN"
+      - name: Confirm every study is live
+        if: steps.plan.outputs.changed == 'true'
+        run: |
+          for _ in $(seq 1 12); do
+            node case-studies/check-live.mjs && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Record what is live
+        if: steps.plan.outputs.changed == 'true'
+        run: |
+          git tag -f deployed/case-studies
+          git push -f origin refs/tags/deployed/case-studies
