@@ -765,12 +765,16 @@ export function buildAgentServerTelemetryEnv(env = process.env) {
  * agent-client-protocol; acp 1.0 (2026-11-09) removed `acp.helpers`, so every
  * run crashed on import and never reported back. uv applies the files listed
  * in UV_CONSTRAINT to every `uv pip install`, and the agent-server's shell
- * inherits this process's environment. Only acp is pinned here: a constraint
+ * inherits this process's environment. fastmcp is pinned for the same reason:
+ * 4.2 dropped its authlib dependency, which openhands-sdk imports without
+ * declaring, so an unpinned install dies with "No module named 'authlib'".
+ * Nothing else is pinned here: a constraint
  * on anything a user's own project might need (fastapi, say) would leak into
  * their installs too.
  */
 export const RUN_INSTALL_CONSTRAINTS = [
   AGENT_CLIENT_PROTOCOL_CONSTRAINT,
+  FASTMCP_CONSTRAINT,
 ].filter(Boolean);
 
 /**

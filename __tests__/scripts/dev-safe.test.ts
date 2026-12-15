@@ -431,7 +431,7 @@ describe("buildAgentServerTelemetryEnv", () => {
     });
   });
 
-  it("pins acp for packages that automation runs install in the agent-server shell", () => {
+  it("pins acp and fastmcp for packages that automation runs install in the agent-server shell", () => {
     const stateDir = mkdtempSync(path.join(tmpdir(), "oh-uv-constraints-"));
     try {
       const env = buildAgentServerEnv(
@@ -453,7 +453,11 @@ describe("buildAgentServerTelemetryEnv", () => {
       // A constraint file the user already set still applies.
       expect(env.UV_CONSTRAINT).toBe(`/etc/company-pins.txt ${file}`);
       expect(readFileSync(file, "utf-8").trim()).toBe(
-        defaults.constraints.agentClientProtocol,
+        [
+          defaults.constraints.agentClientProtocol,
+          // 4.2 dropped authlib, which openhands-sdk imports undeclared.
+          defaults.constraints.fastmcp,
+        ].join("\n"),
       );
     } finally {
       rmSync(stateDir, { recursive: true, force: true });

@@ -65,6 +65,8 @@ RUN node -e " \
     'CONFIG_POSTHOG_API_KEY=' + c.telemetry.posthogApiKey, \
     'CONFIG_POSTHOG_HOST=' + c.telemetry.posthogHost, \
     'CONFIG_ACP_CONSTRAINT="' + ((c.constraints || {}).agentClientProtocol || '') + '"', \
+    'CONFIG_FASTMCP_CONSTRAINT="' + ((c.constraints || {}).fastmcp || '') + '"', \
+    'CONFIG_FASTAPI_CONSTRAINT="' + ((c.constraints || {}).fastapi || '') + '"', \
   ]; \
   require('fs').writeFileSync('/tmp/defaults.env', lines.join('\n') + '\n'); \
 "
@@ -119,8 +121,16 @@ RUN if command -v apt-get >/dev/null 2>&1; then \
 # Shared deps (openhands-sdk, fastapi, uvicorn, pydantic, httpx, …) are
 # already satisfied by the agent-server base image, so only automation-
 # specific packages (asyncpg, sqlalchemy, boto3, gcloud, …) are added.
-RUN uv pip install --system "openhands-automation==${AUTOMATION_VERSION}" 2>/dev/null \
-    || pip install --no-cache-dir "openhands-automation==${AUTOMATION_VERSION}"
+# Same pins as the dev launchers (`constraints` in config/defaults.json):
+# unpinned, a rebuild picked up agent-client-protocol 1.x and the service
+# crashed on import, so every automation call answered 502. The import check
+# fails the build instead of shipping an image whose automation never starts.
+COPY --from=config-gen /tmp/defaults.env /tmp/install-pins.env
+RUN . /tmp/install-pins.env && rm /tmp/install-pins.env \
+ && set -- "openhands-automation==${AUTOMATION_VERSION}" \
+      "$CONFIG_ACP_CONSTRAINT" "$CONFIG_FASTAPI_CONSTRAINT" "$CONFIG_FASTMCP_CONSTRAINT" \
+ && { uv pip install --system "$@" 2>/dev/null || pip install --no-cache-dir "$@"; } \
+ && python -c "from openhands.automation.app import app"
 
 RUN if [ -n "${AGENT_SERVER_SDK_GIT_REF}" ]; then \
       BASE_GIT_URL="git+https://github.com/OpenHands/software-agent-sdk@${AGENT_SERVER_SDK_GIT_REF}" && \

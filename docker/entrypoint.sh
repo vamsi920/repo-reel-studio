@@ -19,6 +19,8 @@
 #   AGENT_CANVAS_BASE_PATH – Static frontend mount path (default: /canvas)
 #   PUBLIC_MODE_PORT     – If set, starts a second static server on this port
 #                          with --auth-required (no session key injected)
+#   AGENT_CANVAS_AUTH_REQUIRED – "1" keeps the session key out of the served
+#                          page; visitors must enter it (public hosts)
 #   OH_SECRET_KEY        – Secret key for settings encryption (auto-generated
 #                          and persisted if not provided)
 #   OPENHANDS_AUTOMATION_API_KEY – Override automation backend auth key
@@ -112,14 +114,15 @@ export OH_BASH_EVENTS_DIR="${OH_BASH_EVENTS_DIR:-${OPENHANDS_DIR}/${CONFIG_BASH_
 
 # Automation runs `uv pip install openhands-sdk` in the agent-server's shell;
 # agent-client-protocol 1.0 removed `acp.helpers`, so an unpinned resolve
-# crashes every run on import. uv applies UV_CONSTRAINT files to every
-# `uv pip install`, and the shell inherits this environment. Only acp is
-# pinned, so a user's own project installs are otherwise unaffected. Same rule
-# as scripts/dev-safe.mjs (prepareRunInstallConstraints).
-if [ -n "${CONFIG_ACP_CONSTRAINT:-}" ]; then
+# crashes every run on import, and fastmcp 4.2 dropped its authlib dependency,
+# which the SDK imports without declaring. uv applies UV_CONSTRAINT files to
+# every `uv pip install`, and the shell inherits this environment. Only these
+# two are pinned, so a user's own project installs are otherwise unaffected.
+# Same rule as scripts/dev-safe.mjs (prepareRunInstallConstraints).
+if [ -n "${CONFIG_ACP_CONSTRAINT:-}${CONFIG_FASTMCP_CONSTRAINT:-}" ]; then
   UV_CONSTRAINT_FILE="${STATE_DIR}/uv-constraints.txt"
   if mkdir -p "${STATE_DIR}" 2>/dev/null \
-    && printf '%s\n' "${CONFIG_ACP_CONSTRAINT}" > "${UV_CONSTRAINT_FILE}" 2>/dev/null; then
+    && printf '%s\n' "${CONFIG_ACP_CONSTRAINT:-}" "${CONFIG_FASTMCP_CONSTRAINT:-}" > "${UV_CONSTRAINT_FILE}" 2>/dev/null; then
     export UV_CONSTRAINT="${UV_CONSTRAINT:+${UV_CONSTRAINT} }${UV_CONSTRAINT_FILE}"
   fi
 fi
@@ -157,13 +160,19 @@ if [ -z "${LOCAL_BACKEND_API_KEY:-}" ] && [ -z "${OH_SESSION_API_KEYS_0:-}" ]; t
     chmod 600 "$API_KEY_FILE"
     log "Generated API key (persisted to $API_KEY_FILE)"
   fi
-  export OH_SESSION_API_KEYS_0="$LOCAL_BACKEND_API_KEY"
 fi
+
+# The agent-server reads only OH_SESSION_API_KEYS_0 and runs with
+# authentication OFF when it is unset. Map the key in every case: when this
+# happened only for a generated key, a deployment that set
+# LOCAL_BACKEND_API_KEY itself (Fly) served settings, conversations and shell
+# access to anyone.
+export OH_SESSION_API_KEYS_0="${OH_SESSION_API_KEYS_0:-${LOCAL_BACKEND_API_KEY}}"
 
 # Both backends share the same API key value and the same `X-Session-API-Key`
 # header for authentication.  Default OPENHANDS_AUTOMATION_API_KEY to the
 # API key so a single credential secures the whole stack.
-EFFECTIVE_SESSION_KEY="${OH_SESSION_API_KEYS_0:-${LOCAL_BACKEND_API_KEY:-}}"
+EFFECTIVE_SESSION_KEY="${OH_SESSION_API_KEYS_0}"
 if [ -z "$EFFECTIVE_SESSION_KEY" ]; then
   log "ERROR: No session API key available — cannot configure automation auth"
   exit 1
@@ -413,13 +422,21 @@ RUNTIME_SERVICES_INFO="$(node /opt/agent-canvas/runtime-services-info.mjs \
   --automation-url "$AUTOMATION_BASE_URL" \
   --agentops-url "http://127.0.0.1:${PORT}")"
 
-# EFFECTIVE_SESSION_KEY is set above from LOCAL_BACKEND_API_KEY or the persisted api-key.txt
+# EFFECTIVE_SESSION_KEY is set above from LOCAL_BACKEND_API_KEY or the persisted api-key.txt.
+# By default it is injected into the page (a container on your own machine).
+# AGENT_CANVAS_AUTH_REQUIRED=1 keeps it out, for a host anyone can open: the
+# page then asks for the key instead of handing it to every visitor.
+if [ "${AGENT_CANVAS_AUTH_REQUIRED:-}" = "1" ]; then
+  FRONTEND_AUTH_ARGS=(--auth-required)
+else
+  FRONTEND_AUTH_ARGS=(--session-api-key "$EFFECTIVE_SESSION_KEY")
+fi
 node /opt/agent-canvas/static-server.mjs \
   --port "$PORT" \
   --host :: \
   --dir /opt/agent-canvas/frontend \
   --base-path "$AGENT_CANVAS_BASE_PATH" \
-  --session-api-key "$EFFECTIVE_SESSION_KEY" \
+  "${FRONTEND_AUTH_ARGS[@]}" \
   --runtime-services-info "$RUNTIME_SERVICES_INFO" \
   --route "/api/automation=http://127.0.0.1:${AUTOMATION_PORT}" \
   --route "/api/agentops=http://127.0.0.1:${AGENTOPS_PORT}" \
