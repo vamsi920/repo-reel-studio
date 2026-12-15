@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "如果您刚启动了整个服务栈，自动化服务可能仍在启动中——一旦它响应，本页面会自动连接。否则请检查它是否正在运行（npm run dev）。",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "位于 {{host}} 的自动化服务没有响应。服务恢复后，本页面会自动重新连接。",
   "AUTOMATIONS$CREATE_TITLE": "新建自动化",
   "AUTOMATIONS$CREATE_SUBTITLE": "描述智能体应该做什么以及何时运行。创建后立即开始工作。",
   "AUTOMATIONS$CREATE_NAME_LABEL": "名称",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "老手",
   "BOTS$RANK_LEGEND": "传奇",
   "BOTS$COMPANION_OPEN": "打开 {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 项等你处理"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 项等你处理",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "删除 {{name}}？",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "该项目及其计划和运行记录将从此浏览器中移除。对话本身会保留。"
 }

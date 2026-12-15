@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "Yığını yeni başlattıysanız, otomasyon servisi hâlâ açılıyor olabilir — yanıt verir vermez bu sayfa otomatik olarak bağlanacaktır. Aksi halde çalıştığından emin olun (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "{{host}} adresindeki otomasyon servisi yanıt vermiyor. Servis geri geldiği anda bu sayfa kendiliğinden yeniden bağlanacak.",
   "AUTOMATIONS$CREATE_TITLE": "Yeni otomasyon",
   "AUTOMATIONS$CREATE_SUBTITLE": "Ajanın ne yapması gerektiğini ve ne zaman çalışacağını açıklayın. Oluşturduğunuz anda çalışmaya başlar.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "Ad",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "Kıdemli",
   "BOTS$RANK_LEGEND": "Efsane",
   "BOTS$COMPANION_OPEN": "{{name}} botunu aç",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} seni bekliyor"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} seni bekliyor",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "{{name}} silinsin mi?",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "Proje, planı ve çalıştırmaları bu tarayıcıdan kaldırılır. Konuşmanın kendisi korunur."
 }

@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { FolderOpen, GitBranch, Plus, Replace, Trash2 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { ModuleErrorPanel } from "#/components/shared/module-error-panel";
+import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
 import { cn } from "#/utils/utils";
 import {
   NavigationProvider,
@@ -560,6 +561,10 @@ function ProjectsScreen() {
   const projects = useModernizationStudioStore((s) => s.projects);
   const createProject = useModernizationStudioStore((s) => s.createProject);
   const removeProject = useModernizationStudioStore((s) => s.removeProject);
+  const [deleting, setDeleting] = React.useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const launch = useLaunchNeoMeConversation();
   const [repoDialogOpen, setRepoDialogOpen] = React.useState(false);
   const [folderOpen, setFolderOpen] = React.useState(false);
@@ -729,7 +734,9 @@ function ProjectsScreen() {
                       type="button"
                       data-testid={`neome-remove-${project.id}`}
                       aria-label={t(I18nKey.NEOME$DELETE)}
-                      onClick={() => removeProject(project.id)}
+                      onClick={() =>
+                        setDeleting({ id: project.id, name: project.name })
+                      }
                       className="ame-btn-icon ame-btn-icon-sm"
                     >
                       <Trash2 size={14} aria-hidden />
@@ -750,6 +757,17 @@ function ProjectsScreen() {
           </ul>
         )}
       </section>
+
+      {deleting ? (
+        <ProjectDeleteConfirm
+          name={deleting.name}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => {
+            removeProject(deleting.id);
+            setDeleting(null);
+          }}
+        />
+      ) : null}
 
       <OpenRepositoryDialog
         isOpen={repoDialogOpen}

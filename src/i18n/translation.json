@@ -46341,6 +46341,23 @@
     "tr": "Yığını yeni başlattıysanız, otomasyon servisi hâlâ açılıyor olabilir — yanıt verir vermez bu sayfa otomatik olarak bağlanacaktır. Aksi halde çalıştığından emin olun (npm run dev).",
     "uk": "Якщо ви щойно запустили стек, служба автоматизації може ще завантажуватися — ця сторінка підключиться автоматично, щойно вона відповість. Інакше перевірте, чи вона запущена (npm run dev)."
   },
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": {
+    "en": "The automation service at {{host}} isn't answering. This page reconnects on its own as soon as it is back.",
+    "ja": "{{host}} の自動化サービスが応答していません。復旧し次第、このページは自動的に再接続します。",
+    "zh-CN": "位于 {{host}} 的自动化服务没有响应。服务恢复后，本页面会自动重新连接。",
+    "zh-TW": "位於 {{host}} 的自動化服務沒有回應。服務恢復後，本頁面會自動重新連線。",
+    "ko-KR": "{{host}}의 자동화 서비스가 응답하지 않습니다. 서비스가 복구되는 즉시 이 페이지가 자동으로 다시 연결됩니다.",
+    "no": "Automasjonstjenesten på {{host}} svarer ikke. Denne siden kobler til igjen automatisk så snart den er tilbake.",
+    "ar": "خدمة الأتمتة على {{host}} لا تستجيب. ستعيد هذه الصفحة الاتصال تلقائيًا فور عودتها.",
+    "de": "Der Automatisierungsdienst unter {{host}} antwortet nicht. Diese Seite verbindet sich automatisch neu, sobald er wieder da ist.",
+    "fr": "Le service d'automatisation sur {{host}} ne répond pas. Cette page se reconnectera automatiquement dès son retour.",
+    "it": "Il servizio di automazione su {{host}} non risponde. Questa pagina si ricollegherà automaticamente appena tornerà disponibile.",
+    "pt": "O serviço de automação em {{host}} não está respondendo. Esta página se reconectará automaticamente assim que ele voltar.",
+    "es": "El servicio de automatización en {{host}} no responde. Esta página se volverá a conectar sola en cuanto vuelva.",
+    "ca": "El servei d'automatització a {{host}} no respon. Aquesta pàgina es tornarà a connectar sola tan bon punt torni.",
+    "tr": "{{host}} adresindeki otomasyon servisi yanıt vermiyor. Servis geri geldiği anda bu sayfa kendiliğinden yeniden bağlanacak.",
+    "uk": "Служба автоматизації на {{host}} не відповідає. Ця сторінка підключиться знову автоматично, щойно служба повернеться."
+  },
   "AUTOMATIONS$CREATE_TITLE": {
     "en": "New automation",
     "ja": "新しい自動化",
@@ -82040,5 +82057,39 @@
     "ca": "{{count}} t'esperen",
     "tr": "{{count}} seni bekliyor",
     "uk": "Чекають на вас: {{count}}"
+  },
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": {
+    "en": "Delete {{name}}?",
+    "ja": "{{name}} を削除しますか？",
+    "zh-CN": "删除 {{name}}？",
+    "zh-TW": "刪除 {{name}}？",
+    "ko-KR": "{{name}}을(를) 삭제할까요?",
+    "no": "Slette {{name}}?",
+    "ar": "حذف {{name}}؟",
+    "de": "{{name}} löschen?",
+    "fr": "Supprimer {{name}} ?",
+    "it": "Eliminare {{name}}?",
+    "pt": "Excluir {{name}}?",
+    "es": "¿Eliminar {{name}}?",
+    "ca": "Vols eliminar {{name}}?",
+    "tr": "{{name}} silinsin mi?",
+    "uk": "Видалити {{name}}?"
+  },
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": {
+    "en": "The project, its plan and its runs are removed from this browser. The conversation itself is kept.",
+    "ja": "プロジェクト、その計画と実行結果がこのブラウザから削除されます。会話自体は残ります。",
+    "zh-CN": "该项目及其计划和运行记录将从此浏览器中移除。对话本身会保留。",
+    "zh-TW": "此專案及其計畫與執行紀錄將從此瀏覽器移除。對話本身會保留。",
+    "ko-KR": "프로젝트와 계획, 실행 기록이 이 브라우저에서 삭제됩니다. 대화 자체는 유지됩니다.",
+    "no": "Prosjektet, planen og kjøringene fjernes fra denne nettleseren. Selve samtalen beholdes.",
+    "ar": "سيُزال المشروع وخطته وعمليات تشغيله من هذا المتصفح. تبقى المحادثة نفسها.",
+    "de": "Das Projekt, sein Plan und seine Läufe werden aus diesem Browser entfernt. Die Unterhaltung selbst bleibt erhalten.",
+    "fr": "Le projet, son plan et ses exécutions sont supprimés de ce navigateur. La conversation elle-même est conservée.",
+    "it": "Il progetto, il suo piano e le sue esecuzioni vengono rimossi da questo browser. La conversazione resta.",
+    "pt": "O projeto, seu plano e suas execuções são removidos deste navegador. A conversa em si é mantida.",
+    "es": "El proyecto, su plan y sus ejecuciones se eliminan de este navegador. La conversación se conserva.",
+    "ca": "El projecte, el seu pla i les seves execucions s'eliminen d'aquest navegador. La conversa es conserva.",
+    "tr": "Proje, planı ve çalıştırmaları bu tarayıcıdan kaldırılır. Konuşmanın kendisi korunur.",
+    "uk": "Проєкт, його план і запуски буде видалено з цього браузера. Саму розмову буде збережено."
   }
 }

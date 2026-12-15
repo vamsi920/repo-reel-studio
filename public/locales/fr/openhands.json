@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "Si vous venez de démarrer la pile, le service d'automatisation est peut-être encore en démarrage — cette page se connectera automatiquement dès qu'il répondra. Sinon, vérifiez qu'il est en cours d'exécution (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "Le service d'automatisation sur {{host}} ne répond pas. Cette page se reconnectera automatiquement dès son retour.",
   "AUTOMATIONS$CREATE_TITLE": "Nouvelle automatisation",
   "AUTOMATIONS$CREATE_SUBTITLE": "Décrivez ce que l'agent doit faire et quand il doit s'exécuter. Il commence à fonctionner dès sa création.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "Nom",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "Vétéran",
   "BOTS$RANK_LEGEND": "Légende",
   "BOTS$COMPANION_OPEN": "Ouvrir {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} vous attendent"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} vous attendent",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "Supprimer {{name}} ?",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "Le projet, son plan et ses exécutions sont supprimés de ce navigateur. La conversation elle-même est conservée."
 }

@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "スタックを起動したばかりの場合、自動化サービスはまだ起動中の可能性があります。応答があり次第、このページは自動的に接続します。それ以外の場合は、サービスが実行中か確認してください（npm run dev）。",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "{{host}} の自動化サービスが応答していません。復旧し次第、このページは自動的に再接続します。",
   "AUTOMATIONS$CREATE_TITLE": "新しい自動化",
   "AUTOMATIONS$CREATE_SUBTITLE": "エージェントに何をさせ、いつ実行するかを記述してください。作成するとすぐに動作を開始します。",
   "AUTOMATIONS$CREATE_NAME_LABEL": "名前",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "ベテラン",
   "BOTS$RANK_LEGEND": "レジェンド",
   "BOTS$COMPANION_OPEN": "{{name}} を開く",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 件が対応待ち"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 件が対応待ち",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "{{name}} を削除しますか？",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "プロジェクト、その計画と実行結果がこのブラウザから削除されます。会話自体は残ります。"
 }

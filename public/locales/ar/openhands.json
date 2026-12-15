@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "إذا كنت قد بدأت للتو تشغيل المكدس، فقد تكون خدمة الأتمتة لا تزال قيد الإقلاع — ستتصل هذه الصفحة تلقائيًا بمجرد استجابتها. وإلا تحقق من أنها تعمل (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "خدمة الأتمتة على {{host}} لا تستجيب. ستعيد هذه الصفحة الاتصال تلقائيًا فور عودتها.",
   "AUTOMATIONS$CREATE_TITLE": "أتمتة جديدة",
   "AUTOMATIONS$CREATE_SUBTITLE": "صف ما يجب أن يفعله الوكيل ومتى يجب تشغيله. يبدأ العمل فور إنشائه.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "الاسم",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "محنّك",
   "BOTS$RANK_LEGEND": "أسطورة",
   "BOTS$COMPANION_OPEN": "فتح {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} بانتظارك"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} بانتظارك",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "حذف {{name}}؟",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "سيُزال المشروع وخطته وعمليات تشغيله من هذا المتصفح. تبقى المحادثة نفسها."
 }

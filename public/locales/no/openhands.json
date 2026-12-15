@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "Hvis du nettopp startet stakken, kan automasjonstjenesten fortsatt starte opp — denne siden kobler til automatisk så snart den svarer. Ellers, sjekk at den kjører (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "Automasjonstjenesten på {{host}} svarer ikke. Denne siden kobler til igjen automatisk så snart den er tilbake.",
   "AUTOMATIONS$CREATE_TITLE": "Ny automasjon",
   "AUTOMATIONS$CREATE_SUBTITLE": "Beskriv hva agenten skal gjøre og når den skal kjøre. Den begynner å virke så snart du oppretter den.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "Navn",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "Veteran",
   "BOTS$RANK_LEGEND": "Legende",
   "BOTS$COMPANION_OPEN": "Åpne {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} venter på deg"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} venter på deg",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "Slette {{name}}?",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "Prosjektet, planen og kjøringene fjernes fra denne nettleseren. Selve samtalen beholdes."
 }

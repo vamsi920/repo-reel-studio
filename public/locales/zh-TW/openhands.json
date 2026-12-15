@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "如果您剛啟動整個服務堆疊，自動化服務可能仍在啟動中——一旦它回應，本頁面會自動連線。否則請檢查它是否正在執行（npm run dev）。",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "位於 {{host}} 的自動化服務沒有回應。服務恢復後，本頁面會自動重新連線。",
   "AUTOMATIONS$CREATE_TITLE": "新增自動化",
   "AUTOMATIONS$CREATE_SUBTITLE": "描述代理應該做什麼以及何時執行。建立後立即開始運作。",
   "AUTOMATIONS$CREATE_NAME_LABEL": "名稱",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "老手",
   "BOTS$RANK_LEGEND": "傳奇",
   "BOTS$COMPANION_OPEN": "開啟 {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 項等你處理"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}} 項等你處理",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "刪除 {{name}}？",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "此專案及其計畫與執行紀錄將從此瀏覽器移除。對話本身會保留。"
 }

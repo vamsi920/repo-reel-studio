@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "Якщо ви щойно запустили стек, служба автоматизації може ще завантажуватися — ця сторінка підключиться автоматично, щойно вона відповість. Інакше перевірте, чи вона запущена (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "Служба автоматизації на {{host}} не відповідає. Ця сторінка підключиться знову автоматично, щойно служба повернеться.",
   "AUTOMATIONS$CREATE_TITLE": "Нова автоматизація",
   "AUTOMATIONS$CREATE_SUBTITLE": "Опишіть, що має робити агент і коли запускатися. Він починає працювати одразу після створення.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "Назва",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "Ветеран",
   "BOTS$RANK_LEGEND": "Легенда",
   "BOTS$COMPANION_OPEN": "Відкрити {{name}}",
-  "BOTS$COMPANION_NEEDS_YOU": "Чекають на вас: {{count}}"
+  "BOTS$COMPANION_NEEDS_YOU": "Чекають на вас: {{count}}",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "Видалити {{name}}?",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "Проєкт, його план і запуски буде видалено з цього браузера. Саму розмову буде збережено."
 }

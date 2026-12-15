@@ -2725,6 +2725,7 @@
   "USAGE$PAGE_DESCRIPTION": "Measured token, cost and memory figures. Nothing on this page is estimated beyond the cost columns, which are marked when a model has no published pricing.",
   "USAGE$RECENT_MEMORY_UPDATES_TITLE": "Recent memory updates",
   "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT": "스택을 방금 시작했다면 자동화 서비스가 아직 부팅 중일 수 있습니다 — 응답하는 즉시 이 페이지가 자동으로 연결됩니다. 그렇지 않다면 서비스가 실행 중인지 확인하세요 (npm run dev).",
+  "AUTOMATIONS$BACKEND_UNAVAILABLE_HINT_REMOTE": "{{host}}의 자동화 서비스가 응답하지 않습니다. 서비스가 복구되는 즉시 이 페이지가 자동으로 다시 연결됩니다.",
   "AUTOMATIONS$CREATE_TITLE": "새 자동화",
   "AUTOMATIONS$CREATE_SUBTITLE": "에이전트가 무엇을, 언제 실행할지 설명하세요. 만드는 즉시 작동을 시작합니다.",
   "AUTOMATIONS$CREATE_NAME_LABEL": "이름",
@@ -4824,5 +4825,7 @@
   "BOTS$RANK_VETERAN": "베테랑",
   "BOTS$RANK_LEGEND": "레전드",
   "BOTS$COMPANION_OPEN": "{{name}} 열기",
-  "BOTS$COMPANION_NEEDS_YOU": "{{count}}건 대기 중"
+  "BOTS$COMPANION_NEEDS_YOU": "{{count}}건 대기 중",
+  "STUDIO_PROJECT$DELETE_CONFIRM_TITLE": "{{name}}을(를) 삭제할까요?",
+  "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "프로젝트와 계획, 실행 기록이 이 브라우저에서 삭제됩니다. 대화 자체는 유지됩니다."
 }
