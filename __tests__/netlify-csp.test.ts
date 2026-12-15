@@ -110,8 +110,10 @@ describe("netlify.toml asset caching and redirects", () => {
     // Netlify's default is max-age=0: every visit revalidated ~200 files,
     // about five seconds before the app could start.
     const assets = tables("headers").find((t) => t.includes('"/assets/*"'));
+    // The same header lands on a missing file's 404, so it must expire.
+    expect(assets).not.toContain('immutable"');
     expect(assets).toMatch(
-      /Cache-Control = "[^"]*max-age=31536000, immutable"/,
+      /Cache-Control = "[^"]*max-age=86400, stale-while-revalidate=/,
     );
   });
 

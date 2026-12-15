@@ -66,8 +66,10 @@
 
 # Build files carry a content hash in their name, so a browser may keep them.
 # Netlify's default (max-age=0) made every visit revalidate ~200 files, about
-# five seconds before the app could start.
+# five seconds before the app could start. Not "immutable": Netlify puts this
+# header on the 404 of a missing file too, and a browser that kept that 404 for
+# a year would stay broken after a rollback brought the file back.
 [[headers]]
   for = "/assets/*"
   [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
