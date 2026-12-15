@@ -1,8 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mergeSyncedValue,
   syncBaseOf,
 } from "#/lib/data-platform/cloud-state-sync";
+
+/** The `user_app_state` table: key to stored value. */
+const cloud = vi.hoisted(() => new Map<string, unknown>());
+
+vi.mock("#/lib/data-platform/client", () => ({
+  supabase: {
+    auth: {
+      getSession: async () => ({
+        data: { session: { user: { id: "user-1", is_anonymous: false } } },
+      }),
+    },
+    from: () => ({
+      select: () => ({
+        in: async (_column: string, keys: string[]) => ({
+          data: keys
+            .filter((key) => cloud.has(key))
+            .map((key) => ({ key, value: cloud.get(key) })),
+          error: null,
+        }),
+      }),
+      upsert: async (rows: { key: string; value: unknown }[]) => {
+        rows.forEach((row) => cloud.set(row.key, row.value));
+        return { error: null };
+      },
+    }),
+  },
+}));
 
 const project = (id: string, updatedAt: string, name = id) => ({
   id,
@@ -86,5 +113,45 @@ describe("cloud state merge", () => {
     );
 
     expect(Object.keys(merged ?? {}).sort()).toEqual(["conv-1", "conv-2"]);
+  });
+});
+
+describe("a change made just before the page reloads", () => {
+  const KEY = "openhands-test-studio";
+  const stateOf = (...ids: string[]) => ({
+    state: {
+      projects: Object.fromEntries(ids.map((id) => [id, project(id, "1")])),
+    },
+    version: 1,
+  });
+  const idsIn = (value: unknown) =>
+    Object.keys((value as ReturnType<typeof stateOf>).state.projects).sort();
+
+  /** A fresh page: it pulls the cloud copy, then the loop pushes. */
+  const loadPage = async () => {
+    vi.resetModules();
+    const sync = await import("#/lib/data-platform/cloud-state-sync");
+    await sync.pullCloudState();
+    await sync.pushCloudState();
+  };
+
+  beforeEach(async () => {
+    localStorage.clear();
+    cloud.clear();
+    localStorage.setItem(KEY, JSON.stringify(stateOf("a", "b")));
+    await loadPage();
+  });
+
+  it.each([
+    { change: "keeps a deleted project deleted", ids: ["a"] },
+    { change: "keeps a new project", ids: ["a", "b", "c"] },
+  ])("$change", async ({ ids }) => {
+    // The page goes away before the change was pushed.
+    localStorage.setItem(KEY, JSON.stringify(stateOf(...ids)));
+
+    await loadPage();
+
+    expect(idsIn(JSON.parse(localStorage.getItem(KEY)!))).toEqual(ids);
+    expect(idsIn(cloud.get(KEY))).toEqual(ids);
   });
 });

@@ -262,8 +262,10 @@ export function pullCloudState(): Promise<void> {
             console.warn("[cloud-sync] could not store", key, e);
           }
         }
-        writeBase(key, merged);
-        // The remote copy is now part of local; push only if local added to it.
+        // What the cloud holds, not the merged result: a project deleted or
+        // created just before a reload is not pushed yet, and a base that
+        // already agreed with it made the next push undo that change.
+        writeBase(key, remote);
         // Push next tick only if local holds something the cloud lacks.
         lastPushed.set(key, remote ? JSON.stringify(remote) : "");
       }
