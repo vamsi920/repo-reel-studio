@@ -1,3 +1,4 @@
+import { deliverReceipt } from "#/services/client-tool-receipts";
 import type { ModernizationControlAction } from "#/types/agent-server/core";
 import {
   CHARACTERIZE_REPORT_MAX_AGE_MS,
@@ -64,7 +65,6 @@ import {
 } from "#/stores/modernization-studio-store";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
-import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { resolveTechLogoId } from "#/components/features/modernization/tech-logos";
 
 /**
@@ -114,13 +114,7 @@ export function createModernizationResultPoster(
   conversationId: string,
 ): PostResultFn {
   return (message: string) => {
-    void AgentServerConversationService.sendMessage(conversationId, {
-      role: "user",
-      content: [{ type: "text", text: withNextStep(message) }],
-    }).catch(() => {
-      // The workbench already shows the outcome; a lost receipt must not
-      // break the dispatch.
-    });
+    void deliverReceipt(conversationId, withNextStep(message));
   };
 }
 

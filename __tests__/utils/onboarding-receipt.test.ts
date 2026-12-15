@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isOnboardingReceiptEvent } from "#/utils/onboarding-receipt";
+import { ONBOARDING_CONTINUE_MESSAGE } from "#/services/onboarding-control";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 
 const message = (role: "user" | "assistant", text: string) =>
@@ -22,6 +23,12 @@ describe("onboarding receipts in the setup chat", () => {
       isOnboardingReceiptEvent(
         message("assistant", '[onboarding result] {"status":"form_opened"}'),
       ),
+    ).toBe(true);
+  });
+
+  it("hides the studio's own request to carry on", () => {
+    expect(
+      isOnboardingReceiptEvent(message("user", ONBOARDING_CONTINUE_MESSAGE)),
     ).toBe(true);
   });
 

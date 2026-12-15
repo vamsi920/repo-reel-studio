@@ -1,5 +1,9 @@
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
+  deliverReceipt,
+  findUnansweredReceipt,
+} from "#/services/client-tool-receipts";
+import {
   BOT_CONTROL_COMMANDS,
   BOT_RESULT_PREFIX,
   type BotControlCommand,
@@ -41,12 +45,7 @@ import {
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
-import {
-  isActionEvent,
-  isBotControlActionEvent,
-  isMessageEvent,
-} from "#/types/agent-server/type-guards";
-import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
+import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
 import type {
   BotControlAction,
   OpenHandsEvent,
@@ -110,28 +109,9 @@ export function receipt(payload: Record<string, unknown>): string {
   return `${BOT_RESULT_PREFIX}${JSON.stringify(payload)}`;
 }
 
-/** Waits between tries at delivering a receipt. */
-export const RECEIPT_RETRY_DELAYS_MS = [1_000, 4_000, 10_000];
-
 export function createBotResultPoster(conversationId: string): PostResultFn {
-  const deliver = async (message: string, attempt = 0): Promise<void> => {
-    try {
-      await AgentServerConversationService.sendMessage(conversationId, {
-        role: "user",
-        content: [{ type: "text", text: message }],
-      });
-    } catch {
-      // The bot waits for this answer, so one refused request must not leave
-      // it idle. After the last try the deck still shows the outcome.
-      if (attempt >= RECEIPT_RETRY_DELAYS_MS.length) return;
-      await new Promise<void>((resolve) => {
-        setTimeout(resolve, RECEIPT_RETRY_DELAYS_MS[attempt]);
-      });
-      await deliver(message, attempt + 1);
-    }
-  };
   return (message: string) => {
-    void deliver(message);
+    void deliverReceipt(conversationId, message);
   };
 }
 
@@ -1435,20 +1415,10 @@ export async function answerBotDecision(
   post({ ...result, decision_id: decisionId, approved_by_user: true });
 }
 
-/**
- * A reply this soon after a receipt was already being written when the
- * receipt landed, so the bot has not read it.
- */
-const IN_FLIGHT_REPLY_MS = 4_000;
 const SAVED_PLAN_RECEIPT = `${BOT_RESULT_PREFIX}{"status":"ok","mission":`;
-/** Older receipts belong to a past visit; opening the page must not spend. */
-export const RECEIPT_CONTINUE_WINDOW_MS = 120_000;
 
 /**
  * The id of the newest receipt the bot stopped without acting on, or null.
- * `bot_control` answers later, as a message: a receipt that lands while the
- * bot is ending its turn ("I will confirm once the receipt arrives") starts
- * no new run, and the bot would sit idle for good.
  *
  * @spec NB-003 — One client tool, twelve frozen commands
  */
@@ -1456,33 +1426,15 @@ export function unansweredReceiptId(
   events: readonly OpenHandsEvent[],
   now: number,
 ): string | null {
-  let replyAt: number | null = null;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    const said = isMessageEvent(event)
-      ? event.llm_message.content
-          .map((part) => ("text" in part ? part.text : ""))
-          .join("")
-      : "";
-    if (isMessageEvent(event) && event.source === "user") {
-      if (!said.startsWith(BOT_RESULT_PREFIX)) return null;
+  return findUnansweredReceipt(events, now, {
+    prefix: BOT_RESULT_PREFIX,
+    isSettled: (text, replied) =>
       // A held command or a question waits for the user, not for the bot.
-      if (said.includes('"status":"pending_user"')) return null;
-      const landedAt = agentServerTimestampMs(event.timestamp ?? "");
+      text.includes('"status":"pending_user"') ||
       // Saving the plan changes nothing the bot has to react to: once it has
       // replied, asking it to continue only buys the same report twice.
-      if (replyAt !== null && said.startsWith(SAVED_PLAN_RECEIPT)) return null;
-      const recent = now - landedAt <= RECEIPT_CONTINUE_WINDOW_MS;
-      const unread =
-        replyAt === null || replyAt - landedAt < IN_FLIGHT_REPLY_MS;
-      return recent && unread ? String(event.id) : null;
-    }
-    if (isActionEvent(event) && event.action.kind !== "FinishAction")
-      return null;
-    if (isActionEvent(event) || (said && event.source === "agent"))
-      replyAt = agentServerTimestampMs(event.timestamp ?? "");
-  }
-  return null;
+      (replied && text.startsWith(SAVED_PLAN_RECEIPT)),
+  });
 }
 
 /* ── Replay ────────────────────────────────────────────────────────────── */

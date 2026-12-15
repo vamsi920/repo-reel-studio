@@ -1,3 +1,4 @@
+import { deliverReceipt } from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   SynthControlAction,
@@ -82,7 +83,6 @@ import {
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
-import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 /**
  * Dispatcher for the `synth_control` client tool (Neo Synth).
@@ -131,13 +131,7 @@ export function withNextStep(message: string): string {
 
 export function createSynthResultPoster(conversationId: string): PostResultFn {
   return (message: string) => {
-    void AgentServerConversationService.sendMessage(conversationId, {
-      role: "user",
-      content: [{ type: "text", text: withNextStep(message) }],
-    }).catch(() => {
-      // The workbench already shows the outcome; a lost receipt must not
-      // break the dispatch.
-    });
+    void deliverReceipt(conversationId, withNextStep(message));
   };
 }
 

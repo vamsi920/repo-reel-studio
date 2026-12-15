@@ -489,6 +489,20 @@ describe("BotGoalBox", () => {
     expect(navigate.mock.calls[0][0]).toBe(`/bots/${id}?wake=1`);
   });
 
+  it("makes one bot however often the button is clicked", () => {
+    renderWithProviders(<BotGallery />, {
+      navigation: { currentPath: "/bots", navigate: vi.fn() },
+    });
+    fireEvent.change(screen.getByTestId("bot-goal-input"), {
+      target: { value: "Keep CI green" },
+    });
+
+    fireEvent.click(screen.getByTestId("bot-goal-create"));
+    fireEvent.click(screen.getByTestId("bot-goal-create"));
+
+    expect(botIds()).toHaveLength(1);
+  });
+
   it("filters the template library by what people call the job", () => {
     renderWithProviders(<BotGallery />);
     fireEvent.change(screen.getByTestId("bots-template-search"), {

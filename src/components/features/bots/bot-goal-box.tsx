@@ -29,6 +29,9 @@ export function BotGoalBox({
   const [home, setHome] = React.useState<BotHome>({ kind: "none" });
   const [model, setModel] = React.useState(AUTO_MODEL);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
+  // The box stays on screen until the bot's page opens, so a double click
+  // reached `create` twice and made two bots.
+  const created = React.useRef(false);
   const template = matchTemplate(goal);
 
   React.useEffect(() => {
@@ -37,12 +40,13 @@ export function BotGoalBox({
 
   const create = () => {
     const text = goal.trim();
-    if (!text || disabled) return;
+    if (!text || disabled || created.current) return;
     const bot = createBot({ ...draftFromGoal(text), home, model });
     if (!bot) {
       displayErrorToast(t(I18nKey.BOTS$LIMIT_REACHED, { max: MAX_BOTS }));
       return;
     }
+    created.current = true;
     onCreated(bot.id);
   };
 

@@ -47,6 +47,7 @@ import { modelChoice } from "#/services/bot-model";
 import { useBotModelSync } from "#/hooks/use-bot-model-sync";
 import { useHoldBotLock } from "#/hooks/use-bot-background";
 import { useEventStore } from "#/stores/use-event-store";
+import { useContinueAfterReceipt } from "#/hooks/use-continue-after-receipt";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import useMetricsStore from "#/stores/metrics-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
@@ -75,7 +76,6 @@ const MOBILE_TABS = ["chat", "deck"] as const;
 const DECK_OPEN_KEY = "neodevex-bot-deck-open";
 const REPLAY_SETTLE_MS = 1500;
 const TEAM_POLL_MS = 6000;
-const CONTINUE_DELAY_MS = 2500;
 
 /* ── Conversation launch ───────────────────────────────────────────────── */
 
@@ -427,35 +427,6 @@ function useReplayMissedCommands(conversationId: string) {
   }, [eventCount, conversationId]);
 }
 
-/**
- * One nudge when the agent sits idle with a receipt it never acted on (the
- * answer to a card included): a receipt that lands mid-turn starts no new run.
- */
-function useContinueAfterReceipt(conversationId: string, agentIdle: boolean) {
-  const nudgedReceiptRef = React.useRef<string | null>(null);
-  const eventCount = useEventStore((s) => s.events.length);
-
-  React.useEffect(() => {
-    if (!agentIdle) return undefined;
-    const receiptId = unansweredReceiptId(
-      useEventStore.getState().events,
-      Date.now(),
-    );
-    if (receiptId === null || nudgedReceiptRef.current === receiptId)
-      return undefined;
-    const timer = setTimeout(() => {
-      // Marked only when sent: if the receipt itself starts a run, or another
-      // event arrives first, the cleanup cancels this and it is judged again.
-      nudgedReceiptRef.current = receiptId;
-      void AgentServerConversationService.sendMessage(conversationId, {
-        role: "user",
-        content: [{ type: "text", text: BOT_CONTINUE_MESSAGE }],
-      }).catch(() => {});
-    }, CONTINUE_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [agentIdle, conversationId, eventCount]);
-}
-
 /** Teammates live in their own conversations: poll them while any is busy. */
 function useTeammateReports(
   bot: BotRecord,
@@ -510,7 +481,12 @@ function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
   const agentIdle =
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
-  useContinueAfterReceipt(conversationId, agentIdle);
+  useContinueAfterReceipt({
+    conversationId,
+    agentIdle,
+    findReceiptId: unansweredReceiptId,
+    message: BOT_CONTINUE_MESSAGE,
+  });
 
   // The socket reports spend with the next model call; until then, what the
   // background runner last read is the truth.

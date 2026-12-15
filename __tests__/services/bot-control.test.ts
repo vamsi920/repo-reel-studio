@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVE_OPTION_ID,
   DENY_OPTION_ID,
-  RECEIPT_RETRY_DELAYS_MS,
   answerBotDecision,
   budgetSpent,
   createBotResultPoster,
@@ -14,6 +13,7 @@ import {
   unansweredReceiptId,
   type BotDispatchContext,
 } from "#/services/bot-control";
+import { RECEIPT_RETRY_DELAYS_MS } from "#/services/client-tool-receipts";
 import { botWorkspaceId } from "#/services/bot-modules";
 import { listPending } from "#/services/neo-brain";
 import {

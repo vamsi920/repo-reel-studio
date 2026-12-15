@@ -1,4 +1,8 @@
 import {
+  deliverReceipt,
+  findUnansweredReceipt,
+} from "#/services/client-tool-receipts";
+import {
   DISCOVERY_CONFIDENCE,
   DISCOVERY_SECTIONS,
   ONBOARDING_CONTROL_COMMANDS,
@@ -9,7 +13,10 @@ import {
   type DiscoverySection,
   type OnboardingControlCommand,
 } from "#/constants/onboarding-control";
-import type { OnboardingControlAction } from "#/types/agent-server/core";
+import type {
+  OnboardingControlAction,
+  OpenHandsEvent,
+} from "#/types/agent-server/core";
 import {
   CAPABILITIES,
   type Capability,
@@ -34,7 +41,6 @@ import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { snapshotConnections } from "#/lib/environment/connection-snapshot";
 import { companyProfileRepository } from "#/lib/data-platform/repositories/company-profile-repository";
 import { resolveOrgId } from "#/lib/data-platform/repositories/repository-identity";
-import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useEventStore } from "#/stores/use-event-store";
 import { isUserMessageEvent } from "#/types/agent-server/type-guards";
 import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
@@ -104,14 +110,25 @@ export function createConversationResultPoster(
   conversationId: string,
 ): PostResultFn {
   return (message: string) => {
-    void AgentServerConversationService.sendMessage(conversationId, {
-      role: "user",
-      content: [{ type: "text", text: withNextStep(message) }],
-    }).catch(() => {
-      // A receipt that cannot be delivered must not break the dispatch; the
-      // user still sees the outcome on screen.
-    });
+    void deliverReceipt(conversationId, withNextStep(message));
   };
+}
+
+/** Sent by the studio when the agent stops with a receipt it never read. */
+export const ONBOARDING_CONTINUE_MESSAGE =
+  "Continue from the receipt above: ask me the next question, or take the next setup step.";
+
+/** Statuses the agent may stop on: the next move is the user's. */
+const WAITS_FOR_USER = /"status":"(awaiting_user|shown|open|completed)"/;
+
+export function unansweredOnboardingReceiptId(
+  events: readonly OpenHandsEvent[],
+  now: number,
+): string | null {
+  return findUnansweredReceipt(events, now, {
+    prefix: ONBOARDING_RESULT_PREFIX,
+    isSettled: (text) => WAITS_FOR_USER.test(text),
+  });
 }
 
 function postReceipt(

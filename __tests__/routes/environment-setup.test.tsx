@@ -105,7 +105,8 @@ vi.mock("#/lib/environment/invalidate-connection-caches", () => ({
   invalidateConnectionCaches: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("#/services/onboarding-control", () => ({
+vi.mock("#/services/onboarding-control", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   createConversationResultPoster: () => (message: string) => {
     state.posted.push(message);
   },

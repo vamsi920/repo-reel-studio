@@ -1,3 +1,4 @@
+import { deliverReceipt } from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   TestControlAction,
@@ -148,13 +149,7 @@ export function withNextStep(message: string): string {
 
 export function createTestResultPoster(conversationId: string): PostResultFn {
   return (message: string) => {
-    void AgentServerConversationService.sendMessage(conversationId, {
-      role: "user",
-      content: [{ type: "text", text: withNextStep(message) }],
-    }).catch(() => {
-      // The workbench already shows the outcome; a lost receipt must not
-      // break the dispatch.
-    });
+    void deliverReceipt(conversationId, withNextStep(message));
   };
 }
 

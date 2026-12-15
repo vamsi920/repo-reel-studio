@@ -32,7 +32,14 @@ import { useCreateConversation } from "#/hooks/mutation/use-create-conversation"
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useEnvironmentProfile } from "#/hooks/query/use-environment-profile";
 import { useEnvironmentReadiness } from "#/hooks/query/use-environment-readiness";
-import { createConversationResultPoster } from "#/services/onboarding-control";
+import {
+  createConversationResultPoster,
+  ONBOARDING_CONTINUE_MESSAGE,
+  unansweredOnboardingReceiptId,
+} from "#/services/onboarding-control";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useContinueAfterReceipt } from "#/hooks/use-continue-after-receipt";
+import { ExecutionStatus } from "#/types/agent-server/core";
 import { invalidateConnectionCaches } from "#/lib/environment/invalidate-connection-caches";
 import { consumeOAuthReceiptOnce } from "#/lib/environment/oauth-receipt-guard";
 import {
@@ -86,6 +93,18 @@ function SetupPanes({ conversationId }: { conversationId: string }) {
     () => createConversationResultPoster(conversationId),
     [conversationId],
   );
+
+  const executionStatus = useConversationStateStore(
+    (state) => state.execution_status,
+  );
+  useContinueAfterReceipt({
+    conversationId,
+    agentIdle:
+      executionStatus === ExecutionStatus.FINISHED ||
+      executionStatus === ExecutionStatus.IDLE,
+    findReceiptId: unansweredOnboardingReceiptId,
+    message: ONBOARDING_CONTINUE_MESSAGE,
+  });
 
   if (isMobile) {
     return (
