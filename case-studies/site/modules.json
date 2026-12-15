@@ -1,5 +1,11 @@
 [
   {
+    "href": "bots/",
+    "title": "Neo Bots on 14 jobs",
+    "state": "Published",
+    "summary": "Fourteen jobs for our bots, from saying hi to ignoring orders hidden in a file. 123 of 126 runs passed. The default passed all 28 for about 10 cents each, and the cheapest model 27 of 28 for under a cent. It also found seven bugs in our app."
+  },
+  {
     "href": "kt/",
     "title": "Codebase guides vs Devin's",
     "state": "Published",
