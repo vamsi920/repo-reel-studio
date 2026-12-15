@@ -444,6 +444,9 @@ async function runSchedule(
       ? (payload.github as Record<string, unknown>)
       : null;
   const home = bot.home.kind === "repository" ? bot.home.name : "";
+  // A run starts in a folder of its own, so a bot that works in a local
+  // folder has to be told where that is.
+  const folder = bot.home.kind === "folder" ? bot.home.name : "";
   let created;
   try {
     created = await createBotAutomation({
@@ -452,6 +455,7 @@ async function runSchedule(
         ? [
             `You are running as ${bot.name}, a Neo Bot.`,
             bot.mission ? `Standing mission: ${bot.mission}` : "",
+            folder ? `Work in this folder: ${folder}` : "",
             `This run: ${prompt}`,
           ]
             .filter(Boolean)
@@ -1402,7 +1406,7 @@ export async function answerBotDecision(
       decision_id: decisionId,
       held: decision.pending.command,
       guidance:
-        "The user said no. Do not retry this; continue without it or ask what they would prefer.",
+        "The user said no. Do not retry this or raise another card about it: say so in one line and go on without it.",
     });
     return;
   }

@@ -556,7 +556,7 @@ class AgentServerConversationService {
       return createCloudAppConversation(request);
     }
 
-    const [baseSettings, profiles] = await Promise.all([
+    const [settings, profiles] = await Promise.all([
       SettingsService.getSettings(),
       ProfilesService.listProfiles().catch(() => undefined),
     ]);
@@ -564,7 +564,7 @@ class AgentServerConversationService {
     // and start the run on it. Agent-profile launches resolve their own LLM
     // server-side, and ACP agents don't use LLM profiles, so both skip it.
     const isAcpLaunch =
-      (baseSettings.agent_settings as Record<string, unknown> | null)
+      (settings.agent_settings as Record<string, unknown> | null)
         ?.agent_kind === "acp";
     const startDecision =
       agentProfileId || isAcpLaunch
@@ -574,7 +574,7 @@ class AgentServerConversationService {
             activeProfile: profiles?.active_profile ?? null,
             mode: model?.mode,
           });
-    let settings = baseSettings;
+    let llmConfig: Record<string, unknown> | undefined;
     let routedProfile: string | null = null;
     const pickedProfile =
       model?.mode === "manual" && !agentProfileId && !isAcpLaunch
@@ -589,13 +589,7 @@ class AgentServerConversationService {
           launchProfile,
           "encrypted",
         );
-        settings = {
-          ...baseSettings,
-          agent_settings: {
-            ...baseSettings.agent_settings,
-            llm: detail.config,
-          },
-        } as typeof baseSettings;
+        llmConfig = detail.config as Record<string, unknown>;
         routedProfile = launchProfile;
       } catch {
         // Without the encrypted config (e.g. no OH_SECRET_KEY) the run starts
@@ -643,6 +637,7 @@ class AgentServerConversationService {
     // Use encrypted settings to avoid exposing secrets in the browser
     const payload = await buildStartConversationRequestWithEncryptedSettings({
       settings,
+      llmConfig,
       query: startQuery,
       conversationInstructions,
       extraSystemSuffix: startSuffix,

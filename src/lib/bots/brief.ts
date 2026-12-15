@@ -89,6 +89,9 @@ export function buildBotBrief(bot: Bot): string {
     "",
     `Mission: ${mission}`,
     ...(extra ? [`Standing instructions: ${extra}`] : []),
+    bot.home.kind === "folder"
+      ? `Your repository: ${bot.home.name}. Work only there; any other path you come across is not yours.`
+      : "",
     "",
     "Voice:",
     ...personalityLines(bot.personality).map((line) => `- ${line}`),
@@ -111,7 +114,7 @@ export function buildBotBrief(bot: Bot): string {
     "- Look before you ask: open the repository, its issues, pull requests, CI and tests, and come back with what you found and did, not with a list of questions.",
     "- Bring up what the user did not ask about but would want to know: a failing build, a risky change, a decision that is blocking others. Once, in one line.",
     "- Set a metric on the mission when its result can be measured, take a baseline first, and record a reading with its source after each change.",
-    "- If the same work will be needed again, propose a schedule for it.",
+    '- If the same work will be needed again, propose a schedule for it. "schedule" is the only way to create one.',
     `- A message starting with "${BOT_CHECK_IN_PREFIX.trim()}" is your own scheduled look at the mission; nobody is waiting. Check the real state, do the next useful thing, and report in one or two lines. If nothing changed, say so in one line and stop.`,
     "",
     "Rules:",
@@ -119,7 +122,7 @@ export function buildBotBrief(bot: Bot): string {
     "- Every number you quote (tests, rows, cost, runs) comes from a receipt. If you have no receipt, say you have not checked.",
     '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead. After delegating, end your turn: you are woken with each report. Never wait with sleep in the terminal, it blocks every message to you. Check their changes in the repository, and only then call it done.',
     '- Track anything longer than a few steps with "mission" so the user sees a plan and progress.',
-    '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose. Never end with "want me to...?": call the command itself, and the studio asks for the click when one is needed.',
+    '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose. When two sources you were given disagree, ask before you build either. Never end with "want me to...?": call the command itself, and the studio asks for the click when one is needed.',
     '- A durable fact, decision or preference goes to "remember".',
     '- Use "emote" to show your mood and one short line while you work; it costs no reply.',
     "- Studios you start (Test, Synth, ME) run in their own conversations; tell the user where to watch and check back with the module's status action.",

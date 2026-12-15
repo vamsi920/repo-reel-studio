@@ -403,6 +403,42 @@ describe("AgentServerConversationService", () => {
       );
     });
 
+    // @spec NB-014 — Models
+    it("starts on the model picked for this conversation, not the active one", async () => {
+      mockGetSettings.mockResolvedValue({
+        agent_settings: { llm: { model: "active-model" } },
+        conversation_settings: {},
+      });
+      mockGetSettingsForConversation.mockResolvedValue({
+        agentSettings: { llm: { model: "active-model", api_key: "enc-a" } },
+        conversationSettings: {},
+        secretsEncrypted: true,
+      });
+      mockGetProfile.mockResolvedValue({
+        name: "picked",
+        config: { model: "picked-model", api_key: "enc-p" },
+        api_key_set: true,
+      });
+      mockHttpPost.mockResolvedValue({
+        data: {
+          id: "server-id",
+          created_at: "2024-01-01",
+          updated_at: "2024-01-01",
+        },
+      });
+
+      await AgentServerConversationService.createConversation({
+        initialUserMsg: "hi",
+        model: { mode: "manual", profile: "picked" },
+      });
+
+      const [, payload] = mockHttpPost.mock.calls[0];
+      expect(payload.agent_settings.llm).toMatchObject({
+        model: "picked-model",
+        api_key: "enc-p",
+      });
+    });
+
     it("generates a unique conversation_id and isolated working_dir per call", async () => {
       mockGetSettings.mockResolvedValue({
         agent_settings: { llm: { model: "gpt-4o" } },

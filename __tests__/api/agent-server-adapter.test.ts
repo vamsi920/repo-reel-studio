@@ -1,3 +1,4 @@
+import { BOT_CONTROL_TOOL_NAME } from "#/constants/bot-control";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_UI_CLIENT_TOOL_NAME } from "#/constants/canvas-ui";
 import { LAUNCH_CHILD_CONVERSATION_TOOL_NAME } from "#/constants/child-conversation";
@@ -327,6 +328,58 @@ describe("buildStartConversationRequest", () => {
     expect(payload.agent).toBeUndefined();
     expect(payload.agent_settings.enable_switch_llm_tool).toBe(true);
     expect(payload.agent_settings.include_default_tools).toBeUndefined();
+  });
+
+  // @spec NB-005 — Autonomy and approval
+  it("gives a bot no recipe for creating automations behind the approval card", () => {
+    const suffixFor = (studioTool?: typeof BOT_CONTROL_TOOL_NAME) =>
+      (
+        buildStartConversationRequest({
+          settings: DEFAULT_SETTINGS,
+          studioTool,
+          runtimeServicesInfo: {
+            services: {
+              automation: { url_from_agent: "http://localhost:18001" },
+            },
+          },
+        }) as unknown as {
+          agent_settings: { agent_context: { system_message_suffix: string } };
+        }
+      ).agent_settings.agent_context.system_message_suffix;
+
+    expect(suffixFor()).toContain("/v1/preset/prompt");
+    expect(suffixFor(BOT_CONTROL_TOOL_NAME)).not.toContain("localhost:18001");
+    expect(suffixFor(BOT_CONTROL_TOOL_NAME)).toContain('"schedule" command');
+  });
+
+  // @spec NB-008 — Teammates
+  it("leaves a bot one way to split work: its own visible teammates", () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      agent_settings: {
+        ...DEFAULT_SETTINGS.agent_settings,
+        enable_sub_agents: true,
+        llm: { model: "nested-model" },
+      },
+    };
+    const toolNames = (studioTool?: typeof BOT_CONTROL_TOOL_NAME) => {
+      const payload = buildStartConversationRequest({
+        settings,
+        studioTool,
+      }) as {
+        agent_settings: { tools: Array<{ name: string }> };
+        client_tools: Array<{ name: string }>;
+      };
+      return [...payload.agent_settings.tools, ...payload.client_tools].map(
+        (tool) => tool.name,
+      );
+    };
+
+    const others = ["task_tool_set", "launch_child_conversation"];
+    expect(toolNames()).toEqual(expect.arrayContaining(others));
+    const own = toolNames(BOT_CONTROL_TOOL_NAME);
+    expect(own.filter((name) => others.includes(name))).toEqual([]);
+    expect(own).toContain(BOT_CONTROL_TOOL_NAME);
   });
 
   it("omits browser_tool_set and task_tool_set when the server does not advertise them", () => {

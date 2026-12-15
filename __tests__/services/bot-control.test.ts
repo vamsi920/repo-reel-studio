@@ -750,7 +750,11 @@ describe("bot_control dispatcher", () => {
   });
 
   it("schedule is held under balanced; a schedule from the deck creates the automation and can be removed", async () => {
-    const id = seedBot({ autonomy: "balanced", mission: "Keep it green." });
+    const id = seedBot({
+      autonomy: "balanced",
+      mission: "Keep it green.",
+      home: { kind: "folder", name: "/work/shop" },
+    });
     const request = {
       name: "Morning check",
       prompt: "Run the suite",
@@ -768,7 +772,7 @@ describe("bot_control dispatcher", () => {
     expect(automationApi.createAutomationDraft).toHaveBeenCalledWith(
       expect.objectContaining({
         name: "Forge: Morning check",
-        prompt: expect.stringContaining("Run the suite"),
+        prompt: expect.stringMatching(/\/work\/shop[\s\S]*Run the suite/),
         trigger: expect.objectContaining({
           type: "cron",
           schedule: "0 9 * * 1-5",

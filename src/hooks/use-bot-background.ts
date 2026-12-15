@@ -7,7 +7,7 @@ import { useBotsLiveStore } from "#/stores/bots-live-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 const BUSY_MS = 5_000;
-const QUIET_MS = 30_000;
+const QUIET_MS = 15_000;
 const SYNC_DELAY_MS = 1_500;
 
 /** The conversation the current page already listens to, if any. */
@@ -18,6 +18,17 @@ function openConversation(path: string): string | null {
   return bot
     ? (useBotsStore.getState().bots[bot[1]]?.conversationId ?? null)
     : null;
+}
+
+function anyoneBusy(): boolean {
+  const { byBot } = useBotsLiveStore.getState();
+  return Object.values(useBotsStore.getState().bots).some(
+    (bot) =>
+      byBot[bot.id]?.status === ExecutionStatus.RUNNING ||
+      bot.teammates.some(
+        (m) => m.status === "starting" || m.status === "working",
+      ),
+  );
 }
 
 /** Mounted once, in the app shell. */
@@ -38,17 +49,16 @@ export function useBotBackground(): void {
     const loop = async () => {
       await runBots(openConversation(pathRef.current));
       if (stopped) return;
-      const busy = Object.values(useBotsLiveStore.getState().byBot).some(
-        (live) => live.status === ExecutionStatus.RUNNING,
-      );
-      timer = setTimeout(() => void loop(), busy ? BUSY_MS : QUIET_MS);
+      timer = setTimeout(() => void loop(), anyoneBusy() ? BUSY_MS : QUIET_MS);
     };
     timer = setTimeout(() => void loop(), SYNC_DELAY_MS);
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [isLocal, hasBots, backend.id]);
+    // Leaving a bot's page hands it over: look at once, not a whole idle
+    // interval later, while the bot waits for an answer.
+  }, [isLocal, hasBots, backend.id, currentPath]);
 
   // Settings follow the bots: changed here, deleted here, or a new chat.
   React.useEffect(() => {
@@ -75,16 +85,14 @@ export function useHoldBotLock(botId: string): void {
   React.useEffect(() => {
     if (!navigator.locks) return undefined;
     const controller = new AbortController();
+    // Made before the request: the lock can be granted after this page is
+    // already gone, when aborting no longer helps, and it must still let go.
     let release = () => {};
+    const left = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     void navigator.locks
-      .request(
-        botLockName(botId),
-        { signal: controller.signal },
-        () =>
-          new Promise<void>((resolve) => {
-            release = resolve;
-          }),
-      )
+      .request(botLockName(botId), { signal: controller.signal }, () => left)
       .catch(() => undefined);
     return () => {
       controller.abort();

@@ -157,6 +157,8 @@ export interface DirectConversationInfo {
 const DEFAULT_TOOL_NAMES = ["terminal", "file_editor", "task_tracker"];
 const BROWSER_TOOL_SET_NAME = "browser_tool_set";
 const TASK_TOOL_SET_NAME = "task_tool_set";
+/** A bot's schedules go through its command, which the user approves. */
+const BOT_SCHEDULE_ROUTE = `the "schedule" command of ${BOT_CONTROL_TOOL_NAME}`;
 
 function browserToolsEnabled() {
   return import.meta.env.VITE_ENABLE_BROWSER_TOOLS !== "false";
@@ -307,6 +309,8 @@ function automationCreationRecipe(automation: {
 
 export function buildRuntimeServicesSystemSuffix(
   runtimeServicesInfo?: RuntimeServicesInfo | null,
+  /** The studio command that owns schedules, when the agent must use it. */
+  schedulesVia: string | null = null,
 ): string | undefined {
   const info = parseRuntimeServicesInfo(runtimeServicesInfo);
   if (!info?.services) return undefined;
@@ -344,7 +348,13 @@ export function buildRuntimeServicesSystemSuffix(
       `    ${frontend.description ?? "Frontend dev server."}`,
     );
   }
-  if (automation?.url_from_agent) {
+  if (automation?.url_from_agent && schedulesVia) {
+    // No URL and no recipe: an agent that has both creates the automation
+    // itself and the user never gets the approval card.
+    lines.push(
+      `* Automations: only through ${schedulesVia}. Never call the automation API, crontab or a sleep loop yourself.`,
+    );
+  } else if (automation?.url_from_agent) {
     lines.push(
       `* Automation backend: ${automation.url_from_agent}`,
       `    ${automation.description ?? "OpenHands Automations service."}`,
@@ -881,9 +891,12 @@ function buildAgentContext(
   workspaceId: string | null = null,
   extraSystemSuffix: string | null = null,
   llmModel: string | null = null,
+  schedulesVia: string | null = null,
 ): SettingsRecord {
-  const runtimeServicesSuffix =
-    buildRuntimeServicesSystemSuffix(runtimeServicesInfo);
+  const runtimeServicesSuffix = buildRuntimeServicesSystemSuffix(
+    runtimeServicesInfo,
+    schedulesVia,
+  );
   const workspaceMemorySuffix = buildWorkspaceMemorySystemSuffix(workspaceId);
   // `extraSystemSuffix` is a real system prompt, unlike
   // `conversationInstructions` -- which `buildInitialMessage` glues onto the
@@ -1048,6 +1061,7 @@ function buildConfiguredOpenHandsAgentSettings(
   runtimeServicesInfo?: RuntimeServicesInfo | null,
   workspaceId: string | null = null,
   extraSystemSuffix: string | null = null,
+  schedulesVia: string | null = null,
 ): AgentSettingsPayload {
   const agentSettings = toRecord(settings.agent_settings);
   const llm = toRecord(agentSettings.llm);
@@ -1121,6 +1135,7 @@ function buildConfiguredOpenHandsAgentSettings(
       workspaceId,
       extraSystemSuffix,
       llm.model as string,
+      schedulesVia,
     ),
     tools: getAgentTools(agentSettings),
   };
@@ -1131,6 +1146,7 @@ function buildConfiguredAgentSettings(
   runtimeServicesInfo?: RuntimeServicesInfo | null,
   workspaceId: string | null = null,
   extraSystemSuffix: string | null = null,
+  schedulesVia: string | null = null,
 ): AgentSettingsPayload {
   return isAcpAgent(settings)
     ? buildConfiguredAcpAgentSettings(
@@ -1144,6 +1160,7 @@ function buildConfiguredAgentSettings(
         runtimeServicesInfo,
         workspaceId,
         extraSystemSuffix,
+        schedulesVia,
       );
 }
 
@@ -1258,9 +1275,18 @@ export interface StartConversationOptions {
 export function buildStartConversationRequest(
   options: StartConversationOptions,
 ): StartConversationPayload {
-  const sourceAgentSettings = options.encryptedAgentSettings
-    ? { ...options.settings, agent_settings: options.encryptedAgentSettings }
-    : options.settings;
+  const isBot = options.studioTool === BOT_CONTROL_TOOL_NAME;
+  const savedAgentSettings =
+    options.encryptedAgentSettings ?? options.settings.agent_settings;
+  const sourceAgentSettings = {
+    ...options.settings,
+    agent_settings: isBot
+      ? // A bot hands work to teammates with its own command, which the user
+        // can see and follow. The runtime's hidden sub-agents would be a
+        // second way to do the same thing, off the record.
+        { ...savedAgentSettings, enable_sub_agents: false }
+      : savedAgentSettings,
+  };
 
   const acpMode = isAcpAgent(sourceAgentSettings);
   const launchAgentKind = options.agentProfileId
@@ -1286,6 +1312,7 @@ export function buildStartConversationRequest(
     computeWorkspaceId(getActiveBackend().backend.id, launchWorkingDir),
     [knowledgeSuffix, options.extraSystemSuffix].filter(Boolean).join("\n\n") ||
       null,
+    isBot ? BOT_SCHEDULE_ROUTE : null,
   );
   const acpServerTag = acpMode
     ? getAcpServerTag(sourceAgentSettings)
@@ -1340,7 +1367,7 @@ export function buildStartConversationRequest(
       launchAgentKind === "openhands"
         ? [
             CANVAS_UI_CLIENT_TOOL,
-            LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL,
+            ...(isBot ? [] : [LAUNCH_CHILD_CONVERSATION_CLIENT_TOOL]),
             ...(options.studioTool
               ? [STUDIO_CLIENT_TOOLS[options.studioTool]]
               : []),
@@ -1499,6 +1526,12 @@ export async function buildStartConversationRequestWithEncryptedSettings(options
   titleLlmProfile?: string;
   selectedRepository?: string | null;
   selectedBranch?: string | null;
+  /**
+   * Encrypted config of the LLM profile to start on. The settings are read
+   * again below for their encrypted secrets, so a model picked for this
+   * conversation must be applied to that copy or it is lost.
+   */
+  llmConfig?: Record<string, unknown>;
 }): Promise<Record<string, unknown>> {
   const { SecretsService } = await import("./secrets-service");
 
@@ -1509,8 +1542,13 @@ export async function buildStartConversationRequestWithEncryptedSettings(options
       fetchBackendRuntimeServicesInfo(),
     ]);
 
-  const { agentSettings, conversationSettings, secretsEncrypted } =
-    settingsResult;
+  const { conversationSettings, secretsEncrypted } = settingsResult;
+  const agentSettings = options.llmConfig
+    ? {
+        ...settingsResult.agentSettings,
+        llm: options.llmConfig as SettingsValue,
+      }
+    : settingsResult.agentSettings;
 
   // A profile launch resolves the LLM server-side, so the current-settings
   // subscription check doesn't apply (and can't see the profile's LLM).
