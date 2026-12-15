@@ -52,7 +52,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
   return (
     <div
       data-testid="rag-collection-page"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 [&>*]:shrink-0"
     >
       <button
         type="button"
@@ -120,7 +120,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
           <ErrorNote error={error} />
           <div
             role="tablist"
-            className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]"
+            className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-color)]"
           >
             {RAG_TABS.map((id) => (
               <button

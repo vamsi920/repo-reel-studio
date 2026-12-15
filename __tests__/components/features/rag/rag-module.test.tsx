@@ -5,6 +5,7 @@ import { renderWithProviders } from "test-utils";
 
 import { RagHome } from "#/components/features/rag/rag-home";
 import { RagAskTab } from "#/components/features/rag/rag-ask-tab";
+import { RagCollectionPage } from "#/components/features/rag/rag-collection-page";
 import { RagServiceError, type RagCollection } from "#/api/rag/rag-service.api";
 
 const ragService = vi.hoisted(() => ({
@@ -66,6 +67,17 @@ describe("RagHome", () => {
       within(card).getByText("Runbooks and decisions"),
     ).toBeInTheDocument();
     expect(ragService.listCollections).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("RagCollectionPage", () => {
+  it("keeps the tab bar from shrinking inside the scrolling column", async () => {
+    ragService.listCollections.mockResolvedValue([COLLECTION]);
+
+    renderWithProviders(<RagCollectionPage collectionId="col-1" />);
+
+    // A tall Add source form used to squeeze the tab bar to 1px (BF-33).
+    expect(await screen.findByRole("tablist")).toHaveClass("shrink-0");
   });
 });
 
