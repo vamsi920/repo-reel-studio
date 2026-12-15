@@ -1,3 +1,4 @@
+import { REA_MCP_SERVER_BAKED } from "#/lib/modernization/rea-server";
 import { BOT_CONTROL_TOOL_NAME } from "#/constants/bot-control";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CANVAS_UI_CLIENT_TOOL_NAME } from "#/constants/canvas-ui";
@@ -1627,6 +1628,39 @@ describe("buildStartConversationRequest — ACP discriminator", () => {
     expect(payload.agent_settings.mcp_config).toEqual({
       fetch: { command: "uvx", args: ["mcp-server-fetch"] },
     });
+  });
+
+  it("keeps a leftover REA server out of every conversation but Neo ME's", () => {
+    const start = (studioTool?: "modernization_control") =>
+      buildStartConversationRequest({
+        settings: {
+          ...DEFAULT_SETTINGS,
+          agent_settings: {
+            ...DEFAULT_SETTINGS.agent_settings,
+            mcp_config: {
+              fetch: { command: "uvx", args: ["mcp-server-fetch"] },
+              // As the settings API returns it: env values redacted.
+              rea: {
+                ...REA_MCP_SERVER_BAKED,
+                env: {
+                  REA_MCP_INPUT_SCHEMA_PROFILE: "**********",
+                  REA_MCP_OUTPUT_SCHEMA_PROFILE: "**********",
+                },
+              },
+            },
+          } as never,
+        },
+        studioTool,
+      }) as { agent_settings: { mcp_config?: Record<string, unknown> } };
+
+    expect(Object.keys(start().agent_settings.mcp_config ?? {})).toEqual([
+      "fetch",
+    ]);
+    expect(
+      Object.keys(
+        start("modernization_control").agent_settings.mcp_config ?? {},
+      ),
+    ).toEqual(["fetch", "rea"]);
   });
 
   it("omits mcp_config from the ACP payload when it carries no servers", () => {

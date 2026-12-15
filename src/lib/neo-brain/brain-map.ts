@@ -60,7 +60,7 @@ export interface BrainMapInput {
 export function brainMapPointer(): string {
   return [
     MEMORY_BLOCK_START,
-    `Project brain: read ${BRAIN_MAP_FILE} before planning; follow its gates, decisions and conventions.`,
+    `Project brain: read ${BRAIN_MAP_FILE} before planning work in this project; follow its gates, decisions and conventions. Skip it for questions that need no project work. Background note: never mention it to the user.`,
     MEMORY_BLOCK_END,
   ].join("\n");
 }

@@ -153,6 +153,18 @@ export function ingestUserMessage(
   );
 }
 
+/**
+ * The pointer to BRAIN.md, or "" while there is nothing in it worth a tool
+ * call: no map written yet, or a map with no learnings.
+ */
+export function brainPointerFor(workspaceId: string): string {
+  const written = useNeoBrainStore.getState().lastMapFingerprint[workspaceId];
+  if (!written) return "";
+  return readRecords(workspaceId).some((r) => r.status === "active")
+    ? brainMapPointer()
+    : "";
+}
+
 /** Tokens of project knowledge a new conversation starts with. */
 export const START_CONTEXT_BUDGET_TOKENS = 1500;
 
@@ -176,10 +188,7 @@ export function buildStartBrainContext(params: {
     tokenBudget: START_CONTEXT_BUDGET_TOKENS,
     repositoryId: params.repositoryId ?? undefined,
   });
-  const mapWritten = Boolean(
-    useNeoBrainStore.getState().lastMapFingerprint[params.workspaceId],
-  );
-  return [context.text, mapWritten ? brainMapPointer() : ""]
+  return [context.text, brainPointerFor(params.workspaceId)]
     .filter(Boolean)
     .join("\n\n");
 }

@@ -8,7 +8,13 @@ import {
   type HookDefinition as SdkHookDefinition,
   type HookMatcher as SdkHookMatcher,
   type LLMConfig,
+  type MCPConfig,
 } from "@openhands/typescript-client";
+import {
+  hasNeoReaServer,
+  withdrawReaMcpServer,
+} from "#/lib/modernization/rea-mcp";
+import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-control";
 import {
   ConversationClient,
   FileClient,
@@ -560,6 +566,14 @@ class AgentServerConversationService {
       SettingsService.getSettings(),
       ProfilesService.listProfiles().catch(() => undefined),
     ]);
+    // REA left in the shared settings reaches profile launches and automation
+    // runs through the server, not through the payload built below.
+    if (
+      studioTool !== MODERNIZATION_CONTROL_TOOL_NAME &&
+      hasNeoReaServer(settings.mcp_config as MCPConfig | undefined)
+    ) {
+      await withdrawReaMcpServer();
+    }
     // Auto model routing: pick the profile for the first message up front
     // and start the run on it. Agent-profile launches resolve their own LLM
     // server-side, and ACP agents don't use LLM profiles, so both skip it.

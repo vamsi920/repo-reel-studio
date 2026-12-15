@@ -254,4 +254,28 @@ describe("Neo Brain end to end", () => {
     expect(start).toContain("Never push directly to main");
     expect(buildStartBrainContext({ workspaceId: OTHER, task: "x" })).toBe("");
   });
+
+  it("sends no pointer to a brain that has learned nothing yet", async () => {
+    const map = await exportBrainMap(
+      OTHER,
+      {
+        conversationUrl: "http://agent",
+        sessionApiKey: "k",
+        workingDir: runtime.cwd,
+      },
+      { projectName: "acme/empty" },
+    );
+    const empty = buildStartBrainContext({ workspaceId: OTHER, task: "x" });
+
+    replayConversation(OTHER, "conv-1", [
+      userEvent("Never push directly to main."),
+    ]);
+    const learned = buildStartBrainContext({ workspaceId: OTHER, task: "x" });
+
+    expect(map.written).toBe(true);
+    expect(empty).toBe("");
+    expect(learned).toContain(BRAIN_MAP_FILE);
+    // The note is hidden from the user, so an answer must not talk about it.
+    expect(learned).toContain("never mention it to the user");
+  });
 });

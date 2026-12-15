@@ -44,6 +44,7 @@ import {
 } from "#/lib/layman/token-saver";
 import { lookupModelCapabilities } from "#/lib/model-routing/catalog";
 import { AGENT_WORKING_RULES } from "#/lib/agent/working-rules";
+import { withoutNeoRea } from "#/lib/modernization/rea-server";
 import {
   LLM_AUTH_TYPE_SUBSCRIPTION,
   OPENAI_SUBSCRIPTION_VENDOR,
@@ -1272,12 +1273,27 @@ export interface StartConversationOptions {
   selectedBranch?: string | null;
 }
 
+/** REA belongs to Neo ME only; see `withoutNeoRea`. */
+function withoutReaTools(
+  agentSettings: Settings["agent_settings"],
+): Settings["agent_settings"] {
+  const servers = agentSettings?.mcp_config;
+  const kept = withoutNeoRea(servers);
+  return kept === servers
+    ? agentSettings
+    : { ...agentSettings, mcp_config: kept as SettingsValue };
+}
+
 export function buildStartConversationRequest(
   options: StartConversationOptions,
 ): StartConversationPayload {
   const isBot = options.studioTool === BOT_CONTROL_TOOL_NAME;
-  const savedAgentSettings =
+  const storedAgentSettings =
     options.encryptedAgentSettings ?? options.settings.agent_settings;
+  const savedAgentSettings =
+    options.studioTool === MODERNIZATION_CONTROL_TOOL_NAME
+      ? storedAgentSettings
+      : withoutReaTools(storedAgentSettings);
   const sourceAgentSettings = {
     ...options.settings,
     agent_settings: isBot
