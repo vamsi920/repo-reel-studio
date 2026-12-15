@@ -1,18 +1,25 @@
 import React from "react";
 
 export interface FixedPlacementBox {
-  top: number;
+  /** Set when the popover hangs below its trigger. */
+  top?: number;
+  /** Set instead of `top` when it opens upwards. */
+  bottom?: number;
   left: number;
   width: number;
 }
 
+/** Tallest menu placed with this hook: a 280px list plus its footer. */
+const MENU_HEIGHT = 380;
+
 /**
  * Position a popover with `position: fixed`, anchored below the trigger and
- * clamped within the viewport. Used by the conversation-panel "+ New
+ * clamped within the viewport. Opens upwards when the trigger sits too low for
+ * the menu to fit, so its entries stay on screen and clickable. Used by the conversation-panel "+ New
  * conversation" menus when they're rendered inside an overflow-hidden
  * sidebar and would otherwise be clipped.
  *
- * Returns the measured `{ top, left, width }` box (or `null` when the
+ * Returns the measured box (or `null` when the
  * popover is closed or fixed placement is disabled). The hook also wires
  * up window resize + capture-phase scroll listeners so the box follows the
  * trigger as the page moves.
@@ -35,7 +42,12 @@ export function usePopoverFixedPlacement(
     if (left + width > window.innerWidth - gutter) {
       left = Math.max(gutter, window.innerWidth - gutter - width);
     }
-    setBox({ top: r.bottom + 4, left, width });
+    const below = window.innerHeight - r.bottom;
+    const vertical =
+      below < MENU_HEIGHT && r.top > below
+        ? { bottom: window.innerHeight - r.top + 4 }
+        : { top: r.bottom + 4 };
+    setBox({ ...vertical, left, width });
   }, [triggerRef, targetWidth]);
 
   React.useLayoutEffect(() => {

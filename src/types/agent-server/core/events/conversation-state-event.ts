@@ -27,17 +27,21 @@ export interface LLMMetrics {
   accumulated_cost: number;
   max_budget_per_task: number | null;
   accumulated_token_usage: TokenUsage | null;
-  costs: Array<{
+  /**
+   * The per-call lists are missing from the summaries the server pushes while
+   * a run is going; only the totals above are always there.
+   */
+  costs?: Array<{
     model: string;
     cost: number;
     timestamp: number;
   }>;
-  response_latencies: Array<{
+  response_latencies?: Array<{
     model: string;
     latency: number;
     response_id: string;
   }>;
-  token_usages: TokenUsage[];
+  token_usages?: TokenUsage[];
 }
 
 /**

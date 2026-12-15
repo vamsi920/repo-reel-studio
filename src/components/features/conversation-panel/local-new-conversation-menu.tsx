@@ -157,12 +157,7 @@ export function LocalNewConversationMenu({
 
   const fixedStyle: React.CSSProperties | undefined =
     useFixedPlacement && fixedBox
-      ? {
-          position: "fixed",
-          top: fixedBox.top,
-          left: fixedBox.left,
-          width: fixedBox.width,
-        }
+      ? { position: "fixed", ...fixedBox }
       : undefined;
 
   const addWorkspacesButton = (

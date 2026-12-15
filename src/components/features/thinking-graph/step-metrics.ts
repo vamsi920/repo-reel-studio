@@ -43,16 +43,21 @@ export function buildResponseMetrics(
   const stats = latestStats(events);
   if (!stats) return metrics;
   for (const usage of Object.values(stats.usage_to_metrics)) {
-    const aligned = usage.costs.length === usage.token_usages.length;
-    usage.token_usages.forEach((tokenUsage, index) => {
+    const {
+      costs = [],
+      token_usages: tokenUsages = [],
+      response_latencies: latencies = [],
+    } = usage;
+    const aligned = costs.length === tokenUsages.length;
+    tokenUsages.forEach((tokenUsage, index) => {
       if (!tokenUsage.response_id) return;
-      const latency = usage.response_latencies.find(
+      const latency = latencies.find(
         (entry) => entry.response_id === tokenUsage.response_id,
       );
       metrics.set(tokenUsage.response_id, {
         tokens: tokenUsage.prompt_tokens + tokenUsage.completion_tokens,
         ...(latency ? { latencyMs: Math.round(latency.latency * 1000) } : {}),
-        ...(aligned ? { costUsd: usage.costs[index].cost } : {}),
+        ...(aligned ? { costUsd: costs[index].cost } : {}),
       });
     });
   }
