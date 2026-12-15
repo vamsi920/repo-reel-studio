@@ -60,6 +60,14 @@ One Canvas-owned PostHog client owns telemetry and app analytics.
 
 `VITE_POSTHOG_API_KEY` is the sole build-time PostHog key. Unconfigured source builds use staging; official release workflows set production explicitly. Precompiled consumers use runtime configuration instead.
 
+## Releases (once a day)
+
+- **Pushing to main deploys nothing.** It runs the tests. `.github/workflows/daily-release.yml` releases once a day at 11:00 UTC, and only when `test-and-build (ubuntu)` is green on main: servers first (Fly), then the site (Netlify). Parts that did not change are skipped (`scripts/release/plan-release.mjs`, compared with the moving tags `deployed/site`, `deployed/agent-server`, `deployed/deepwiki`, which move only after the deploy was confirmed live, so a failed one is retried the next day).
+- **Why**: each Netlify production deploy costs 15 plan credits and the Free plan has 300 a month, shared by every site of the team. Deploying on every push emptied it on 2026-12-14 and froze neo.neodevx.com. Agent-server deploys drop live chats.
+- **How Netlify is held back**: `ignore` in `netlify.toml` skips every build whose last commit is not `chore(site-release): <date>`, the empty marker commit the workflow pushes. Never write that subject by hand.
+- **What is live**: `https://neo.neodevx.com/release.txt` holds the live commit. Is a fix live? `git merge-base --is-ancestor <fix> $(curl -s https://neo.neodevx.com/release.txt)`.
+- **Cannot wait** (security hole, outage, data loss): `gh workflow run daily-release.yml` releases everything now; `gh workflow run fly-deploy.yml` deploys only the agent server. Nothing else justifies an extra release.
+
 ## KT Docs First
 
 KT (knowledge transfer) docs are the per-repository architecture pages generated at `/kt` (DeepWiki pipeline in `src/lib/knowledge/`). They are the platform's high-level map of a codebase, and every agent should use them as its first helper.

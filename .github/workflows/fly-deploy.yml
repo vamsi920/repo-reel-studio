@@ -1,68 +1,48 @@
 name: Deploy to Fly.io
 
 # Redeploying the agent server restarts its only machine, which drops every
-# live conversation socket (and, with no volume, the conversations
-# themselves). A frontend-only push used to do exactly that mid-migration, so
-# each app now deploys only when files that go into its image changed.
-# The frontend users see is served by Netlify; the copy baked into the agent
-# server image (/canvas) is refreshed on the next backend deploy.
-# workflow_dispatch deploys both unconditionally.
+# live conversation socket. It therefore deploys with the daily release
+# (daily-release.yml), not on every push. Run this by hand only for something
+# that cannot wait, such as a security fix or an outage.
 
 on:
-  push:
-    branches: [main]
+  workflow_call:
+    inputs:
+      agent_server:
+        type: boolean
+        default: false
+      deepwiki:
+        type: boolean
+        default: false
+      ref:
+        type: string
+        default: ""
   workflow_dispatch:
+    inputs:
+      agent_server:
+        description: Deploy the agent server
+        type: boolean
+        default: true
+      deepwiki:
+        description: Deploy DeepWiki
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 jobs:
-  changes:
-    name: Detect changed apps
-    runs-on: ubuntu-latest
-    outputs:
-      agent_server: ${{ steps.diff.outputs.agent_server }}
-      deepwiki: ${{ steps.diff.outputs.deepwiki }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - id: diff
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.sha }}
-        run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] \
-            || [ -z "$BEFORE" ] \
-            || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
-            || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            echo "agent_server=true" >> "$GITHUB_OUTPUT"
-            echo "deepwiki=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          changed="$(git diff --name-only "$BEFORE" "$AFTER")"
-          echo "$changed"
-          # Everything docker/Dockerfile copies into the agent-server image,
-          # plus its Fly config and this workflow.
-          if echo "$changed" | grep -qE '^(docker/|scripts/|config/|tools/|vendor/agentops/|fly\.agent-server\.toml$|package\.json$|package-lock\.json$|\.github/workflows/fly-deploy\.yml$)'; then
-            echo "agent_server=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "agent_server=false" >> "$GITHUB_OUTPUT"
-          fi
-          if echo "$changed" | grep -qE '^(vendor/deepwiki-open/|\.github/workflows/fly-deploy\.yml$)'; then
-            echo "deepwiki=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "deepwiki=false" >> "$GITHUB_OUTPUT"
-          fi
-
   deploy-agent-server:
     name: Deploy Agent Server
-    needs: changes
-    if: needs.changes.outputs.agent_server == 'true'
+    if: inputs.agent_server
     runs-on: ubuntu-latest
     concurrency:
       group: fly-deploy-neo-agent-server
-      cancel-in-progress: true
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
       # fly.agent-server.toml mounts neo_agent_data over ~/.openhands; deploy
       # refuses to start a machine whose volume does not exist yet.
@@ -76,37 +56,42 @@ jobs:
       - run: flyctl deploy --config fly.agent-server.toml --app neo-agent-server --remote-only --ha=false
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      # A deploy can succeed with automations down or authentication off; both
+      # have happened.
+      - name: Check the live server
+        run: |
+          base=https://neo-agent-server.fly.dev
+          code() { curl -s -m 20 -o /dev/null -w '%{http_code}' "$1" || true; }
+          for _ in $(seq 1 20); do
+            automations="$(code "$base/api/automation/health")"
+            settings="$(code "$base/api/settings")"
+            [ "$automations" = 200 ] && [ "$settings" = 401 ] && exit 0
+            sleep 15
+          done
+          echo "::error::automations answered $automations (want 200), settings without a key answered $settings (want 401)"
+          exit 1
+      - name: Record what is live
+        run: |
+          git tag -f deployed/agent-server
+          git push -f origin refs/tags/deployed/agent-server
 
   deploy-deepwiki:
     name: Deploy DeepWiki
-    needs: changes
-    if: needs.changes.outputs.deepwiki == 'true'
+    if: inputs.deepwiki
     runs-on: ubuntu-latest
     concurrency:
       group: fly-deploy-neo-deepwiki
-      cancel-in-progress: true
-    env:
-      HAS_CLAUDE_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      # Claude for the agent server lives here, not there: the agent server
-      # runs code for its users and returns saved keys to the browser. See
-      # vendor/deepwiki-open/api/routers/llm_gateway.py.
-      - name: Stage the Claude gateway secrets
-        if: env.HAS_CLAUDE_KEY == 'true'
-        run: |
-          printf '%s\n' \
-            "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" \
-            "NEO_LLM_GATEWAY_TOKEN=$NEO_LLM_GATEWAY_TOKEN" \
-            "NEO_LLM_DAILY_LIMIT_USD=$NEO_LLM_DAILY_LIMIT_USD" \
-            | flyctl secrets import --stage --app neo-deepwiki
-        env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
-          NEO_LLM_DAILY_LIMIT_USD: ${{ vars.NEO_LLM_DAILY_LIMIT_USD || '50' }}
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_DEEPWIKI }}
       - run: flyctl deploy --config fly.toml --app neo-deepwiki --remote-only --ha=false
         working-directory: vendor/deepwiki-open
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_DEEPWIKI }}
+      - name: Record what is live
+        run: |
+          git tag -f deployed/deepwiki
+          git push -f origin refs/tags/deployed/deepwiki

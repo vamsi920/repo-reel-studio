@@ -1,0 +1,111 @@
+name: Daily release
+
+# One release a day for everything users see. Pushes to main run the tests and
+# deploy nothing: each Netlify production deploy costs plan credits, and each
+# agent-server deploy drops live chats. This job deploys what changed since the
+# last release, and only when main's tests are green.
+#
+# Netlify builds a push only when its last commit is a release marker
+# (`ignore` in netlify.toml), so the marker commit pushed here is what
+# publishes the site. Cannot wait until tomorrow? Run this workflow by hand.
+
+on:
+  schedule:
+    - cron: "0 11 * * *" # 6:00 in New York (7:00 in summer)
+  workflow_dispatch:
+    inputs:
+      force_site:
+        description: Publish the site even if nothing changed (e.g. a new Netlify env var)
+        type: boolean
+        default: false
+
+concurrency:
+  group: daily-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  checks: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      sha: ${{ steps.green.outputs.sha }}
+      site: ${{ steps.plan.outputs.site }}
+      agent_server: ${{ steps.plan.outputs.agent_server }}
+      deepwiki: ${{ steps.plan.outputs.deepwiki }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Wait for green tests on main
+        id: green
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(scripts/release/wait-for-green-main.sh)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Find what changed since the last release
+        id: plan
+        run: node scripts/release/plan-release.mjs "${{ steps.green.outputs.sha }}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # The server goes first: a new site may call an endpoint only it has.
+  servers:
+    needs: plan
+    if: needs.plan.outputs.agent_server == 'true' || needs.plan.outputs.deepwiki == 'true'
+    uses: ./.github/workflows/fly-deploy.yml
+    with:
+      agent_server: ${{ needs.plan.outputs.agent_server == 'true' }}
+      deepwiki: ${{ needs.plan.outputs.deepwiki == 'true' }}
+      ref: ${{ needs.plan.outputs.sha }}
+    secrets: inherit
+
+  site:
+    needs: [plan, servers]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.servers.result != 'failure'
+      && (needs.plan.outputs.site == 'true' || inputs.force_site)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Push the release marker
+        id: marker
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Someone may push while we wait; the new tip has to be green too.
+          for _ in 1 2 3; do
+            tip="$(scripts/release/wait-for-green-main.sh)"
+            git checkout --quiet --detach "$tip"
+            git config user.name "$(git log -1 --format=%an)"
+            git config user.email "$(git log -1 --format=%ae)"
+            git commit --quiet --allow-empty -m "chore(site-release): $(date -u +%F)"
+            if git push --quiet origin HEAD:main; then
+              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::main kept moving; run this workflow again."
+          exit 1
+      - name: Confirm the live site is this release
+        env:
+          RELEASE: ${{ steps.marker.outputs.sha }}
+        run: |
+          for _ in $(seq 1 60); do
+            live="$(curl -s -m 15 "https://neo.neodevx.com/release.txt?$RANDOM" | head -c 40 || true)"
+            [ "$live" = "$RELEASE" ] && echo "Live: $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY" && exit 0
+            sleep 20
+          done
+          echo "::error::Netlify did not publish $RELEASE within 20 minutes. Check the neo-neodevx deploys page; an empty credit balance skips deploys. The next release tries again."
+          exit 1
+      - name: Record what is live
+        run: |
+          git tag -f deployed/site
+          git push -f origin refs/tags/deployed/site

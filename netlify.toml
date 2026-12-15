@@ -1,6 +1,11 @@
 [build]
-  command = "npm install && npm run build"
+  # release.txt names the commit that is live; the daily release waits for it.
+  command = "npm install && npm run build && printf '%s' \"$COMMIT_REF\" > build/release.txt"
   publish = "build"
+  # Every production deploy costs plan credits, so only the daily release
+  # (.github/workflows/daily-release.yml) deploys: it pushes a marker commit, and
+  # any other push is skipped. Exit 0 skips the build, 1 runs it.
+  ignore = "git log -1 --format=%s | grep -qv '^chore(site-release): '"
 
 [build.environment]
   NODE_VERSION = "20"
