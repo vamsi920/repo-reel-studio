@@ -182,5 +182,17 @@ export function shortWorkspace(workspaceId: string): string {
   return last;
 }
 
+const SCRATCH_ID_LENGTH = 8;
+
+/**
+ * A short id for the generated folder of a conversation that has no project,
+ * or null for a real workspace. Lists that need to tell such folders apart
+ * show it instead of `shortWorkspace`'s dash.
+ */
+export function scratchWorkspaceId(workspacePath: string): string | null {
+  const last = workspacePath.split(/[\\/]/).filter(Boolean).pop() ?? "";
+  return GENERATED_FOLDER.test(last) ? last.slice(0, SCRATCH_ID_LENGTH) : null;
+}
+
 const GENERATED_FOLDER =
   /^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;

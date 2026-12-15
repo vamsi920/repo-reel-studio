@@ -2,6 +2,7 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Lock, Search, Users } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { scratchWorkspaceId } from "#/components/features/agentops/agentops-formatting";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { teamRepository } from "#/lib/data-platform/repositories/team-repository";
 import type { ActiveTeam } from "#/lib/data-platform/repositories/repository-identity";
@@ -116,6 +117,12 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
 
       <ul className="flex flex-col gap-2">
         {visible.map((workspace) => {
+          // A folder generated for a chat without a project: its id is not
+          // a name, whether it was stored as one or not.
+          const scratchId =
+            !workspace.name || scratchWorkspaceId(workspace.name)
+              ? scratchWorkspaceId(workspace.path)
+              : null;
           const canAdminister = hasRole(workspace.myRole, "admin");
           const canDelete = isTeamAdmin || workspace.myRole === "owner";
           return (
@@ -126,7 +133,9 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-                  {workspaceLabel(workspace)}
+                  {scratchId
+                    ? t(I18nKey.AGENTOPS$SCRATCH_WORKSPACE, { id: scratchId })
+                    : workspaceLabel(workspace)}
                 </span>
                 <span className="truncate font-mono text-xs text-[var(--text-secondary)]">
                   {workspace.path}

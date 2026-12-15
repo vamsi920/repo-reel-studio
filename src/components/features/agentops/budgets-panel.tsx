@@ -14,7 +14,11 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
-import { formatCostUsd, shortWorkspace } from "./agentops-formatting";
+import {
+  formatCostUsd,
+  scratchWorkspaceId,
+  shortWorkspace,
+} from "./agentops-formatting";
 
 /**
  * Workspace budgets and autonomy.
@@ -135,6 +139,20 @@ export function BudgetsPanel({ budgets, policies }: BudgetsPanelProps) {
       [workspaceId]: { ...(current[workspaceId] ?? {}), [field]: value },
     }));
 
+  // Every chat started without a project gets its own folder, and so its own
+  // budget card: on a busy server those buried the real workspaces under
+  // dozens of identical "—" cards. They are folded away unless one carries a
+  // saved policy or an edit in progress.
+  const [showScratch, setShowScratch] = useState(false);
+  const isFoldable = (budget: AgentOpsBudget) =>
+    scratchWorkspaceId(budget.workspaceId) !== null &&
+    !policies.workspaces[budget.workspaceId] &&
+    !edits[budget.workspaceId];
+  const foldableCount = budgets.filter(isFoldable).length;
+  const visibleBudgets = showScratch
+    ? budgets
+    : budgets.filter((budget) => !isFoldable(budget));
+
   const dirtyWorkspaces = budgets.filter((budget) =>
     isDirty(edits[budget.workspaceId], baseline[budget.workspaceId]),
   );
@@ -202,7 +220,8 @@ export function BudgetsPanel({ budgets, policies }: BudgetsPanelProps) {
       data-testid="agentops-budgets-panel"
       className="flex flex-col gap-4 pb-20"
     >
-      {budgets.map((budget) => {
+      {visibleBudgets.map((budget) => {
+        const scratchId = scratchWorkspaceId(budget.workspaceId);
         const form = {
           ...baseline[budget.workspaceId],
           ...edits[budget.workspaceId],
@@ -226,7 +245,9 @@ export function BudgetsPanel({ budgets, policies }: BudgetsPanelProps) {
             <header className="flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-                  {shortWorkspace(budget.workspaceId)}
+                  {scratchId
+                    ? t(I18nKey.AGENTOPS$SCRATCH_WORKSPACE, { id: scratchId })
+                    : shortWorkspace(budget.workspaceId)}
                 </h3>
                 <p className="font-mono text-xs text-[var(--text-tertiary)]">
                   {budget.workspaceId}
@@ -399,6 +420,20 @@ export function BudgetsPanel({ budgets, policies }: BudgetsPanelProps) {
           </section>
         );
       })}
+
+      {foldableCount > 0 ? (
+        <button
+          type="button"
+          data-testid="agentops-toggle-scratch"
+          aria-expanded={showScratch}
+          onClick={() => setShowScratch((shown) => !shown)}
+          className="self-start text-sm text-[var(--primary-500)] hover:underline"
+        >
+          {showScratch
+            ? t(I18nKey.AGENTOPS$SCRATCH_HIDE)
+            : t(I18nKey.AGENTOPS$SCRATCH_SHOW, { count: foldableCount })}
+        </button>
+      ) : null}
 
       <div className="flex justify-end">
         <button

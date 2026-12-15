@@ -118,6 +118,29 @@ describe("BudgetsPanel", () => {
     expect(saveButton()).not.toBeDisabled();
   });
 
+  it("folds away the generated folders of chats without a project, unless one has a saved policy", async () => {
+    const scratch =
+      "/home/openhands/workspace/project/331bb359936e4aa6bf3977c480a5165f";
+    const limited =
+      "/home/openhands/workspace/project/922fc72e3ae24497a917adb1d336d7e4";
+    renderPanel(
+      [
+        budget(),
+        budget({ workspaceId: scratch }),
+        budget({ workspaceId: limited }),
+      ],
+      { workspaces: { [limited]: { monthlyBudgetUsd: 5 } }, agents: {} },
+    );
+
+    expect(screen.getByTestId(`agentops-budget-${WORKSPACE}`)).toBeVisible();
+    expect(screen.getByTestId(`agentops-budget-${limited}`)).toBeVisible();
+    expect(screen.queryByTestId(`agentops-budget-${scratch}`)).toBeNull();
+
+    await userEvent.click(screen.getByTestId("agentops-toggle-scratch"));
+
+    expect(screen.getByTestId(`agentops-budget-${scratch}`)).toBeVisible();
+  });
+
   it("saves exactly what the inputs show, only for the workspaces that changed", async () => {
     const save = vi
       .spyOn(AgentOpsService, "savePolicies")
