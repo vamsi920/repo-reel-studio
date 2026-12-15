@@ -6,10 +6,12 @@ import GitService from "#/api/git-service/git-service.api";
 vi.mock("#/api/git-service/git-service.api", () => ({
   default: {
     searchGitRepositories: vi.fn(),
+    getRepositoryBranches: vi.fn(),
   },
 }));
 
 const mockSearchGitRepositories = vi.mocked(GitService.searchGitRepositories);
+const mockGetRepositoryBranches = vi.mocked(GitService.getRepositoryBranches);
 
 describe("useUrlSearch", () => {
   beforeEach(() => {
@@ -237,5 +239,114 @@ describe("useUrlSearch", () => {
         expect(result.current.urlSearchResults).toEqual([]);
       });
     });
+  });
+
+  describe("a repository the user does not own", () => {
+    const branch = (name: string) => ({
+      name,
+      commit_sha: "abc",
+      protected: false,
+    });
+
+    it.each([
+      "https://github.com/octocat/Hello-World",
+      "http://github.com/octocat/Hello-World",
+      "https://github.com/octocat/Hello-World.git",
+      "https://github.com/octocat/Hello-World/",
+      "https://github.com/octocat/Hello-World/tree/test/docs",
+      "https://github.com/octocat/Hello-World?tab=readme#top",
+      "  https://github.com/octocat/Hello-World ",
+    ])("offers the public repository behind %s", async (url) => {
+      // The search only covers the user's own repositories.
+      mockSearchGitRepositories.mockResolvedValue({
+        items: [],
+        next_page_id: null,
+      });
+      mockGetRepositoryBranches.mockResolvedValue({
+        items: [branch("feature"), branch("master")],
+        next_page_id: null,
+      });
+
+      const { result } = renderHook(() => useUrlSearch(url, "github"));
+
+      await waitFor(() => {
+        expect(result.current.urlSearchResults).toEqual([
+          expect.objectContaining({
+            full_name: "octocat/Hello-World",
+            git_provider: "github",
+            main_branch: "master",
+          }),
+        ]);
+      });
+      expect(mockGetRepositoryBranches).toHaveBeenCalledWith(
+        "octocat/Hello-World",
+        "github",
+      );
+    });
+
+    it("offers nothing when the repository does not exist", async () => {
+      mockSearchGitRepositories.mockResolvedValue({
+        items: [],
+        next_page_id: null,
+      });
+      mockGetRepositoryBranches.mockRejectedValue(new Error("404"));
+
+      const { result } = renderHook(() =>
+        useUrlSearch("https://github.com/octocat/nope", "github"),
+      );
+
+      await waitFor(() => {
+        expect(mockGetRepositoryBranches).toHaveBeenCalled();
+        expect(result.current.isUrlSearchLoading).toBe(false);
+      });
+      expect(result.current.urlSearchResults).toEqual([]);
+    });
+
+    it("does not look a GitLab URL up on GitHub", async () => {
+      const { result } = renderHook(() =>
+        useUrlSearch("https://gitlab.com/octocat/Hello-World", "github"),
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(mockSearchGitRepositories).not.toHaveBeenCalled();
+      expect(result.current.urlSearchResults).toEqual([]);
+    });
+  });
+
+  it("ignores an answer for a URL that has since been replaced", async () => {
+    const repo = (full_name: string) => ({
+      id: full_name,
+      full_name,
+      git_provider: "github" as const,
+      is_public: true,
+    });
+    let answerFirst: () => void = () => {};
+    mockSearchGitRepositories.mockImplementation((query) =>
+      query === "owner/first"
+        ? new Promise((resolve) => {
+            answerFirst = () =>
+              resolve({ items: [repo("owner/first")], next_page_id: null });
+          })
+        : Promise.resolve({
+            items: [repo("owner/second")],
+            next_page_id: null,
+          }),
+    );
+    const { result, rerender } = renderHook(
+      ({ url }) => useUrlSearch(url, "github"),
+      { initialProps: { url: "https://github.com/owner/first" } },
+    );
+
+    rerender({ url: "https://github.com/owner/second" });
+    await waitFor(() => {
+      expect(result.current.urlSearchResults).toHaveLength(1);
+    });
+    await act(async () => {
+      answerFirst();
+    });
+
+    expect(result.current.urlSearchResults[0].full_name).toBe("owner/second");
   });
 });

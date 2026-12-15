@@ -11,6 +11,10 @@ import { Provider } from "#/types/settings";
 import { GitRepository } from "#/types/git";
 import { useDebounce } from "#/hooks/use-debounce";
 import { cn } from "#/utils/utils";
+import {
+  isRepositoryUrl,
+  repositoryFromUrl,
+} from "#/utils/parse-git-remote-url";
 import { formControlFieldClassName } from "#/utils/form-control-classes";
 
 import { ClearButton } from "../shared/clear-button";
@@ -55,18 +59,14 @@ export function GitRepoDropdown({
 
   // Process search input to handle URLs
   const processedSearchInput = useMemo(() => {
-    if (debouncedInputValue.startsWith("https://")) {
-      const match = debouncedInputValue.match(
-        /https:\/\/[^/]+\/([^/]+\/[^/]+)/,
-      );
-      return match ? match[1] : debouncedInputValue;
-    }
-    return debouncedInputValue;
-  }, [debouncedInputValue]);
+    return (
+      repositoryFromUrl(debouncedInputValue, provider) ?? debouncedInputValue
+    );
+  }, [debouncedInputValue, provider]);
 
   // URL search functionality
   const { urlSearchResults, isUrlSearchLoading } = useUrlSearch(
-    inputValue,
+    debouncedInputValue,
     provider,
   );
 
@@ -112,7 +112,7 @@ export function GitRepoDropdown({
     }
 
     // Filter by input keyword
-    const filterText = inputValue.startsWith("https://")
+    const filterText = isRepositoryUrl(inputValue)
       ? processedSearchInput
       : inputValue;
 
@@ -149,7 +149,7 @@ export function GitRepoDropdown({
     }
     // For URL inputs, use the processed search input for filtering
     else {
-      const filterText = inputValue.startsWith("https://")
+      const filterText = isRepositoryUrl(inputValue)
         ? processedSearchInput
         : inputValue;
 

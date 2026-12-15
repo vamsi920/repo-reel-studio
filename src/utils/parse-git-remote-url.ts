@@ -89,3 +89,26 @@ export function parseGitRemoteUrl(
     return null;
   }
 }
+
+/** Whether the text is a web address rather than a repository search. */
+export function isRepositoryUrl(input: string): boolean {
+  return /^\s*https?:\/\//i.test(input);
+}
+
+/**
+ * The `owner/repo` behind a pasted web address, whatever page of the
+ * repository it points at (`.git`, `/tree/...`, `?query`, trailing slash).
+ * `null` when it names no repository, or one hosted by another provider.
+ */
+export function repositoryFromUrl(
+  input: string,
+  provider: Provider,
+): string | null {
+  if (!isRepositoryUrl(input)) return null;
+  const parsed = parseGitRemoteUrl(input);
+  if (!parsed?.repository) return null;
+  if (parsed.provider && parsed.provider !== provider) return null;
+  const [owner, name] = parsed.repository.split("/").filter(Boolean);
+  const repository = name && stripGitSuffix(name);
+  return repository ? `${owner}/${repository}` : null;
+}
