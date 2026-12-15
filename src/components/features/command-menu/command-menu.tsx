@@ -27,6 +27,9 @@ const COMMAND_MENU_ARROW_DOWN_KEY = "ArrowDown";
 const COMMAND_MENU_ARROW_UP_KEY = "ArrowUp";
 const COMMAND_MENU_ENTER_KEY = "Enter";
 const COMMAND_MENU_ESCAPE_KEY = "Escape";
+const COMMAND_MENU_TAB_KEY = "Tab";
+const COMMAND_MENU_FOCUSABLE_SELECTOR =
+  'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const EMPTY_QUERY = "";
 const EMPTY_RESULTS_ACTIVE_INDEX = -1;
 
@@ -70,6 +73,7 @@ export function CommandMenu() {
   const [query, setQuery] = React.useState(EMPTY_QUERY);
   const [activeIndex, setActiveIndex] = React.useState(0);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const dialogRef = React.useRef<HTMLDivElement>(null);
   const optionRefs = React.useRef(new Map<string, HTMLElement>());
 
   React.useEffect(() => {
@@ -86,6 +90,50 @@ export function CommandMenu() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
+
+  // Keyboard handling while the menu is open lives on the window so focus
+  // that wanders (a click on the backdrop, a stray Tab) can never leave the
+  // dialog: Tab wraps inside it and Escape always closes it.
+  React.useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+
+      if (event.key === COMMAND_MENU_ESCAPE_KEY) {
+        event.preventDefault();
+        close();
+        return;
+      }
+
+      if (event.key !== COMMAND_MENU_TAB_KEY) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(COMMAND_MENU_FOCUSABLE_SELECTOR),
+      ).filter((element) => !element.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const { activeElement } = document;
+      const inside =
+        activeElement instanceof Node && dialog.contains(activeElement);
+
+      if (!inside) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, close]);
 
   React.useEffect(() => {
     if (!isOpen) {
@@ -184,11 +232,6 @@ export function CommandMenu() {
       runItem(filteredItems[activeIndex]);
       return;
     }
-
-    if (event.key === COMMAND_MENU_ESCAPE_KEY) {
-      event.preventDefault();
-      close();
-    }
   };
 
   if (!isOpen || typeof document === "undefined") {
@@ -200,6 +243,7 @@ export function CommandMenu() {
   return createPortal(
     <div
       className="fixed inset-0 z-[70] flex items-start justify-center px-3 pt-[10vh] sm:px-6"
+      ref={dialogRef}
       data-testid={COMMAND_MENU_TEST_ID}
       role="dialog"
       aria-modal="true"

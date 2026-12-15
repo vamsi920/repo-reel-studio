@@ -27,6 +27,8 @@ vi.mock("#/manifests/manifest-sources", async (importOriginal) => ({
   AUTOMATION_INTERFACE_CANDIDATE: undefined,
 }));
 
+const BEHIND_LINK_TEXT = "behind";
+
 const navigateMock = vi.fn();
 
 function renderCommandMenu(navigate = navigateMock) {
@@ -59,6 +61,37 @@ describe("CommandMenu", () => {
 
     await userEvent.keyboard("{Escape}");
 
+    await waitFor(() => {
+      expect(screen.queryByTestId("command-menu")).not.toBeInTheDocument();
+    });
+  });
+
+  it("keeps Tab focus inside the open menu and still closes on escape", async () => {
+    // Arrange: a focusable control behind the menu, like the app sidebar.
+    useCommandMenuStore.getState().open();
+    const view = renderWithProviders(
+      <>
+        <a href="/conversations">{BEHIND_LINK_TEXT}</a>
+        <CommandMenu />
+      </>,
+      { navigation: { navigate: navigateMock } },
+    );
+    const searchInput = await screen.findByRole("combobox", {
+      name: SEARCH_LABEL_KEY,
+    });
+    await waitFor(() => expect(searchInput).toHaveFocus());
+
+    // Act: tab well past the menu's own controls.
+    for (let i = 0; i < 6; i += 1) {
+      await userEvent.tab();
+    }
+
+    // Assert: focus never reached the page behind, and escape still closes.
+    expect(view.getByText(BEHIND_LINK_TEXT)).not.toHaveFocus();
+    expect(
+      screen.getByTestId("command-menu").contains(document.activeElement),
+    ).toBe(true);
+    await userEvent.keyboard("{Escape}");
     await waitFor(() => {
       expect(screen.queryByTestId("command-menu")).not.toBeInTheDocument();
     });
