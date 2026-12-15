@@ -27,6 +27,10 @@ function emptyResult(): QueryResult {
   return { data: null, error: null };
 }
 
+vi.mock("#/lib/data-platform/repositories/repository-identity", () => ({
+  resolveOrgIdWithStatus: async () => ({ orgId: "team-1", hadError: false }),
+}));
+
 vi.mock("#/lib/data-platform/client", () => {
   function chain(result: QueryResult, table: string) {
     // Mimics postgrest-js's chainable, thenable query builder: every
@@ -67,7 +71,8 @@ vi.mock("#/lib/data-platform/client", () => {
   return {
     isSupabaseConfigured: true,
     supabase: {
-      from: (table: string) => chain(state.tables[table] ?? emptyResult(), table),
+      from: (table: string) =>
+        chain(state.tables[table] ?? emptyResult(), table),
     },
   };
 });
@@ -108,7 +113,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     await expect(
-      knowledgePersistenceRepository.getLatestGenerationForRepository("repo-1", "main"),
+      knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      ),
     ).resolves.toBeNull();
     expect(errorSpy).not.toHaveBeenCalled();
   });
@@ -127,7 +135,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
     };
 
     await expect(
-      knowledgePersistenceRepository.getLatestGenerationForRepository("repo-1", "main"),
+      knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      ),
     ).resolves.toBeNull();
     expect(errorSpy).toHaveBeenCalledWith(
       "[knowledge-repository] getLatestGenerationForRepository failed",
@@ -223,7 +234,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
     };
 
     await expect(
-      knowledgePersistenceRepository.getLatestGenerationForRepository("repo-1", "main"),
+      knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      ),
     ).resolves.toBeNull();
     expect(errorSpy).toHaveBeenCalledWith(
       "[knowledge-repository] reconstruct: knowledge_pages failed",
@@ -261,7 +275,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
     };
 
     await expect(
-      knowledgePersistenceRepository.getLatestGenerationForRepository("repo-1", "main"),
+      knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      ),
     ).resolves.toBeNull();
     expect(errorSpy).toHaveBeenCalledWith(
       "[knowledge-repository] reconstruct: knowledge_sections failed",
@@ -377,6 +394,24 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
     ).resolves.toEqual({
       summaries: [{ owner: "vamsi920", repo: "layman", branch: "main" }],
       error: false,
+    });
+  });
+
+  // Regression: repositories of the user's other teams were listed too, and
+  // their pages (which only look in the active team) said "never generated".
+  it("lists only the active team's repositories", async () => {
+    state.eqCalls = [];
+    state.tables.knowledge_generations = {
+      data: [{ repository_id: "repo-1", branch: "main" }],
+      error: null,
+    };
+
+    await knowledgePersistenceRepository.listGeneratedRepositories();
+
+    expect(state.eqCalls).toContainEqual({
+      table: "repositories",
+      column: "org_id",
+      value: "team-1",
     });
   });
 
@@ -511,7 +546,9 @@ describe("knowledgePersistenceRepository.saveFullKnowledge", () => {
   // leaving old rows from the previous generation (e.g. stale diagrams)
   // sitting alongside the new ones with nothing to catch or log it.
   it("logs and aborts the write when a delete step fails, without inserting anything", async () => {
-    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
     state.tables.knowledge_diagrams = {
       data: null,
       error: new Error("delete denied"),

@@ -96,7 +96,6 @@ export async function deleteConversationAndArchive(
   try {
     if (supabase && (await signedInUserId())) {
       for (const table of [EVENTS_TABLE, INDEX_TABLE]) {
-        // eslint-disable-next-line no-await-in-loop
         const { error } = await supabase
           .from(table)
           .delete()

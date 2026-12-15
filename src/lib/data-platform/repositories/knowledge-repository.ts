@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
+import { resolveOrgIdWithStatus } from "#/lib/data-platform/repositories/repository-identity";
 import type {
   KnowledgeRepository,
   KnowledgeSection,
@@ -49,9 +50,8 @@ export interface KnowledgePersistenceRepository {
     repositoryUuid: string,
     branch: string,
   ): Promise<KnowledgeRepository | null>;
-  /** Every repository this user has at least one generation for, RLS-scoped
-   * automatically to workspaces they belong to. Used to populate the /kt
-   * list page with previously-generated repos that have no open
+  /** Every repository of the active team with at least one generation. Used
+   * to populate the /kt list page with previously-generated repos that have no open
    * conversation right now. */
   listGeneratedRepositories(): Promise<ListGeneratedRepositoriesResult>;
 }
@@ -350,6 +350,12 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
     if (!isSupabaseConfigured || !supabase)
       return { summaries: [], error: false };
     try {
+      // Row level security lets a user read the repositories of every team
+      // they belong to, but a repository's page only looks in the active
+      // team. Listing the others offered "View Knowledge" on docs that page
+      // then reported as never generated.
+      const { orgId, hadError } = await resolveOrgIdWithStatus();
+      if (!orgId) return { summaries: [], error: hadError };
       const { data: generations, error: generationsError } = await supabase
         .from("knowledge_generations")
         .select("repository_id, branch")
@@ -393,6 +399,7 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
       const { data: repos, error: reposError } = await supabase
         .from("repositories")
         .select("id, owner, name")
+        .eq("org_id", orgId)
         .in("id", repositoryIds);
       if (reposError) {
         logFailure("listGeneratedRepositories: repositories", reposError);
