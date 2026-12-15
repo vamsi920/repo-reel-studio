@@ -92,6 +92,28 @@ describe("ModelRoutingSection", () => {
     );
   });
 
+  it("says a profile has no API key instead of calling it healthy", async () => {
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      DEFAULT_SETTINGS,
+    );
+    renderWithProviders(
+      <ModelRoutingSection
+        profiles={[
+          PROFILES[0],
+          { ...PROFILES[1], name: "keyless", api_key_set: false },
+        ]}
+        canManage
+      />,
+    );
+
+    expect(
+      screen.getByTestId("model-routing-health-keyless"),
+    ).toHaveTextContent("MODEL_ROUTING$HEALTH_NO_API_KEY");
+    expect(screen.getByTestId("model-routing-health-pro")).toHaveTextContent(
+      "MODEL_ROUTING$HEALTH_HEALTHY",
+    );
+  });
+
   it("rejects a non-positive budget instead of clearing the saved one", async () => {
     // Arrange - a budget is already saved.
     vi.spyOn(SettingsService, "getSettings").mockResolvedValue({

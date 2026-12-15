@@ -8,6 +8,7 @@ import { useSettings } from "#/hooks/query/use-settings";
 import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
 import { useTracking } from "#/hooks/use-tracking";
 import { I18nKey } from "#/i18n/declaration";
+import { isMissingApiKey } from "#/lib/model-routing/catalog";
 import { effectiveState } from "#/lib/model-routing/health";
 import {
   ROUTE_REASON_LABEL,
@@ -253,7 +254,16 @@ export function ModelRoutingSection({
                       .join(" · ")}
                   </span>
                 </SettingsSwitch>
-                <HealthBadge profileName={profile.name} />
+                {isMissingApiKey(profile) ? (
+                  <span
+                    className="text-xs text-danger"
+                    data-testid={`model-routing-health-${profile.name}`}
+                  >
+                    {t(I18nKey.MODEL_ROUTING$HEALTH_NO_API_KEY)}
+                  </span>
+                ) : (
+                  <HealthBadge profileName={profile.name} />
+                )}
               </li>
             ))}
           </ul>

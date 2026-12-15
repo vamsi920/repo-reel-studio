@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { I18nKey } from "#/i18n/declaration";
@@ -49,11 +49,6 @@ import {
 import { GitHubTriggerFields } from "./github-trigger-fields";
 import { ModelRecommendationHint } from "./model-recommendation-hint";
 
-interface CreateAutomationFormProps {
-  onCreated: () => void;
-  onCancel: () => void;
-}
-
 /** Sentinel for "use the active profile", mirroring EditAutomationModal. */
 const ACTIVE_PROFILE_KEY = "__active__";
 
@@ -67,6 +62,31 @@ const RUN_WHEN_OPTIONS: readonly (readonly [RunWhen, I18nKey])[] = [
   ["webhook", I18nKey.AUTOMATIONS$CREATE_RUN_WHEN_WEBHOOK],
 ];
 type Frequency = SchedulePresetKind | "hourly" | "custom";
+
+/** What the user has typed so far, so a dismissed form can be resumed. */
+export interface AutomationDraft {
+  name: string;
+  prompt: string;
+  repository: string;
+  runWhen: RunWhen;
+  githubEvent: GitHubTriggerEvent;
+  githubMatch: string;
+  webhookMatch: string;
+  frequency: Frequency;
+  customCron: string;
+  weekday: number;
+  timeOfDay: string;
+  model: string;
+  timeout: string;
+  enabled: boolean;
+}
+
+interface CreateAutomationFormProps {
+  onCreated: () => void;
+  onCancel: () => void;
+  initialDraft?: AutomationDraft | null;
+  onDraftChange?: (draft: AutomationDraft) => void;
+}
 
 const WEEKDAY_KEYS: I18nKey[] = [
   I18nKey.AUTOMATIONS$WEEKDAY_SUN,
@@ -94,6 +114,8 @@ const WEEKDAY_KEYS: I18nKey[] = [
 export function CreateAutomationForm({
   onCreated,
   onCancel,
+  initialDraft,
+  onDraftChange,
 }: CreateAutomationFormProps) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
@@ -103,21 +125,67 @@ export function CreateAutomationForm({
   const profiles = profilesData?.profiles ?? [];
   const repositorySuggestions = useGithubRepositorySuggestions();
 
-  const [name, setName] = useState("");
-  const [prompt, setPrompt] = useState("");
-  const [repository, setRepository] = useState("");
-  const [runWhen, setRunWhen] = useState<RunWhen>("schedule");
-  const [githubEvent, setGithubEvent] =
-    useState<GitHubTriggerEvent>("issue_opened");
-  const [githubMatch, setGithubMatch] = useState("");
-  const [webhookMatch, setWebhookMatch] = useState("");
-  const [frequency, setFrequency] = useState<Frequency>("daily");
-  const [customCron, setCustomCron] = useState("");
-  const [weekday, setWeekday] = useState(1);
-  const [timeOfDay, setTimeOfDay] = useState(formatTimeOfDay(9, 0));
-  const [model, setModel] = useState("");
-  const [timeout, setTimeoutValue] = useState("");
-  const [enabled, setEnabled] = useState(true);
+  const [name, setName] = useState(initialDraft?.name ?? "");
+  const [prompt, setPrompt] = useState(initialDraft?.prompt ?? "");
+  const [repository, setRepository] = useState(initialDraft?.repository ?? "");
+  const [runWhen, setRunWhen] = useState<RunWhen>(
+    initialDraft?.runWhen ?? "schedule",
+  );
+  const [githubEvent, setGithubEvent] = useState<GitHubTriggerEvent>(
+    initialDraft?.githubEvent ?? "issue_opened",
+  );
+  const [githubMatch, setGithubMatch] = useState(
+    initialDraft?.githubMatch ?? "",
+  );
+  const [webhookMatch, setWebhookMatch] = useState(
+    initialDraft?.webhookMatch ?? "",
+  );
+  const [frequency, setFrequency] = useState<Frequency>(
+    initialDraft?.frequency ?? "daily",
+  );
+  const [customCron, setCustomCron] = useState(initialDraft?.customCron ?? "");
+  const [weekday, setWeekday] = useState(initialDraft?.weekday ?? 1);
+  const [timeOfDay, setTimeOfDay] = useState(
+    initialDraft?.timeOfDay ?? formatTimeOfDay(9, 0),
+  );
+  const [model, setModel] = useState(initialDraft?.model ?? "");
+  const [timeout, setTimeoutValue] = useState(initialDraft?.timeout ?? "");
+  const [enabled, setEnabled] = useState(initialDraft?.enabled ?? true);
+
+  useEffect(() => {
+    onDraftChange?.({
+      name,
+      prompt,
+      repository,
+      runWhen,
+      githubEvent,
+      githubMatch,
+      webhookMatch,
+      frequency,
+      customCron,
+      weekday,
+      timeOfDay,
+      model,
+      timeout,
+      enabled,
+    });
+  }, [
+    onDraftChange,
+    name,
+    prompt,
+    repository,
+    runWhen,
+    githubEvent,
+    githubMatch,
+    webhookMatch,
+    frequency,
+    customCron,
+    weekday,
+    timeOfDay,
+    model,
+    timeout,
+    enabled,
+  ]);
 
   const [nameError, setNameError] = useState<string | null>(null);
   const [promptError, setPromptError] = useState<string | null>(null);
@@ -412,7 +480,9 @@ export function CreateAutomationForm({
         </datalist>
         {!repositoryError && (
           <span className="text-xs text-muted">
-            {t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP)}
+            {runWhen === "github"
+              ? t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP_GITHUB)
+              : t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP)}
           </span>
         )}
       </div>

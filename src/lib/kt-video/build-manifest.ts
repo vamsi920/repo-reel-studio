@@ -38,7 +38,7 @@ const MAX_TREE_FILES = 16;
 const MAX_CODE_HIGHLIGHT_SPAN = 18;
 
 const IGNORE_PATH =
-  /(^|\/)(node_modules|dist|build|\.git|coverage|vendor|__pycache__|\.next|\.turbo)(\/|$)/i;
+  /(^|\/)(node_modules|dist|build|\.git|coverage|vendor|__pycache__|\.next|\.turbo|\.neodevex|\.neome|\.neotest)(\/|$)/i;
 const NOISE_FILE =
   /(\.min\.|\.lock$|\.map$|package-lock\.json$|yarn\.lock$|pnpm-lock\.yaml$|\.snap$|\.d\.ts$)/i;
 const TEST_FILE = /(\.|\/)(test|spec)\.|(^|\/)(tests?|__tests__)(\/|$)/i;
@@ -258,18 +258,20 @@ function computeInDegree(
   return inDegree;
 }
 
+/** The part of {@link isFileSceneEligible} known before a file is read. */
+export const isScenePath = (path: string): boolean => {
+  const n = normalize(path);
+  return !IGNORE_PATH.test(n) && !NOISE_FILE.test(n) && isSourceFile(n);
+};
+
 /**
  * A file passes this exact filter iff `rankFiles` can turn it into a code
  * scene. Callers that let a user hand-pick files (rather than going through
  * `rankFiles`) must run selected paths through this too, or a file that
  * looks selected can silently get no scene in the built video.
  */
-export const isFileSceneEligible = (path: string, content: string): boolean => {
-  const n = normalize(path);
-  if (IGNORE_PATH.test(n) || NOISE_FILE.test(n)) return false;
-  if (!isSourceFile(n)) return false;
-  return content.trim().length >= 40;
-};
+export const isFileSceneEligible = (path: string, content: string): boolean =>
+  isScenePath(path) && content.trim().length >= 40;
 
 function rankFiles(
   fileContents: Record<string, string>,

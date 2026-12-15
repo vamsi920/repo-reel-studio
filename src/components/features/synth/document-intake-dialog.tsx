@@ -1,4 +1,5 @@
 import React from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { FileText, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
@@ -69,6 +70,22 @@ function nameFromFile(name: string): string {
     .slice(0, 80);
 }
 
+/** "2 entities · 5 fields · 1 rule · 1 requirement", each count pluralised. */
+function foundSummary(
+  t: TFunction<"openhands">,
+  found: Pick<
+    PickedDocument["preview"],
+    "entities" | "fields" | "rules" | "requirements"
+  >,
+): string {
+  return [
+    t(I18nKey.SYNTH$ENTITY_COUNT, { count: found.entities }),
+    t(I18nKey.SYNTH$FIELD_COUNT, { count: found.fields }),
+    t(I18nKey.SYNTH$RULE_COUNT, { count: found.rules }),
+    t(I18nKey.SYNTH$REQUIREMENT_COUNT, { count: found.requirements }),
+  ].join(" · ");
+}
+
 export function DocumentIntakeDialog({
   isOpen,
   onClose,
@@ -88,14 +105,16 @@ export function DocumentIntakeDialog({
   const [errors, setErrors] = React.useState<string[]>([]);
   const [dragging, setDragging] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!isOpen) {
-      setDocuments([]);
-      setPasted("");
-      setName("");
-      setErrors([]);
-    }
-  }, [isOpen]);
+  // Escape, the backdrop and the close button only dismiss the dialog, so a
+  // pasted document is still there on reopening. Cancel discards it; a started
+  // project leaves the page, which unmounts this dialog.
+  const cancel = () => {
+    setDocuments([]);
+    setPasted("");
+    setName("");
+    setErrors([]);
+    onClose();
+  };
 
   const addFiles = async (files: FileList | File[] | null) => {
     if (!files) return;
@@ -308,14 +327,7 @@ export function DocumentIntakeDialog({
             data-testid="synth-document-totals"
             className="flex w-full flex-col gap-1 text-xs text-[var(--text-secondary)]"
           >
-            <span>
-              {t(I18nKey.SYNTH$DOC_FOUND, {
-                entities: totals.entities,
-                fields: totals.fields,
-                rules: totals.rules,
-                requirements: totals.requirements,
-              })}
-            </span>
+            <span>{foundSummary(t, totals)}</span>
             {totals.removed ? (
               <span className="flex items-center gap-1 text-[var(--success-600,#15803d)]">
                 <ShieldCheck size={12} aria-hidden />
@@ -328,7 +340,7 @@ export function DocumentIntakeDialog({
         <div className="flex w-full justify-end gap-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={cancel}
             disabled={busy}
             className="ame-btn-secondary ame-btn-sm"
           >
@@ -375,12 +387,7 @@ function DocumentPreviewLine({
       className="text-xs text-[var(--text-tertiary)]"
     >
       {preview.entities
-        ? t(I18nKey.SYNTH$DOC_FOUND, {
-            entities: preview.entities,
-            fields: preview.fields,
-            rules: preview.rules,
-            requirements: preview.requirements,
-          })
+        ? foundSummary(t, preview)
         : t(I18nKey.SYNTH$DOC_NOTHING_FOUND)}
     </span>
   );

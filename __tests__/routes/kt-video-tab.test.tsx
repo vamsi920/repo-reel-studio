@@ -291,13 +291,13 @@ describe("KtVideoTab file availability", () => {
       isLoading: false,
       data: { kind: "text", text: "export const a = 1;\n".repeat(3) },
     });
-    fileResultsMock.set("broken.bin", {
+    fileResultsMock.set("broken.ts", {
       isLoading: false,
-      data: { kind: "image", text: null },
+      data: undefined as unknown as { kind: string; text: string | null },
     });
-    renderKtVideoTab(["available.ts", "broken.bin"]);
+    renderKtVideoTab(["available.ts", "broken.ts"]);
 
-    const brokenLabel = screen.getByTitle("broken.bin").closest("label")!;
+    const brokenLabel = screen.getByTitle("broken.ts").closest("label")!;
     expect(
       within(brokenLabel).getByText("KT$VIDEO_TAB_FILE_UNAVAILABLE"),
     ).toBeInTheDocument();
@@ -305,6 +305,22 @@ describe("KtVideoTab file availability", () => {
     const availableLabel = screen.getByTitle("available.ts").closest("label")!;
     expect(
       within(availableLabel).queryByText("KT$VIDEO_TAB_FILE_UNAVAILABLE"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says a file that loaded but is too small for a scene is too short, not that it failed to load", () => {
+    fileResultsMock.set("tiny.ts", {
+      isLoading: false,
+      data: { kind: "text", text: "export {};" },
+    });
+    renderKtVideoTab(["tiny.ts"]);
+
+    const label = screen.getByTitle("tiny.ts").closest("label")!;
+    expect(
+      within(label).getByText("KT$VIDEO_TAB_FILE_TOO_SHORT"),
+    ).toBeInTheDocument();
+    expect(
+      within(label).queryByText("KT$VIDEO_TAB_FILE_UNAVAILABLE"),
     ).not.toBeInTheDocument();
   });
 });
@@ -360,6 +376,68 @@ describe("KtVideoTab file listing empty/error states", () => {
 
     await user.click(retryButton);
     expect(refetch).toHaveBeenCalledTimes(1);
+  });
+
+  const listedPaths = () =>
+    screen
+      .getAllByRole("checkbox")
+      .map((box) => box.closest("label")!.textContent);
+
+  it("lists changed files first and keeps the unchanged ones pickable", () => {
+    renderWithFileListing({
+      gitChanges: { data: [{ status: "M", path: "src/changed.ts" }] },
+      workspaceFiles: { data: ["a.ts", "src/changed.ts", "src/z.ts"] },
+    });
+
+    expect(listedPaths()).toEqual([
+      expect.stringContaining("src/changed.ts"),
+      "a.ts",
+      "src/z.ts",
+    ]);
+  });
+
+  it("waits for the git changes instead of showing a list that reorders when they arrive", () => {
+    renderWithFileListing({
+      gitChanges: { isLoading: true, isFetching: true },
+      workspaceFiles: { data: ["a.ts"] },
+    });
+
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByText("KT$VIDEO_TAB_LOADING_FILES")).toBeInTheDocument();
+  });
+
+  it("lists the workspace when git changes cannot be requested, like after an agent error", () => {
+    renderWithFileListing({
+      gitChanges: { isLoading: true, isFetching: false },
+      workspaceFiles: { data: ["a.ts"] },
+    });
+
+    expect(screen.getByTitle("a.ts")).toBeInTheDocument();
+  });
+
+  it("offers and preselects only files that can become a scene, never Neo's own", () => {
+    const hidden = [
+      "CHANGELOG.md",
+      ".neodevex/codegraph/analyzer.mjs",
+      ".neodevex/kt/README.md",
+      ".neotest/run.mjs",
+      ".neome/replay.mjs",
+    ];
+    renderWithFileListing({
+      gitChanges: {
+        data: ["CHANGELOG.md", "src/app.ts"].map((path) => ({
+          status: "M",
+          path,
+        })),
+      },
+      workspaceFiles: { data: [...hidden, "src/app.ts", "src/b.ts"] },
+    });
+
+    expect(listedPaths()).toEqual([
+      expect.stringContaining("src/app.ts"),
+      "src/b.ts",
+    ]);
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
   });
 
   it("still lists changed files even when the full workspace listing failed", () => {

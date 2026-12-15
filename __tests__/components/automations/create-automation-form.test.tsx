@@ -157,6 +157,23 @@ describe("CreateAutomationForm GitHub triggers", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("does not offer to leave the repository empty when it is required", async () => {
+    const user = userEvent.setup();
+    renderForm();
+    expect(
+      screen.getByText(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByTestId("create-automation-run-when-github"));
+
+    expect(
+      screen.queryByText(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_HELP_GITHUB),
+    ).toBeInTheDocument();
+  });
+
   // Benchmark A8: an automation for a repository that does not exist was
   // saved and only failed on its first run.
   it("refuses a repository GitHub says does not exist", async () => {

@@ -9,6 +9,7 @@ import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import {
   buildKtManifest,
   isFileSceneEligible,
+  isScenePath,
 } from "#/lib/kt-video/build-manifest";
 import { useSceneNarration } from "#/lib/kt-video/use-scene-narration";
 import {
@@ -140,12 +141,25 @@ function KtVideoTab() {
     () =>
       gitChanges.data
         .filter((change) => change.status !== "D")
-        .map((change) => change.path),
+        .map((change) => change.path)
+        .filter(isScenePath),
     [gitChanges.data],
   );
 
   const allPaths = workspaceFiles.data ?? [];
-  const displayedPaths = changedPaths.length ? changedPaths : allPaths;
+  // Changed files first, then everything else that can become a scene.
+  const displayedPaths = useMemo(
+    () => [
+      ...new Set([
+        ...changedPaths,
+        ...(workspaceFiles.data ?? []).filter(isScenePath),
+      ]),
+    ],
+    [changedPaths, workspaceFiles.data],
+  );
+  // A pending query that is not fetching is disabled (agent error): waiting
+  // for it would hide the workspace for good.
+  const gitChangesArriving = gitChanges.isLoading && gitChanges.isFetching;
   // A failed workspace listing with nothing to fall back on (no changed
   // files either) must not render as a silent, indistinguishable-from-empty
   // sidebar — same real distinction the Files tab already draws between
@@ -251,7 +265,9 @@ function KtVideoTab() {
 
       <div className="flex min-h-0 flex-1">
         <aside className="w-64 shrink-0 overflow-y-auto border-r border-[var(--oh-border)] p-2 custom-scrollbar-always">
-          {workspaceFiles.isLoading ? (
+          {/* Wait for the git changes too: they go on top, and a list that
+              reorders when they arrive moves files from under the cursor. */}
+          {workspaceFiles.isLoading || gitChangesArriving ? (
             <p className="px-2 py-1 text-xs text-[var(--oh-muted)]">
               {t(I18nKey.KT$VIDEO_TAB_LOADING_FILES)}
             </p>
@@ -266,6 +282,8 @@ function KtVideoTab() {
               {displayedPaths.slice(0, 200).map((path) => {
                 const isChecked = effectiveSelected.includes(path);
                 const isUnavailable = isChecked && unavailablePaths.has(path);
+                // The text is there, so it was read: too little for a scene.
+                const isTooShort = contents[path] !== undefined;
                 const isLimitReached =
                   !isChecked &&
                   effectiveSelected.length >= MAX_SELECTABLE_FILES;
@@ -290,7 +308,9 @@ function KtVideoTab() {
                       </span>
                       {isUnavailable && (
                         <span className="shrink-0 text-[var(--oh-danger)]">
-                          {t(I18nKey.KT$VIDEO_TAB_FILE_UNAVAILABLE)}
+                          {isTooShort
+                            ? t(I18nKey.KT$VIDEO_TAB_FILE_TOO_SHORT)
+                            : t(I18nKey.KT$VIDEO_TAB_FILE_UNAVAILABLE)}
                         </span>
                       )}
                     </label>
@@ -303,7 +323,8 @@ function KtVideoTab() {
 
         <div className="flex flex-1 min-w-0 items-center justify-center bg-black p-4">
           {filesLoading || effectiveSelected.length === 0 ? (
-            <p className="text-sm text-[var(--oh-muted)]">
+            // Fixed light grey: the stage is black in both themes.
+            <p className="text-sm text-[#a3a3a3]">
               {effectiveSelected.length === 0
                 ? t(I18nKey.KT$VIDEO_TAB_SELECT_FILES)
                 : t(I18nKey.KT$VIDEO_TAB_LOADING_CONTENT)}

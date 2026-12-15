@@ -28,6 +28,13 @@ describe("count plurals", () => {
     ["RAG$PASSAGE_COUNT", "{{count}} passage", "{{count}} passages"],
     ["SYNTH$ENTITY_COUNT", "{{count}} entity", "{{count}} entities"],
     ["SYNTH$RUN_COUNT", "{{count}} run", "{{count}} runs"],
+    ["SYNTH$FIELD_COUNT", "{{count}} field", "{{count}} fields"],
+    ["SYNTH$RULE_COUNT", "{{count}} rule", "{{count}} rules"],
+    [
+      "SYNTH$REQUIREMENT_COUNT",
+      "{{count}} requirement",
+      "{{count}} requirements",
+    ],
   ])("%s has singular and plural English forms", (key, one, other) => {
     expect(translation[`${key}_one`]?.en).toBe(one);
     expect(translation[`${key}_other`]?.en).toBe(other);
@@ -42,6 +49,9 @@ describe("count plurals", () => {
       "RAG$PASSAGE_COUNT",
       "SYNTH$ENTITY_COUNT",
       "SYNTH$RUN_COUNT",
+      "SYNTH$FIELD_COUNT",
+      "SYNTH$RULE_COUNT",
+      "SYNTH$REQUIREMENT_COUNT",
     ]) {
       const locales = Object.keys(translation[key]);
       expect(Object.keys(translation[`${key}_one`])).toEqual(locales);

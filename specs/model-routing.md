@@ -14,6 +14,7 @@ per-conversation `switchProfile` → `switchLLM` path.
 ### MR-002: Capability catalog
 - [x] Model capabilities (tier, vision, tool calling, context window) resolve by longest family-fragment match; unknown models get conservative defaults (standard, no vision, 128k).
 - [x] Non-secret profile config (`max_input_tokens`, `disable_vision`, `native_tool_calling`) refines the catalog.
+- [x] A profile without an API key is never a candidate when its provider only accepts keys. Providers that can work without one (OpenAI subscription login, Bedrock, Vertex, Ollama, unknown ones) and custom endpoints stay eligible.
 
 ### MR-003 / MR-004: Prompt features and complexity score
 - [x] Scoring uses only the user's own text — never the injected memory or KT blocks.

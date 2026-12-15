@@ -1,12 +1,13 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import {
   NavigationProvider,
   type NavigationContextValue,
 } from "#/context/navigation-context";
+import AutomationService from "#/api/automation-service/automation-service.api";
 import { AddAutomationModal } from "#/components/features/automations/add-automation-modal";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -165,5 +166,65 @@ describe("AddAutomationModal", () => {
     expect(
       screen.queryByTestId("automations-create-instructions-example"),
     ).not.toBeInTheDocument();
+  });
+
+  describe("unfinished form", () => {
+    const nameField = () => screen.getByTestId("create-automation-name");
+
+    it("is kept when Escape dismisses the dialog", async () => {
+      const user = userEvent.setup();
+      const { onClose, setIsOpen } = renderModal();
+      await user.type(nameField(), "Nightly check");
+      await user.click(screen.getByTestId("create-automation-run-when-github"));
+      await user.type(
+        screen.getByTestId("create-automation-repository"),
+        "acme/app",
+      );
+
+      await user.keyboard("{Escape}");
+      expect(onClose).toHaveBeenCalledTimes(1);
+      setIsOpen(false);
+      setIsOpen(true);
+
+      expect(nameField()).toHaveValue("Nightly check");
+      expect(screen.getByTestId("create-automation-repository")).toHaveValue(
+        "acme/app",
+      );
+      expect(
+        screen.getByTestId("create-automation-run-when-github"),
+      ).toBeChecked();
+    });
+
+    it("is discarded by Cancel", async () => {
+      const user = userEvent.setup();
+      const { setIsOpen } = renderModal();
+      await user.type(nameField(), "Nightly check");
+
+      await user.click(screen.getByTestId("create-automation-cancel"));
+      setIsOpen(false);
+      setIsOpen(true);
+
+      expect(nameField()).toHaveValue("");
+    });
+
+    it("is discarded once the automation is created", async () => {
+      vi.spyOn(AutomationService, "createAutomationDraft").mockResolvedValue({
+        id: "a1",
+      } as never);
+      const user = userEvent.setup();
+      const { onClose, setIsOpen } = renderModal();
+      await user.type(nameField(), "Nightly check");
+      await user.type(
+        screen.getByTestId("create-automation-prompt"),
+        "Run the tests",
+      );
+
+      await user.click(screen.getByTestId("create-automation-submit"));
+      await waitFor(() => expect(onClose).toHaveBeenCalled());
+      setIsOpen(false);
+      setIsOpen(true);
+
+      expect(nameField()).toHaveValue("");
+    });
   });
 });

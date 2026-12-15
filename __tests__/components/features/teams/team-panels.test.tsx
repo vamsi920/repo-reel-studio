@@ -222,6 +222,33 @@ describe("InviteMembersModal", () => {
     expect(repo.createInvites).not.toHaveBeenCalled();
   });
 
+  it("does not talk about links when every address was refused", async () => {
+    const user = userEvent.setup();
+    repo.createInvites.mockResolvedValue([
+      {
+        email: "ada@x.com",
+        status: "domain_not_allowed",
+        inviteId: null,
+        token: null,
+      },
+    ]);
+    renderWithProviders(
+      <InviteMembersModal
+        teamId="org-1"
+        teamName="Platform"
+        onClose={vi.fn()}
+      />,
+    );
+
+    await user.type(screen.getByTestId("invite-emails"), "ada@x.com");
+    await user.click(screen.getByTestId("invite-submit"));
+
+    expect(
+      await screen.findByText("TEAM$INVITE_RESULT_NONE_SUBTITLE"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("TEAM$INVITE_RESULT_SUBTITLE")).toBeNull();
+  });
+
   it("invites the parsed addresses with the chosen role and shows each person's link", async () => {
     const user = userEvent.setup();
     repo.createInvites.mockResolvedValue([

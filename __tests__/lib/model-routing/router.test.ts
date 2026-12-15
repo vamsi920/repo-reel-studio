@@ -64,6 +64,28 @@ describe("catalog", () => {
     const caps = lookupModelCapabilities("acme/mystery-1");
     expect(caps).toMatchObject({ tier: "standard", vision: false });
   });
+
+  it("leaves out a hosted-provider profile saved without an API key", () => {
+    const names = buildCandidates([
+      ...PROFILES,
+      { ...profile("keyless", "gemini/gemini-3-pro"), api_key_set: false },
+    ]).map((c) => c.profileName);
+    expect(names).toEqual(["pro", "flash"]);
+  });
+
+  it.each([
+    ["a local model", "ollama/llama3", null],
+    ["cloud credentials", "bedrock/anthropic.claude-sonnet-4", null],
+    ["a possible subscription login", "openai/gpt-5", null],
+    ["a custom endpoint", "anthropic/claude-opus-5", "http://localhost:4000"],
+  ])("keeps a keyless profile that uses %s", (_label, model, baseUrl) => {
+    const keyless = {
+      ...profile("keyless", model),
+      base_url: baseUrl,
+      api_key_set: false,
+    };
+    expect(buildCandidates([keyless])).toHaveLength(1);
+  });
 });
 
 // @spec MR-004 — Complexity scorer and policy thresholds

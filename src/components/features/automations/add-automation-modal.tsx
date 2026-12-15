@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalCloseButton } from "#/components/shared/modals/modal-close-button";
@@ -6,7 +6,10 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import { CreateInstructionsContent } from "./create-instructions";
-import { CreateAutomationForm } from "./create-automation-form";
+import {
+  CreateAutomationForm,
+  type AutomationDraft,
+} from "./create-automation-form";
 
 interface AddAutomationModalProps {
   isOpen: boolean;
@@ -22,6 +25,18 @@ export function AddAutomationModal({
   // which left "Add Automation" as a dead end. The form is now the primary
   // path; describing it in a conversation stays available underneath.
   const [showChatInstructions, setShowChatInstructions] = useState(false);
+
+  // Escape (also pressed to close the repository suggestions), the backdrop
+  // and the close button only dismiss the dialog: what was typed is still
+  // there on reopening. Cancel and a successful create discard it.
+  const draftRef = useRef<AutomationDraft | null>(null);
+  const saveDraft = useCallback((draft: AutomationDraft) => {
+    draftRef.current = draft;
+  }, []);
+  const discardAndClose = () => {
+    draftRef.current = null;
+    onClose();
+  };
 
   // The parent always renders this component, only toggling `isOpen`, so
   // this instance never unmounts on close — unlike the form/instructions
@@ -66,7 +81,12 @@ export function AddAutomationModal({
             <CreateInstructionsContent onLaunch={onClose} />
           ) : (
             <>
-              <CreateAutomationForm onCreated={onClose} onCancel={onClose} />
+              <CreateAutomationForm
+                onCreated={discardAndClose}
+                onCancel={discardAndClose}
+                initialDraft={draftRef.current}
+                onDraftChange={saveDraft}
+              />
               <button
                 type="button"
                 data-testid="add-automation-use-chat"

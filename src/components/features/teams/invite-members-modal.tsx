@@ -58,6 +58,13 @@ export function InviteMembersModal({
     invite.mutate(undefined, { onSuccess: setOutcomes });
   };
 
+  let subtitleKey = I18nKey.TEAM$INVITE_SUBTITLE;
+  if (outcomes) {
+    subtitleKey = outcomes.some((outcome) => outcome.token)
+      ? I18nKey.TEAM$INVITE_RESULT_SUBTITLE
+      : I18nKey.TEAM$INVITE_RESULT_NONE_SUBTITLE;
+  }
+
   const title = t(I18nKey.TEAM$INVITE_TITLE, { team: teamName });
 
   return (
@@ -74,11 +81,7 @@ export function InviteMembersModal({
           <h2 className="text-base font-semibold text-[var(--text-primary)]">
             {title}
           </h2>
-          <p className={teamMutedTextClassName}>
-            {outcomes
-              ? t(I18nKey.TEAM$INVITE_RESULT_SUBTITLE)
-              : t(I18nKey.TEAM$INVITE_SUBTITLE)}
-          </p>
+          <p className={teamMutedTextClassName}>{t(subtitleKey)}</p>
         </div>
 
         {outcomes ? (

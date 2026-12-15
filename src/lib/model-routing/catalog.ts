@@ -142,12 +142,46 @@ export interface ProfileConfigHints {
   native_tool_calling?: unknown;
 }
 
+/**
+ * Hosted providers that only ever authenticate with an API key. Everything
+ * else can work without one, so it is deliberately absent: `openai` (ChatGPT
+ * subscription login), `bedrock` / `vertex_ai` (cloud credentials), `ollama`
+ * and other local servers.
+ */
+const API_KEY_ONLY_PROVIDERS = new Set([
+  "anthropic",
+  "cerebras",
+  "cohere",
+  "deepseek",
+  "fireworks_ai",
+  "gemini",
+  "groq",
+  "mistral",
+  "moonshot",
+  "openrouter",
+  "perplexity",
+  "together_ai",
+  "xai",
+]);
+
+/**
+ * True only when the profile certainly cannot answer. The profile list does
+ * not say how a keyless profile signs in, so an unknown provider or a custom
+ * endpoint gets the benefit of the doubt.
+ */
+export function isMissingApiKey(profile: ProfileInfo): boolean {
+  if (profile.api_key_set !== false || profile.base_url?.trim()) return false;
+  const provider = profile.model?.trim().toLowerCase().split("/")[0] ?? "";
+  return API_KEY_ONLY_PROVIDERS.has(provider);
+}
+
 export function buildCandidates(
   profiles: ProfileInfo[],
   hintsByProfile: Record<string, ProfileConfigHints | undefined> = {},
 ): RouteCandidate[] {
   return profiles
     .filter((p) => typeof p.model === "string" && p.model.trim().length > 0)
+    .filter((p) => !isMissingApiKey(p))
     .map((profile) => {
       const model = profile.model as string;
       const caps = lookupModelCapabilities(model);
