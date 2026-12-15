@@ -18,6 +18,12 @@ export interface ColorThemeDefinition {
   heroui: Record<string, string>;
   /** Overrides for --oh-* semantic tokens such as brand / button colors. */
   tokens?: Record<string, string>;
+  /**
+   * The overrides are a LIGHT palette. They are then scoped to a light
+   * appearance so the dark appearance (appearance.ts + HeroUI's `.dark`
+   * theme) is not painted over with light HeroUI tokens.
+   */
+  lightPaletteOnly?: boolean;
 }
 
 // HSL channel strings for the neutral grey palette (H=0, S=0%, L=hex/255*100)
@@ -91,6 +97,7 @@ const NEUTRAL_HEROUI = {
 };
 
 import { AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES } from "#/styles/agent-server-ui-style-scope";
+import { APPEARANCE_ATTRIBUTE } from "#/themes/appearance";
 
 /** CSS custom properties overridden by color themes (see applyColorTheme). */
 export const COLOR_THEME_TOKEN_KEYS = AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES;
@@ -108,6 +115,7 @@ const NEO_WHITE_BUTTON_TOKENS: Record<
 export const COLOR_THEMES: Record<ColorThemeKey, ColorThemeDefinition> = {
   "openhands-deepsea": {
     label: "Neo-DeepSea",
+    lightPaletteOnly: true,
     // Matches the values already set by index.css (LIGHT Neo palette —
     // index.css's cool-grey ramp has its lightness order inverted from
     // upstream's dark original; these mirror that inversion 1:1, so
@@ -241,7 +249,17 @@ const THEME_STYLE_TAG_ID = "oh-color-theme-override";
  */
 export function applyColorTheme(key: ColorThemeKey): void {
   if (typeof document === "undefined") return;
-  const { scale, heroui, tokens = {} } = COLOR_THEMES[key];
+  const {
+    scale,
+    heroui,
+    tokens = {},
+    lightPaletteOnly = false,
+  } = COLOR_THEMES[key];
+  // Dark appearance is stamped on <html> (appearance.ts), so a light-only
+  // palette steps aside without re-applying when the appearance flips.
+  const gate = lightPaletteOnly
+    ? `html:not([${APPEARANCE_ATTRIBUTE}="dark"]) `
+    : "";
 
   const scaleDecls = Object.entries(scale)
     .map(([p, v]) => `  ${p}: ${v};`)
@@ -263,8 +281,8 @@ export function applyColorTheme(key: ColorThemeKey): void {
   // Both are doubled to out-specify the base sheet regardless of stylesheet
   // order (see the doc comment above).
   const css = [
-    `[data-agent-server-ui][data-agent-server-ui] {\n${scaleDecls}\n${herouiDecls}\n${tokenDecls}\n}`,
-    `[data-theme=dark][data-theme=dark] {\n${herouiDecls}\n}`,
+    `${gate}[data-agent-server-ui][data-agent-server-ui] {\n${scaleDecls}\n${herouiDecls}\n${tokenDecls}\n}`,
+    `${gate}[data-theme=dark][data-theme=dark] {\n${herouiDecls}\n}`,
   ].join("\n");
 
   let styleEl = document.getElementById(

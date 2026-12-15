@@ -62,6 +62,31 @@ describe("color themes", () => {
     styleEl?.remove();
   });
 
+  it("keeps the light Neo-DeepSea palette out of dark appearance", () => {
+    // Arrange: Neo-DeepSea's overrides are the LIGHT HeroUI/cool-grey values;
+    // applied unconditionally they beat HeroUI's `.dark` palette and leave
+    // dropdown and input text near-black on the dark canvas.
+    const gate = 'html:not([data-appearance="dark"])';
+
+    // Act
+    applyColorTheme("openhands-deepsea");
+
+    // Assert
+    const css =
+      document.getElementById("oh-color-theme-override")?.textContent ?? "";
+    expect(css).toContain(
+      `${gate} [data-agent-server-ui][data-agent-server-ui] {`,
+    );
+    expect(css).toContain(`${gate} [data-theme=dark][data-theme=dark] {`);
+
+    applyColorTheme("openhands-neutral");
+    expect(
+      document.getElementById("oh-color-theme-override")?.textContent,
+    ).not.toContain(gate);
+
+    document.getElementById("oh-color-theme-override")?.remove();
+  });
+
   it("re-appends the override style tag to the end of <head> on every apply", () => {
     // Arrange: first apply creates the tag, then a later stylesheet lands
     // after it (as React 19 does with the base CSS <link> in the built SPA).

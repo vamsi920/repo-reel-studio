@@ -48,6 +48,14 @@ describe("appearance", () => {
     expect(css).toContain("color-scheme: dark");
   });
 
+  it("flips the light-theme literal-white rescue back to light ink in dark mode", () => {
+    // neo-tokens.css maps `--color-white` (every literal `text-white`) to dark
+    // ink for the light theme; without a dark override `text-white` would be
+    // near-black on the dark canvas.
+    const css = buildDarkAppearanceCss();
+    expect(css).toMatch(/--color-white:\s*#eef2f7;/i);
+  });
+
   it("applyAppearance stamps the attribute on every scope root once", () => {
     document.body.setAttribute("data-agent-server-ui", "");
     const inner = document.createElement("div");

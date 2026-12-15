@@ -111,6 +111,10 @@ export function buildDarkAppearanceCss(): string {
   color-scheme: dark;
 ${ramp}
   --oh-modal-title-foreground: #eef2f7;
+  /* neo-tokens.css points --color-white (every literal text-white /
+     bg-white / border-white) at dark ink for the light theme; flip it back to
+     light ink here or text-white is near-black on the dark canvas. */
+  --color-white: #eef2f7;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.55);
   --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
