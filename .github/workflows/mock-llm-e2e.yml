@@ -92,6 +92,7 @@ jobs:
           echo "automation_version=$(node -p "require('./config/defaults.json').versions.automation")" >> "$GITHUB_OUTPUT"
           echo "acp_constraint=$(node -p "require('./config/defaults.json').constraints.agentClientProtocol")" >> "$GITHUB_OUTPUT"
           echo "fastapi_constraint=$(node -p "require('./config/defaults.json').constraints.fastapi")" >> "$GITHUB_OUTPUT"
+          echo "fastmcp_constraint=$(node -p "require('./config/defaults.json').constraints.fastmcp")" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -136,9 +137,11 @@ jobs:
           # breaks the SDK's ACP client; the mock ACP server runs from this
           # venv, so keep it on the same acp version as the agent-server.
           ACP_CONSTRAINT: ${{ steps.defaults.outputs.acp_constraint }}
+          # fastmcp 4.2 dropped authlib, which the SDK imports undeclared.
+          FASTMCP_CONSTRAINT: ${{ steps.defaults.outputs.fastmcp_constraint }}
         run: |
           uv venv .mock-llm-venv
-          uv pip install -p .mock-llm-venv "openhands-sdk==$AGENT_SERVER_VERSION" "$ACP_CONSTRAINT"
+          uv pip install -p .mock-llm-venv "openhands-sdk==$AGENT_SERVER_VERSION" "$ACP_CONSTRAINT" "$FASTMCP_CONSTRAINT"
 
       - name: Pre-warm automation backend (uvx cache)
         env:
