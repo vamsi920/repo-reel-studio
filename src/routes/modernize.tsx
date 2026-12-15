@@ -43,8 +43,7 @@ import {
 } from "#/services/modernization-control";
 import { useEventStore } from "#/stores/use-event-store";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
-import { isMessageEvent } from "#/types/agent-server/type-guards";
-import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
+import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
@@ -57,7 +56,7 @@ import {
   statusLabelKey,
 } from "#/components/features/modernization/studio/modernization-workbench";
 import { NEOME_SYSTEM_BRIEF } from "#/components/features/modernization/brief";
-import { ensureReaMcpServer } from "#/lib/modernization/rea-mcp";
+import { launchWithRea } from "#/lib/modernization/rea-mcp";
 import {
   displayErrorToast,
   displaySuccessToast,
@@ -100,6 +99,8 @@ function useStudioAutoContinue(
   // never set for agent-server conversations, so the nudge never fired).
   const executionStatus = useConversationStateStore((s) => s.execution_status);
   const lastReceiptAtRef = React.useRef<number | null>(null);
+  // The newest event when the card was answered (see handedBackSince).
+  const receiptEventIdRef = React.useRef<string | null>(null);
   const nudgedForRef = React.useRef<number | null>(null);
   const answeredCount = project.questions.filter(
     (q) => q.status === "answered",
@@ -115,6 +116,8 @@ function useStudioAutoContinue(
       resolvedCount > seen.resolvedCount
     ) {
       lastReceiptAtRef.current = Date.now();
+      receiptEventIdRef.current =
+        useEventStore.getState().events.at(-1)?.id ?? null;
     }
     seenRef.current = { answeredCount, resolvedCount };
   }, [answeredCount, resolvedCount]);
@@ -131,15 +134,9 @@ function useStudioAutoContinue(
   React.useEffect(() => {
     setIdleAt(agentIdle ? Date.now() : null);
   }, [agentIdle]);
-  const lastAgentText = useEventStore((state) => {
-    for (let i = state.events.length - 1; i >= 0; i -= 1) {
-      const event = state.events[i];
-      if (isMessageEvent(event) && event.source === "agent") {
-        return parseMessageFromEvent(event);
-      }
-    }
-    return null;
-  });
+  const lastAgentText = useEventStore((state) =>
+    agentClosingText(state.events),
+  );
   // Progress resets the give-up counter: steps settled, log lines, checkpoints.
   const progressKey = `${project.plan.filter((s) => s.status === "done").length}:${project.log.length}:${project.checkpoints.length}`;
   const midPlanRef = React.useRef({
@@ -160,6 +157,10 @@ function useStudioAutoContinue(
         nudgedForReceiptAt: nudgedForRef.current,
         now: Date.now(),
         project,
+        handedBack: handedBackSince(
+          useEventStore.getState().events,
+          receiptEventIdRef.current,
+        ),
       })
     ) {
       nudgedForRef.current = lastReceiptAt;
@@ -451,16 +452,17 @@ function useLaunchNeoMeConversation() {
   return React.useCallback(
     async (project: ModernizationProject, query: string) => {
       // REA first, so the conversation's MCP tool list already includes it.
-      const rea = await ensureReaMcpServer();
-      if (rea === "failed") displayErrorToast(t(I18nKey.NEOME$REA_FAILED));
-      else if (rea === "added") displaySuccessToast(t(I18nKey.NEOME$REA_READY));
-
-      const created = await createConversation({
-        ...variablesForSource(project.source),
-        query,
-        extraSystemSuffix: NEOME_SYSTEM_BRIEF,
-        studioTool: MODERNIZATION_CONTROL_TOOL_NAME,
-        entryPoint: "neome_studio",
+      const created = await launchWithRea((rea) => {
+        if (rea === "failed") displayErrorToast(t(I18nKey.NEOME$REA_FAILED));
+        else if (rea === "added")
+          displaySuccessToast(t(I18nKey.NEOME$REA_READY));
+        return createConversation({
+          ...variablesForSource(project.source),
+          query,
+          extraSystemSuffix: NEOME_SYSTEM_BRIEF,
+          studioTool: MODERNIZATION_CONTROL_TOOL_NAME,
+          entryPoint: "neome_studio",
+        });
       });
       setConversationId(project.id, created.conversation_id);
       void AgentServerConversationService.updateConversationTitle(

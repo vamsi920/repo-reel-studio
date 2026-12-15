@@ -364,6 +364,9 @@ describe("TestWorkbench", () => {
       "data-state",
       "failed",
     );
+    expect(screen.getByTestId("testing-matrix-unit")).toHaveTextContent(
+      "vitest",
+    );
     expect(screen.getByTestId("testing-matrix-performance")).toHaveAttribute(
       "data-state",
       "passed",
@@ -385,6 +388,23 @@ describe("TestWorkbench", () => {
     // Export controls and a fix button on the failed suite.
     expect(screen.getByTestId("testing-export-md")).toBeInTheDocument();
     expect(screen.getByTestId("testing-fix-suite-unit")).toBeInTheDocument();
+  });
+
+  it("names the real runner in the matrix, not the setup before it", () => {
+    useTestStudioStore.getState().upsertSuites(projectId, [
+      {
+        ...PLAN[0],
+        command:
+          "mkdir -p .neotest/results && node --test --test-reporter=junit",
+      },
+    ]);
+    render();
+    expect(screen.getByTestId("testing-matrix-unit")).toHaveTextContent(
+      "node --test",
+    );
+    expect(screen.getByTestId("testing-matrix-unit")).not.toHaveTextContent(
+      "mkdir",
+    );
   });
 
   it("renders a studio-authored triage card with translated options and posts the answer", () => {

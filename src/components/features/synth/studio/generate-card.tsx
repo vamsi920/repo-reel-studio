@@ -10,6 +10,7 @@ import {
 } from "#/lib/synth/exporters";
 import { modelProblems, type Scenario } from "#/lib/synth/model";
 import {
+  clampScenario,
   MAX_ROWS_PER_ENTITY,
   MAX_ROWS_PER_RUN,
   scaleToTotal,
@@ -23,6 +24,24 @@ import {
   type GenerateRequest,
 } from "#/services/synth-control";
 
+/** Clicks this close to the end of a run belong to the burst that made it. */
+const BURST_MS = 600;
+
+type TotalState = "ok" | "reduced" | "invalid";
+const TOTAL_HINT_KEY: Record<TotalState, I18nKey> = {
+  ok: I18nKey.SYNTH$TOTAL_ROWS_HINT,
+  reduced: I18nKey.SYNTH$TOTAL_ROWS_REDUCED,
+  invalid: I18nKey.SYNTH$TOTAL_ROWS_INVALID,
+};
+
+/** "1,000" -> 1000; undefined when the text is not a row count. */
+function parseTotal(input: string): number | undefined {
+  const digits = input.replace(/[\s,_]/g, "");
+  if (!/^\d+$/.test(digits)) return undefined;
+  const total = Math.min(Number(digits), Number.MAX_SAFE_INTEGER);
+  return total > 0 ? total : undefined;
+}
+
 /**
  * The user's own controls: pick a scenario, adjust counts, choose a seed
  * and the formats, press Generate. No agent needed -- the engine runs in
@@ -35,7 +54,7 @@ export function GenerateCard({
   busy,
 }: {
   project: SynthProject;
-  onGenerate: (request: GenerateRequest) => void;
+  onGenerate: (request: GenerateRequest) => void | Promise<void>;
   busy: boolean;
 }) {
   const { t } = useTranslation("openhands");
@@ -54,13 +73,13 @@ export function GenerateCard({
   const [showCounts, setShowCounts] = React.useState(false);
   // Empty means "the scenario's own size".
   const [totalInput, setTotalInput] = React.useState("");
-  const requestedTotal = Number(totalInput.replace(/[\s,_]/g, ""));
-  const totalRequested =
-    totalInput.trim() !== "" &&
-    Number.isFinite(requestedTotal) &&
-    requestedTotal > 0
-      ? Math.floor(requestedTotal)
-      : undefined;
+  const totalRequested = parseTotal(totalInput);
+  const totalInvalid = totalInput.trim() !== "" && totalRequested === undefined;
+  // Set in the click itself: `busy` only arrives with the next render, and
+  // a small run ends before the second click of a burst is delivered.
+  const lockRef = React.useRef<{ request: string; settled: boolean } | null>(
+    null,
+  );
 
   // A scenario change resets the per-entity overrides to its own counts.
   React.useEffect(() => {
@@ -75,10 +94,17 @@ export function GenerateCard({
   const effective: Scenario | null =
     withCounts && totalRequested
       ? scaleToTotal(withCounts, project.model, totalRequested)
-      : withCounts;
-  const capped = Boolean(totalRequested && totalRequested > MAX_ROWS_PER_RUN);
+      : withCounts && clampScenario(withCounts, project.model);
   const rows = effective ? totalRows(effective, project.model) : 0;
-  const canGenerate = problems.length === 0 && !busy && Boolean(scenario);
+  const rowsAsked =
+    totalRequested ?? (withCounts ? totalRows(withCounts, project.model) : 0);
+  const totalState: TotalState = totalInvalid
+    ? "invalid"
+    : rows < rowsAsked
+      ? "reduced"
+      : "ok";
+  const canGenerate =
+    problems.length === 0 && !busy && !totalInvalid && Boolean(scenario);
 
   const toggleFormat = (format: ExportFormat) =>
     setFormats((prev) =>
@@ -87,10 +113,10 @@ export function GenerateCard({
         : [...prev, format],
     );
 
-  const submit = () => {
+  const submit = async () => {
     if (!scenario) return;
     const seedValue = seed.trim();
-    onGenerate({
+    const request: GenerateRequest = {
       scenarioId: scenario.id,
       seed: /^\d+$/.test(seedValue)
         ? Number(seedValue)
@@ -99,7 +125,20 @@ export function GenerateCard({
       counts,
       edgeCases,
       totalRows: totalRequested,
-    });
+    };
+    const key = JSON.stringify(request);
+    const held = lockRef.current;
+    if (held && (!held.settled || held.request === key)) return;
+    const lock = { request: key, settled: false };
+    lockRef.current = lock;
+    try {
+      await onGenerate(request);
+    } finally {
+      lock.settled = true;
+      setTimeout(() => {
+        if (lockRef.current === lock) lockRef.current = null;
+      }, BURST_MS);
+    }
   };
 
   return (
@@ -179,6 +218,8 @@ export function GenerateCard({
             inputMode="numeric"
             value={totalInput}
             data-testid="synth-total-rows"
+            aria-invalid={totalInvalid}
+            aria-describedby="synth-total-rows-hint"
             placeholder={String(
               withCounts ? totalRows(withCounts, project.model) : "",
             )}
@@ -197,22 +238,24 @@ export function GenerateCard({
           ) : null}
         </label>
         <span
+          id="synth-total-rows-hint"
           data-testid="synth-total-rows-hint"
-          data-capped={capped}
+          data-state={totalState}
+          data-planned={rows}
+          aria-live="polite"
           className={cn(
             "text-[11px]",
-            capped
-              ? "text-[var(--warning-600,#b45309)]"
-              : "text-[var(--text-tertiary)]",
+            totalState === "ok"
+              ? "text-[var(--text-tertiary)]"
+              : "text-[var(--warning-600,#b45309)]",
           )}
         >
-          {capped
-            ? t(I18nKey.SYNTH$TOTAL_ROWS_CAPPED, {
-                max: MAX_ROWS_PER_RUN.toLocaleString(),
-              })
-            : t(I18nKey.SYNTH$TOTAL_ROWS_HINT, {
-                max: MAX_ROWS_PER_RUN.toLocaleString(),
-              })}
+          {t(TOTAL_HINT_KEY[totalState], {
+            rows: rows.toLocaleString(),
+            requested: rowsAsked.toLocaleString(),
+            perTable: MAX_ROWS_PER_ENTITY.toLocaleString(),
+            max: MAX_ROWS_PER_RUN.toLocaleString(),
+          })}
         </span>
       </div>
 
@@ -275,7 +318,11 @@ export function GenerateCard({
                 // A total spreads itself over the tables; clear it to edit.
                 disabled={Boolean(totalRequested)}
                 value={
-                  effective.counts[entity.id] ?? effective.defaultCount ?? 10
+                  (totalRequested ? effective : withCounts)?.counts[
+                    entity.id
+                  ] ??
+                  effective.defaultCount ??
+                  10
                 }
                 onChange={(e) =>
                   setCounts((prev) => ({

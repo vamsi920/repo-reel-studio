@@ -18,6 +18,10 @@ import { PathComponent } from "../../../features/chat/path-component";
 import { getActionContent } from "./get-action-content";
 import { getObservationContent } from "./get-observation-content";
 import {
+  getClientToolPayload,
+  getClientToolTitle,
+} from "./client-tool-content";
+import {
   getACPToolCallContent,
   getACPToolCallTitleKey,
   stripRedundantTitlePrefix,
@@ -229,7 +233,7 @@ const getObservationEventTitle = (
         observationKey = "OBSERVATION_MESSAGE$LAUNCH_CHILD_CONVERSATION";
         break;
       }
-      return observationType.replace("Observation", "").toUpperCase();
+      return getClientToolTitle(event.tool_name, correspondingAction);
     case "SwitchLLMObservation":
       observationKey = event.observation.is_error
         ? "MODEL$SWITCH_FAILED"
@@ -298,6 +302,20 @@ const getCanvasUIClientObservationContent = (
   return `UI command '${correspondingAction.action.command}' dispatched to the Agent Canvas frontend.`;
 };
 
+/**
+ * A client tool's acknowledgement says nothing ("dispatched to client"), so
+ * its card shows what was sent, with credentials removed.
+ */
+const getClientToolObservationDetails = (
+  event: ObservationEvent,
+  correspondingAction?: ActionEvent,
+): string | null =>
+  event.observation.kind === "ClientToolObservation" &&
+  !event.observation.is_error &&
+  correspondingAction
+    ? getClientToolPayload(correspondingAction)
+    : null;
+
 export const getEventContent = (
   event: OpenHandsEvent | SkillReadyEvent,
   correspondingAction?: ActionEvent,
@@ -332,6 +350,7 @@ export const getEventContent = (
     } else {
       details =
         getCanvasUIClientObservationContent(event, correspondingAction) ??
+        getClientToolObservationDetails(event, correspondingAction) ??
         resolveVisualizerBody(event, correspondingAction) ??
         getObservationContent(event);
     }

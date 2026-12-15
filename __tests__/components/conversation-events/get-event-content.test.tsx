@@ -483,4 +483,52 @@ describe("getEventContent", () => {
       screen.getByText("OBSERVATION_MESSAGE$LAUNCH_CHILD_CONVERSATION"),
     ).toBeInTheDocument();
   });
+
+  it("names a studio tool call and its command, and expands to the payload only", () => {
+    const action: ActionEvent = {
+      ...terminalActionEvent,
+      id: "action-studio",
+      action: {
+        kind: "ClientAction_test_control",
+        command: "record_finding",
+        payload: {
+          findings: [{ title: "Discount can go negative" }],
+          env: { API_KEY: "plain-value-1", NODE_ENV: "test" },
+          notes: "used ghp_abcdefghijklmnopqrstuvwxyz0123",
+          database: "postgres://shop:hunter2@db/shop",
+        },
+      } as unknown as ActionEvent["action"],
+      tool_name: "test_control",
+      summary: undefined,
+    };
+    const observation: ObservationEvent = {
+      ...terminalObservationEvent,
+      id: "obs-studio",
+      tool_name: "test_control",
+      action_id: "action-studio",
+      observation: {
+        kind: "ClientToolObservation",
+        content: [{ type: "text", text: "Tool call dispatched to client." }],
+        is_error: false,
+      },
+    };
+
+    for (const { title, details } of [
+      getEventContent(action),
+      getEventContent(observation, action),
+    ]) {
+      expect(title).toBe("test_control: record_finding");
+      expect(details).toContain("Discount can go negative");
+      expect(details).toContain('"NODE_ENV": "test"');
+      expect(details).not.toContain("tool_call_id");
+      expect(details).not.toContain("plain-value-1");
+      expect(details).not.toContain("ghp_");
+      expect(details).not.toContain("hunter2");
+    }
+
+    // The originating action is not always loaded.
+    const alone = getEventContent(observation);
+    expect(alone.title).toBe("test_control");
+    expect(alone.details).toBe("Tool call dispatched to client.");
+  });
 });

@@ -340,6 +340,45 @@ describe("synth_control dispatcher", () => {
     });
   });
 
+  it("record_rules applies a single-field unique to the field and explains unreadable specs", async () => {
+    await dispatch("record_model", { entities: [USERS_ENTITY, ORDERS_ENTITY] });
+    const [receipt] = await dispatch("record_rules", {
+      rules: [
+        {
+          entity: "user",
+          description: "email is unique",
+          spec: { kind: "unique_together", fields: ["email"] },
+        },
+        {
+          entity: "order",
+          description: "one order per total",
+          evidence: ["src/models/order.py"],
+          spec: { kind: "unique", field: "total_cents" },
+        },
+        {
+          entity: "order",
+          description: "broken",
+          spec: { kind: "compare", field: "total_cents", op: "above" },
+        },
+      ],
+    });
+    expect(receipt).toMatchObject({
+      status: "ok",
+      already_covered: ["user.email unique"],
+      recorded: ["order.total_cents unique"],
+    });
+    const { model } = useSynthStudioStore.getState().projects[projectId];
+    const field = (entity: string, name: string) =>
+      model.entities
+        .find((e) => e.id === entity)
+        ?.fields.find((f) => f.name === name);
+    expect(field("order", "total_cents")?.unique).toBe(true);
+    expect(model.rules).toEqual([]);
+    const [invalid] = receipt.invalid as string[];
+    expect(invalid).toContain("{kind:'compare', field, op:");
+    expect(invalid).not.toContain("kind:'range'");
+  });
+
   it("ask_choice renders a card and waits; the answer is posted by the UI", async () => {
     const [r] = await dispatch("ask_choice", {
       question_id: "purpose",
@@ -485,6 +524,20 @@ describe("synth_control dispatcher", () => {
       completionBlockers(useSynthStudioStore.getState().projects[projectId]),
     ).toEqual([]);
 
+    // A card still on screen holds completion, and the receipt names it.
+    await dispatch("ask_choice", {
+      question_id: "ssn",
+      title: "How should SSNs look?",
+      options: [{ id: "mask", label: "Masked" }],
+    });
+    const [waiting] = await dispatch("complete", { summary: "done" });
+    expect(waiting).toMatchObject({
+      status: "rejected",
+      missing: ["open_questions"],
+      open_questions: ["ssn"],
+    });
+    useSynthStudioStore.getState().answerQuestion(projectId, "ssn", ["mask"]);
+
     const [done] = await dispatch("complete", {
       summary: "120 rows, loaded and tested",
       artifacts: ["synthetic-data"],
@@ -587,6 +640,12 @@ describe("synth_control dispatcher", () => {
       project,
     };
     expect(shouldContinueMidPlan(base)).toBe(true);
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        lastAgentText: "The model is recorded. Let me know when to generate.",
+      }),
+    ).toBe(false);
     expect(shouldContinueMidPlan({ ...base, nudgedForIdleAt: 10 })).toBe(false);
     expect(shouldContinueMidPlan({ ...base, nudgesWithoutProgress: 3 })).toBe(
       false,

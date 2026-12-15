@@ -219,7 +219,10 @@ interface SynthStudioActions {
     entityId: string,
     fieldName: string,
     patch: Partial<
-      Pick<Field, "semantic" | "pii" | "treatment" | "context" | "examples">
+      Pick<
+        Field,
+        "semantic" | "pii" | "treatment" | "context" | "examples" | "unique"
+      >
     >,
   ) => void;
   setFieldDistribution: (

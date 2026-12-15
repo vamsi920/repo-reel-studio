@@ -251,8 +251,8 @@ describe("SynthWorkbench", () => {
       target: { value: "1,000" },
     });
     expect(screen.getByTestId("synth-total-rows-hint")).toHaveAttribute(
-      "data-capped",
-      "false",
+      "data-state",
+      "ok",
     );
     fireEvent.click(screen.getByTestId("synth-generate-button"));
     expect(onGenerate).toHaveBeenCalledWith(
@@ -262,9 +262,106 @@ describe("SynthWorkbench", () => {
       target: { value: "10000000" },
     });
     expect(screen.getByTestId("synth-total-rows-hint")).toHaveAttribute(
-      "data-capped",
-      "true",
+      "data-state",
+      "reduced",
     );
+  });
+
+  it("says what a total really produces when limits reduce it, and refuses input that is not a row count", () => {
+    const id = (name: string) => ({
+      name,
+      type: "integer" as const,
+      primaryKey: true,
+      unique: true,
+    });
+    useSynthStudioStore.getState().upsertEntities(projectId, [
+      {
+        id: "customer",
+        name: "customer",
+        fields: [id("id")],
+        evidence: [],
+        source: "agent",
+      },
+      {
+        id: "invoice",
+        name: "invoice",
+        fields: [id("id")],
+        evidence: [],
+        source: "agent",
+      },
+    ]);
+    const onGenerate = vi.fn();
+    render(onGenerate);
+    const input = screen.getByTestId("synth-total-rows");
+    const hint = screen.getByTestId("synth-total-rows-hint");
+    const button = screen.getByTestId("synth-generate-button");
+
+    fireEvent.change(input, { target: { value: "999999999" } });
+    expect(hint).toHaveAttribute("data-state", "reduced");
+    expect(hint).toHaveAttribute("data-planned", "200000");
+    // The smaller table hits nothing here, so the total is what was asked.
+    fireEvent.change(input, { target: { value: "150000" } });
+    expect(hint).toHaveAttribute("data-state", "ok");
+
+    for (const value of ["-5", "12.7abc", "0"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(hint).toHaveAttribute("data-state", "invalid");
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      expect(button).toBeDisabled();
+    }
+    fireEvent.change(input, { target: { value: "" } });
+    expect(hint).toHaveAttribute("data-state", "ok");
+    expect(button).toBeEnabled();
+    expect(onGenerate).not.toHaveBeenCalled();
+  });
+
+  it("says so when the per-table limit reduces a total below the run limit", () => {
+    useSynthStudioStore
+      .getState()
+      .upsertEntities(
+        projectId,
+        parseSchemaFile(
+          "schema.sql",
+          "CREATE TABLE customers (id INTEGER PRIMARY KEY); CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL REFERENCES customers(id));",
+        ).entities,
+      );
+    render();
+    fireEvent.change(screen.getByTestId("synth-total-rows"), {
+      target: { value: "150000" },
+    });
+    const hint = screen.getByTestId("synth-total-rows-hint");
+    expect(hint).toHaveAttribute("data-state", "reduced");
+    expect(Number(hint.getAttribute("data-planned"))).toBeLessThan(150_000);
+  });
+
+  it("makes one run from a burst of clicks, and allows the next run afterwards", async () => {
+    useSynthStudioStore
+      .getState()
+      .upsertEntities(
+        projectId,
+        parseSchemaFile("schema.prisma", PRISMA_SHOP).entities,
+      );
+    // Finishes before the second click is delivered, as a small run does.
+    const onGenerate = vi.fn().mockResolvedValue(undefined);
+    vi.useFakeTimers();
+    try {
+      render(onGenerate);
+      const button = screen.getByTestId("synth-generate-button");
+      for (let i = 0; i < 3; i += 1) {
+        fireEvent.click(button);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(100);
+        });
+      }
+      expect(onGenerate).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000);
+      });
+      fireEvent.click(button);
+      expect(onGenerate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("offers an expand toggle when the layout allows it, and opens a run in a full-screen view", async () => {

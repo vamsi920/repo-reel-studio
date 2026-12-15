@@ -1,5 +1,9 @@
 import { ActionEvent } from "#/types/agent-server/core";
 import { getDefaultEventContent, MAX_CONTENT_LENGTH } from "./shared";
+import {
+  getClientToolPayload,
+  isClientToolAction,
+} from "./client-tool-content";
 import i18n from "#/i18n";
 import { SecurityRisk } from "#/types/agent-server/core/base/common";
 import { I18nKey } from "#/i18n/declaration";
@@ -264,6 +268,8 @@ export const getActionContent = (event: ActionEvent): string => {
       return getInvokeSkillActionContent(action as InvokeSkillAction);
 
     default:
-      return getDefaultEventContent(event);
+      return isClientToolAction(event)
+        ? (getClientToolPayload(event) ?? getNoContentActionContent())
+        : getDefaultEventContent(event);
   }
 };

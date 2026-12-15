@@ -17,6 +17,7 @@ import {
   type SuitePlan,
   type TestKind,
 } from "#/lib/testing/model";
+import { isRunnableSuite } from "#/lib/testing/command";
 
 /* ── Stack card ────────────────────────────────────────────────────────── */
 
@@ -154,7 +155,7 @@ function SuiteRow({
             ? t(I18nKey.TESTING$ORIGIN_AGENT)
             : t(I18nKey.TESTING$ORIGIN_EXISTING)}
         </span>
-        {onRun && !suite.notApplicable ? (
+        {onRun && isRunnableSuite(suite) ? (
           <button
             type="button"
             data-testid={`testing-run-${suite.id}`}

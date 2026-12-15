@@ -28,14 +28,14 @@ describe("modernization studio store", () => {
     expect(useModernizationStudioStore.getState().activeProjectId).toBeNull();
   });
 
-  it("weights plan progress and ignores skipped steps", () => {
+  it("counts real steps, weights the ratio and ignores skipped steps", () => {
     expect(
       planProgress([
         { id: "a", phase: "specify", title: "a", status: "done", weight: 1 },
         { id: "b", phase: "migrate", title: "b", status: "pending", weight: 3 },
         { id: "c", phase: "verify", title: "c", status: "skipped" },
       ]),
-    ).toEqual({ done: 1, total: 4, ratio: 0.25 });
+    ).toEqual({ done: 1, total: 2, ratio: 0.25 });
     expect(planProgress([])).toEqual({ done: 0, total: 0, ratio: 0 });
   });
 

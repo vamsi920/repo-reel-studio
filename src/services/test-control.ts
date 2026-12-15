@@ -86,6 +86,8 @@ import {
 } from "#/lib/testing/kt";
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
+import { handsTurnToUser } from "#/lib/studio/turn-handoff";
+import { isRunnableSuite } from "#/lib/testing/command";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 /**
@@ -212,15 +214,14 @@ export const COMMAND_SHAPES = Object.freeze({
     "{} | {generate_kt: true} (starts KT doc generation from this checkout when none exist; a kt_docs_ready receipt follows)",
   record_stack:
     "{languages:[string], frameworks?:[string], runners?:[string], existing_suites?:[{kind, name, command?, path?}], app_start?:{command, url, ready_path?}, data_sources?:[string], ci?:[string], notes?, evidence:[paths]}",
-  set_plan: `{suites:[{id?, kind: ${TEST_KINDS.join("|")}, name, command, cwd?, env?:{NAME: value}, timeout_sec?, setup?, teardown?, results:[{path, format?: ${ARTIFACT_FORMATS.join("|")}}], targets?:[paths], rationale?, origin?: existing|agent, not_applicable?: string (reason the kind cannot be tested here), evidence?:[paths]}], replace?: boolean} -- result paths are workspace-relative; write results under ${RESULTS_DIR}/ (e.g. --reporter=junit --outputFile=${RESULTS_DIR}/unit-junit.xml, coverage lcov under ${RESULTS_DIR}/coverage/). Data suites write ${RESULTS_DIR}/checks.json: {checks:[{name, dataset?, column?, status: pass|warn|fail|error, severity?: critical|high|medium|low, metric?, expected?, unexpected_count?, unexpected_percent?, message?}]}`,
+  set_plan: `{suites:[{id?, kind: ${TEST_KINDS.join("|")}, name, command, cwd?, env?:{NAME: value}, timeout_sec?, setup?, teardown?, results:[{path, format?: ${ARTIFACT_FORMATS.join("|")}}], targets?:[paths], rationale?, origin?: existing|agent, not_applicable?: string (reason the kind cannot be tested here), evidence?:[paths]}], replace?: boolean} -- commands run in a shell: mutation is proven with the prove command, never with a suite that calls test_control. Result paths are workspace-relative; write results under ${RESULTS_DIR}/ (e.g. --reporter=junit --outputFile=${RESULTS_DIR}/unit-junit.xml, coverage lcov under ${RESULTS_DIR}/coverage/). Data suites write ${RESULTS_DIR}/checks.json: {checks:[{name, dataset?, column?, status: pass|warn|fail|error, severity?: critical|high|medium|low, metric?, expected?, unexpected_count?, unexpected_percent?, message?}]}`,
   set_gates: `{gates:[{id?, metric: ${GATE_METRICS.join("|")}, op?: <=|>=|==, threshold: number, blocking?: boolean (default true), scope?: perf scenario name}], reset_defaults?: boolean}`,
   ask_choice:
     "{question_id, title, prompt?, kind: single|multi, options:[{id, label, description?, recommended?}], allow_other?: boolean} -> wait for {status:'answered', question_id, selected, other?}",
   run: `{suite_ids?: [string] (default: every applicable suite), retries?: 0|1|2} -> the studio installs ${HARNESS_PATH}, writes ${PLAN_PATH}, runs the suites, parses every result file, evaluates the gates and writes ${REPORT_MD_PATH}; the receipt carries the measured numbers. Runs can take many minutes; wait for the receipt.`,
   prove:
     "{file: path, suite_id, max_mutants?: 1..12} -> the studio applies operator mutants to the file one at a time, runs the suite after each, restores the file, and reports killed/survived. Use it on files your new tests cover.",
-  record_finding:
-    "{findings:[{id?, title, severity: critical|high|medium|low|info, kind, description, file?, line?, suite?, test?, evidence:[paths or test names], status?: open|fixed|wontfix}]}",
+  record_finding: `{findings:[{id?, title, severity: critical|high|medium|low|info, kind: ${TEST_KINDS.join("|")} (or leave it out and name the suite), description, file?, line?, suite?, test?, evidence:[paths or test names], status?: open|fixed|wontfix}]}`,
   log: "{text, level?: info|warn|error|success}",
   complete: "{summary, artifacts?:[paths]}",
 });
@@ -228,10 +229,52 @@ export const COMMAND_SHAPES = Object.freeze({
 /* ── Payload parsing ───────────────────────────────────────────────────── */
 
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
+/** Only words with one plain reading; anything else is refused, not guessed. */
+const SEVERITY_SYNONYMS: Record<string, Severity> = {
+  blocker: "critical",
+  crit: "critical",
+  major: "high",
+  moderate: "medium",
+  med: "medium",
+  minor: "low",
+  trivial: "low",
+  informational: "info",
+  information: "info",
+};
 function severityOf(v: unknown): Severity | undefined {
-  return typeof v === "string" && (SEVERITIES as string[]).includes(v)
-    ? (v as Severity)
-    : undefined;
+  const word = str(v)?.toLowerCase();
+  if (!word) return undefined;
+  return (
+    SEVERITIES.find((severity) => severity === word) ?? SEVERITY_SYNONYMS[word]
+  );
+}
+
+/** The finding's own kind, else the kind of the plan suite it names. */
+function findingKindOf(
+  finding: Record<string, unknown>,
+  plan: SuitePlan[],
+): TestKind | undefined {
+  const kind = str(finding.kind)?.toLowerCase();
+  if (isTestKind(kind)) return kind;
+  const suite = str(finding.suite)?.toLowerCase();
+  if (!suite) return undefined;
+  return (
+    plan.find((s) => s.id.toLowerCase() === suite) ??
+    plan.find((s) => s.name.toLowerCase() === suite)
+  )?.kind;
+}
+
+/** "severity is missing" or `severity "spicy" is not valid`, with the choices. */
+function choiceProblem(
+  field: string,
+  value: unknown,
+  allowed: readonly string[],
+): string {
+  const state =
+    value === undefined || value === null || value === ""
+      ? "is missing"
+      : `${JSON.stringify(value).slice(0, 60)} is not valid`;
+  return `${field} ${state} (use one of ${allowed.join(", ")})`;
 }
 
 function parseStack(
@@ -305,6 +348,19 @@ function parseSuites(raw: unknown): {
       );
       return;
     }
+    if (
+      !notApplicable &&
+      !isRunnableSuite({
+        command: command!,
+        setup: str(s.setup),
+        teardown: str(s.teardown),
+      })
+    ) {
+      rejected.push(
+        `#${i} (${name}): test_control is a studio tool, not a shell program, so a suite cannot run it. Leave this suite out and call the prove command {file, suite_id} after a run; its score feeds the mutation gate`,
+      );
+      return;
+    }
     const results: SuitePlan["results"] = [];
     if (Array.isArray(s.results)) {
       for (const r of s.results) {
@@ -365,6 +421,7 @@ function parseOptions(raw: unknown): ChoiceOption[] {
 function parseFindings(
   raw: unknown,
   at: string,
+  plan: SuitePlan[],
 ): { findings: Finding[]; rejected: string[] } {
   const findings: Finding[] = [];
   const rejected: string[] = [];
@@ -372,29 +429,38 @@ function parseFindings(
     return { findings, rejected: ["findings must be an array"] };
   raw.forEach((item, i) => {
     const f = obj(item);
-    if (
-      !f ||
-      !str(f.title) ||
-      !severityOf(f.severity) ||
-      !isTestKind(f.kind) ||
-      !str(f.description)
-    ) {
-      rejected.push(`#${i}: needs title, severity, kind, description`);
+    if (!f) {
+      rejected.push(
+        `#${i}: must be an object, got ${Array.isArray(item) ? "an array" : typeof item}`,
+      );
       return;
     }
-    const evidence = strList(f.evidence);
-    if (evidence.length === 0) {
+    const title = str(f.title);
+    const description = str(f.description);
+    const severity = severityOf(f.severity);
+    const kind = findingKindOf(f, plan);
+    const evidence = str(f.evidence) ? [str(f.evidence)!] : strList(f.evidence);
+    if (!title || !description || !severity || !kind || evidence.length === 0) {
+      const problems = [
+        !title && "title is missing",
+        !severity && choiceProblem("severity", f.severity, SEVERITIES),
+        !kind &&
+          `${choiceProblem("kind", f.kind, TEST_KINDS)}, or set suite to a suite id from the plan`,
+        !description && "description is missing",
+        evidence.length === 0 &&
+          "evidence is required (a test name, a file:line, an artifact path)",
+      ].filter(Boolean);
       rejected.push(
-        `#${i} (${str(f.title)}): evidence is required (a test name, a file:line, an artifact path)`,
+        `#${i}${title ? ` (${title})` : ""}: ${problems.join("; ")}`,
       );
       return;
     }
     findings.push({
-      id: str(f.id) ? slugId(str(f.id)!) : slugId(`${f.kind}-${str(f.title)}`),
-      title: str(f.title)!.slice(0, 200),
-      severity: severityOf(f.severity)!,
-      kind: f.kind,
-      description: str(f.description)!.slice(0, 2000),
+      id: str(f.id) ? slugId(str(f.id)!) : slugId(`${kind}-${title}`),
+      title: title.slice(0, 200),
+      severity,
+      kind,
+      description: description.slice(0, 2000),
       file: str(f.file),
       line: num(f.line),
       suite: str(f.suite),
@@ -444,7 +510,7 @@ export async function executeRun(
   if (!project) return { ok: false, reason: "no_plan" };
   const run = options.runInWorkspace;
   if (!run) return { ok: false, reason: "no_runtime" };
-  const applicable = project.plan.filter((s) => !s.notApplicable);
+  const applicable = project.plan.filter(isRunnableSuite);
   if (applicable.length === 0) return { ok: false, reason: "no_plan" };
   const wanted = options.suiteIds?.length
     ? options.suiteIds
@@ -752,7 +818,7 @@ export async function executeProof(
   const run = options.runInWorkspace;
   if (!project || !run) return { ok: false, reason: "no_runtime" };
   const suite = project.plan.find(
-    (s) => s.id === options.suiteId && !s.notApplicable,
+    (s) => s.id === options.suiteId && isRunnableSuite(s),
   );
   if (!suite) return { ok: false, reason: "unknown_suite" };
   if (!SAFE_PATH.test(options.file) || options.file.includes(".."))
@@ -846,7 +912,7 @@ const HTTP_KINDS: TestKind[] = ["api", "e2e", "performance"];
 export function completionBlockers(project: TestProject): string[] {
   const missing: string[] = [];
   if (!project.stack) missing.push("no_stack");
-  const applicable = project.plan.filter((s) => !s.notApplicable);
+  const applicable = project.plan.filter(isRunnableSuite);
   if (applicable.length === 0) missing.push("no_plan");
   const report = latestReport(project);
   if (!report) missing.push("no_run");
@@ -887,15 +953,18 @@ export function shouldAutoContinue({
   nudgedForReceiptAt,
   now,
   project,
+  handedBack = false,
 }: {
   agentIdle: boolean;
   lastReceiptAt: number | null;
   nudgedForReceiptAt: number | null;
   now: number;
   project: Pick<TestProject, "status" | "questions">;
+  /** The agent acted on the answer, then asked the user to say when. */
+  handedBack?: boolean;
 }): boolean {
   if (!agentIdle || lastReceiptAt === null) return false;
-  if (nudgedForReceiptAt === lastReceiptAt) return false;
+  if (nudgedForReceiptAt === lastReceiptAt || handedBack) return false;
   if (now - lastReceiptAt > AUTO_CONTINUE_WINDOW_MS) return false;
   if (project.status === "done") return false;
   if (project.questions.some((q) => q.status === "open")) return false;
@@ -928,7 +997,7 @@ export function shouldContinueMidPlan({
   // Nothing blocks complete and the summary is filed: the agent is done.
   if (completionBlockers(project).length === 0 && project.report) return false;
   if (project.questions.some((q) => q.status === "open")) return false;
-  if (lastAgentText?.trim().endsWith("?")) return false;
+  if (handsTurnToUser(lastAgentText)) return false;
   return true;
 }
 
@@ -1754,7 +1823,11 @@ export async function handleTestControlAction(
         });
         return;
       }
-      const { findings, rejected } = parseFindings(payload.findings, now);
+      const { findings, rejected } = parseFindings(
+        payload.findings,
+        now,
+        project.plan,
+      );
       if (findings.length === 0) {
         postReceipt(context, {
           status: "rejected",
@@ -1773,7 +1846,11 @@ export async function handleTestControlAction(
       );
       postReceipt(context, {
         status: "ok",
-        recorded: findings.map((f) => ({ id: f.id, severity: f.severity })),
+        recorded: findings.map((f) => ({
+          id: f.id,
+          severity: f.severity,
+          kind: f.kind,
+        })),
         rejected: rejected.length ? rejected : undefined,
       });
       return;

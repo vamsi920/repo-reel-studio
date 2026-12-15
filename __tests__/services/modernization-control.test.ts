@@ -864,6 +864,13 @@ describe("continue mid-plan when the agent stops early", () => {
     const { shouldContinueMidPlan, MID_PLAN_MAX_NUDGES } =
       await import("#/services/modernization-control");
     expect(shouldContinueMidPlan(base)).toBe(true);
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        lastAgentText:
+          "The plan is set and nothing was migrated. Tell me when to continue with the spec.",
+      }),
+    ).toBe(false);
     // Once per idle period, and not forever without progress.
     expect(shouldContinueMidPlan({ ...base, nudgedForIdleAt: 10_000 })).toBe(
       false,

@@ -81,6 +81,7 @@ import {
 } from "#/lib/synth/workspace";
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
+import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 /**
@@ -186,6 +187,17 @@ export function findProjectForConversation(
   return activeProjectId ? (projects[activeProjectId] ?? null) : null;
 }
 
+/** The accepted shape of each rule kind, for `describe` and rejections. */
+const RULE_SHAPES: Record<RuleSpec["kind"], string> = {
+  implies:
+    "{kind:'implies', if:{field, in?:[...], isNull?}, then:{field, isNull?, in?:[...], equals?}}",
+  compare: "{kind:'compare', field, op:'<'|'<='|'>'|'>='|'==', other}",
+  unique_together:
+    "{kind:'unique_together', fields:[...]} (one field makes that field unique)",
+  range: "{kind:'range', field, min?, max?}",
+  pattern: "{kind:'pattern', field, pattern}",
+};
+
 /** Payload shapes, handed to the agent by `describe`. */
 export const COMMAND_SHAPES = Object.freeze({
   describe:
@@ -194,8 +206,7 @@ export const COMMAND_SHAPES = Object.freeze({
     "{paths:[string]} (workspace-relative; schema.prisma, *.sql, openapi.json, *.schema.json, sample rows: *.csv / JSON arrays of objects -- shape and statistics are learned, personal values are never kept -- or requirement documents: *.md, *.txt, *.html, *.docx, *.xlsx, *.pdf (BRD, FRD, SRS, data dictionary) -- entities, fields, relations and rules are extracted and every element is traced to its requirement)",
   record_model:
     "{entities:[{id?, name, table?, description?, evidence:[string], fields:[{name, type: string|text|integer|float|decimal|boolean|date|datetime|time|uuid|json|enum|bytes|array (or any SQL/ORM type word), semantic?: email|first_name|full_name|phone|url|price|amount|status|created_at|... , nullable?, unique?, primary_key?, generated?, references?: {entity, field} | 'entity.field', enum_values?:[string], min?, max?, max_length?, pattern?, description?, pii?: direct|quasi|sensitive|none, treatment?: synthesize|pseudonymize|mask|generalize|redact|keep (only after the user chose it), context?: string, examples?:[string]}], unique_together?:[[field]]}], replace?: boolean}",
-  record_rules:
-    "{rules:[{id?, entity, description, evidence?:[string], spec: {kind:'implies', if:{field, in?:[...], isNull?}, then:{field, isNull?, in?:[...], equals?}} | {kind:'compare', field, op:'<'|'<='|'>'|'>='|'==', other} | {kind:'unique_together', fields:[...]} | {kind:'range', field, min?, max?} | {kind:'pattern', field, pattern}}]}",
+  record_rules: `{rules:[{id?, entity, description, evidence?:[string], spec: ${Object.values(RULE_SHAPES).join(" | ")}}]}`,
   record_flows:
     "{flows:[{id?, name, from, to, via?, entities:[entity ids], description?, evidence?:[string]}]}",
   record_profile:
@@ -337,11 +348,15 @@ function parseEntities(raw: unknown): {
       skipped.push(`${name}: no fields`);
       continue;
     }
-    const uniqueTogether = Array.isArray(e.unique_together)
-      ? (e.unique_together as unknown[])
-          .map(strList)
-          .filter((t) => t.length > 1)
-      : undefined;
+    const tuples = Array.isArray(e.unique_together)
+      ? (e.unique_together as unknown[]).map(strList)
+      : [];
+    const uniqueTogether = tuples.filter((t) => t.length > 1);
+    // A tuple of one is a unique field.
+    for (const field of fields) {
+      if (tuples.some((t) => t.length === 1 && t[0] === field.name))
+        field.unique = true;
+    }
     entities.push(
       withInferredSemantics({
         id: str(e.id) ?? slugId(name),
@@ -351,11 +366,27 @@ function parseEntities(raw: unknown): {
         fields,
         evidence: strList(e.evidence),
         source: "agent",
-        uniqueTogether: uniqueTogether?.length ? uniqueTogether : undefined,
+        uniqueTogether: uniqueTogether.length ? uniqueTogether : undefined,
       }),
     );
   }
   return { entities, skipped };
+}
+
+function unreadableSpec(kind: string | undefined): string {
+  const shape = RULE_SHAPES[kind as RuleSpec["kind"]];
+  return shape
+    ? `unreadable ${kind} spec; expected ${shape}`
+    : `unreadable spec (${kind ? `unknown kind ${kind}` : "no kind"}); expected one of ${Object.values(RULE_SHAPES).join(" | ")}`;
+}
+
+/** "email is unique": a property of the field, not a rule over several. */
+function singleUniqueField(raw: Record<string, unknown>): string | undefined {
+  const kind = str(raw.kind);
+  if (kind !== "unique" && kind !== "unique_together") return undefined;
+  const fields = [...new Set(strList(raw.fields))];
+  if (fields.length > 1) return undefined;
+  return fields[0] ?? str(raw.field) ?? str(raw.fields);
 }
 
 function parseRuleSpec(raw: Record<string, unknown>): RuleSpec | null {
@@ -409,11 +440,20 @@ function parseRuleSpec(raw: Record<string, unknown>): RuleSpec | null {
   }
 }
 
+interface UniqueField {
+  entity: string;
+  field: string;
+  /** The field is already unique (or the primary key). */
+  covered: boolean;
+  evidence: string[];
+}
+
 function parseRules(
   raw: unknown,
   project: SynthProject,
-): { rules: Rule[]; invalid: string[] } {
+): { rules: Rule[]; uniqueFields: UniqueField[]; invalid: string[] } {
   const rules: Rule[] = [];
+  const uniqueFields: UniqueField[] = [];
   const invalid: string[] = [];
   for (const entry of Array.isArray(raw) ? raw : []) {
     const e = obj(entry);
@@ -423,10 +463,24 @@ function parseRules(
       invalid.push(`unknown entity ${entityRef ?? "(missing)"}`);
       continue;
     }
-    const spec = parseRuleSpec(obj(e.spec) ?? e);
+    const rawSpec = obj(e.spec) ?? e;
+    const uniqueField = singleUniqueField(rawSpec);
+    if (uniqueField) {
+      const field = entity.fields.find((f) => f.name === uniqueField);
+      if (!field) invalid.push(`${entity.id}: unknown field(s) ${uniqueField}`);
+      else
+        uniqueFields.push({
+          entity: entity.id,
+          field: field.name,
+          covered: Boolean(field.unique || field.primaryKey),
+          evidence: strList(e.evidence),
+        });
+      continue;
+    }
+    const spec = parseRuleSpec(rawSpec);
     if (!spec) {
       invalid.push(
-        `${entity.id}: unreadable spec (${str(e.kind) ?? str(obj(e.spec)?.kind) ?? "no kind"})`,
+        `${entity.id}: ${unreadableSpec(str(rawSpec.kind) ?? str(e.kind))}`,
       );
       continue;
     }
@@ -453,7 +507,26 @@ function parseRules(
       evidence: strList(e.evidence),
     });
   }
-  return { rules, invalid };
+  return { rules, uniqueFields, invalid };
+}
+
+/**
+ * A uniqueness that lives on the field still proves its requirement: keep
+ * the evidence on the entity, where coverage counts it.
+ */
+function citeEvidence(projectId: string, uniqueFields: UniqueField[]): void {
+  const store = useSynthStudioStore.getState();
+  const entities = store.projects[projectId]?.model.entities ?? [];
+  const cited = entities.flatMap((entity) => {
+    const added = uniqueFields
+      .filter((u) => u.entity === entity.id)
+      .flatMap((u) => u.evidence)
+      .filter((x) => !entity.evidence.includes(x));
+    return added.length
+      ? [{ ...entity, evidence: [...new Set([...entity.evidence, ...added])] }]
+      : [];
+  });
+  if (cited.length) store.replaceEntities(projectId, cited);
 }
 
 function parseFlows(
@@ -886,15 +959,18 @@ export function shouldAutoContinue({
   nudgedForReceiptAt,
   now,
   project,
+  handedBack = false,
 }: {
   agentIdle: boolean;
   lastReceiptAt: number | null;
   nudgedForReceiptAt: number | null;
   now: number;
   project: Pick<SynthProject, "status" | "questions">;
+  /** The agent acted on the answer, then asked the user to say when. */
+  handedBack?: boolean;
 }): boolean {
   if (!agentIdle || lastReceiptAt === null) return false;
-  if (nudgedForReceiptAt === lastReceiptAt) return false;
+  if (nudgedForReceiptAt === lastReceiptAt || handedBack) return false;
   if (now - lastReceiptAt > AUTO_CONTINUE_WINDOW_MS) return false;
   if (project.status === "done") return false;
   if (project.questions.some((q) => q.status === "open")) return false;
@@ -932,7 +1008,7 @@ export function shouldContinueMidPlan({
   if (completionBlockers(project).length === 0) return false;
   if (project.questions.some((q) => q.status === "open")) return false;
   // A question to the user in plain text is a legitimate stop.
-  if (lastAgentText?.trim().endsWith("?")) return false;
+  if (handsTurnToUser(lastAgentText)) return false;
   return true;
 }
 
@@ -1352,8 +1428,11 @@ export async function handleSynthControlAction(
     }
 
     case "record_rules": {
-      const { rules, invalid } = parseRules(payload.rules, project);
-      if (rules.length === 0) {
+      const { rules, uniqueFields, invalid } = parseRules(
+        payload.rules,
+        project,
+      );
+      if (rules.length === 0 && uniqueFields.length === 0) {
         postReceipt(context, {
           status: "rejected",
           reason: "no_valid_rules",
@@ -1362,11 +1441,18 @@ export async function handleSynthControlAction(
         });
         return;
       }
-      store.upsertRules(projectId, rules);
-      log("info", `Recorded ${rules.length} rule(s)`);
+      if (rules.length) store.upsertRules(projectId, rules);
+      const applied = uniqueFields.filter((u) => !u.covered);
+      for (const u of applied)
+        store.updateField(projectId, u.entity, u.field, { unique: true });
+      citeEvidence(projectId, uniqueFields);
+      log("info", `Recorded ${rules.length + applied.length} rule(s)`);
+      const covered = uniqueFields.filter((u) => u.covered);
+      const uniqueLabel = (u: UniqueField) => `${u.entity}.${u.field} unique`;
       postReceipt(context, {
         status: "ok",
-        recorded: rules.map((r) => r.id),
+        recorded: [...rules.map((r) => r.id), ...applied.map(uniqueLabel)],
+        already_covered: covered.length ? covered.map(uniqueLabel) : undefined,
         invalid: invalid.length ? invalid : undefined,
       });
       return;
@@ -1684,6 +1770,11 @@ export async function handleSynthControlAction(
           status: "rejected",
           reason: "verification_required",
           missing,
+          open_questions: missing.includes("open_questions")
+            ? project.questions
+                .filter((q) => q.status === "open")
+                .map((q) => q.id)
+            : undefined,
           guidance:
             "A synthetic dataset is complete only when a run passed validation and was proven usable (report_verification with rows_loaded > 0 or a green test run), and no card is waiting on the user.",
         });

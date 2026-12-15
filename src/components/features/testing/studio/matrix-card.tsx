@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Grid3x3 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
+import { isRunnableSuite, runnerOf } from "#/lib/testing/command";
 import type { TestProject } from "#/stores/test-studio-store";
 import {
   KIND_LABELS,
@@ -47,7 +48,11 @@ export function kindState(
   kind: TestKind,
   report: TestReport | undefined,
 ): { state: CellState; tool?: string; tests?: number } {
-  const suites = project.plan.filter((s) => s.kind === kind);
+  // A saved suite that calls a studio command never runs; it is proven
+  // through prove, like a mutation kind without a suite.
+  const suites = project.plan.filter(
+    (s) => s.kind === kind && (s.notApplicable || isRunnableSuite(s)),
+  );
   if (suites.length === 0) {
     // Mutation can be proven without a suite.
     if (kind === "mutation" && report?.mutation) {
@@ -73,16 +78,11 @@ export function kindState(
   }
   const results = (report?.suites ?? []).filter((s) => s.kind === kind);
   if (results.length === 0)
-    return { state: "planned", tool: applicable[0].command.split(/\s+/)[0] };
+    return { state: "planned", tool: runnerOf(applicable[0].command) };
   const failed = results.some((s) => s.status !== "passed");
-  const tool =
-    results[0].command
-      .split(/\s+/)
-      .find((w) => !w.includes("=") && !w.startsWith("-")) ??
-    results[0].command.split(/\s+/)[0];
   return {
     state: failed ? "failed" : "passed",
-    tool: tool.replace(/^npx$/, results[0].command.split(/\s+/)[2] ?? "npx"),
+    tool: runnerOf(results[0].command),
     tests: results.reduce((a, s) => a + s.counts.total, 0),
   };
 }

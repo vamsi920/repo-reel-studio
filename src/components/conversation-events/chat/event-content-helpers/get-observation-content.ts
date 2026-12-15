@@ -2,6 +2,7 @@ import { CANVAS_UI_CLIENT_TOOL_NAME } from "#/constants/canvas-ui";
 import { ObservationEvent } from "#/types/agent-server/core";
 import { getObservationResult } from "./get-observation-result";
 import { getDefaultEventContent, MAX_CONTENT_LENGTH } from "./shared";
+import { getClientToolObservationText } from "./client-tool-content";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import {
@@ -423,7 +424,9 @@ export const getObservationContent = (event: ObservationEvent): string => {
         ? getCanvasUIObservationContent(
             event as ObservationEvent<CanvasUIObservation>,
           )
-        : getDefaultEventContent(event);
+        : getClientToolObservationText(
+            event as ObservationEvent<CanvasUIObservation>,
+          );
 
     case "SwitchLLMObservation":
       return getSwitchLLMObservationContent(

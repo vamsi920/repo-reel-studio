@@ -550,6 +550,108 @@ describe("test_control dispatcher", () => {
     ).toEqual(expect.objectContaining({ severity: "high", status: "open" }));
   });
 
+  it("record_finding accepts other spellings of severity and takes an unclear kind from the suite", async () => {
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+    const finding = (over: Record<string, unknown>) => ({
+      description: "d",
+      evidence: ["tests/cart.test.ts"],
+      ...over,
+    });
+    const [receipt] = await dispatch("record_finding", {
+      findings: [
+        finding({ title: "a", severity: "High", kind: "Unit" }),
+        finding({ title: "b", severity: "major", kind: "bug", suite: "api" }),
+        finding({ title: "c", severity: "moderate", suite: "Vitest" }),
+        finding({
+          title: "d",
+          severity: "MINOR",
+          kind: "functional",
+          suite: "API",
+        }),
+      ],
+    });
+    expect(receipt.status).toBe("ok");
+    expect(receipt.rejected).toBeUndefined();
+    expect(
+      useTestStudioStore
+        .getState()
+        .projects[projectId].findings.map((f) => [f.title, f.severity, f.kind]),
+    ).toEqual([
+      ["a", "high", "unit"],
+      ["b", "high", "api"],
+      ["c", "medium", "unit"],
+      ["d", "low", "api"],
+    ]);
+  });
+
+  it("record_finding names the field that is missing or invalid, and never guesses a severity", async () => {
+    const [receipt] = await dispatch("record_finding", {
+      findings: [
+        {
+          title: "a",
+          severity: "spicy",
+          kind: "unit",
+          description: "d",
+          evidence: ["x"],
+        },
+        { title: "b", severity: "high", kind: "bug", evidence: ["x"] },
+      ],
+    });
+    expect(receipt.reason).toBe("no_valid_findings");
+    const [severity, kind] = receipt.rejected as string[];
+    expect(severity).toContain('severity "spicy"');
+    expect(severity).toContain("critical, high, medium, low, info");
+    expect(severity).not.toContain("description");
+    expect(kind).toContain('kind "bug"');
+    expect(kind).toContain("accessibility");
+    expect(kind).toContain("description is missing");
+    expect(kind).not.toContain("severity");
+  });
+
+  it("refuses a suite whose command is a studio command, and never runs one saved earlier", async () => {
+    await dispatch("record_stack", STACK);
+    const [receipt] = await dispatch("set_plan", {
+      suites: [
+        PLAN.suites[0],
+        {
+          id: "mut",
+          kind: "mutation",
+          name: "Mutants",
+          command: "cd . && test_control prove --file src/a.ts --suite unit",
+        },
+      ],
+    });
+    expect((receipt.rejected as string[])[0]).toContain("prove command");
+    const store = useTestStudioStore.getState();
+    expect(store.projects[projectId].plan.map((s) => s.id)).toEqual(["unit"]);
+
+    // A plan saved before this check still holds one.
+    store.upsertSuites(projectId, [
+      {
+        id: "mut",
+        kind: "mutation",
+        name: "Mutants",
+        command: "test_control prove src/a.ts",
+        results: [],
+        origin: "agent",
+      },
+    ]);
+    const { run, commands } = fakeWorkspace();
+    await dispatch("run", {}, run);
+    const project = useTestStudioStore.getState().projects[projectId];
+    expect(project.runs[0].suiteIds).toEqual(["unit"]);
+    const planWrites = commands
+      .filter((c) => c.includes(".neotest/plan.json"))
+      .map((c) => c.match(/[A-Za-z0-9+/=]{40,}/)?.[0] ?? "")
+      .map((b) => Buffer.from(b, "base64").toString("utf8"));
+    expect(planWrites.join("")).toContain("npx vitest run");
+    expect(planWrites.join("")).not.toContain("test_control");
+    expect(completionBlockers(project).join()).not.toContain(
+      "suites_never_run",
+    );
+  });
+
   it("complete is refused until every applicable suite ran and no card is open", async () => {
     expect((await dispatch("complete", { summary: "done" }))[0]).toEqual(
       expect.objectContaining({
@@ -676,6 +778,14 @@ describe("receipts and nudges", () => {
       project,
     };
     expect(shouldContinueMidPlan(mid)).toBe(true);
+    expect(
+      shouldContinueMidPlan({
+        ...mid,
+        lastAgentText: "The plan is set. Say go and I will run it.",
+      }),
+    ).toBe(false);
+    // The user's answer was acted on and the agent handed the turn back.
+    expect(shouldAutoContinue({ ...base, handedBack: true })).toBe(false);
     expect(
       shouldContinueMidPlan({
         ...mid,

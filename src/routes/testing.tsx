@@ -49,8 +49,7 @@ import {
   syncProjectKt,
 } from "#/services/test-control";
 import { useEventStore } from "#/stores/use-event-store";
-import { isMessageEvent } from "#/types/agent-server/type-guards";
-import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
+import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
@@ -123,13 +122,19 @@ function useStudioAutoContinue(
 ) {
   const executionStatus = useConversationStateStore((s) => s.execution_status);
   const lastReceiptAtRef = React.useRef<number | null>(null);
+  // The newest event when the card was answered (see handedBackSince).
+  const receiptEventIdRef = React.useRef<string | null>(null);
   const nudgedForRef = React.useRef<number | null>(null);
   const answeredCount = project.questions.filter(
     (q) => q.status === "answered",
   ).length;
   const seenRef = React.useRef(answeredCount);
   React.useEffect(() => {
-    if (answeredCount > seenRef.current) lastReceiptAtRef.current = Date.now();
+    if (answeredCount > seenRef.current) {
+      lastReceiptAtRef.current = Date.now();
+      receiptEventIdRef.current =
+        useEventStore.getState().events.at(-1)?.id ?? null;
+    }
     seenRef.current = answeredCount;
   }, [answeredCount]);
 
@@ -140,15 +145,9 @@ function useStudioAutoContinue(
   React.useEffect(() => {
     setIdleAt(agentIdle ? Date.now() : null);
   }, [agentIdle]);
-  const lastAgentText = useEventStore((state) => {
-    for (let i = state.events.length - 1; i >= 0; i -= 1) {
-      const event = state.events[i];
-      if (isMessageEvent(event) && event.source === "agent") {
-        return parseMessageFromEvent(event);
-      }
-    }
-    return null;
-  });
+  const lastAgentText = useEventStore((state) =>
+    agentClosingText(state.events),
+  );
   const progressKey = `${project.stack ? 1 : 0}:${project.plan.length}:${project.runs.length}:${project.findings.length}:${project.log.length}`;
   const midPlanRef = React.useRef({
     nudgedForIdleAt: null as number | null,
@@ -168,6 +167,10 @@ function useStudioAutoContinue(
         nudgedForReceiptAt: nudgedForRef.current,
         now: Date.now(),
         project,
+        handedBack: handedBackSince(
+          useEventStore.getState().events,
+          receiptEventIdRef.current,
+        ),
       })
     ) {
       nudgedForRef.current = lastReceiptAt;

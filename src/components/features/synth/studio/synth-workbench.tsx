@@ -59,7 +59,7 @@ export function SynthWorkbench({
   /** The conversation's workspace, for writing added documents. */
   runInWorkspace?: RunInWorkspace;
   postResult: PostResultFn;
-  onGenerate: (request: GenerateRequest) => void;
+  onGenerate: (request: GenerateRequest) => void | Promise<void>;
   busy: boolean;
   /** The studio fills the screen (chat hidden). */
   expanded?: boolean;

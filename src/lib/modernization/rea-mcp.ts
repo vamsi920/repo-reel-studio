@@ -137,3 +137,38 @@ export async function ensureReaMcpServer(): Promise<
     return "failed";
   }
 }
+
+/**
+ * Take Neo's REA entry out of the shared settings again. `mcp_config` is
+ * global: every conversation created while it lists REA starts its own REA
+ * process and resends REA's ~200 tool schemas on each model call, plain chats
+ * and automation runs included. A started conversation keeps the servers it
+ * was created with. An entry the user changed is left alone; never throws.
+ */
+export async function withdrawReaMcpServer(): Promise<void> {
+  try {
+    const settings = await SettingsService.getSettings();
+    const current = (settings?.mcp_config ?? {}) as MCPConfig;
+    const ownedByNeo = [REA_MCP_SERVER, REA_MCP_SERVER_BAKED].some((server) =>
+      hasReaMcpServer(current, server),
+    );
+    if (!ownedByNeo) return;
+    await SettingsService.patchMcpConfig({
+      [REA_MCP_SERVER_NAME]: null,
+    } as unknown as MCPConfigPatch);
+  } catch {
+    // The entry stays until the next Neo ME launch removes it.
+  }
+}
+
+/** Run `launch` with REA registered, and only for as long as it takes. */
+export async function launchWithRea<T>(
+  launch: (rea: "present" | "added" | "failed") => Promise<T>,
+): Promise<T> {
+  const rea = await ensureReaMcpServer();
+  try {
+    return await launch(rea);
+  } finally {
+    await withdrawReaMcpServer();
+  }
+}

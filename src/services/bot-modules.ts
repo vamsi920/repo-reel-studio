@@ -14,7 +14,7 @@ import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-contr
 import { NEOTEST_SYSTEM_BRIEF } from "#/components/features/testing/brief";
 import { SYNTH_SYSTEM_BRIEF } from "#/components/features/synth/brief";
 import { NEOME_SYSTEM_BRIEF } from "#/components/features/modernization/brief";
-import { ensureReaMcpServer } from "#/lib/modernization/rea-mcp";
+import { launchWithRea } from "#/lib/modernization/rea-mcp";
 import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { listPending } from "#/services/neo-brain";
 import { resolveActiveTeam } from "#/lib/data-platform/repositories/repository-identity";
@@ -872,18 +872,21 @@ const modernize: ModuleSpec = {
         if (!folder) return fail("no_workspace", NO_FOLDER_GUIDANCE);
         const store = useModernizationStudioStore.getState();
         const name = text(args.name) || folderName(folder);
-        const rea = await ensureReaMcpServer().catch(() => "failed" as const);
+        let reaTools: "present" | "added" | "failed" = "failed";
         const project = store.createProject({
           name,
           source: { kind: "folder", name: folder },
         });
         try {
-          const id = await launchStudioConversation(
-            "modernize",
-            name,
-            folder,
-            text(args.focus),
-          );
+          const id = await launchWithRea((rea) => {
+            reaTools = rea;
+            return launchStudioConversation(
+              "modernize",
+              name,
+              folder,
+              text(args.focus),
+            );
+          });
           store.setConversationId(project.id, id);
         } catch (error) {
           store.removeProject(project.id);
@@ -896,7 +899,7 @@ const modernize: ModuleSpec = {
             project_id: project.id,
             name,
             folder,
-            rea_tools: rea,
+            rea_tools: reaTools,
             note: STUDIO_WATCH_NOTE,
           },
           link: { path: `/modernize/${project.id}`, label: name },

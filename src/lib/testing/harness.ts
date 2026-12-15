@@ -20,6 +20,7 @@ import type {
   SuitePlan,
   TestReport,
 } from "./model";
+import { isRunnableSuite } from "./command";
 
 export const NEOTEST_DIR = ".neotest";
 export const HARNESS_PATH = `${NEOTEST_DIR}/run.mjs`;
@@ -96,20 +97,18 @@ export function planFile(suites: SuitePlan[]): string {
   return `${JSON.stringify(
     {
       version: 1,
-      suites: suites
-        .filter((s) => !s.notApplicable)
-        .map((s) => ({
-          id: s.id,
-          kind: s.kind,
-          name: s.name,
-          command: s.command,
-          cwd: s.cwd,
-          env: s.env,
-          timeoutSec: s.timeoutSec,
-          setup: s.setup,
-          teardown: s.teardown,
-          results: s.results,
-        })),
+      suites: suites.filter(isRunnableSuite).map((s) => ({
+        id: s.id,
+        kind: s.kind,
+        name: s.name,
+        command: s.command,
+        cwd: s.cwd,
+        env: s.env,
+        timeoutSec: s.timeoutSec,
+        setup: s.setup,
+        teardown: s.teardown,
+        results: s.results,
+      })),
     },
     null,
     2,

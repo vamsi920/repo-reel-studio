@@ -1,6 +1,7 @@
 import { CANVAS_UI_CLIENT_ACTION_KIND } from "#/constants/canvas-ui";
 import { LAUNCH_CHILD_CONVERSATION_ACTION_KIND } from "#/constants/child-conversation";
 import type { ActionEvent } from "#/types/agent-server/core";
+import { getClientToolTitle, isClientToolAction } from "./client-tool-content";
 
 export type EventTitleDescriptor =
   | {
@@ -139,6 +140,12 @@ export const getActionEventTitleDescriptor = (
         values: {},
       };
     default:
+      if (isClientToolAction(event)) {
+        return {
+          kind: "text",
+          text: getClientToolTitle(event.tool_name, event),
+        };
+      }
       return {
         kind: "text",
         text: String(actionType).replace("Action", "").toUpperCase(),

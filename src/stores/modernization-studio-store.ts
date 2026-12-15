@@ -238,7 +238,10 @@ function newId(prefix: string) {
   return `${prefix}_${rand}`;
 }
 
-/** Per-step progress: done steps over all non-skipped steps, by weight. */
+/**
+ * Plan progress over the non-skipped steps. `done`/`total` count steps, as
+ * they are shown to people and the agent; only `ratio` is weighted.
+ */
 export function planProgress(plan: PlanStep[]): {
   done: number;
   total: number;
@@ -246,11 +249,14 @@ export function planProgress(plan: PlanStep[]): {
 } {
   const counted = plan.filter((s) => s.status !== "skipped");
   const weightOf = (s: PlanStep) => (s.weight && s.weight > 0 ? s.weight : 1);
-  const total = counted.reduce((acc, s) => acc + weightOf(s), 0);
-  const done = counted
-    .filter((s) => s.status === "done")
-    .reduce((acc, s) => acc + weightOf(s), 0);
-  return { done, total, ratio: total === 0 ? 0 : done / total };
+  const weigh = (steps: PlanStep[]) =>
+    steps.reduce((acc, s) => acc + weightOf(s), 0);
+  const done = counted.filter((s) => s.status === "done");
+  return {
+    done: done.length,
+    total: counted.length,
+    ratio: counted.length === 0 ? 0 : weigh(done) / weigh(counted),
+  };
 }
 
 export function emptyProject(input: {

@@ -63,6 +63,7 @@ import {
   type StackComponent,
 } from "#/stores/modernization-studio-store";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
+import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { resolveTechLogoId } from "#/components/features/modernization/tech-logos";
 
@@ -294,15 +295,18 @@ export function shouldAutoContinue({
   nudgedForReceiptAt,
   now,
   project,
+  handedBack = false,
 }: {
   agentIdle: boolean;
   lastReceiptAt: number | null;
   nudgedForReceiptAt: number | null;
   now: number;
   project: Pick<ModernizationProject, "status" | "questions" | "approvals">;
+  /** The agent acted on the answer, then asked the user to say when. */
+  handedBack?: boolean;
 }): boolean {
   if (!agentIdle || lastReceiptAt === null) return false;
-  if (nudgedForReceiptAt === lastReceiptAt) return false;
+  if (nudgedForReceiptAt === lastReceiptAt || handedBack) return false;
   if (now - lastReceiptAt > AUTO_CONTINUE_WINDOW_MS) return false;
   if (project.status === "done" || project.status === "paused") return false;
   if (project.questions.some((q) => q.status === "open")) return false;
@@ -353,7 +357,7 @@ export function shouldContinueMidPlan({
   if (project.questions.some((q) => q.status === "open")) return false;
   if (project.approvals.some((a) => a.status === "pending")) return false;
   // A question to the user in plain text is a legitimate stop.
-  if (lastAgentText?.trim().endsWith("?")) return false;
+  if (handsTurnToUser(lastAgentText)) return false;
   return true;
 }
 
