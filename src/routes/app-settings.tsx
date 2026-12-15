@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useSaveSettings } from "#/hooks/mutation/use-save-settings";
 import { useSettings } from "#/hooks/query/use-settings";
-import { AvailableLanguages } from "#/i18n";
+import i18n, { AvailableLanguages } from "#/i18n";
 import { DEFAULT_SETTINGS } from "#/services/settings";
 import { setTelemetryConsent } from "#/services/telemetry";
 import { BrandButton } from "#/components/features/settings/brand-button";
@@ -162,7 +162,11 @@ export function AppSettingsScreen() {
           setGitUserEmailInput(undefined);
           setTitleLlmProfileInput(undefined);
           void setTelemetryConsent(enableAnalytics ? "granted" : "denied");
-          displaySuccessToast(t(I18nKey.SETTINGS$SAVED));
+          // The shell only switches language once the settings query refetches;
+          // switch first, so the confirmation is in the language just chosen.
+          const confirmSaved = () =>
+            displaySuccessToast(i18n.t(I18nKey.SETTINGS$SAVED));
+          i18n.changeLanguage(language).then(confirmSaved, confirmSaved);
         },
         onError: (error) => {
           const errorMessage = retrieveAxiosErrorMessage(error);

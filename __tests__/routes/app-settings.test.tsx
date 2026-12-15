@@ -9,6 +9,8 @@ import { MOCK_DEFAULT_USER_SETTINGS } from "#/mocks/handlers";
 import { Settings } from "#/types/settings";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
 import { SETTINGS_QUERY_KEYS } from "#/hooks/query/query-keys";
+import { getI18n } from "#/i18n";
+import * as toasts from "#/utils/custom-toast-handlers";
 
 const activeBackendState = vi.hoisted(() => ({
   kind: "local" as "local" | "cloud",
@@ -275,6 +277,36 @@ describe("AppSettingsScreen", () => {
         expect.objectContaining({ language: "ar" }),
       );
     });
+  });
+
+  it("confirms a language change in the language just chosen", async () => {
+    vi.spyOn(SettingsService, "saveSettings").mockResolvedValue(true);
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      buildSettings({ language: "en" }),
+    );
+    let language = "en";
+    vi.spyOn(getI18n(), "changeLanguage").mockImplementation(async (next) => {
+      language = next ?? "en";
+      return getI18n().t;
+    });
+    vi.spyOn(getI18n(), "t").mockImplementation(
+      ((key: string) => `${language}:${key}`) as never,
+    );
+    const toast = vi
+      .spyOn(toasts, "displaySuccessToast")
+      .mockImplementation(() => undefined as never);
+    renderAppSettingsScreen();
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole("combobox", { name: "SETTINGS$LANGUAGE" }),
+    );
+    await user.click(await screen.findByText("Arabic"));
+    await user.click(screen.getByTestId("submit-button"));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith("ar:SETTINGS$SAVED"),
+    );
   });
 
   it("shows an unsaved-changes notice near the top controls until the page is saved", async () => {
