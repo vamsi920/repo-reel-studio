@@ -27,6 +27,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { resumeCloudSandbox } from "#/api/cloud/conversation-service.api";
 import { useMemoryObserver } from "#/hooks/use-memory-observer";
 import { useMemoryUpdater } from "#/hooks/use-memory-updater";
+import { useUnreadMessageRecovery } from "#/hooks/use-unread-message-recovery";
 import { useNeoBrain } from "#/hooks/use-neo-brain";
 import { useKtWorkspaceSync } from "#/hooks/use-kt-workspace-sync";
 import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
@@ -73,6 +74,7 @@ function AppContent() {
   useMemoryObserver();
   useMemoryUpdater();
   useNeoBrain();
+  useUnreadMessageRecovery(isTask ? null : conversationId);
   useKtWorkspaceSync();
   useTrackRealUsage();
   useSupabaseIdentity();

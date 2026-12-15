@@ -4,6 +4,7 @@ import type { StartGoalRequest } from "@openhands/typescript-client";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { pauseCloudSandbox } from "#/api/cloud/conversation-service.api";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
+import { toConversationUrl } from "#/api/agent-server-adapter";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 
@@ -16,6 +17,18 @@ const fetchConversationData = async (
   sessionApiKey: string | null;
   sandboxId: string | null;
 }> => {
+  // A local conversation is served by the active agent server, so its address
+  // is already known. Asking the server first made Pause useless during a long
+  // command: that read waits for the conversation's state lock, which is held
+  // until the command ends, so the stop was only sent once it had finished.
+  if (getActiveBackend().backend.kind === "local") {
+    return {
+      conversationUrl: toConversationUrl(conversationId),
+      sessionApiKey: getAgentServerClientOptions().apiKey ?? null,
+      sandboxId: null,
+    };
+  }
+
   const conversations =
     await AgentServerConversationService.batchGetAppConversations([
       conversationId,

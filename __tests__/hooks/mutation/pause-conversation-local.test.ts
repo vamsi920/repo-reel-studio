@@ -79,6 +79,22 @@ describe("pauseConversation local branch", () => {
     expect(interruptConversationMock).toHaveBeenCalledWith("conv-local-1");
   });
 
+  it("stops the run while the server cannot answer a conversation read", async () => {
+    // The agent server holds the conversation's state lock for as long as a
+    // command runs, so a read issued before the stop only returns afterwards.
+    vi.spyOn(
+      AgentServerConversationService,
+      "batchGetAppConversations",
+    ).mockReturnValue(new Promise(() => {}));
+    interruptConversationMock.mockResolvedValue({ success: true });
+
+    void pauseConversation("conv-local-1");
+
+    await vi.waitFor(() =>
+      expect(interruptConversationMock).toHaveBeenCalledWith("conv-local-1"),
+    );
+  });
+
   it("propagates errors from interruptConversation", async () => {
     vi.spyOn(
       AgentServerConversationService,

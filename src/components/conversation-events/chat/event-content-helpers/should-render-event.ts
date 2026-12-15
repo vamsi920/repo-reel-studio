@@ -1,4 +1,5 @@
 import { CHILD_CONVERSATION_RESULT_PREFIX } from "#/constants/child-conversation";
+import { UNREAD_MESSAGE_PREFIX } from "#/constants/unread-message";
 import { MessageEvent, OpenHandsEvent } from "#/types/agent-server/core";
 import {
   isActionEvent,
@@ -49,6 +50,9 @@ const isGoalLoopReprompt = (event: MessageEvent): boolean => {
 // raw message does not belong in the chat.
 const isChildConversationResult = (event: MessageEvent): boolean =>
   userMessageText(event)?.startsWith(CHILD_CONVERSATION_RESULT_PREFIX) ?? false;
+
+const isUnreadMessagePrompt = (event: MessageEvent): boolean =>
+  userMessageText(event)?.startsWith(UNREAD_MESSAGE_PREFIX) ?? false;
 
 export const shouldRenderEvent = (event: OpenHandsEvent) => {
   if (isConversationStateUpdateEvent(event)) {
@@ -108,7 +112,11 @@ export const shouldRenderEvent = (event: OpenHandsEvent) => {
   // child-conversation launch results, which are machine payloads the agent
   // relays in its own reply.
   if (isMessageEvent(event)) {
-    return !isGoalLoopReprompt(event) && !isChildConversationResult(event);
+    return (
+      !isGoalLoopReprompt(event) &&
+      !isChildConversationResult(event) &&
+      !isUnreadMessagePrompt(event)
+    );
   }
 
   // Render agent error events
