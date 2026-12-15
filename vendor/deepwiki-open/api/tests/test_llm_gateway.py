@@ -156,3 +156,33 @@ def test_prices_cache_reads_writes_and_long_haiku_prompts():
 def test_is_off_until_both_secrets_are_set(client, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY")
     assert send(client).status_code == 503
+
+
+def test_a_changed_history_costs_the_reasoning_not_the_conversation(client, seen):
+    client.post(
+        "/llm/anthropic/v1/messages",
+        headers={"x-api-key": TOKEN, "anthropic-beta": "other-beta"},
+        json={"model": "claude-fable-5-2", "messages": [], "thinking": {"type": "adaptive", "display": "omitted"}},
+    )
+    send(client, model="claude-sonnet-5-5")
+
+    with_thinking, without = seen
+    drop = {"prefix_mismatch_behavior": "drop_block"}
+    assert with_thinking["body"]["thinking"] == {"type": "adaptive", "display": "omitted", "block_binding": drop}
+    assert with_thinking["headers"]["anthropic-beta"] == f"other-beta,{gw.BINDING_BETA}"
+    assert without["body"]["thinking"] == {"type": "adaptive", "block_binding": drop}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"model": "claude-opus-4-8"},
+        {"model": "claude-sonnet-5-5", "thinking": {"type": "between_tools"}},
+        {"model": "claude-haiku-5-5", "thinking": {"type": "disabled"}},
+    ],
+)
+def test_leaves_requests_alone_that_do_not_take_the_setting(client, seen, body):
+    send(client, **body)
+
+    assert seen[0]["body"] == {"messages": [], **body}
+    assert "anthropic-beta" not in seen[0]["headers"]

@@ -53,6 +53,20 @@ PRICES: dict[str, tuple[float, float, float]] = {
     "claude-haiku-5-5": (0.10, 0.50, 0.01),
     "claude-haiku-4-5": (1.0, 5.0, 0.10),
 }
+# These models sign each thinking block together with everything before it, and
+# refuse the whole request ("bound to a different conversation") once earlier
+# history looks different. The agent runtime does change it: a message that
+# arrives while a tool runs is merged into an earlier turn. Asking for the
+# affected blocks to be dropped keeps the conversation alive; without it one
+# such message ends it for good.
+BINDING_MODELS = (
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+    "claude-haiku-5-5",
+)
+BINDING_BETA = "thinking-binding-controls-2026-08-01"
+
 # Haiku 5.5 costs five times as much once a prompt passes 100K tokens.
 HAIKU_LONG_PROMPT_TOKENS = 100_000
 
@@ -158,6 +172,28 @@ def _headers(request: Request) -> dict[str, str]:
     return headers
 
 
+def tolerate_edited_history(payload: dict[str, Any], headers: dict[str, str]) -> bool:
+    """Asks for mismatched thinking blocks to be dropped. True when changed."""
+    # Thinking is on when the field is left out on these models; any other
+    # type ("disabled", "between_tools") does not take the setting.
+    thinking = payload.get("thinking") or {"type": "adaptive"}
+    if (
+        not str(payload.get("model", "")).startswith(BINDING_MODELS)
+        or not isinstance(thinking, dict)
+        or thinking.get("type") != "adaptive"
+        or "block_binding" in thinking
+    ):
+        return False
+    payload["thinking"] = {
+        **thinking,
+        "block_binding": {"prefix_mismatch_behavior": "drop_block"},
+    }
+    betas = [b.strip() for b in headers.get("anthropic-beta", "").split(",") if b.strip()]
+    if BINDING_BETA not in betas:
+        headers["anthropic-beta"] = ",".join([*betas, BINDING_BETA])
+    return True
+
+
 class StreamUsage:
     """Collects the usage fields out of a server-sent event stream."""
 
@@ -222,10 +258,14 @@ async def messages(request: Request) -> Response:
             "It resets at midnight UTC.",
         )
 
+    headers = _headers(request)
+    if not counting and tolerate_edited_history(payload, headers):
+        body = json.dumps(payload).encode()
+
     path = "/v1/messages/count_tokens" if counting else "/v1/messages"
     session = aiohttp.ClientSession(timeout=TIMEOUT)
     try:
-        upstream = await session.post(UPSTREAM + path, data=body, headers=_headers(request))
+        upstream = await session.post(UPSTREAM + path, data=body, headers=headers)
     except (aiohttp.ClientError, TimeoutError) as error:
         await session.close()
         logger.warning("Claude gateway: upstream unreachable: %s", type(error).__name__)
