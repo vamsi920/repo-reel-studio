@@ -115,3 +115,38 @@ reports/
 # Electron desktop build inputs/outputs (downloaded by scripts/download-{uv,node}.mjs, packaged by electron-builder)
 resources/
 dist-electron/
+
+# Media, office files and raw test output stay off GitHub: they bloat every
+# clone and are never diffed. Keep them locally or in cloud storage.
+# __tests__/scripts/tracked-media.test.ts fails CI if one is forced in.
+*.mp4
+*.mov
+*.webm
+*.gif
+*.wav
+*.mp3
+*.m4a
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.zip
+*.png
+*.jpg
+*.jpeg
+*.webp
+/output/
+.screenshots/
+case-studies/onboarding/out/
+
+# Images and sounds the app, the desktop build or the case-study site serve.
+!/icon.png
+!/public/**/*.png
+!/src/**/*.png
+!/src/**/*.mp3
+!/electron/**/*.png
+!/case-studies/site/**/*.png
+!/case-studies/site/**/*.zip
+
+# Vercel project link
+.vercel/

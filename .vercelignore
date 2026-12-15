@@ -1,0 +1,24 @@
+# Not needed to build the site; keeps each upload small.
+/.agents
+/.git
+/.github
+/.neo-cloud
+/.openhands
+/__tests__
+/build
+/case-studies
+/dist
+/docker
+/docs
+/electron
+/legacy
+/marketing
+/output
+/specs
+/supabase
+/tests
+/vendor/deepwiki-open
+.env
+.env.*
+*.mp4
+*.mov

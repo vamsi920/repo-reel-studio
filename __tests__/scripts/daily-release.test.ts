@@ -92,12 +92,24 @@ describe("release workflows", () => {
     ]);
   });
 
-  it("pushes the marker the Netlify ignore command waits for", () => {
+  it("publishes to Vercel only through the daily release", () => {
+    const vercel = JSON.parse(read("vercel.json"));
     const { jobs } = parse(read(".github/workflows/daily-release.yml"));
-    const marker = jobs.site.steps.find(
-      (step: { id?: string }) => step.id === "marker",
+    const publish = jobs.site.steps.find(
+      (step: { name?: string }) => step.name === "Publish to Vercel",
     );
 
-    expect(marker.run).toContain('-m "chore(site-release): ');
+    expect(vercel.git.deploymentEnabled).toBe(false);
+    expect(publish.run).toContain("deploy --prod");
+    expect(vercel.buildCommand).toContain("release.txt");
+  });
+
+  it("keeps the security headers of the previous host", () => {
+    const vercel = JSON.parse(read("vercel.json"));
+    const csp = vercel.headers[0].headers.find(
+      (header: { key: string }) => header.key === "Content-Security-Policy",
+    );
+
+    expect(read("netlify.toml")).toContain(csp.value);
   });
 });

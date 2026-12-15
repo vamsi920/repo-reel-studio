@@ -62,11 +62,15 @@ One Canvas-owned PostHog client owns telemetry and app analytics.
 
 ## Releases (once a day)
 
-- **Pushing to main deploys nothing.** It runs the tests. `.github/workflows/daily-release.yml` releases once a day at 11:00 UTC, and only when `test-and-build (ubuntu)` is green on main: servers first (Fly), then the site (Netlify). Parts that did not change are skipped (`scripts/release/plan-release.mjs`, compared with the moving tags `deployed/site`, `deployed/agent-server`, `deployed/deepwiki`, which move only after the deploy was confirmed live, so a failed one is retried the next day).
-- **Why**: each Netlify production deploy costs 15 plan credits and the Free plan has 300 a month, shared by every site of the team. Deploying on every push emptied it on 2026-12-14 and froze neo.neodevx.com. Agent-server deploys drop live chats.
-- **How Netlify is held back**: `ignore` in `netlify.toml` skips every build whose last commit is not `chore(site-release): <date>`, the empty marker commit the workflow pushes. Never write that subject by hand.
+- **Pushing to main deploys nothing.** It runs the tests. `.github/workflows/daily-release.yml` releases once a day at 11:00 UTC, and only when `test-and-build (ubuntu)` is green on main: servers first (Fly), then the site (Vercel). Parts that did not change are skipped (`scripts/release/plan-release.mjs`, compared with the moving tags `deployed/site`, `deployed/agent-server`, `deployed/deepwiki`, which move only after the deploy was confirmed live, so a failed one is retried the next day).
+- **Why**: deploying on every push emptied the Netlify Free plan on 2026-12-14 and froze neo.neodevx.com, and agent-server deploys drop live chats.
+- **Hosting is moving to Vercel** (`vercel.json`, `.vercelignore`; Hobby plan, for a personal demo: it does not allow commercial use, so upgrade to Pro before selling). `git.deploymentEnabled` is false; the workflow publishes with the CLI using the `VERCEL_TOKEN` secret and the `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` variables. `netlify.toml` stays until the domains point at Vercel.
 - **What is live**: `https://neo.neodevx.com/release.txt` holds the live commit. Is a fix live? `git merge-base --is-ancestor <fix> $(curl -s https://neo.neodevx.com/release.txt)`.
 - **Cannot wait** (security hole, outage, data loss): `gh workflow run daily-release.yml` releases everything now; `gh workflow run fly-deploy.yml` deploys only the agent server. Nothing else justifies an extra release.
+
+## Media and generated files stay off GitHub
+
+Videos, GIFs, PDFs, office files, screenshots and raw run output are git-ignored, and `__tests__/scripts/tracked-media.test.ts` fails CI when one is forced in. Only images and sounds a build ships are tracked (`public/`, `src/`, `electron/`, `case-studies/site/`). Files removed on 2026-12-15 (onboarding study runs, old screenshots, a PDF book) are kept locally in `~/Desktop/neodevex/neo-files-not-in-github`.
 
 ## KT Docs First
 

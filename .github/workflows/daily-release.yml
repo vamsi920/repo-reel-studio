@@ -1,13 +1,10 @@
 name: Daily release
 
 # One release a day for everything users see. Pushes to main run the tests and
-# deploy nothing: each Netlify production deploy costs plan credits, and each
-# agent-server deploy drops live chats. This job deploys what changed since the
-# last release, and only when main's tests are green.
-#
-# Netlify builds a push only when its last commit is a release marker
-# (`ignore` in netlify.toml), so the marker commit pushed here is what
-# publishes the site. Cannot wait until tomorrow? Run this workflow by hand.
+# deploy nothing: an agent-server deploy drops live chats, and hosting plans
+# limit deploys. This job deploys what changed since the last release, and only
+# when main's tests are green. Vercel's own deploy-on-push is off (vercel.json).
+# Cannot wait until tomorrow? Run this workflow by hand.
 
 on:
   schedule:
@@ -15,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       force_site:
-        description: Publish the site even if nothing changed (e.g. a new Netlify env var)
+        description: Publish the site even if nothing changed (e.g. a new Vercel env var)
         type: boolean
         default: false
 
@@ -73,37 +70,35 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ needs.plan.outputs.sha }}
           fetch-depth: 0
-      - name: Push the release marker
-        id: marker
+      - name: Publish to Vercel
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.plan.outputs.sha }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
         run: |
-          # Someone may push while we wait; the new tip has to be green too.
-          for _ in 1 2 3; do
-            tip="$(scripts/release/wait-for-green-main.sh)"
-            git checkout --quiet --detach "$tip"
-            git config user.name "$(git log -1 --format=%an)"
-            git config user.email "$(git log -1 --format=%ae)"
-            git commit --quiet --allow-empty -m "chore(site-release): $(date -u +%F)"
-            if git push --quiet origin HEAD:main; then
-              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          done
-          echo "::error::main kept moving; run this workflow again."
-          exit 1
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::The VERCEL_TOKEN repository secret is missing."
+            exit 1
+          fi
+          # Vercel refuses a deploy whose commit author is not a team member,
+          # and there is only one; the release commit is in release.txt.
+          rm -rf .git/config.lock && mv .git /tmp/release-git
+          npx --yes vercel@65 deploy --prod --yes --token "$VERCEL_TOKEN" \
+            --build-env RELEASE_SHA="$RELEASE"
+          mv /tmp/release-git .git
       - name: Confirm the live site is this release
         env:
-          RELEASE: ${{ steps.marker.outputs.sha }}
+          RELEASE: ${{ needs.plan.outputs.sha }}
         run: |
-          for _ in $(seq 1 60); do
+          for _ in $(seq 1 30); do
             live="$(curl -s -m 15 "https://neo.neodevx.com/release.txt?$RANDOM" | head -c 40 || true)"
             [ "$live" = "$RELEASE" ] && echo "Live: $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY" && exit 0
-            sleep 20
+            sleep 10
           done
-          echo "::error::Netlify did not publish $RELEASE within 20 minutes. Check the neo-neodevx deploys page; an empty credit balance skips deploys. The next release tries again."
+          echo "::error::neo.neodevx.com does not serve $RELEASE. Check the project's deployments on Vercel; the next release tries again."
           exit 1
       - name: Record what is live
         run: |

@@ -1,4 +1,60 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "bash scripts/vercel-install.sh"
+  "framework": null,
+  "installCommand": "bash scripts/vercel-install.sh",
+  "buildCommand": "npm run build && printf '%s' \"${RELEASE_SHA:-$VERCEL_GIT_COMMIT_SHA}\" > build/client/release.txt",
+  "outputDirectory": "build/client",
+  "git": { "deploymentEnabled": false },
+  "build": {
+    "env": {
+      "VITE_BACKEND_BASE_URL": "https://neo-agent-server.fly.dev",
+      "VITE_DEEPWIKI_SERVICE_URL": "https://neo-deepwiki.fly.dev"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/settings/connections",
+      "has": [
+        { "type": "host", "value": "neo.neodevex.com" },
+        { "type": "query", "key": "connected", "value": "(?<provider>.*)" }
+      ],
+      "destination": "https://neo.neodevx.com/settings/connections?connected=:provider",
+      "permanent": false
+    }
+  ],
+  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "geolocation=(), microphone=(), camera=()"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://z.openhands.dev https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: wss: https://generativelanguage.googleapis.com https://texttospeech.googleapis.com https://*.googleapis.com; worker-src 'self' blob: https://cdn.jsdelivr.net; frame-src 'self' https:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    }
+  ]
 }
