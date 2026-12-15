@@ -5,13 +5,20 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { SynthWorkbench } from "#/components/features/synth/studio/synth-workbench";
 import { useSynthStudioStore } from "#/stores/synth-studio-store";
 import { runGeneration, type GenerateRequest } from "#/services/synth-control";
 import { parseSchemaFile } from "#/lib/synth/parsers";
 import { PRISMA_SHOP } from "../../../lib/synth/fixtures";
+import { useEventStore } from "#/stores/use-event-store";
+import type { OHEvent } from "#/stores/use-event-store";
+import {
+  __resetActiveStoreForTests,
+  setActiveSelection,
+  setRegisteredBackends,
+} from "#/api/backend-registry/active-store";
 
 // The live box reads conversation metrics through the websocket/query stack.
 vi.mock("#/hooks/use-live-conversation-metrics", () => ({
@@ -407,5 +414,57 @@ describe("SynthWorkbench", () => {
     expect(String(postResult.mock.calls[0][0])).toContain(
       "document_added_by_user",
     );
+  });
+
+  describe("live log clock", () => {
+    const originalTz = process.env.TZ;
+    afterEach(() => {
+      process.env.TZ = originalTz;
+      __resetActiveStoreForTests();
+      useEventStore.getState().clearEvents();
+    });
+
+    it("shows studio entries and a hosted agent-server's naive event timestamps on one clock", () => {
+      // Arrange: a viewer outside UTC, a hosted (UTC) agent-server, one studio
+      // log entry (zoned ISO) and one tool event four seconds later (naive).
+      process.env.TZ = "America/Chicago";
+      setRegisteredBackends([
+        {
+          id: "hosted",
+          name: "Hosted",
+          host: "https://neo-agent-server.fly.dev",
+          apiKey: "",
+          kind: "local",
+        },
+      ]);
+      setActiveSelection({ backendId: "hosted" });
+      useSynthStudioStore.getState().appendLog(projectId, {
+        id: "log-1",
+        level: "info",
+        text: "Read pasted-requirements.md",
+        at: "2026-12-14T21:16:27.000Z",
+      });
+      useEventStore.getState().addEvent({
+        id: "ev-describe",
+        timestamp: "2026-12-14T21:16:31.000000",
+        source: "agent",
+        tool_name: "synth_control",
+        tool_call_id: "call-1",
+        thought: [],
+        action: { kind: "SynthControlAction", command: "describe" },
+      } as unknown as OHEvent);
+
+      // Act
+      render();
+
+      // Assert: both lines read 15:16 local, in order.
+      const lines = within(screen.getByTestId("synth-live-log"))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+      expect(lines).toEqual([
+        "15:16:27Read pasted-requirements.md",
+        "15:16:31synth describe",
+      ]);
+    });
   });
 });

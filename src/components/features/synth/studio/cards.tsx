@@ -1,4 +1,8 @@
 import React from "react";
+import {
+  agentServerTimestampMs,
+  formatAgentServerClock,
+} from "#/utils/agent-server-timestamp";
 import { useTranslation } from "react-i18next";
 import {
   Activity,
@@ -113,18 +117,6 @@ function Stat({
   );
 }
 
-function formatClock(at: string): string {
-  const d = new Date(at);
-  return Number.isNaN(d.getTime())
-    ? at.slice(11, 19)
-    : d.toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false,
-      });
-}
-
 const LEVEL_CLASS: Record<LogEntry["level"], string> = {
   info: "text-[var(--text-secondary)]",
   warn: "text-[var(--warning-600,#b45309)]",
@@ -142,7 +134,9 @@ export function LiveCard({ project }: { project: SynthProject }) {
 
   const lines = React.useMemo<LiveLine[]>(() => {
     const merged: LiveLine[] = [...project.log, ...eventLines];
-    merged.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+    merged.sort(
+      (a, b) => agentServerTimestampMs(a.at) - agentServerTimestampMs(b.at),
+    );
     return merged.slice(-200);
   }, [project.log, eventLines]);
 
@@ -250,7 +244,7 @@ export function LiveCard({ project }: { project: SynthProject }) {
                 )}
               >
                 <span className="mr-2 text-[var(--text-tertiary)]">
-                  {formatClock(line.at)}
+                  {formatAgentServerClock(line.at)}
                 </span>
                 {line.text}
               </li>
