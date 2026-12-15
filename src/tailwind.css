@@ -99,8 +99,11 @@
   --oh-color-logo: #0b81b7;
   --oh-color-base: var(--cool-grey-950);
   --oh-color-base-secondary: var(--cool-grey-925);
-  --oh-color-danger: #d32222;
-  --oh-color-success: #188c42;
+  /* Status colours double as text, so the light values are dark enough for
+     4.5:1 on every light surface. DARK_PALETTE_TOKENS (appearance.ts) has the
+     bright ones for dark surfaces. */
+  --oh-color-danger: #a51616;
+  --oh-color-success: #0e5f2c;
   --oh-color-basic: var(--cool-grey-400);
   --oh-color-tertiary: var(--cool-grey-800);
   --oh-color-tertiary-light: var(--cool-grey-300);
@@ -130,12 +133,12 @@
   --oh-default-foreground: var(--cool-grey-100);
   --oh-accent: #27867d;
   --oh-accent-foreground: var(--cool-grey-950);
-  --oh-success: #188c42;
+  --oh-success: #0e5f2c;
   --oh-success-foreground: var(--cool-grey-950);
   --oh-warning: #db7706;
   --oh-warning-foreground: var(--cool-grey-950);
-  --oh-danger: #d32222;
-  --oh-danger-foreground: var(--cool-grey-50);
+  --oh-danger: #a51616;
+  --oh-danger-foreground: var(--cool-grey-950);
   --oh-segment: var(--cool-grey-925);
   --oh-segment-foreground: var(--cool-grey-100);
   --oh-border-width: 1px;
@@ -149,8 +152,8 @@
   --neo-brand-tint: color-mix(in srgb, var(--oh-color-primary) 10%, transparent);
   --neo-brand-tint-strong: color-mix(in srgb, var(--oh-color-primary) 16%, transparent);
   --neo-brand-border: color-mix(in srgb, var(--oh-color-primary) 22%, var(--oh-border));
-  --oh-status-success: #1FBD53;
-  --oh-status-error: #FF684E;
+  --oh-status-success: #0e5f2c;
+  --oh-status-error: #a51616;
   --oh-link: var(--cool-grey-100);
   --oh-radius: 8px;
   --oh-field-radius: 8px;

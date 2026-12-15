@@ -49,8 +49,8 @@ function getStatusText(blocked: boolean, success: boolean): string {
 
 function getStatusClassName(blocked: boolean, success: boolean): string {
   if (blocked) return "bg-amber-900/50 text-amber-300";
-  if (success) return "bg-green-900/50 text-green-300";
-  return "bg-red-900/50 text-red-300";
+  if (success) return "bg-success/10 text-success";
+  return "bg-danger/10 text-danger";
 }
 
 export function HookExecutionEventMessage({

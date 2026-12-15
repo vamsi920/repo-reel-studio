@@ -33,9 +33,9 @@ export function AcpAuthStatusBanner({
     return (
       <div
         data-testid={`${testIdPrefix}-detected`}
-        className="flex items-start gap-2 rounded-xl border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm text-green-200"
+        className="flex items-start gap-2 rounded-xl border border-green-500/40 bg-green-500/10 px-4 py-3 text-sm text-success"
       >
-        <Check className="mt-0.5 size-4 shrink-0 text-green-400" aria-hidden />
+        <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
         <span>
           {t(I18nKey.ONBOARDING$ACP_AUTH_DETECTED, { provider: providerName })}
         </span>

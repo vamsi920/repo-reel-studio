@@ -127,7 +127,7 @@ function BugFixerCard({
         "bg-[var(--oh-surface)] p-4 text-left transition-colors hover:bg-[var(--oh-interactive-hover)]",
       )}
     >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--primary-bg-subtle)] text-[var(--primary-400)]">
+      <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--primary-bg-subtle)] text-[var(--neo-link)]">
         {icon}
       </span>
       <span className="text-sm font-medium text-[var(--oh-foreground)]">

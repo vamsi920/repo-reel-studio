@@ -37,6 +37,16 @@ describe("BrandButton", () => {
     expect(screen.getByText("Test Button")).toBeDisabled();
   });
 
+  it("keeps the danger label light: text-white is dark ink in the light theme", () => {
+    render(
+      <BrandButton type="button" variant="danger">
+        Delete
+      </BrandButton>,
+    );
+
+    expect(screen.getByText("Delete")).not.toHaveClass("text-white");
+  });
+
   it("should pass a start content", () => {
     render(
       <BrandButton

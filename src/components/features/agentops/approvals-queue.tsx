@@ -251,7 +251,7 @@ function ApprovalCard({ approval }: ApprovalCardProps) {
               data-testid={`agentops-approve-${approval.id}`}
               disabled={!canApprove}
               onClick={() => submit("approve")}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--success-500)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--success-500)] px-3 py-1.5 text-sm font-medium text-[var(--oh-success-foreground)] disabled:opacity-50"
             >
               <Check size={14} />
               {t(I18nKey.AGENTOPS$APPROVAL_APPROVE)}

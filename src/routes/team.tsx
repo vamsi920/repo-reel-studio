@@ -9,6 +9,7 @@ import { useActiveTeam, useMyTeams } from "#/hooks/query/use-teams";
 import { MyInvitesPanel } from "#/components/features/teams/my-invites-panel";
 import {
   ROLE_LABEL_KEY,
+  teamBadgeClassName,
   teamCardClassName,
   teamMutedTextClassName,
 } from "#/components/features/teams/team-labels";
@@ -160,10 +161,7 @@ function TeamScreen() {
             {teamTitle}
           </h1>
           {team ? (
-            <span
-              data-testid="team-my-role"
-              className="rounded-full bg-[var(--oh-interactive-hover)] px-2 py-0.5 text-xs text-[var(--text-secondary)]"
-            >
+            <span data-testid="team-my-role" className={teamBadgeClassName}>
               {t(ROLE_LABEL_KEY[team.role])}
             </span>
           ) : null}

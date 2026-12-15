@@ -22,6 +22,20 @@ export const AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES = [
 export type AgentServerUIThemeableBrandVariable =
   (typeof AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES)[number];
 
+/**
+ * Status colors that differ between light (tailwind.css) and dark
+ * (appearance.ts) — not inlined on AgentServerUIRoot, where they would beat
+ * the dark stylesheet. Hosts can still set them through `styleOverrides`.
+ */
+export const AGENT_SERVER_UI_STATUS_VARIABLES = [
+  "--oh-color-danger",
+  "--oh-color-success",
+  "--oh-success",
+  "--oh-danger",
+  "--oh-status-success",
+  "--oh-status-error",
+] as const;
+
 export const AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES = {
   // Brand/button colors (--oh-color-primary, --oh-accent, --oh-warning) live in
   // tailwind.css and are overridden at runtime by applyColorTheme(); keep them
@@ -29,8 +43,6 @@ export const AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES = {
   "--oh-color-logo": "#cfb755",
   "--oh-color-base": "var(--cool-grey-950)",
   "--oh-color-base-secondary": "var(--cool-grey-925)",
-  "--oh-color-danger": "#e76a5e",
-  "--oh-color-success": "#a5e75e",
   "--oh-color-basic": "var(--cool-grey-400)",
   "--oh-color-tertiary": "var(--cool-grey-800)",
   "--oh-color-tertiary-light": "var(--cool-grey-300)",
@@ -59,11 +71,9 @@ export const AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES = {
   "--oh-default": "var(--cool-grey-800)",
   "--oh-default-foreground": "var(--cool-grey-100)",
   "--oh-accent-foreground": "var(--cool-grey-950)",
-  "--oh-success": "#a5e75e",
   "--oh-success-foreground": "var(--cool-grey-950)",
   "--oh-warning-foreground": "var(--cool-grey-950)",
-  "--oh-danger": "#e76a5e",
-  "--oh-danger-foreground": "var(--cool-grey-50)",
+  "--oh-danger-foreground": "var(--cool-grey-950)",
   "--oh-segment": "var(--cool-grey-925)",
   "--oh-segment-foreground": "var(--cool-grey-100)",
   "--oh-border-width": "1px",
@@ -73,8 +83,6 @@ export const AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES = {
   "--oh-border-subtle": "var(--cool-grey-800)",
   "--oh-separator": "rgba(113, 120, 136, 0.5)",
   "--oh-focus": "#ffffff",
-  "--oh-status-success": "#1FBD53",
-  "--oh-status-error": "#FF684E",
   "--oh-link": "var(--cool-grey-100)",
   "--oh-radius": "8px",
   "--oh-field-radius": "8px",
@@ -96,7 +104,8 @@ export const AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES = {
 
 export type AgentServerUICssVariableName =
   | keyof typeof AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES
-  | AgentServerUIThemeableBrandVariable;
+  | AgentServerUIThemeableBrandVariable
+  | (typeof AGENT_SERVER_UI_STATUS_VARIABLES)[number];
 
 export type AgentServerUIStyleOverrides = Partial<
   Record<AgentServerUICssVariableName, string>

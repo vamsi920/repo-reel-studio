@@ -59,7 +59,7 @@ export function SaveAsSecretToggle({
         className={cn(
           "ml-auto text-[11px] font-mono tracking-tight border rounded px-1.5 py-0.5",
           checked
-            ? "text-green-500 border-green-500/35 bg-white/[0.04]"
+            ? "text-success border-green-500/35 bg-white/[0.04]"
             : "text-tertiary-alt border-[var(--oh-border)]",
         )}
       >

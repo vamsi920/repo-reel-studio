@@ -35,6 +35,30 @@ const LOCAL_LOGO_ICONS: Record<
   slack: SlackIcon,
 };
 
+// White marks and the white fallback icon need a dark tile in both themes: a
+// `var(--oh-*)` tile turns near-white in the light theme and hides them.
+const DARK_TILE_COLOR = "#383F50";
+const DARK_INK_COLOR = "#0B0E14";
+
+/** Catalog colours written as `var(--oh-*)` assume a dark theme. */
+function isThemeColor(color: string | undefined): boolean {
+  return color === undefined || color.startsWith("var(");
+}
+
+function getTileColors(entry: McpLogoEntry | null | undefined) {
+  const hasOwnInk = Boolean(entry?.iconColor);
+  return {
+    backgroundColor:
+      !hasOwnInk && isThemeColor(entry?.iconBg)
+        ? DARK_TILE_COLOR
+        : entry?.iconBg,
+    color:
+      hasOwnInk && isThemeColor(entry?.iconColor)
+        ? DARK_INK_COLOR
+        : (entry?.iconColor ?? "#FFFFFF"),
+  };
+}
+
 export function McpLogoBadge({
   entry,
   size = "md",
@@ -54,10 +78,7 @@ export function McpLogoBadge({
         sizeClassNames[size],
         className,
       )}
-      style={{
-        backgroundColor: entry?.iconBg ?? "var(--oh-color-tertiary)",
-        color: entry?.iconColor ?? "#FFFFFF",
-      }}
+      style={getTileColors(entry)}
     >
       {LocalLogoIcon ? (
         <LocalLogoIcon />

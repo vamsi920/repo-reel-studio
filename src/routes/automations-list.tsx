@@ -491,7 +491,7 @@ export default function AutomationsList() {
             {interfaceCopy.listSubtitle ?? t(I18nKey.AUTOMATIONS$SUBTITLE)}
           </p>
         </div>
-        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+        <div className="flex flex-wrap gap-2 sm:justify-end">
           {active.backend.kind === "local" && (
             <BrandButton
               type="button"

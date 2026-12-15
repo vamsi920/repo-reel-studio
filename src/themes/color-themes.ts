@@ -97,7 +97,10 @@ const NEUTRAL_HEROUI = {
 };
 
 import { AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES } from "#/styles/agent-server-ui-style-scope";
-import { APPEARANCE_ATTRIBUTE } from "#/themes/appearance";
+import {
+  APPEARANCE_ATTRIBUTE,
+  darkPaletteDeclarations,
+} from "#/themes/appearance";
 
 /** CSS custom properties overridden by color themes (see applyColorTheme). */
 export const COLOR_THEME_TOKEN_KEYS = AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES;
@@ -273,6 +276,9 @@ export function applyColorTheme(key: ColorThemeKey): void {
     .map(([p, v]) => `  ${p}: ${v};`)
     .join("\n");
 
+  // Every other palette is dark, also while the appearance says light.
+  const statusDecls = lightPaletteOnly ? "" : darkPaletteDeclarations();
+
   // Target both selectors for heroui vars:
   //   [data-agent-server-ui] — covers document.body (portal destination) so
   //     portalled popover/listbox content inherits the overridden values.
@@ -281,7 +287,7 @@ export function applyColorTheme(key: ColorThemeKey): void {
   // Both are doubled to out-specify the base sheet regardless of stylesheet
   // order (see the doc comment above).
   const css = [
-    `${gate}[data-agent-server-ui][data-agent-server-ui] {\n${scaleDecls}\n${herouiDecls}\n${tokenDecls}\n}`,
+    `${gate}[data-agent-server-ui][data-agent-server-ui] {\n${scaleDecls}\n${herouiDecls}\n${statusDecls}\n${tokenDecls}\n}`,
     `${gate}[data-theme=dark][data-theme=dark] {\n${herouiDecls}\n}`,
   ].join("\n");
 

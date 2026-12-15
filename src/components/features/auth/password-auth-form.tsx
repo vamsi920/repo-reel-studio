@@ -236,7 +236,7 @@ export function PasswordAuthForm() {
               data-testid="auth-forgot-link"
               onClick={() => switchMode("forgot")}
               disabled={isSubmitting}
-              className="text-xs text-[var(--primary-400)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
+              className="text-xs text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
             >
               {t(I18nKey.NEODEVEX_AUTH$FORGOT_LINK)}
             </button>
@@ -285,7 +285,7 @@ export function PasswordAuthForm() {
           <div
             role="status"
             data-testid="auth-password-changed-notice"
-            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-emerald-200"
+            className="rounded-md border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm text-success"
           >
             {t(I18nKey.NEODEVEX_AUTH$PASSWORD_CHANGED_SIGN_IN)}
           </div>
@@ -301,7 +301,7 @@ export function PasswordAuthForm() {
             <button
               type="button"
               onClick={() => switchMode("sign-in")}
-              className="self-start font-medium text-[var(--primary-400)] hover:underline"
+              className="self-start font-medium text-[var(--neo-link)] hover:underline"
             >
               {t(I18nKey.NEODEVEX_AUTH$SIGN_IN_INSTEAD)}
             </button>
@@ -312,7 +312,7 @@ export function PasswordAuthForm() {
           <div
             role="alert"
             data-testid="auth-error"
-            className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
+            className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-danger"
           >
             {errorMessage}
           </div>
@@ -354,7 +354,7 @@ export function PasswordAuthForm() {
         data-testid="auth-mode-toggle"
         onClick={() => switchMode(isForgot || isSignUp ? "sign-in" : "sign-up")}
         disabled={isSubmitting}
-        className="text-center text-sm text-[var(--primary-400)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
+        className="text-center text-sm text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
       >
         {t(
           isForgot || isSignUp

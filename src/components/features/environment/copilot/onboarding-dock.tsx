@@ -7,6 +7,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { useOnboardingCopilotStore } from "#/stores/onboarding-copilot-store";
 import { buildAgentCanvasPath } from "#/utils/base-path";
+import { isConversationPagePath } from "#/utils/mobile-section-nav";
 import {
   createConversationResultPoster,
   type PostResultFn,
@@ -98,6 +99,10 @@ export function OnboardingDock() {
   const testStudio = new RegExp(`^${buildAgentCanvasPath("/testing")}/[^/]+$`);
   if (!pending && testStudio.test(location.pathname)) return null;
 
+  // On a phone the chat composer fills the bottom edge, so the launcher sat
+  // on top of it next to the send button.
+  const coversComposer = !pending && isConversationPagePath(location.pathname);
+
   return (
     <>
       <button
@@ -120,6 +125,7 @@ export function OnboardingDock() {
           // own contract above, so it outranks the tour rather than getting
           // silently hidden behind it.
           pending ? "z-[65]" : "z-40",
+          coversComposer && "max-md:hidden",
         )}
       >
         <Sparkles size={14} aria-hidden className="text-[var(--primary-500)]" />

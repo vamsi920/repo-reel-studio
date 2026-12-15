@@ -1,4 +1,8 @@
+import fs from "fs";
+import path from "path";
 import { afterEach, describe, expect, it } from "vitest";
+import { AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES } from "#/styles/agent-server-ui-style-scope";
+import { applyColorTheme } from "#/themes/color-themes";
 import {
   APPEARANCE_ATTRIBUTE,
   APPEARANCE_STORAGE_KEY,
@@ -73,5 +77,62 @@ describe("appearance", () => {
     expect(inner.getAttribute(APPEARANCE_ATTRIBUTE)).toBe("light");
     inner.remove();
     document.body.removeAttribute("data-agent-server-ui");
+  });
+});
+
+describe("status and link colours", () => {
+  const readCss = (file: string) =>
+    fs.readFileSync(path.join(__dirname, "../../src", file), "utf-8");
+  const lightCss = readCss("tailwind.css") + readCss("styles/neo-tokens.css");
+  const TOKENS = [
+    "--oh-success",
+    "--oh-color-success",
+    "--oh-status-success",
+    "--oh-danger",
+    "--oh-color-danger",
+    "--oh-status-error",
+    "--neo-link",
+  ];
+
+  const hexOf = (css: string, token: string) =>
+    css.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, "i"))?.[1] ?? "";
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [dark, light] = [luminance(a), luminance(b)].sort((x, y) => x - y);
+    return (light + 0.05) / (dark + 0.05);
+  };
+
+  it.each(TOKENS)("%s is readable as text in light and in dark", (token) => {
+    // The page canvas and the raised surface of each theme.
+    for (const surface of ["#EEF2F7", "#DCE3EE"]) {
+      expect(contrast(hexOf(lightCss, token), surface)).toBeGreaterThan(4.5);
+    }
+    for (const surface of [DARK_COOL_GREY["950"], DARK_COOL_GREY["925"]]) {
+      expect(
+        contrast(hexOf(buildDarkAppearanceCss(), token), surface),
+      ).toBeGreaterThan(4.5);
+    }
+    // An inline default on the scope root would beat the dark stylesheet.
+    expect(AGENT_SERVER_UI_DEFAULT_CSS_VARIABLES).not.toHaveProperty(token);
+  });
+
+  it("a dark colour theme brings the bright values, whatever the appearance", () => {
+    const themeCss = () =>
+      document.getElementById("oh-color-theme-override")?.textContent ?? "";
+
+    applyColorTheme("openhands-neutral");
+    expect(hexOf(themeCss(), "--oh-success")).toBe(
+      hexOf(buildDarkAppearanceCss(), "--oh-success"),
+    );
+
+    applyColorTheme("openhands-deepsea");
+    expect(hexOf(themeCss(), "--oh-success")).toBe("");
+    document.getElementById("oh-color-theme-override")?.remove();
   });
 });

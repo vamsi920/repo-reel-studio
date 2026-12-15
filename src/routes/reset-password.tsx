@@ -142,13 +142,13 @@ export default function ResetPasswordRoute() {
           <div
             role="alert"
             data-testid="reset-password-invalid"
-            className="flex flex-col gap-2 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
+            className="flex flex-col gap-2 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-danger"
           >
             <span>{t(I18nKey.NEODEVEX_AUTH$RESET_EXPIRED_SUBTITLE)}</span>
             <button
               type="button"
               onClick={() => navigate("/login")}
-              className="self-start font-medium text-[var(--primary-400)] hover:underline"
+              className="self-start font-medium text-[var(--neo-link)] hover:underline"
             >
               {t(I18nKey.NEODEVEX_AUTH$RESET_BACK_TO_LOGIN)}
             </button>
@@ -219,7 +219,7 @@ export default function ResetPasswordRoute() {
               <div
                 role="alert"
                 data-testid="reset-password-error"
-                className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300"
+                className="rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-danger"
               >
                 {errorMessage}
               </div>

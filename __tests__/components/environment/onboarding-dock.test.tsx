@@ -75,6 +75,35 @@ describe("OnboardingDock", () => {
     expect(screen.getByTestId("onboarding-dock-trigger")).toBeInTheDocument();
   });
 
+  it("leaves the chat composer free on phones, unless a credential is requested", () => {
+    renderDock("/conversations/abc");
+    expect(screen.getByTestId("onboarding-dock-trigger")).toHaveClass(
+      "max-md:hidden",
+    );
+    cleanup();
+
+    act(() => {
+      useOnboardingCopilotStore.getState().requestCredentials({
+        requestId: "linear:default",
+        capability: "issue-tracker",
+        providerId: "linear",
+        instanceKey: "default",
+        fields: ["apiKey"],
+      });
+    });
+    renderDock("/conversations/abc");
+    expect(screen.getByTestId("onboarding-dock-trigger")).not.toHaveClass(
+      "max-md:hidden",
+    );
+    cleanup();
+    act(() => useOnboardingCopilotStore.getState().clearCredentialRequest());
+
+    renderDock("/conversations");
+    expect(screen.getByTestId("onboarding-dock-trigger")).not.toHaveClass(
+      "max-md:hidden",
+    );
+  });
+
   it("flags a pending credential request on the trigger", () => {
     act(() => {
       useOnboardingCopilotStore.getState().requestCredentials({

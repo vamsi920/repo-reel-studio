@@ -19,11 +19,13 @@ import {
 } from "#/lib/teams/roles";
 import type { TeamMember, TeamRole } from "#/lib/teams/types";
 import { formatDate } from "#/utils/format-relative-time";
+import { cn } from "#/utils/utils";
 import { InviteMembersModal } from "./invite-members-modal";
 import { RoleSelect } from "./role-select";
 import { TeamConfirmDialog } from "./team-confirm-dialog";
 import {
   ROLE_LABEL_KEY,
+  teamBadgeClassName,
   teamCardClassName,
   teamMutedTextClassName,
 } from "./team-labels";
@@ -197,7 +199,7 @@ export function TeamMembersPanel({
                   <td className="px-4 py-3 text-[var(--text-primary)]">
                     <span className="break-all">{label}</span>
                     {isSelf ? (
-                      <span className="ml-2 rounded-full bg-[var(--oh-interactive-hover)] px-2 py-0.5 text-xs text-[var(--text-secondary)]">
+                      <span className={cn("ml-2", teamBadgeClassName)}>
                         {t(I18nKey.TEAM$YOU)}
                       </span>
                     ) : null}

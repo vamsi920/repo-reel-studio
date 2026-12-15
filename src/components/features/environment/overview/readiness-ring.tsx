@@ -77,13 +77,13 @@ export function ReadinessRing({ score, blockingCount }: ReadinessRingProps) {
           <span className="text-3xl font-semibold text-[var(--text-primary)]">
             {clamped}
           </span>
-          <span className="ame-eyebrow">
-            {t(I18nKey.ENVIRONMENT$READINESS_EYEBROW)}
-          </span>
         </div>
       </div>
 
       <div className="flex flex-col gap-1">
+        <span className="ame-eyebrow">
+          {t(I18nKey.ENVIRONMENT$READINESS_EYEBROW)}
+        </span>
         <h2 className="text-lg font-semibold text-[var(--text-primary)]">
           {t(readinessHeadlineKey(clamped, blockingCount))}
         </h2>

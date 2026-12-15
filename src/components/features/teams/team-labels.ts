@@ -72,5 +72,8 @@ export const AUDIT_ACTION_LABEL_KEY: Record<string, I18nKey> = {
 export const teamCardClassName =
   "rounded-xl border border-[var(--oh-border)] bg-base-secondary";
 export const teamMutedTextClassName = "text-sm text-[var(--text-secondary)]";
+/** Small pill beside a name: "You", the viewer's role. */
+export const teamBadgeClassName =
+  "rounded-full bg-[var(--oh-interactive-hover-low)] px-2 py-0.5 text-xs text-[var(--text-secondary)]";
 export const teamFieldClassName =
   "w-full rounded-lg border border-[var(--oh-border)] bg-[var(--oh-color-base)] px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--primary-500)] disabled:opacity-60";

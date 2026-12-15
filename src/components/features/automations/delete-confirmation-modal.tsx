@@ -56,7 +56,7 @@ export function DeleteConfirmationModal({
             disabled={isPending}
             aria-busy={isPending}
             data-testid="delete-automation-confirm"
-            className="rounded-lg bg-danger px-4 py-2 text-sm text-white hover:bg-danger/80 disabled:cursor-not-allowed disabled:opacity-60"
+            className="rounded-lg bg-danger px-4 py-2 text-sm text-[var(--oh-danger-foreground)] hover:bg-danger/80 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {t(I18nKey.AUTOMATIONS$DELETE)}
           </button>

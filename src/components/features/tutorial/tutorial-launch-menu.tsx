@@ -80,7 +80,7 @@ export function TutorialLaunchMenu({
       aria-labelledby={`${inputId}-title`}
       data-testid={TUTORIAL_LAUNCH_MENU_TEST_ID}
       className={cn(
-        "fixed left-9 top-16 z-[60] w-[min(calc(100vw-48px),340px)] rounded-2xl border px-5 py-4 md:top-1/2 md:-translate-y-1/2",
+        "fixed right-2.5 top-12 z-[60] w-[min(calc(100vw-20px),340px)] rounded-2xl border px-5 py-4 md:left-9 md:right-auto md:top-1/2 md:-translate-y-1/2",
         "animate-[tutorial-launch-menu-in_200ms_ease-out] motion-reduce:animate-none",
         palette.card,
       )}

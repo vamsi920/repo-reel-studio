@@ -755,8 +755,8 @@ export function MCPServerForm({
           data-testid="mcp-test-message"
           className={
             testMessage.ok
-              ? "text-sm text-green-500 whitespace-pre-wrap"
-              : "text-sm text-red-500 whitespace-pre-wrap"
+              ? "text-sm text-success whitespace-pre-wrap"
+              : "text-sm text-danger whitespace-pre-wrap"
           }
         >
           {testMessage.text}

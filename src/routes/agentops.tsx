@@ -70,7 +70,7 @@ function AgentOpsScreen() {
         </p>
       </header>
 
-      <nav className="flex gap-1 border-b border-[var(--border-color)]">
+      <nav className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border-color)]">
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}
@@ -79,7 +79,7 @@ function AgentOpsScreen() {
             data-testid={`agentops-tab-${tab.testId}`}
             className={({ isActive }) =>
               cn(
-                "-mb-px border-b-2 px-3 py-2 text-sm transition-colors",
+                "shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm transition-colors",
                 isActive
                   ? "border-[var(--primary-500)] text-[var(--text-primary)]"
                   : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]",

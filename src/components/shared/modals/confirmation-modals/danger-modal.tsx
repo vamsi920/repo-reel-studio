@@ -27,7 +27,7 @@ export function DangerModal({
         {
           text: buttons.danger.text,
           onClick: buttons.danger.onClick,
-          className: "bg-danger",
+          className: "bg-danger text-[var(--oh-danger-foreground)]",
           disabled: buttons.danger.disabled,
         },
         {

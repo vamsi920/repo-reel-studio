@@ -100,6 +100,27 @@ export const DARK_COOL_GREY: Record<string, string> = {
   "975": "#05070A",
 };
 
+/**
+ * Bright status and link colors for dark surfaces; their light values
+ * (tailwind.css, neo-tokens.css) are too dark there. Dark color themes
+ * (color-themes.ts) bring the same set.
+ */
+export const DARK_PALETTE_TOKENS: Record<string, string> = {
+  "--oh-color-success": "#a5e75e",
+  "--oh-success": "#a5e75e",
+  "--oh-status-success": "#1FBD53",
+  "--oh-color-danger": "#e76a5e",
+  "--oh-danger": "#e76a5e",
+  "--oh-status-error": "#FF684E",
+  "--neo-link": "#22e0ff",
+};
+
+export function darkPaletteDeclarations(): string {
+  return Object.entries(DARK_PALETTE_TOKENS)
+    .map(([token, value]) => `  ${token}: ${value};`)
+    .join("\n");
+}
+
 export function buildDarkAppearanceCss(): string {
   const ramp = Object.entries(DARK_COOL_GREY)
     .map(([stop, hex]) => `  --cool-grey-${stop}: ${hex};`)
@@ -110,6 +131,7 @@ export function buildDarkAppearanceCss(): string {
 [data-agent-server-ui] [${APPEARANCE_ATTRIBUTE}="dark"][${APPEARANCE_ATTRIBUTE}="dark"] {
   color-scheme: dark;
 ${ramp}
+${darkPaletteDeclarations()}
   --oh-modal-title-foreground: #eef2f7;
   /* neo-tokens.css points --color-white (every literal text-white /
      bg-white / border-white) at dark ink for the light theme; flip it back to

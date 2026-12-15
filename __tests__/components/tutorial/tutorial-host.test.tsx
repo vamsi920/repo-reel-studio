@@ -791,6 +791,18 @@ describe("TutorialHost", () => {
     expect(fill.className).toMatch(/motion-reduce:transition-none/);
   });
 
+  it("gives way to a chat's own header on phones, and only there", () => {
+    const { setPath } = renderHost("/customize");
+    expect(screen.getByTestId("tutorial-launcher")).not.toHaveClass(
+      "max-md:hidden",
+    );
+
+    setPath("/conversations/abc");
+    expect(screen.getByTestId("tutorial-launcher")).toHaveClass(
+      "max-md:hidden",
+    );
+  });
+
   it("hides the launcher while the mobile nav drawer is open", async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");

@@ -42,10 +42,10 @@ function HealthBadge({ profileName }: { profileName: string }) {
   const state = effectiveState(health, now);
 
   let label = t(I18nKey.MODEL_ROUTING$HEALTH_HEALTHY);
-  let tone = "text-emerald-400";
+  let tone = "text-success";
   if (health?.misconfigured) {
     label = t(I18nKey.MODEL_ROUTING$HEALTH_MISCONFIGURED);
-    tone = "text-red-400";
+    tone = "text-danger";
   } else if (state === "open") {
     const seconds = Math.max(
       1,

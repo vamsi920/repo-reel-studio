@@ -21,6 +21,7 @@ import { useSyncAutomationTelemetryConsent } from "#/hooks/use-sync-automation-t
 
 import { useTelemetryIdentity } from "#/hooks/use-telemetry-identity";
 import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { isConversationPagePath } from "#/utils/mobile-section-nav";
 import { useAppTitle } from "#/hooks/use-app-title";
 import { ReactRouterNavigationProvider } from "./react-router-navigation-provider";
 import { OnboardingHost } from "#/components/features/onboarding";
@@ -134,9 +135,7 @@ export default function MainApp() {
 
   // Conversation + full-screen panel routes put the mobile menu control in the
   // chat / panel header; omit the extra top row so we don't duplicate chrome.
-  const hideMobileSidebarMenuBar = /^\/conversations\/[^/]+/.test(
-    location.pathname,
-  );
+  const hideMobileSidebarMenuBar = isConversationPagePath(location.pathname);
 
   return (
     <ReactRouterNavigationProvider>

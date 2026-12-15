@@ -55,3 +55,11 @@ export function isExtensionsSectionPath(pathname: string): boolean {
     )
   );
 }
+
+/**
+ * A single chat (`/conversations/:id` and its panel). Its own header replaces
+ * the global mobile top bar, and its composer fills the bottom edge.
+ */
+export function isConversationPagePath(pathname: string): boolean {
+  return /^\/conversations\/[^/]+/.test(pathname);
+}
