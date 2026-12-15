@@ -3,6 +3,8 @@
  * events, without importing the whole event union: what the user typed, and
  * what a shell command returned.
  */
+import { withoutDeliveryContract } from "#/lib/automation/delivery-contract";
+import { stripCloneInstruction } from "#/lib/git/clone-instruction";
 import type { RunObservation } from "./run-learnings";
 
 interface TextPart {
@@ -26,18 +28,28 @@ interface EventLike {
 const RUN_KINDS = new Set(["ExecuteBashObservation", "TerminalObservation"]);
 const OUTPUT_TAIL_CHARS = 2000;
 
+/**
+ * Text without what Neo appends to a first message. The brain would
+ * otherwise learn Neo's own automation rules as the user's policies.
+ */
+function withoutNeoAdditions(text: string): string {
+  return withoutDeliveryContract(stripCloneInstruction(text));
+}
+
 /** The user's own words, or null for anything else (agent, receipts). */
 export function userMessageText(event: unknown): string | null {
   const candidate = event as EventLike;
   if (candidate?.source !== "user") return null;
   if (candidate.llm_message?.role !== "user") return null;
   const { content } = candidate.llm_message;
-  if (typeof content === "string") return content;
+  if (typeof content === "string") return withoutNeoAdditions(content);
   if (!Array.isArray(content)) return null;
-  const text = content
-    .filter((part) => part?.type === "text" && typeof part.text === "string")
-    .map((part) => part.text)
-    .join("\n");
+  const text = withoutNeoAdditions(
+    content
+      .filter((part) => part?.type === "text" && typeof part.text === "string")
+      .map((part) => part.text)
+      .join("\n"),
+  );
   return text.trim() ? text : null;
 }
 
