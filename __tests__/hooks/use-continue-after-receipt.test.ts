@@ -63,10 +63,59 @@ describe("useContinueAfterReceipt in the setup studio", () => {
     await act(() => vi.advanceTimersByTimeAsync(5_000));
 
     expect(conversationApi.sendMessage).toHaveBeenCalledTimes(1);
-    expect(
-      conversationApi.sendMessage.mock.calls[0][1].content[0].text,
-    ).toBe(ONBOARDING_CONTINUE_MESSAGE);
+    expect(conversationApi.sendMessage.mock.calls[0][1].content[0].text).toBe(
+      ONBOARDING_CONTINUE_MESSAGE,
+    );
   });
+
+  it.each([
+    ["had started before the answer landed", 11, 1],
+    ["was started by the answer", 8, 0],
+  ])(
+    "counts a reply that took seconds to write as unread only when it %s",
+    async (_case, latency, nudges) => {
+      const reply = {
+        ...message("a1", "agent", "Let me check what is set up first."),
+        timestamp: new Date(NOW + 9_000).toISOString(),
+        llm_response_id: "response-1",
+      };
+      const stats = {
+        id: "stats",
+        kind: "ConversationStateUpdateEvent",
+        source: "environment",
+        timestamp: new Date(NOW + 9_001).toISOString(),
+        key: "stats",
+        value: {
+          usage_to_metrics: {
+            default: {
+              costs: [],
+              token_usages: [
+                {
+                  response_id: "response-1",
+                  prompt_tokens: 1,
+                  completion_tokens: 1,
+                },
+              ],
+              response_latencies: [{ response_id: "response-1", latency }],
+            },
+          },
+        },
+      };
+      vi.setSystemTime(NOW + 10_000);
+      useEventStore
+        .getState()
+        .addEvents([
+          message("r1", "user", '[onboarding result] {"status":"ok"}'),
+          reply as unknown as OpenHandsEvent,
+          stats as unknown as OpenHandsEvent,
+        ]);
+      open();
+
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+
+      expect(conversationApi.sendMessage).toHaveBeenCalledTimes(nudges);
+    },
+  );
 
   it.each([
     ["the form is waiting for the user", '{"status":"awaiting_user"}'],

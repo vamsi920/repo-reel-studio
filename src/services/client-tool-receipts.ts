@@ -7,6 +7,7 @@
  * while the agent is ending its turn ("I'll be back with a question in a
  * moment") and starts no new run. Either way the agent sits idle for good.
  */
+import { unreadUserMessageId } from "#/lib/agent/unread-message";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
   isActionEvent,
@@ -76,7 +77,11 @@ export function findUnansweredReceipt(
       const landedAt = agentServerTimestampMs(event.timestamp ?? "");
       const recent = now - landedAt <= RECEIPT_CONTINUE_WINDOW_MS;
       const unread =
-        replyAt === null || replyAt - landedAt < IN_FLIGHT_REPLY_MS;
+        replyAt === null ||
+        replyAt - landedAt < IN_FLIGHT_REPLY_MS ||
+        // A slow model call can be in flight for longer than that: the
+        // runtime reports how long each one took.
+        unreadUserMessageId(events, now) === String(event.id);
       return recent && unread ? String(event.id) : null;
     }
     if (isActionEvent(event) && event.action.kind !== "FinishAction")
