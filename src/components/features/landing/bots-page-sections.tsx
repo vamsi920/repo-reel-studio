@@ -158,9 +158,9 @@ function Lane({
   }, [running, reduce, delay, lines.length]);
   const done = shown >= lines.length;
   return (
-    <div className="flex min-h-[230px] flex-col rounded-2xl border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)] p-4 backdrop-blur">
+    <div className="flex min-h-[230px] flex-col rounded-2xl border border-[var(--lp-line)] bg-[#fff] p-4 shadow-[var(--lp-shadow)]">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-[rgba(255,255,255,0.9)]">
+        <span className="text-[13px] font-semibold text-[var(--lp-ink)]">
           {name}
         </span>
         <span
@@ -175,14 +175,14 @@ function Lane({
             animate={{ opacity: 1, x: 0 }}
             className={
               i === lines.length - 1
-                ? "text-[#6ee7b7]"
-                : "text-[rgba(255,255,255,0.7)]"
+                ? "text-[var(--lp-green)]"
+                : "text-[var(--lp-ink-2)]"
             }
           >
             {line}
           </motion.li>
         ))}
-        {!done && <li className="lp-caret text-[rgba(255,255,255,0.5)]" />}
+        {!done && <li className="lp-caret text-[var(--lp-ink-3)]" />}
       </ul>
     </div>
   );
@@ -193,20 +193,16 @@ export function BotsTeamSection() {
   const inView = useInView(ref, { margin: "-120px" });
   const lead = CREW_TEMPLATES.find((tpl) => tpl.id === "chief-of-staff");
   return (
-    <section
-      id="team"
-      className="bg-[#060b17] px-4 pt-10 pb-28 text-[#fff] md:pb-36"
-    >
+    <section id="team" className="bg-[#fff] px-4 pt-24 pb-28 md:pt-28 md:pb-36">
       <div ref={ref} className="mx-auto max-w-6xl">
         <SectionHead
           eyebrow={TEAM.eyebrow}
           title={TEAM.title}
           body={TEAM.body}
-          dark
         />
         <div className="mt-14 grid gap-6 lg:grid-cols-[1fr_2fr]">
           <div className="flex flex-col gap-4">
-            <div className="self-end rounded-2xl rounded-br-md bg-[#2563eb] px-4 py-3 text-[15px] shadow-lg">
+            <div className="self-end rounded-2xl rounded-br-md bg-[#d9e6ff] px-4 py-3 text-[15px] text-[var(--lp-ink)]">
               {TEAM.ask}
             </div>
             <div className="flex items-end gap-3">
@@ -219,7 +215,7 @@ export function BotsTeamSection() {
                   label={lead.name}
                 />
               )}
-              <div className="rounded-2xl rounded-bl-md bg-[rgba(255,255,255,0.1)] px-4 py-3 text-[15px] text-[rgba(255,255,255,0.9)]">
+              <div className="rounded-2xl rounded-bl-md bg-[#eef0f3] px-4 py-3 text-[15px] text-[var(--lp-ink)]">
                 {TEAM.reply}
               </div>
             </div>
@@ -907,7 +903,7 @@ export function BotsGuardrailsSection() {
 export function BotsCtaSection() {
   return (
     <section className="px-3 pb-24 md:px-4">
-      <div className="relative overflow-hidden rounded-[36px] bg-[#060b17] px-6 py-24 text-center text-[#fff] md:py-28">
+      <div className="relative overflow-hidden rounded-[36px] border border-[var(--lp-line)] bg-[#fff] px-6 py-24 text-center text-[var(--lp-ink)] shadow-[var(--lp-shadow-lg)] md:py-28">
         <div aria-hidden className="pointer-events-none absolute inset-0">
           <div
             className="lp-blob"
@@ -916,8 +912,8 @@ export function BotsCtaSection() {
               height: 520,
               top: -240,
               left: "20%",
-              background: "#7c5cff",
-              opacity: 0.4,
+              background: "#c7d2fe",
+              opacity: 0.55,
             }}
           />
           <div
@@ -927,8 +923,8 @@ export function BotsCtaSection() {
               height: 460,
               bottom: -240,
               right: "15%",
-              background: "#22d3ee",
-              opacity: 0.35,
+              background: "#bae6fd",
+              opacity: 0.6,
               animationDelay: "-8s",
             }}
           />
@@ -944,20 +940,20 @@ export function BotsCtaSection() {
           <h2 className="mt-8 text-[clamp(2.2rem,5.5vw,4.5rem)] leading-[1.02] font-semibold tracking-[-0.04em]">
             {BOTS_CTA.title}
           </h2>
-          <p className="mx-auto mt-5 max-w-xl text-lg text-[rgba(255,255,255,0.72)]">
+          <p className="mx-auto mt-5 max-w-xl text-lg text-[var(--lp-ink-2)]">
             {BOTS_CTA.subtitle}
           </p>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={BOTS_APP_PATH}
-              className="lp-btn bg-[#fff] px-8 py-4 text-[16px] text-[#0a1b2b]"
+              className="lp-btn bg-[var(--lp-ink)] px-8 py-4 text-[16px] text-[#fff] hover:bg-[var(--lp-primary-deep)]"
             >
               {BOTS_CTA.cta}
               <ArrowRight size={16} />
             </Link>
             <Link
               to="/"
-              className="lp-btn border border-[rgba(255,255,255,0.3)] px-8 py-4 text-[16px] text-[#fff] hover:bg-[rgba(255,255,255,0.08)]"
+              className="lp-btn border border-[var(--lp-line-strong)] bg-[#fff] px-8 py-4 text-[16px] text-[var(--lp-ink)] hover:border-[var(--lp-ink-3)]"
             >
               {BOTS_CTA.secondary}
             </Link>

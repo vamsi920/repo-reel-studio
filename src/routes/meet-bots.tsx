@@ -32,7 +32,6 @@ export default function MeetBots() {
         <LandingNav
           links={BOTS_NAV.links}
           cta={{ to: BOTS_APP_PATH, label: BOTS_NAV.cta }}
-          darkTop
         />
         <main>
           <BotsPageHero />

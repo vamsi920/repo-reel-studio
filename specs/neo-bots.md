@@ -94,7 +94,9 @@ starter bots with the product's avatar rig: a crew stage, goal-to-team
 lanes, a builder demo the visitor can restyle, the module grid, an
 approval deck answered in place, the starters' real schedules, the mood
 and rank ring, the starter cards and the guardrails. Nothing on it is a
-usage number or a testimonial. Every build button opens `/bots`. The home
+usage number or a testimonial. The page is light throughout (white hero,
+team demo and closing band, matching the launch film). Every build button
+opens `/bots`. The home
 page leads with bots: a "New · Introducing Neo Bots" pill above the hero,
 "Bots" first in the nav, the bots section straight after the hero, a
 "Your bots" rail in the hero's product window, and the closing band links
