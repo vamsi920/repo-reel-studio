@@ -151,7 +151,7 @@ whether or not a tab is open and survive a reload.
   reports every call, and a second one would double-count.
 - `scripts/agentops/policy.mjs` — pure budget accounting and policy evaluation.
 - `scripts/agentops/collector.mjs` — the poll loop, budget enforcement, and the
-  approvals it raises. Every store call is `await`ed — both stores below
+  approvals it raises. Writes go run first, then spans (`agentops_spans.run_id` is a foreign key), and rows a failed write left are retried up to five times (`tracker.unsaved`): the aggregator never returns an event twice. Every store call is `await`ed — both stores below
   present the same async interface, so the collector doesn't know which one
   is live. The REST `events/search` tail is the durable cursor, but it does
   **not** serve an `ActionEvent` while the agent-server is blocked inside that

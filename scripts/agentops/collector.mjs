@@ -51,6 +51,8 @@ const IDLE_POLL_MS = 15000;
  * runtime will run, not by "how long should an HTTP call take".
  */
 const DISCOVERY_TIMEOUT_MS = 5 * 60 * 1000;
+/** Tries at writing the same rows before they are given up. */
+const MAX_WRITE_ATTEMPTS = 5;
 /** Events pulled per request while catching up on a busy conversation. */
 const EVENT_PAGE_SIZE = 100;
 
@@ -299,6 +301,8 @@ export class Collector {
       seenAtCursor: new Set(run.lastEventIds ?? []),
       /** Whether the store has this run's first record yet. */
       isNew: !stored,
+      /** Rows a failed store write left behind, for the next one. */
+      unsaved: { spans: [], audit: [], failures: 0 },
       /**
        * A never-stored run whose first observation is already terminal: its
        * end is dated by the runtime's own `updated_at`, not by when the
@@ -525,19 +529,48 @@ export class Collector {
 
   async #persist(tracker, runId, spans, audit, observedAt) {
     const run = tracker.aggregator.run;
-    if (spans.length) await this.store.appendSpans(runId, spans);
-    for (const record of audit) {
-      await this.store.appendAudit({
+    // The aggregator has already counted these events and never returns them
+    // again, so whatever a failed write leaves here is written next time.
+    const { unsaved } = tracker;
+    unsaved.spans.push(...spans);
+    unsaved.audit.push(
+      ...audit.map((record) => ({
         at: observedAt,
         actor: "system",
         ...record,
         entityType: "run",
         entityId: runId,
         workspaceId: run.workspaceId,
-      });
+      })),
+    );
+    try {
+      // Spans reference their run (a foreign key in Postgres). A run first
+      // seen with a tool call already in it lost its timeline without this.
+      if (tracker.isNew && unsaved.spans.length)
+        await this.store.upsertRun(run);
+      if (unsaved.spans.length) {
+        await this.store.appendSpans(runId, unsaved.spans);
+        unsaved.spans = [];
+      }
+      while (unsaved.audit.length) {
+        await this.store.appendAudit(unsaved.audit[0]);
+        unsaved.audit.shift();
+      }
+      await this.store.upsertRun(run);
+      tracker.isNew = false;
+      unsaved.failures = 0;
+    } catch (error) {
+      unsaved.failures += 1;
+      // A row the store will never take must not stop the poll for good: a
+      // throw here also ends the tick for every conversation after this one.
+      if (unsaved.failures >= MAX_WRITE_ATTEMPTS) {
+        this.logger.error(
+          `[agentops] dropped ${unsaved.spans.length} spans and ${unsaved.audit.length} audit rows of ${runId} after ${unsaved.failures} failed writes: ${error.message}`,
+        );
+        tracker.unsaved = { spans: [], audit: [], failures: 0 };
+      }
+      throw error;
     }
-    await this.store.upsertRun(run);
-    tracker.isNew = false;
   }
 
   async #syncConversation(conversation, observedAt) {

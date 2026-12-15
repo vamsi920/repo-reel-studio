@@ -71,6 +71,72 @@ function makeClient(overrides: Record<string, unknown> = {}) {
   };
 }
 
+describe("Collector writes", () => {
+  const TOOL_CALL = {
+    id: "evt-action-1",
+    kind: "ActionEvent",
+    timestamp: "2026-01-15T00:00:02.000Z",
+    source: "agent",
+    tool_name: "terminal",
+    tool_call_id: "call-1",
+    action: { kind: "TerminalAction", command: "echo hi" },
+  };
+  const clientWithToolCall = () =>
+    makeClient({
+      searchEvents: vi
+        .fn()
+        .mockResolvedValueOnce({ items: [TOOL_CALL] })
+        .mockResolvedValue({ items: [] }),
+    });
+  const collectorFor = (store: ReturnType<typeof makeStore>) =>
+    new Collector({
+      client: clientWithToolCall(),
+      store,
+      now: () => "2026-01-15T00:05:00.000Z",
+      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    });
+
+  it("keeps the timeline of a run first seen with a tool call already in it", async () => {
+    // Like Postgres: agentops_spans.run_id references agentops_runs.
+    const runs = new Set<string>();
+    const spans: string[] = [];
+    const store = makeStore({
+      upsertRun: vi.fn(async (run: { runId: string }) => {
+        runs.add(run.runId);
+      }),
+      appendSpans: vi.fn(async (runId: string, rows: { name: string }[]) => {
+        if (!runs.has(runId)) throw new Error("violates foreign key");
+        spans.push(...rows.map((row) => row.name));
+      }),
+    });
+
+    await collectorFor(store).tick();
+
+    expect(spans).toHaveLength(1);
+    expect(store.appendedAudit).toContainEqual(
+      expect.objectContaining({ action: "tool.called", entityId: "run-1" }),
+    );
+  });
+
+  it("writes rows a failed write left behind, and gives up on ones never taken", async () => {
+    const appendSpans = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("timeout"))
+      .mockResolvedValue(undefined);
+    const collector = collectorFor(makeStore({ appendSpans }));
+    await expect(collector.tick()).rejects.toThrow("timeout");
+    await collector.tick();
+    expect(appendSpans.mock.calls[1][1]).toHaveLength(1);
+
+    const refused = vi.fn().mockRejectedValue(new Error("invalid row"));
+    const stuck = collectorFor(makeStore({ appendSpans: refused }));
+    for (let i = 0; i < 5; i += 1) {
+      await expect(stuck.tick()).rejects.toThrow("invalid row");
+    }
+    await expect(stuck.tick()).resolves.toBe(true);
+  });
+});
+
 describe("Collector event-tail cursor", () => {
   it("resumes tailing from the stored cursor instead of replaying the whole conversation", async () => {
     // Regression test for the Supabase store bug where a restarted collector
