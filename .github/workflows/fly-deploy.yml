@@ -85,9 +85,27 @@ jobs:
     concurrency:
       group: fly-deploy-neo-deepwiki
       cancel-in-progress: true
+    env:
+      HAS_CLAUDE_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # Claude for the agent server lives here, not there: the agent server
+      # runs code for its users and returns saved keys to the browser. See
+      # vendor/deepwiki-open/api/routers/llm_gateway.py.
+      - name: Stage the Claude gateway secrets
+        if: env.HAS_CLAUDE_KEY == 'true'
+        run: |
+          printf '%s\n' \
+            "ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY" \
+            "NEO_LLM_GATEWAY_TOKEN=$NEO_LLM_GATEWAY_TOKEN" \
+            "NEO_LLM_DAILY_LIMIT_USD=$NEO_LLM_DAILY_LIMIT_USD" \
+            | flyctl secrets import --stage --app neo-deepwiki
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
+          NEO_LLM_DAILY_LIMIT_USD: ${{ vars.NEO_LLM_DAILY_LIMIT_USD || '50' }}
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_DEEPWIKI }}
       - run: flyctl deploy --config fly.toml --app neo-deepwiki --remote-only --ha=false
         working-directory: vendor/deepwiki-open
         env:
