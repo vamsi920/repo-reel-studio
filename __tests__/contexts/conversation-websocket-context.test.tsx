@@ -1157,6 +1157,83 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
   });
 });
 
+describe("ConversationWebSocketProvider — error restored from history", () => {
+  const ERROR_EVENT = {
+    id: "evt-error",
+    timestamp: "2026-12-15T03:30:54.758484",
+    source: "environment",
+    kind: "ConversationErrorEvent",
+    code: "LLMServiceUnavailableError",
+    detail: "Your prepayment credits are depleted.",
+  };
+  const status = (id: string, value: string, timestamp: string) => ({
+    id,
+    timestamp,
+    source: "environment",
+    kind: "ConversationStateUpdateEvent",
+    key: "execution_status",
+    value,
+  });
+
+  const openWithHistory = async (history: unknown[]) => {
+    useEventStore.setState({
+      events: [],
+      eventIds: new Set(),
+      uiEvents: [],
+      loadedConversationId: null,
+    });
+    useErrorMessageStore.getState().removeErrorMessage();
+    vi.mocked(useUserConversation).mockReturnValue({
+      data: { conversation_url: "http://localhost/api", session_api_key: null },
+    } as ReturnType<typeof useUserConversation>);
+    // The REST page is newest first.
+    vi.spyOn(EventService, "searchEvents").mockResolvedValue({
+      items: [...history].reverse(),
+      next_page_id: null,
+    } as Awaited<ReturnType<typeof EventService.searchEvents>>);
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <ConversationWebSocketProvider
+          conversationId="conv-error"
+          conversationUrl={null}
+        >
+          <div />
+        </ConversationWebSocketProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(useEventStore.getState().events).toHaveLength(history.length),
+    );
+  };
+
+  it("says why the run stopped when a failed conversation is reopened", async () => {
+    await openWithHistory([
+      status("s1", "running", "2026-12-15T03:28:54.298923"),
+      status("s2", "error", "2026-12-15T03:30:54.749953"),
+      ERROR_EVENT,
+    ]);
+
+    expect(useErrorMessageStore.getState()).toMatchObject({
+      errorMessage: ERROR_EVENT.detail,
+      errorCode: ERROR_EVENT.code,
+    });
+  });
+
+  it("stays quiet about an error the conversation has moved past", async () => {
+    await openWithHistory([
+      ERROR_EVENT,
+      status("s3", "running", "2026-12-15T03:40:00.000000"),
+      status("s4", "finished", "2026-12-15T03:41:00.000000"),
+    ]);
+
+    expect(useErrorMessageStore.getState().errorMessage).toBeNull();
+  });
+});
+
 describe("ConversationWebSocketProvider — terminal seeded from history", () => {
   let queryClient: QueryClient;
 

@@ -84,6 +84,7 @@ import EventService from "#/api/event-service/event-service.api";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { useConversationStore } from "#/stores/conversation-store";
 import { trackError } from "#/utils/error-handler";
+import { findUnresolvedConversationError } from "#/utils/unresolved-conversation-error";
 import {
   handleLlmErrorForRouting,
   noteConversationLlmSuccess,
@@ -470,6 +471,15 @@ export function ConversationWebSocketProvider({
     useConversationStateStore.getState().reset();
   }, [conversationId, clearEventsForConversation, resetBrowserStore]);
 
+  // Opening a conversation starts without a banner. Cleared here, not in the
+  // route: the route's passive effect would run after the history effect
+  // below and wipe the error that effect restores.
+  const raisedErrorIdRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    raisedErrorIdRef.current = null;
+    removeErrorMessage();
+  }, [conversationId, removeErrorMessage]);
+
   useLayoutEffect(() => {
     if (!preloadedHistory || preloadedHistory.events.length === 0) {
       return;
@@ -483,6 +493,18 @@ export function ConversationWebSocketProvider({
       (event) => !knownEventIds.has(event.id ?? ""),
     );
     addEvents(preloadedHistory.events);
+
+    // A run that stopped on an error says why only in that event, and after a
+    // reload it arrives here instead of over the WebSocket: without this the
+    // chat just showed "Error" with no reason. Raised once, so a dismissed
+    // banner stays dismissed when the page is refetched.
+    const stoppedOn = findUnresolvedConversationError(
+      useEventStore.getState().events.filter(isAgentServerEvent),
+    );
+    if (stoppedOn && raisedErrorIdRef.current !== stoppedOn.id) {
+      raisedErrorIdRef.current = stoppedOn.id ?? null;
+      setErrorMessage(stoppedOn.detail, "conversation", stoppedOn.code);
+    }
 
     // The WebSocket subscribes with `since` after this page, so historical
     // bash actions/observations only ever reach the terminal through here.
@@ -540,6 +562,7 @@ export function ConversationWebSocketProvider({
   }, [
     preloadedHistory,
     addEvents,
+    setErrorMessage,
     appendCommands,
     conversationId,
     consumeMatchingPendingMessage,
@@ -727,6 +750,7 @@ export function ConversationWebSocketProvider({
                 errorCode: errorEvent.code,
               },
             });
+            raisedErrorIdRef.current = errorEvent.id ?? null;
             setErrorMessage(errorEvent.detail, "conversation", errorEvent.code);
             if (conversationId) {
               // Model routing: every LLM error feeds the profile's health

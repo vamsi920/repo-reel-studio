@@ -23,7 +23,6 @@ import { ConversationMain } from "#/components/features/conversation/conversatio
 import { ConversationMobilePanelPage } from "#/components/features/conversation/conversation-main/conversation-mobile-panel-page";
 
 import { WebSocketProviderWrapper } from "#/contexts/websocket-provider-wrapper";
-import { useErrorMessageStore } from "#/stores/error-message-store";
 import { I18nKey } from "#/i18n/declaration";
 import { resumeCloudSandbox } from "#/api/cloud/conversation-service.api";
 import { useMemoryObserver } from "#/hooks/use-memory-observer";
@@ -81,11 +80,9 @@ function AppContent() {
   const setCurrentAgentState = useAgentStore(
     (state) => state.setCurrentAgentState,
   );
-  const removeErrorMessage = useErrorMessageStore(
-    (state) => state.removeErrorMessage,
-  );
 
-  // Per-conversation UI/runtime resets. The event store and the terminal are
+  // Per-conversation UI/runtime resets. The event store, error banner and
+  // terminal are
   // cleared separately, inside ConversationWebSocketProvider, so those clears
   // are ordered *before* the preloaded-history re-seed (see the note there) —
   // clearing them here would run too late and wipe the freshly seeded history
@@ -93,13 +90,7 @@ function AppContent() {
   React.useEffect(() => {
     resetConversationState();
     setCurrentAgentState(AgentState.LOADING);
-    removeErrorMessage();
-  }, [
-    conversationId,
-    resetConversationState,
-    setCurrentAgentState,
-    removeErrorMessage,
-  ]);
+  }, [conversationId, resetConversationState, setCurrentAgentState]);
 
   React.useEffect(() => {
     if (isTask && taskStatus === "ERROR") {
