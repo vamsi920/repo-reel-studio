@@ -71,6 +71,10 @@ import {
   routeConversationStart,
 } from "#/lib/model-routing/start";
 import { resolveTitleLlmProfile } from "#/utils/title-llm-profile";
+import {
+  getApiErrorBody,
+  getHttpResponseStatus,
+} from "#/utils/api-error-message";
 import { computeWorkspaceId } from "#/lib/workspace-memory/workspace-id";
 import { buildStartBrainContext } from "#/services/neo-brain";
 import type {
@@ -300,6 +304,44 @@ function requireDirectConversationInfo(item: unknown): DirectConversationInfo {
     current_model_id: stringOrNull(item.current_model_id),
     current_model_name: stringOrNull(item.current_model_name),
   };
+}
+
+const HTTP_UNPROCESSABLE_ENTITY = 422;
+const BATCH_GET_IDS_LOCATION = ["query", "ids"] as const;
+
+/**
+ * Positions of the ids a batch get was refused for. The agent-server
+ * validates `ids` as UUIDs and answers 422 for the whole batch when one is
+ * malformed (e.g. a hand-typed `/conversations/<not-a-uuid>` URL), with one
+ * `detail` entry per bad id located at `["query", "ids", <index>]`. Returns
+ * null when the error is anything else, so real failures still surface.
+ */
+function getRejectedBatchIdIndexes(error: unknown): Set<number> | null {
+  if (getHttpResponseStatus(error) !== HTTP_UNPROCESSABLE_ENTITY) return null;
+  const body = getApiErrorBody(error);
+  const detail =
+    body && typeof body === "object"
+      ? (body as { detail?: unknown }).detail
+      : undefined;
+  if (!Array.isArray(detail) || detail.length === 0) return null;
+
+  const indexes = new Set<number>();
+  for (const entry of detail) {
+    const loc =
+      entry && typeof entry === "object"
+        ? (entry as { loc?: unknown }).loc
+        : undefined;
+    if (
+      !Array.isArray(loc) ||
+      loc[0] !== BATCH_GET_IDS_LOCATION[0] ||
+      loc[1] !== BATCH_GET_IDS_LOCATION[1] ||
+      typeof loc[2] !== "number"
+    ) {
+      return null;
+    }
+    indexes.add(loc[2]);
+  }
+  return indexes;
 }
 
 function requireDirectConversationItems(
@@ -733,9 +775,19 @@ class AgentServerConversationService {
       return batchGetCloudConversations(ids);
     }
 
-    const data = await new ConversationClient(
-      getAgentServerClientOptions(),
-    ).getConversations<DirectConversationInfo>(ids);
+    const client = new ConversationClient(getAgentServerClientOptions());
+    let data: unknown;
+    try {
+      data = await client.getConversations<DirectConversationInfo>(ids);
+    } catch (error) {
+      // An id the agent-server refuses as malformed cannot name any of its
+      // conversations: treat it as not found instead of failing the batch.
+      const rejected = getRejectedBatchIdIndexes(error);
+      if (!rejected) throw error;
+      const acceptedIds = ids.filter((_, index) => !rejected.has(index));
+      if (acceptedIds.length === 0) return [];
+      data = await client.getConversations<DirectConversationInfo>(acceptedIds);
+    }
 
     return requireDirectConversationItems(data).map((item) =>
       toAppConversation(item),

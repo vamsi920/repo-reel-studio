@@ -63,6 +63,29 @@ describe("user-facing connection errors", () => {
     expect(getUserFacingConnectionErrorMessage(error)).toBe(detail);
   });
 
+  it("shows a FastAPI 422 validation reason instead of the raw wrapper text", () => {
+    const body = {
+      detail: [
+        {
+          type: "uuid_parsing",
+          loc: ["query", "ids", 0],
+          msg: "Input should be a valid UUID",
+          input: "00000000-bogus-id",
+        },
+      ],
+    };
+    const error = new HttpError(
+      422,
+      "",
+      body,
+      `HTTP request failed (422 ): ${JSON.stringify(body)}`,
+    );
+
+    expect(getUserFacingConnectionErrorMessage(error)).toBe(
+      "Input should be a valid UUID",
+    );
+  });
+
   it("falls back to the HttpError message when the body carries no reason", () => {
     const error = new HttpError(500, "Internal Server Error", "oops");
 

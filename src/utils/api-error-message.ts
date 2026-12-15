@@ -30,8 +30,27 @@ export function getApiErrorBodyMessage(body: unknown): string | null {
   };
   if (typeof message === "string" && message) return message;
   if (typeof detail === "string" && detail) return detail;
+  const validationMessage = getValidationDetailMessage(detail);
+  if (validationMessage) return validationMessage;
   if (typeof error === "string" && error) return error;
   return null;
+}
+
+/**
+ * FastAPI answers request-validation failures (422) with
+ * `{"detail": [{"loc": [...], "msg": "...", ...}]}`. Join the `msg`s so the
+ * user reads the reason, not the serialized array.
+ */
+function getValidationDetailMessage(detail: unknown): string | null {
+  if (!Array.isArray(detail)) return null;
+  const messages = detail
+    .map((entry) =>
+      entry && typeof entry === "object"
+        ? (entry as { msg?: unknown }).msg
+        : undefined,
+    )
+    .filter((msg): msg is string => typeof msg === "string" && msg.length > 0);
+  return messages.length > 0 ? messages.join("; ") : null;
 }
 
 /**

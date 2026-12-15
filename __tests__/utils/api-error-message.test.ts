@@ -47,7 +47,18 @@ describe("getApiErrorBodyMessage", () => {
   it("returns null for non-object bodies and non-string fields", () => {
     expect(getApiErrorBodyMessage("plain text")).toBeNull();
     expect(getApiErrorBodyMessage(undefined)).toBeNull();
-    expect(getApiErrorBodyMessage({ detail: [{ msg: "x" }] })).toBeNull();
+    expect(getApiErrorBodyMessage({ detail: [{ loc: ["query"] }] })).toBeNull();
+  });
+
+  it("reads the `msg` entries of a FastAPI validation `detail` array", () => {
+    expect(
+      getApiErrorBodyMessage({
+        detail: [
+          { type: "uuid_parsing", loc: ["query", "ids", 0], msg: "Bad id" },
+          { type: "missing", loc: ["query", "x"], msg: "Field required" },
+        ],
+      }),
+    ).toBe("Bad id; Field required");
   });
 });
 

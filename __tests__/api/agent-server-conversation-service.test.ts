@@ -8,6 +8,7 @@ import {
 import {
   AgentServerFeatureRequirements,
   AgentServerVersionError,
+  HttpError,
 } from "@openhands/typescript-client";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
@@ -307,8 +308,7 @@ describe("AgentServerConversationService", () => {
         },
       });
 
-      const result =
-        await AgentServerConversationService.getHooks("conv-123");
+      const result = await AgentServerConversationService.getHooks("conv-123");
 
       expect(HooksClient).toHaveBeenCalledWith({
         host: "http://localhost:54928",
@@ -349,8 +349,7 @@ describe("AgentServerConversationService", () => {
         }),
       );
 
-      const result =
-        await AgentServerConversationService.getHooks("conv-123");
+      const result = await AgentServerConversationService.getHooks("conv-123");
 
       expect(result).toEqual({ hooks: [] });
     });
@@ -719,11 +718,70 @@ describe("AgentServerConversationService", () => {
     it("resolves to an empty list instead of throwing when the response body is null", async () => {
       mockHttpGet.mockResolvedValue({ data: null });
 
-      const result = await AgentServerConversationService.batchGetAppConversations(
-        ["missing-id"],
-      );
+      const result =
+        await AgentServerConversationService.batchGetAppConversations([
+          "missing-id",
+        ]);
 
       expect(result).toEqual([]);
+    });
+
+    // BF-35: a malformed id (e.g. `/conversations/00000000-bogus-id`) made the
+    // agent-server answer 422 `uuid_parsing` for the whole batch, and its raw
+    // JSON reached a toast. An id the server rejects is a missing conversation.
+    it("treats ids the agent-server rejects as invalid as not found", async () => {
+      const rejectIds = (index: number) =>
+        new HttpError(422, "", {
+          detail: [
+            {
+              type: "uuid_parsing",
+              loc: ["query", "ids", index],
+              msg: "Input should be a valid UUID",
+            },
+          ],
+        });
+      mockHttpGet.mockImplementation(
+        async (_path: string, { params }: { params: { ids: string[] } }) => {
+          const badIndex = params.ids.indexOf("00000000-bogus-id");
+          if (badIndex >= 0) throw rejectIds(badIndex);
+          return {
+            data: params.ids.map((id) => ({
+              id,
+              created_at: "2024-01-01",
+              updated_at: "2024-01-01",
+            })),
+          };
+        },
+      );
+
+      await expect(
+        AgentServerConversationService.batchGetAppConversations([
+          "00000000-bogus-id",
+        ]),
+      ).resolves.toEqual([]);
+
+      const mixed =
+        await AgentServerConversationService.batchGetAppConversations([
+          "00000000-bogus-id",
+          "conv-found",
+        ]);
+      expect(mixed.map((conversation) => conversation?.id)).toEqual([
+        "conv-found",
+      ]);
+    });
+
+    it("still surfaces other validation errors", async () => {
+      mockHttpGet.mockRejectedValue(
+        new HttpError(422, "", {
+          detail: [
+            { type: "missing", loc: ["body", "x"], msg: "Field required" },
+          ],
+        }),
+      );
+
+      await expect(
+        AgentServerConversationService.batchGetAppConversations(["conv-a"]),
+      ).rejects.toBeInstanceOf(HttpError);
     });
 
     it("drops null placeholders for not-found ids instead of throwing", async () => {
@@ -738,9 +796,11 @@ describe("AgentServerConversationService", () => {
         ],
       });
 
-      const result = await AgentServerConversationService.batchGetAppConversations(
-        ["missing-id", "conv-found"],
-      );
+      const result =
+        await AgentServerConversationService.batchGetAppConversations([
+          "missing-id",
+          "conv-found",
+        ]);
 
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({ id: "conv-found" });
