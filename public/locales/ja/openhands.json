@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "バックエンドを管理",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Cloud に再接続",
   "BACKEND$RECONNECT_CLOUD": "Cloud に再接続",
+  "BACKEND$RECONNECTING_TITLE": "再接続しています…",
+  "BACKEND$RECONNECTING_BODY": "Neo のサーバーがまだ応答していません。復旧すると、このページは自動的に再開します。",
   "BACKEND$MANAGE_EMPTY": "追加されたバックエンドはまだありません。",
   "BACKEND$ADD_TITLE": "バックエンドを追加",
   "BACKEND$ADD_SUBTITLE": "このアプリを別のエージェントサーバーに接続します。追加すると、上部のメニューから複数のバックエンドを切り替えることができます。",

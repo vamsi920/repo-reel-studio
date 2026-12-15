@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "Administrer backender",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Koble til Cloud på nytt",
   "BACKEND$RECONNECT_CLOUD": "Koble til Cloud på nytt",
+  "BACKEND$RECONNECTING_TITLE": "Kobler til på nytt …",
+  "BACKEND$RECONNECTING_BODY": "Neo-serveren svarer ikke ennå. Siden fortsetter av seg selv så snart den er tilbake.",
   "BACKEND$MANAGE_EMPTY": "Ingen ekstra backender er lagt til ennå.",
   "BACKEND$ADD_TITLE": "Legg til en backend",
   "BACKEND$ADD_SUBTITLE": "Koble denne appen til en annen agent-server. Når den er lagt til, kan du bytte mellom backender fra menyen ovenfor.",

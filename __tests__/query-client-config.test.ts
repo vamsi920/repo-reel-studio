@@ -49,6 +49,29 @@ describe("createAgentServerQueryClient", () => {
     });
   });
 
+  it.each([
+    "Request failed: signal timed out",
+    "Request failed: Failed to fetch",
+  ])(
+    "does not toast a read that could not reach the server (%s)",
+    async (message) => {
+      const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
+      const client = createAgentServerQueryClient();
+
+      await expect(
+        client.fetchQuery({
+          queryKey: ["unreachable", message],
+          queryFn: async () => {
+            throw new Error(message);
+          },
+          retry: false,
+        }),
+      ).rejects.toThrow(message);
+
+      expect(toastSpy).not.toHaveBeenCalled();
+    },
+  );
+
   it("does not show raw 401 toasts while the active cloud backend is logged out", async () => {
     const toastSpy = vi.spyOn(ToastHandlers, "displayErrorToast");
     const backend = {

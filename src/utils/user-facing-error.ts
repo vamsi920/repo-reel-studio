@@ -84,7 +84,20 @@ export function isBackendRequestTimeoutMessage(
   return (
     normalized.includes("request timeout") ||
     normalized.includes("timeout after") ||
+    // AbortSignal.timeout(): Chrome and Firefox, then Safari.
+    normalized.includes("signal timed out") ||
+    normalized.includes("the operation timed out") ||
     normalized.includes("backend request timed out")
+  );
+}
+
+/** The backend could not be reached or did not answer in time. */
+export function isBackendConnectivityError(error: unknown): boolean {
+  if (hasHttpResponseStatus(error)) return false;
+  return collectErrorMessages(error).some(
+    (message) =>
+      isCorsOrNetworkErrorMessage(message) ||
+      isBackendRequestTimeoutMessage(message),
   );
 }
 

@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "管理後端",
   "BACKEND$RECONNECT_CLOUD_TITLE": "重新連線至 Cloud",
   "BACKEND$RECONNECT_CLOUD": "重新連線至 Cloud",
+  "BACKEND$RECONNECTING_TITLE": "正在重新連線…",
+  "BACKEND$RECONNECTING_BODY": "Neo 伺服器尚未回應。伺服器恢復後，此頁面會自動繼續。",
   "BACKEND$MANAGE_EMPTY": "尚未新增其他後端。",
   "BACKEND$ADD_TITLE": "新增後端",
   "BACKEND$ADD_SUBTITLE": "將此應用程式連線至另一個 agent 伺服器。新增後，您可以從上方選單中切換不同的後端。",

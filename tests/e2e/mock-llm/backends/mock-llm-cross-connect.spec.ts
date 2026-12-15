@@ -301,6 +301,10 @@ async function addFirstBackendViaManageBackends(
   page: Page,
   opts: { name: string; host: string; apiKey: string },
 ) {
+  // An unreachable backend shows the reconnecting screen first.
+  await page
+    .getByTestId("reconnecting-manage-backends")
+    .click({ timeout: 30_000 });
   await expect(page.getByTestId("manage-backends-modal")).toBeVisible({
     timeout: 15_000,
   });

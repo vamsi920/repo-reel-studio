@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "Керувати бекендами",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Повторно підключитися до Cloud",
   "BACKEND$RECONNECT_CLOUD": "Повторно підключитися до Cloud",
+  "BACKEND$RECONNECTING_TITLE": "Повторне підключення…",
+  "BACKEND$RECONNECTING_BODY": "Сервер Neo ще не відповідає. Ця сторінка продовжить роботу сама, щойно він повернеться.",
   "BACKEND$MANAGE_EMPTY": "Додаткові бекенди ще не додано.",
   "BACKEND$ADD_TITLE": "Додати бекенд",
   "BACKEND$ADD_SUBTITLE": "Підключіть цей застосунок до іншого agent-сервера. Після додавання ви зможете перемикатися між бекендами через меню вище.",

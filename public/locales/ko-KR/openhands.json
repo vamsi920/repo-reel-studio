@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "백엔드 관리",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Cloud에 다시 연결",
   "BACKEND$RECONNECT_CLOUD": "Cloud에 다시 연결",
+  "BACKEND$RECONNECTING_TITLE": "다시 연결하는 중…",
+  "BACKEND$RECONNECTING_BODY": "Neo 서버가 아직 응답하지 않습니다. 서버가 돌아오면 이 페이지가 자동으로 계속됩니다.",
   "BACKEND$MANAGE_EMPTY": "아직 추가된 백엔드가 없습니다.",
   "BACKEND$ADD_TITLE": "백엔드 추가",
   "BACKEND$ADD_SUBTITLE": "이 앱을 다른 agent 서버에 연결합니다. 추가하면 위 메뉴에서 백엔드 간에 전환할 수 있습니다.",

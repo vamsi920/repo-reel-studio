@@ -1,10 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import App, { links } from "#/root";
 import { server } from "#/mocks/node";
+import { QUERY_KEYS } from "#/hooks/query/query-keys";
 import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import { ONBOARDING_COMPLETED_STORAGE_KEY } from "#/components/features/onboarding/use-onboarding-completion";
@@ -464,37 +465,80 @@ describe("App root agent-server availability guard", () => {
     expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
   });
 
-  it("shows the manage-backends modal when the backend is unreachable", async () => {
-    let serverInfoRequests = 0;
+  it("waits calmly for a server that does not answer and opens the app when it is back", async () => {
+    let isUp = false;
     window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
-
-    // Use "*" prefix to match both relative paths and absolute URLs (e.g.,
-    // http://127.0.0.1:8000/server_info) when VITE_BACKEND_BASE_URL is configured.
     server.use(
-      http.get("*/server_info", () => {
-        serverInfoRequests += 1;
-        return HttpResponse.error();
-      }),
+      http.get("*/server_info", () =>
+        isUp ? undefined : HttpResponse.error(),
+      ),
     );
 
     renderApp(["/home"]);
 
-    await waitFor(() => {
-      expect(
-        screen.getByTestId("agent-server-onboarding-screen"),
-      ).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("agent-server-reconnecting-screen"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("manage-backends-modal"),
+    ).not.toBeInTheDocument();
+
+    isUp = true;
+
+    expect(
+      await screen.findByTestId("app-outlet", {}, { timeout: 8000 }),
+    ).toBeInTheDocument();
+  }, 15_000);
+
+  it("offers Manage backends while the server does not answer", async () => {
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    server.use(http.get("*/server_info", () => HttpResponse.error()));
+
+    renderApp(["/home"]);
+    fireEvent.click(await screen.findByTestId("reconnecting-manage-backends"));
+
+    expect(
+      await screen.findByTestId(
+        "manage-backends-modal",
+        {},
+        LAZY_MODAL_TIMEOUT,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the open page when a later background check fails", async () => {
+    let isUp = true;
+    let failedChecks = 0;
+    window.localStorage.setItem(ONBOARDING_COMPLETED_STORAGE_KEY, "1");
+    server.use(
+      http.get("*/server_info", () => {
+        if (isUp) return undefined;
+        failedChecks += 1;
+        return HttpResponse.error();
+      }),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <ActiveBackendProvider>
+          <RouterStub initialEntries={["/home"]} />
+        </ActiveBackendProvider>
+      </QueryClientProvider>,
+    );
+    await screen.findByTestId("app-outlet");
+
+    isUp = false;
+    void client.invalidateQueries({
+      queryKey: QUERY_KEYS.WEB_CLIENT_CONFIG,
+    });
+    await waitFor(() => expect(failedChecks).toBeGreaterThan(0));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 200);
     });
 
-    // The onboarding placeholder now hosts the Manage Backends modal
-    // directly so the user can edit/add a backend immediately. The
-    // modal additionally probes /server_info per registered backend
-    // for its status dot + version label, so the request count is
-    // bounded but greater than the single config probe.
-    await waitFor(() => {
-      expect(screen.getByTestId("manage-backends-modal")).toBeInTheDocument();
-    });
-    expect(serverInfoRequests).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByTestId("app-outlet")).not.toBeInTheDocument();
+    expect(screen.getByTestId("app-outlet")).toBeInTheDocument();
   });
 
   it("shows the manage-backends recovery modal when the active cloud backend is logged out", async () => {

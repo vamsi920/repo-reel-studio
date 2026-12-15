@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "إدارة الخوادم الخلفية",
   "BACKEND$RECONNECT_CLOUD_TITLE": "إعادة الاتصال بـ Cloud",
   "BACKEND$RECONNECT_CLOUD": "إعادة الاتصال بـ Cloud",
+  "BACKEND$RECONNECTING_TITLE": "جارٍ إعادة الاتصال…",
+  "BACKEND$RECONNECTING_BODY": "لا يستجيب خادم Neo بعد. ستتابع هذه الصفحة تلقائيًا فور عودته.",
   "BACKEND$MANAGE_EMPTY": "لم تتم إضافة أي خوادم خلفية إضافية بعد.",
   "BACKEND$ADD_TITLE": "إضافة خادم خلفي",
   "BACKEND$ADD_SUBTITLE": "اربط هذا التطبيق بخادم وكيل آخر. بمجرد إضافته، يمكنك التبديل بين الخوادم الخلفية من القائمة أعلاه.",

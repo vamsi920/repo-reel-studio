@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "Gérer les backends",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Se reconnecter à Cloud",
   "BACKEND$RECONNECT_CLOUD": "Se reconnecter à Cloud",
+  "BACKEND$RECONNECTING_TITLE": "Reconnexion…",
+  "BACKEND$RECONNECTING_BODY": "Le serveur de Neo ne répond pas encore. Cette page reprendra d'elle-même dès son retour.",
   "BACKEND$MANAGE_EMPTY": "Aucun backend supplémentaire n'a encore été ajouté.",
   "BACKEND$ADD_TITLE": "Ajouter un backend",
   "BACKEND$ADD_SUBTITLE": "Connectez cette application à un autre serveur agent. Une fois ajouté, vous pouvez basculer entre les backends depuis le menu ci-dessus.",

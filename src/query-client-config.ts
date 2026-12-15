@@ -3,6 +3,7 @@ import { AxiosError } from "axios";
 import i18n from "#/i18n";
 import { I18nKey } from "./i18n/declaration";
 import { retrieveAxiosErrorMessage } from "./utils/retrieve-axios-error-message";
+import { isBackendConnectivityError } from "./utils/user-facing-error";
 import { displayErrorToast } from "./utils/custom-toast-handlers";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { recordBackendSuccess } from "#/api/backend-registry/health-store";
@@ -48,7 +49,14 @@ export const createAgentServerQueryClient = () => {
         const disableToast =
           query.meta?.disableToast ?? query.options.meta?.disableToast;
 
-        if (!disableToast && !isActiveCloudBackendAuthError(error)) {
+        // Reads are repeated on their own, and the backend indicator already
+        // shows a lost connection: a toast per slow read only nags. Something
+        // the user did (a mutation, below) still reports that it failed.
+        if (
+          !disableToast &&
+          !isBackendConnectivityError(error) &&
+          !isActiveCloudBackendAuthError(error)
+        ) {
           const errorMessage = retrieveAxiosErrorMessage(error);
 
           if (!shownErrors.has(errorMessage || "")) {

@@ -20,6 +20,7 @@ import { Toaster } from "react-hot-toast";
 import {
   clearCachedAgentServerInfo,
   isAgentServerUnavailableError,
+  isAgentServerUnreachableError,
   isAgentServerAuthError,
 } from "#/api/agent-server-compatibility";
 import {
@@ -60,6 +61,8 @@ import {
 import { isSupabaseConfigured } from "#/lib/data-platform/client";
 import { useSupabaseSession } from "#/hooks/query/use-supabase-session";
 import { rememberPostLoginPath } from "#/lib/teams/invites";
+import { useTranslation } from "react-i18next";
+import { I18nKey } from "#/i18n/declaration";
 import { useApplyAppearance } from "#/hooks/use-appearance";
 import {
   BOTS_PAGE_PATH as MEET_BOTS_PATH,
@@ -202,6 +205,54 @@ function MissingAgentServerScreen() {
     </main>
   );
 }
+
+/**
+ * The configured server is not answering right now. That is nearly always a
+ * restart or a short network drop, so wait for it calmly: `useConfig` keeps
+ * asking and the app opens by itself. Changing backends stays one click away.
+ */
+function ReconnectingScreen() {
+  const { t } = useTranslation("openhands");
+  const [managing, setManaging] = React.useState(false);
+  const closeManaging = React.useCallback(() => {
+    clearCachedAgentServerInfo();
+    setManaging(false);
+  }, []);
+
+  return (
+    <main
+      data-testid="agent-server-reconnecting-screen"
+      className="flex min-h-screen items-center justify-center bg-base px-6"
+    >
+      <div
+        role="status"
+        className="flex max-w-sm flex-col items-center gap-3 text-center"
+      >
+        <LoadingSpinner size="large" />
+        <h1 className="mt-3 text-lg font-semibold text-[var(--oh-foreground)]">
+          {t(I18nKey.BACKEND$RECONNECTING_TITLE)}
+        </h1>
+        <p className="text-sm text-[var(--oh-muted)]">
+          {t(I18nKey.BACKEND$RECONNECTING_BODY)}
+        </p>
+        <button
+          type="button"
+          data-testid="reconnecting-manage-backends"
+          onClick={() => setManaging(true)}
+          className="mt-2 text-sm text-[var(--oh-muted)] underline underline-offset-4 hover:text-[var(--oh-foreground)]"
+        >
+          {t(I18nKey.BACKEND$MANAGE_TITLE)}
+        </button>
+      </div>
+      {managing ? (
+        <React.Suspense fallback={null}>
+          <ManageBackendsModal onClose={closeManaging} />
+        </React.Suspense>
+      ) : null}
+    </main>
+  );
+}
+
 function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -518,6 +569,10 @@ export default function App() {
         <ApiKeyEntryScreen />
       </React.Suspense>
     );
+  }
+
+  if (config.isPending && isAgentServerUnreachableError(config.failureReason)) {
+    return <ReconnectingScreen />;
   }
 
   if (config.isPending || config.isLoading) {

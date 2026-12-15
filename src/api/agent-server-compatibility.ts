@@ -12,7 +12,8 @@ import {
 } from "#/api/backend-registry/active-store";
 import defaults from "../../config/defaults.json";
 
-const AGENT_SERVER_INFO_TIMEOUT_MS = 5000;
+// Long enough for a server that is busy or waking up; five seconds was not.
+const AGENT_SERVER_INFO_TIMEOUT_MS = 10_000;
 const UNKNOWN_AGENT_SERVER_VERSION = "unknown";
 
 export const MINIMUM_COMPATIBLE_AGENT_SERVER_VERSION =
@@ -68,6 +69,15 @@ export const isAgentServerUnavailableError = (
     (error.name === "AgentServerUnavailableError" ||
       error.name === "AgentServerUnsupportedVersionError" ||
       error.name === "AgentServerUnknownVersionError"));
+
+/**
+ * The configured server did not answer (restart, deploy, brief network loss).
+ * Waiting fixes this; a missing backend or an incompatible version does not.
+ */
+export const isAgentServerUnreachableError = (error: unknown): boolean =>
+  error instanceof AgentServerUnavailableError &&
+  error.name === "AgentServerUnavailableError" &&
+  !error.noBackendConfigured;
 
 export class AgentServerUnsupportedVersionError extends AgentServerUnavailableError {
   readonly code = AGENT_SERVER_UNSUPPORTED_VERSION_ERROR_CODE;

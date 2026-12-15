@@ -246,6 +246,9 @@ test.describe("partial stack: --frontend-only", () => {
 
     // The app should detect the missing backend and show the manage-backends
     // modal or an equivalent unavailable notice.
+    await page
+      .getByTestId("reconnecting-manage-backends")
+      .click({ timeout: 30_000 });
     await expect(page.getByTestId("manage-backends-modal")).toBeVisible({
       timeout: 15_000,
     });

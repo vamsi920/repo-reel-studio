@@ -1778,6 +1778,8 @@
   "BACKEND$MANAGE_TITLE": "Backend'leri yönet",
   "BACKEND$RECONNECT_CLOUD_TITLE": "Cloud'a yeniden bağlan",
   "BACKEND$RECONNECT_CLOUD": "Cloud'a yeniden bağlan",
+  "BACKEND$RECONNECTING_TITLE": "Yeniden bağlanılıyor…",
+  "BACKEND$RECONNECTING_BODY": "Neo sunucusu henüz yanıt vermiyor. Sunucu geri geldiğinde bu sayfa kendiliğinden devam eder.",
   "BACKEND$MANAGE_EMPTY": "Henüz ek bir backend eklenmedi.",
   "BACKEND$ADD_TITLE": "Bir backend ekle",
   "BACKEND$ADD_SUBTITLE": "Bu uygulamayı başka bir agent sunucusuna bağlayın. Ekledikten sonra yukarıdaki menüden backend'ler arasında geçiş yapabilirsiniz.",
