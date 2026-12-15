@@ -31,6 +31,7 @@ jobs:
     outputs:
       sha: ${{ steps.green.outputs.sha }}
       site: ${{ steps.plan.outputs.site }}
+      case_studies: ${{ steps.plan.outputs.case_studies }}
       agent_server: ${{ steps.plan.outputs.agent_server }}
       deepwiki: ${{ steps.plan.outputs.deepwiki }}
     steps:
@@ -104,3 +105,41 @@ jobs:
         run: |
           git tag -f deployed/site
           git push -f origin refs/tags/deployed/site
+
+  # case-studies.neodevx.com: plain files, no build.
+  case-studies:
+    needs: plan
+    if: needs.plan.outputs.case_studies == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Publish to Vercel
+        env:
+          RELEASE: ${{ needs.plan.outputs.sha }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_CASE_STUDIES_PROJECT_ID }}
+        run: |
+          # A copy outside the checkout: no git data goes along (see `site`).
+          cp -R case-studies/site "$RUNNER_TEMP/case-studies"
+          cd "$RUNNER_TEMP/case-studies"
+          printf '%s' "$RELEASE" > release.txt
+          npx --yes vercel@65 deploy --prod --yes --token "$VERCEL_TOKEN"
+      - name: Confirm the live site is this release
+        env:
+          RELEASE: ${{ needs.plan.outputs.sha }}
+        run: |
+          for _ in $(seq 1 30); do
+            live="$(curl -s -m 15 "https://case-studies.neodevx.com/release.txt?$RANDOM" | head -c 40 || true)"
+            [ "$live" = "$RELEASE" ] && echo "Live: $RELEASE" | tee -a "$GITHUB_STEP_SUMMARY" && exit 0
+            sleep 10
+          done
+          echo "::error::case-studies.neodevx.com does not serve $RELEASE. Check the project's deployments on Vercel; the next release tries again."
+          exit 1
+      - name: Record what is live
+        run: |
+          git tag -f deployed/case-studies
+          git push -f origin refs/tags/deployed/case-studies

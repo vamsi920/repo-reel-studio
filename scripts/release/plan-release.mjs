@@ -2,20 +2,25 @@
 /**
  * Decides what the daily release has to deploy: which of the hosted parts
  * changed since the commit each one last went live with. Those commits are the
- * moving tags `deployed/site`, `deployed/agent-server` and `deployed/deepwiki`;
- * a tag moves only after its deploy was confirmed, so a failed one is retried
+ * moving tags `deployed/<target>`; a tag moves only after its deploy was confirmed, so a failed one is retried
  * by the next release. Used by .github/workflows/daily-release.yml.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-export const DEPLOY_TARGETS = ["site", "agent-server", "deepwiki"];
+export const DEPLOY_TARGETS = [
+  "site",
+  "case-studies",
+  "agent-server",
+  "deepwiki",
+];
 
 /** Everything docker/Dockerfile copies into the agent-server image. */
 const AGENT_SERVER_PATHS =
   /^(docker\/|scripts\/|config\/|tools\/|vendor\/agentops\/|fly\.agent-server\.toml$|package\.json$|package-lock\.json$)/;
 const AGENT_SERVER_IGNORED = /^scripts\/release\//;
+const CASE_STUDIES_PATHS = /^case-studies\/site\//;
 const DEEPWIKI_PATHS = /^vendor\/deepwiki-open\//;
 
 /**
@@ -30,6 +35,8 @@ export function needsDeploy(target, files) {
   switch (target) {
     case "site":
       return files.some((file) => !NOT_SITE_PATHS.test(file));
+    case "case-studies":
+      return files.some((file) => CASE_STUDIES_PATHS.test(file));
     case "agent-server":
       return files.some(
         (file) =>
