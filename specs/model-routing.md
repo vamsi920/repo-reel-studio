@@ -65,4 +65,5 @@ per-conversation `switchProfile` → `switchLLM` path.
 - [x] Settings → LLM Profiles exposes the Auto default, policy, budget, per-profile inclusion, live health and recent decisions; preferences persist in `misc_settings.app_preferences`.
 
 ### MR-019: Conversation start
+- [x] Nothing is held at a chat's start: there is no prompt cache to protect, so the first message's own tier decides, also when the saved default is another model. Holding the current model (trivial follow-ups, hysteresis) applies from the second message on.
 - [x] With Auto on, a new conversation's first message is routed before creation and the run starts on the chosen profile's encrypted LLM config; without encrypted export it starts on the active profile.

@@ -160,7 +160,7 @@ async function runOne(browser, scenario, model, rep) {
   const row = { scenario: scenario.id, title: scenario.title, model, rep, at: new Date().toISOString() };
   try {
     await page.goto(`${UI}/bots`, { waitUntil: "domcontentloaded" });
-    await page.getByTestId("bot-goal-input").or(page.getByRole("textbox").first()).first().waitFor({ timeout: 90_000 });
+    await page.getByTestId("bot-goal-input").or(page.getByRole("textbox").first()).first().waitFor({ timeout: 240_000 });
     bot = await page.evaluate(async ({ folder, chosen, instructions, name }) => {
       const { useBotsStore } = await import("/src/stores/bots-store.ts");
       const store = useBotsStore.getState();

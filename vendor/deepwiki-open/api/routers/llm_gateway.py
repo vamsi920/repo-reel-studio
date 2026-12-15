@@ -67,6 +67,18 @@ BINDING_MODELS = (
 )
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
 
+# Safety classifiers sometimes decline ordinary work (a file that mentions
+# dumping the environment is enough). The answer is then empty and the agent
+# goes silent, so these models hand a declined request to another Claude.
+# Haiku 5.5 has no server-side fallback.
+FALLBACK_MODELS = (
+    "claude-fable-5-2",
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5-5",
+)
+FALLBACK_BETA = "server-side-fallback-2026-07-01"
+
 # Haiku 5.5 costs five times as much once a prompt passes 100K tokens.
 HAIKU_LONG_PROMPT_TOKENS = 100_000
 
@@ -172,6 +184,25 @@ def _headers(request: Request) -> dict[str, str]:
     return headers
 
 
+def _add_beta(headers: dict[str, str], beta: str) -> None:
+    betas = [b.strip() for b in headers.get("anthropic-beta", "").split(",") if b.strip()]
+    if beta not in betas:
+        headers["anthropic-beta"] = ",".join([*betas, beta])
+
+
+def fall_back_when_declined(payload: dict[str, Any], headers: dict[str, str]) -> bool:
+    """Asks for another model when the first one declines. True when changed."""
+    if "fallbacks" in payload or not str(payload.get("model", "")).startswith(FALLBACK_MODELS):
+        return False
+    payload["fallbacks"] = "default"
+    _add_beta(headers, FALLBACK_BETA)
+    return True
+
+
+def declined(answer: dict[str, Any]) -> bool:
+    return answer.get("stop_reason") == "refusal" and not answer.get("content")
+
+
 def tolerate_edited_history(payload: dict[str, Any], headers: dict[str, str]) -> bool:
     """Asks for mismatched thinking blocks to be dropped. True when changed."""
     # Thinking is on when the field is left out on these models; any other
@@ -188,9 +219,7 @@ def tolerate_edited_history(payload: dict[str, Any], headers: dict[str, str]) ->
         **thinking,
         "block_binding": {"prefix_mismatch_behavior": "drop_block"},
     }
-    betas = [b.strip() for b in headers.get("anthropic-beta", "").split(",") if b.strip()]
-    if BINDING_BETA not in betas:
-        headers["anthropic-beta"] = ",".join([*betas, BINDING_BETA])
+    _add_beta(headers, BINDING_BETA)
     return True
 
 
@@ -199,6 +228,7 @@ class StreamUsage:
 
     def __init__(self) -> None:
         self.usage: dict[str, Any] = {}
+        self.model = ""
         self._tail = b""
 
     def feed(self, chunk: bytes) -> None:
@@ -210,7 +240,9 @@ class StreamUsage:
                 event = json.loads(line[5:])
             except ValueError:
                 continue
-            found = event.get("usage") or (event.get("message") or {}).get("usage")
+            message = event.get("message") or {}
+            self.model = message.get("model") or self.model
+            found = event.get("usage") or message.get("usage")
             if found:
                 self.usage.update({k: v for k, v in found.items() if v is not None})
 
@@ -259,7 +291,10 @@ async def messages(request: Request) -> Response:
         )
 
     headers = _headers(request)
-    if not counting and tolerate_edited_history(payload, headers):
+    if not counting and (
+        tolerate_edited_history(payload, headers)
+        | fall_back_when_declined(payload, headers)
+    ):
         body = json.dumps(payload).encode()
 
     path = "/v1/messages/count_tokens" if counting else "/v1/messages"
@@ -289,7 +324,7 @@ async def messages(request: Request) -> Response:
                     yield chunk
             finally:
                 # Also when the client hangs up: those tokens are billed.
-                ledger.add(model, seen.usage)
+                ledger.add(seen.model or model, seen.usage)
                 upstream.release()
                 await session.close()
 
@@ -304,7 +339,17 @@ async def messages(request: Request) -> Response:
         await session.close()
     if upstream.status == 200 and not counting:
         try:
-            ledger.add(model, json.loads(answer).get("usage") or {})
+            parsed = json.loads(answer)
+            # A fallback is billed at the rate of the model that answered.
+            ledger.add(parsed.get("model") or model, parsed.get("usage") or {})
         except (ValueError, AttributeError):
             logger.warning("Claude gateway: answer without usage")
+            parsed = {}
+        if declined(parsed):
+            return _error(
+                400,
+                "invalid_request_error",
+                "Claude's safety filter declined this request, so there is no answer. "
+                "Rephrase it, or switch this chat to another model.",
+            )
     return Response(answer, status_code=upstream.status, headers=passed, media_type=media_type)

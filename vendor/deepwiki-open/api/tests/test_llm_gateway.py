@@ -43,7 +43,9 @@ def client(monkeypatch, seen):
             await asyncio.sleep(0.01)
             await response.write(raw[50:])
             return response
-        return web.json_response({"content": [], "usage": USAGE})
+        if body.get("decline"):
+            return web.json_response({"content": [], "stop_reason": "refusal", "usage": {}})
+        return web.json_response({"content": [], "usage": USAGE, "model": body.get("served", body["model"])})
 
     app = FastAPI()
     app.include_router(gw.router)
@@ -169,7 +171,7 @@ def test_a_changed_history_costs_the_reasoning_not_the_conversation(client, seen
     with_thinking, without = seen
     drop = {"prefix_mismatch_behavior": "drop_block"}
     assert with_thinking["body"]["thinking"] == {"type": "adaptive", "display": "omitted", "block_binding": drop}
-    assert with_thinking["headers"]["anthropic-beta"] == f"other-beta,{gw.BINDING_BETA}"
+    assert with_thinking["headers"]["anthropic-beta"].startswith(f"other-beta,{gw.BINDING_BETA}")
     assert without["body"]["thinking"] == {"type": "adaptive", "block_binding": drop}
 
 
@@ -177,7 +179,7 @@ def test_a_changed_history_costs_the_reasoning_not_the_conversation(client, seen
     "body",
     [
         {"model": "claude-opus-4-8"},
-        {"model": "claude-sonnet-5-5", "thinking": {"type": "between_tools"}},
+        {"model": "claude-haiku-5-5", "thinking": {"type": "between_tools"}},
         {"model": "claude-haiku-5-5", "thinking": {"type": "disabled"}},
     ],
 )
@@ -186,3 +188,20 @@ def test_leaves_requests_alone_that_do_not_take_the_setting(client, seen, body):
 
     assert seen[0]["body"] == {"messages": [], **body}
     assert "anthropic-beta" not in seen[0]["headers"]
+
+
+def test_a_declined_request_goes_to_another_model_at_that_models_price(client, seen):
+    send(client, model="claude-fable-5-2", served="claude-opus-4-8")
+    send(client, model="claude-haiku-5-5")
+
+    assert seen[0]["body"]["fallbacks"] == "default"
+    assert gw.FALLBACK_BETA in seen[0]["headers"]["anthropic-beta"]
+    assert "fallbacks" not in seen[1]["body"]
+    assert gw.ledger.by_model["claude-opus-4-"] == pytest.approx(0.03)
+
+
+def test_a_request_every_model_declined_is_an_error_people_can_read(client):
+    response = send(client, decline=True)
+
+    assert response.status_code == 400
+    assert "safety filter declined" in response.json()["error"]["message"]

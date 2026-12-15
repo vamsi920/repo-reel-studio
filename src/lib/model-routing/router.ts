@@ -156,6 +156,9 @@ export function routeSync(
 
   const current =
     ctx.candidates.find((c) => c.profileName === req.currentProfile) ?? null;
+  // Staying put protects a running chat's prompt cache and its habits. A new
+  // chat has neither: the saved default is only where it would start.
+  const settled = req.task !== "conversation_start";
   const features = extractPromptFeatures(req.text ?? "");
   let forced = false;
 
@@ -217,7 +220,7 @@ export function routeSync(
     source = "preset";
     reasons.push("task_preset");
   } else {
-    if (features.isTrivial && currentEligible && !forced) {
+    if (settled && features.isTrivial && currentEligible && !forced) {
       return done({
         candidate: current,
         source: "sticky",
@@ -249,6 +252,7 @@ export function routeSync(
 
   // --- Hysteresis -------------------------------------------------------------
   if (
+    settled &&
     chosen &&
     current &&
     currentEligible &&

@@ -99,6 +99,18 @@ describe("routeSync", () => {
     expect(decision.reasons).toContain("trivial_followup");
   });
 
+  // @spec MR-019 — Conversation start
+  it("chooses freely for a new chat instead of keeping the saved default", () => {
+    const start = (text: string) =>
+      routeSync(
+        chat({ task: "conversation_start", text, currentProfile: "pro" }),
+        ctx(),
+      ).decision;
+
+    expect(start("hi")).toMatchObject({ profileName: "flash", switched: true });
+    expect(start(HARD_PROMPT)).toMatchObject({ profileName: "pro" });
+  });
+
   it("lets a manual override win over everything", () => {
     const { decision } = routeSync(
       chat({ text: HARD_PROMPT, overrideProfile: "flash" }),

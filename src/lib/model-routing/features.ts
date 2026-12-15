@@ -54,7 +54,7 @@ const LIGHT_PATTERNS: RegExp[] = [
 ];
 
 const TRIVIAL =
-  /^(ok(ay)?|k|thanks?( you)?|thx|ty|yes|yep|y|no|nope|n|sure|continue|go on|go ahead|proceed|next|done|great|cool|nice|lgtm|perfect|👍|🙏)[\s.!]*$/i;
+  /^(hi|hey|hello|ok(ay)?|k|thanks?( you)?|thx|ty|yes|yep|y|no|nope|n|sure|continue|go on|go ahead|proceed|next|done|great|cool|nice|lgtm|perfect|👍|🙏)[\s.!]*$/i;
 
 const FILE_PATH = /(?:^|[\s`'"(])(?:[\w.-]+\/)+[\w.-]+\.\w{1,6}\b/g;
 const STACK_TRACE =
