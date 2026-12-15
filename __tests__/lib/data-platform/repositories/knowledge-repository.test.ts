@@ -21,6 +21,10 @@ const state = vi.hoisted(() => ({
   upsertCalls: [] as { table: string; payload: unknown; options: unknown }[],
   // Records every `.insert(rows)` call, tagged by table.
   insertCalls: [] as { table: string; rows: unknown }[],
+  // Per-generation rows, for tests where generations differ from each other.
+  rowsByGeneration: {} as Record<string, Record<string, unknown[]>>,
+  // Fails the nth (1-based) insert into a table.
+  failInsert: null as { table: string; nth: number } | null,
 }));
 
 function emptyResult(): QueryResult {
@@ -43,8 +47,13 @@ vi.mock("#/lib/data-platform/client", () => {
     for (const method of ["select", "limit", "in", "delete"]) {
       obj[method] = () => obj;
     }
+    let current = result;
     obj.eq = (column: string, value: unknown) => {
       state.eqCalls.push({ table, column, value });
+      const rows = state.rowsByGeneration[String(value)]?.[table];
+      if (column.endsWith("generation_id") && rows) {
+        current = { data: rows, error: null };
+      }
       return obj;
     };
     obj.order = (column: string, options: unknown) => {
@@ -57,6 +66,10 @@ vi.mock("#/lib/data-platform/client", () => {
     };
     obj.insert = (rows: unknown) => {
       state.insertCalls.push({ table, rows });
+      const nth = state.insertCalls.filter((c) => c.table === table).length;
+      if (state.failInsert?.table === table && state.failInsert.nth === nth) {
+        current = { data: null, error: new Error("insert aborted") };
+      }
       return obj;
     };
     obj.maybeSingle = async () => result;
@@ -64,7 +77,7 @@ vi.mock("#/lib/data-platform/client", () => {
     obj.then = (
       resolve: (value: QueryResult) => unknown,
       reject?: (reason: unknown) => unknown,
-    ) => Promise.resolve(result).then(resolve, reject);
+    ) => Promise.resolve(current).then(resolve, reject);
     return obj;
   }
 
@@ -85,6 +98,8 @@ beforeEach(() => {
   state.orderCalls = [];
   state.upsertCalls = [];
   state.insertCalls = [];
+  state.rowsByGeneration = {};
+  state.failInsert = null;
 });
 
 const GENERATION_ROW = {
@@ -153,7 +168,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
   // could then silently render `release`'s title/sections/pages/commit sha
   // labeled as `main`.
   it("scopes the query to the requested branch, not just the repository", async () => {
-    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
 
     await knowledgePersistenceRepository.getLatestGenerationForRepository(
       "repo-1",
@@ -173,7 +191,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
   // repo's `unsectionedPages` list in kt-repository.tsx, which relies on
   // `knowledge.pages` array order with no independent sort of its own).
   it("orders sections and pages by their persisted position", async () => {
-    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
 
     await knowledgePersistenceRepository.getLatestGenerationForRepository(
       "repo-1",
@@ -194,7 +215,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
 
   it("returns the reconstructed knowledge when a generation exists", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
     state.tables.knowledge_pages = {
       data: [
         {
@@ -227,7 +251,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
   // the return value (silently, via `!pageRows`).
   it("logs when a reconstruct sub-query errors", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
     state.tables.knowledge_pages = {
       data: null,
       error: { message: "permission denied for table knowledge_pages" },
@@ -253,7 +280,10 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
   // has none.
   it("returns null (not a partial result) when only the sections sub-query errors", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
     state.tables.knowledge_pages = {
       data: [
         {
@@ -284,6 +314,70 @@ describe("knowledgePersistenceRepository.getLatestGenerationForRepository", () =
       "[knowledge-repository] reconstruct: knowledge_sections failed",
       state.tables.knowledge_sections.error,
     );
+  });
+
+  // Regression: a save whose page insert failed left a generation with
+  // section headings and no pages, and it was returned as a good result.
+  const pageRow = (id: string) => ({
+    id,
+    title: id,
+    content_markdown: "# Page",
+    importance: "high",
+    relevant_files: [],
+    related_page_ids: [],
+    parent_section_id: null,
+    position: 0,
+  });
+  const brokenRows = {
+    knowledge_sections: [{ id: "s1", title: "Overview", page_ids: ["p1"] }],
+    knowledge_pages: [],
+  };
+
+  it("falls back to the newest complete generation of the branch", async () => {
+    state.tables.knowledge_generations = {
+      data: [
+        { ...GENERATION_ROW, id: "gen-broken", commit_sha: "broken" },
+        { ...GENERATION_ROW, id: "gen-good", commit_sha: "good" },
+      ],
+      error: null,
+    };
+    state.rowsByGeneration = {
+      "gen-broken": brokenRows,
+      "gen-good": { knowledge_pages: [pageRow("p1")] },
+    };
+
+    const result =
+      await knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      );
+
+    expect(result?.commitSha).toBe("good");
+  });
+
+  it.each([
+    ["sections but no pages", brokenRows],
+    [
+      "neither sections nor pages",
+      { knowledge_sections: [], knowledge_pages: [] },
+    ],
+    [
+      "pages but not the first one, which is written last",
+      { knowledge_pages: [{ ...pageRow("p2"), position: 1 }] },
+    ],
+  ])("treats a generation with %s as not generated", async (_, rows) => {
+    state.tables.knowledge_generations = {
+      data: [GENERATION_ROW],
+      error: null,
+    };
+    state.rowsByGeneration = { "gen-1": rows };
+
+    await expect(
+      knowledgePersistenceRepository.getLatestGenerationForRepository(
+        "repo-1",
+        "main",
+      ),
+    ).resolves.toBeNull();
   });
 });
 
@@ -316,6 +410,24 @@ describe("knowledgePersistenceRepository.getFullGeneration", () => {
       state.tables.knowledge_generations.error,
     );
   });
+
+  it("returns null for a generation whose pages were never saved", async () => {
+    state.tables.knowledge_generations = { data: GENERATION_ROW, error: null };
+    state.tables.knowledge_sections = {
+      data: [{ id: "s1", title: "Overview", page_ids: ["p1"] }],
+      error: null,
+    };
+
+    await expect(
+      knowledgePersistenceRepository.getFullGeneration("repo-1", "abc1234"),
+    ).resolves.toBeNull();
+  });
+});
+
+const generated = (branch: string) => ({
+  repository_id: "repo-1",
+  branch,
+  knowledge_pages: [{ id: "p1" }],
 });
 
 describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
@@ -362,7 +474,7 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
   it("logs and flags an error when the repositories query errors", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     state.tables.knowledge_generations = {
-      data: [{ repository_id: "repo-1", branch: "main" }],
+      data: [generated("main")],
       error: null,
     };
     state.tables.repositories = {
@@ -381,7 +493,7 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
 
   it("returns the resolved summaries with no error when both queries succeed", async () => {
     state.tables.knowledge_generations = {
-      data: [{ repository_id: "repo-1", branch: "main" }],
+      data: [generated("main")],
       error: null,
     };
     state.tables.repositories = {
@@ -402,7 +514,7 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
   it("lists only the active team's repositories", async () => {
     state.eqCalls = [];
     state.tables.knowledge_generations = {
-      data: [{ repository_id: "repo-1", branch: "main" }],
+      data: [generated("main")],
       error: null,
     };
 
@@ -423,10 +535,7 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
   // other branch even though Supabase already had content for it.
   it("returns one summary per generated branch, not just per repository", async () => {
     state.tables.knowledge_generations = {
-      data: [
-        { repository_id: "repo-1", branch: "release" },
-        { repository_id: "repo-1", branch: "main" },
-      ],
+      data: [generated("release"), generated("main")],
       error: null,
     };
     state.tables.repositories = {
@@ -443,6 +552,28 @@ describe("knowledgePersistenceRepository.listGeneratedRepositories", () => {
       ],
       error: false,
     });
+  });
+
+  // A generation saved without pages can't be opened, so offering "View
+  // Knowledge" for it led to a page that said "not generated yet" while the
+  // list never offered to generate it.
+  it("leaves out a branch whose only generation has no pages", async () => {
+    state.tables.knowledge_generations = {
+      data: [
+        { ...generated("broken"), knowledge_pages: [] },
+        generated("main"),
+      ],
+      error: null,
+    };
+    state.tables.repositories = {
+      data: [{ id: "repo-1", owner: "vamsi920", name: "layman" }],
+      error: null,
+    };
+
+    const { summaries } =
+      await knowledgePersistenceRepository.listGeneratedRepositories();
+
+    expect(summaries.map((summary) => summary.branch)).toEqual(["main"]);
   });
 });
 
@@ -567,5 +698,89 @@ describe("knowledgePersistenceRepository.saveFullKnowledge", () => {
       expect.any(Error),
     );
     consoleError.mockRestore();
+  });
+
+  const manyPages = (count: number): KnowledgeRepository => ({
+    ...KNOWLEDGE,
+    pages: Array.from({ length: count }, (_, index) => ({
+      ...KNOWLEDGE.pages[0],
+      id: `page-${index}`,
+      contentMarkdown: `body\u0000 ${index}`,
+      diagrams: [
+        { id: `d-${index}`, type: "flow", mermaid: "graph\u0000 TD" },
+      ] as KnowledgeRepository["pages"][number]["diagrams"],
+    })),
+  });
+
+  it("writes pages in small batches, the first page last, then the sections", async () => {
+    await knowledgePersistenceRepository.saveFullKnowledge(
+      "repo-1",
+      "workspace-1",
+      "main",
+      manyPages(12),
+    );
+
+    const tables = state.insertCalls.map((call) => call.table);
+    const batches = state.insertCalls
+      .filter((call) => call.table === "knowledge_pages")
+      .map((call) => call.rows as { position: number }[]);
+    expect(batches.length).toBeGreaterThan(1);
+    expect(batches.flat()).toHaveLength(12);
+    expect(batches.at(-1)?.[0].position).toBe(0);
+    expect(tables.indexOf("knowledge_sections")).toBeGreaterThan(
+      tables.lastIndexOf("knowledge_pages"),
+    );
+  });
+
+  it("stops at a failed page batch, so nothing marks the generation complete", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    state.failInsert = { table: "knowledge_pages", nth: 2 };
+
+    await knowledgePersistenceRepository.saveFullKnowledge(
+      "repo-1",
+      "workspace-1",
+      "main",
+      manyPages(12),
+    );
+
+    const written = state.insertCalls.slice(0, 1);
+    expect(state.insertCalls).toHaveLength(2);
+    expect(written[0].rows).not.toContainEqual(
+      expect.objectContaining({ position: 0 }),
+    );
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("insert knowledge_pages"),
+      expect.any(Error),
+    );
+    consoleError.mockRestore();
+  });
+
+  it("strips NUL characters, which Postgres text rejects", async () => {
+    await knowledgePersistenceRepository.saveFullKnowledge(
+      "repo-1",
+      "workspace-1",
+      "main",
+      { ...manyPages(1), title: "Wi\u0000ki" },
+    );
+
+    expect(
+      JSON.stringify([state.upsertCalls, state.insertCalls]),
+    ).not.toContain("\\u0000");
+    expect(state.insertCalls[0].rows).toEqual([
+      expect.objectContaining({ content_markdown: "body 0" }),
+    ]);
+  });
+
+  it("keeps what is stored when the new result has no pages", async () => {
+    await knowledgePersistenceRepository.saveFullKnowledge(
+      "repo-1",
+      "workspace-1",
+      "main",
+      manyPages(0),
+    );
+
+    expect(state.upsertCalls).toEqual([]);
   });
 });

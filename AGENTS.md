@@ -72,6 +72,8 @@ KT (knowledge transfer) docs are the per-repository architecture pages generated
 - **Viewing saved knowledge** (`useKnowledgeRehydration`): saved docs from Supabase load first and the page is marked checked at once; a live runtime attaches afterwards through the upgrade path. `resolveCommitSha` falls back to the checkout's real HEAD (`checkout-head.ts`, `git rev-parse HEAD`) because `/api/git/commits` lists only commits made since the conversation started and is always empty on a fresh clone (that empty list once kept `/kt/<repo>` on "Starting…" forever). Pass `isCancelled` so a cancelled lookup stops polling.
 - When changing the KT file layout, update `kt-workspace-export.ts`, the prompts that name `.neodevex/kt/`, this section, and the `.neo-cloud` playbooks together.
 
+- **A saved generation counts only when its first page is there** (`knowledge-repository.ts`): pages are written in batches of five with position 0 last, then sections, because members cannot delete a `knowledge_generations` row. Reads skip an incomplete generation and fall back to the newest complete one for the branch; `/kt` does not list a repository that has none.
+
 ## KT Tutorial Video (Watch KT)
 
 `Watch KT` on a Knowledge page builds a long-form tutorial video (target ~11 minutes, floor 8) that looks like a senior engineer's screencast of the real repository. It replaced the 1-2 minute, 6-second-scene manifest player in 2026-10.

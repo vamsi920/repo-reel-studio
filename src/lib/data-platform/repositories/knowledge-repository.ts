@@ -76,11 +76,46 @@ function logFailure(step: string, error: unknown): void {
   console.error(`[knowledge-repository] ${step} failed`, error);
 }
 
+/** Page rows per insert: the client aborts a request after 8 s, and one
+ * request with every page of a large wiki could hit that. */
+const PAGE_INSERT_BATCH_SIZE = 5;
+
+/** How many of a branch's newest generations to look through for one that
+ * was saved completely. */
+const MAX_GENERATIONS_TO_CHECK = 5;
+
+/** Postgres text and jsonb reject NUL, which fails the whole insert. */
+function stripNul<T>(value: T): T {
+  if (typeof value === "string") return value.replaceAll("\0", "") as T;
+  if (Array.isArray(value)) return value.map(stripNul) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, stripNul(entry)]),
+    ) as T;
+  }
+  return value;
+}
+
+/**
+ * `saveFullKnowledge` writes the first page (position 0) after all the
+ * others, so a generation without it was never saved completely: its pages
+ * failed to insert, or the tab closed half-way. Rows older than the
+ * `position` column all have 0.
+ */
+function hasAllPages(pageRows: { position?: number | null }[]): boolean {
+  return pageRows.some((row) => !row.position);
+}
+
+type ReconstructResult =
+  | { status: "ok"; knowledge: KnowledgeRepository }
+  | { status: "incomplete" }
+  | { status: "error" };
+
 async function reconstruct(
   repositoryUuid: string,
   generation: GenerationRow,
-): Promise<KnowledgeRepository | null> {
-  if (!supabase) return null;
+): Promise<ReconstructResult> {
+  if (!supabase) return { status: "error" };
 
   const [
     { data: sectionRows, error: sectionsError },
@@ -95,7 +130,7 @@ async function reconstruct(
     supabase
       .from("knowledge_pages")
       .select(
-        "id, title, description, content_markdown, importance, relevant_files, related_page_ids, parent_section_id",
+        "id, title, description, content_markdown, importance, relevant_files, related_page_ids, parent_section_id, position",
       )
       .eq("generation_id", generation.id)
       .order("position", { ascending: true }),
@@ -116,7 +151,8 @@ async function reconstruct(
   // / `diagramsByPage` staying empty, rendering a generation that genuinely
   // has content as one with an empty table of contents or missing diagrams --
   // indistinguishable downstream from "this generation really has none".
-  if (!pageRows || sectionsError || diagramsError) return null;
+  if (!pageRows || sectionsError || diagramsError) return { status: "error" };
+  if (!hasAllPages(pageRows)) return { status: "incomplete" };
 
   const diagramsByPage = new Map<string, KnowledgeDiagram[]>();
   for (const row of diagramRows ?? []) {
@@ -150,13 +186,16 @@ async function reconstruct(
   }));
 
   return {
-    repositoryId: repositoryUuid,
-    commitSha: generation.commit_sha,
-    title: generation.title ?? "",
-    summary: generation.summary ?? "",
-    sections,
-    pages,
-    generatedAt: generation.generated_at,
+    status: "ok",
+    knowledge: {
+      repositoryId: repositoryUuid,
+      commitSha: generation.commit_sha,
+      title: generation.title ?? "",
+      summary: generation.summary ?? "",
+      sections,
+      pages,
+      generatedAt: generation.generated_at,
+    },
   };
 }
 
@@ -165,9 +204,13 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
     repositoryUuid: string,
     workspaceId: string,
     branch: string,
-    knowledge: KnowledgeRepository,
+    rawKnowledge: KnowledgeRepository,
   ): Promise<void> {
     if (!isSupabaseConfigured || !supabase) return;
+    // Nothing readable to store, and writing it would first delete what an
+    // earlier run saved for this commit.
+    if (rawKnowledge.pages.length === 0) return;
+    const knowledge = stripNul(rawKnowledge);
     const client = supabase;
     try {
       const { data: generation, error: generationError } = await client
@@ -186,6 +229,8 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
         )
         .select("id")
         .single();
+      if (generationError)
+        logFailure("saveFullKnowledge: knowledge_generations", generationError);
       if (generationError || !generation) return;
       const generationId = generation.id as string;
 
@@ -258,12 +303,27 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
         })),
       );
 
-      const [sectionsInsert, pagesInsert, diagramsInsert] = await Promise.all([
+      // Pages go in small batches with the first page last (see
+      // `hasAllPages`), and sections only once every page is in. Members
+      // have no delete policy on `knowledge_generations`, so a half-written
+      // generation cannot be removed; it has to read as incomplete instead.
+      const lastBatch = Math.floor(
+        (pageRows.length - 1) / PAGE_INSERT_BATCH_SIZE,
+      );
+      for (let batch = lastBatch; batch >= 0; batch -= 1) {
+        const start = batch * PAGE_INSERT_BATCH_SIZE;
+        const { error } = await client
+          .from("knowledge_pages")
+          .insert(pageRows.slice(start, start + PAGE_INSERT_BATCH_SIZE));
+        if (error) {
+          logFailure("saveFullKnowledge: insert knowledge_pages", error);
+          return;
+        }
+      }
+
+      const [sectionsInsert, diagramsInsert] = await Promise.all([
         sectionRows.length
           ? client.from("knowledge_sections").insert(sectionRows)
-          : null,
-        pageRows.length
-          ? client.from("knowledge_pages").insert(pageRows)
           : null,
         diagramRows.length
           ? client.from("knowledge_diagrams").insert(diagramRows)
@@ -278,11 +338,6 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
         logFailure(
           "saveFullKnowledge: insert knowledge_sections",
           sectionsInsert.error,
-        );
-      if (pagesInsert?.error)
-        logFailure(
-          "saveFullKnowledge: insert knowledge_pages",
-          pagesInsert.error,
         );
       if (diagramsInsert?.error)
         logFailure(
@@ -309,7 +364,11 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
         .maybeSingle();
       if (error) logFailure("getFullGeneration", error);
       if (!generation) return null;
-      return await reconstruct(repositoryUuid, generation as GenerationRow);
+      const result = await reconstruct(
+        repositoryUuid,
+        generation as GenerationRow,
+      );
+      return result.status === "ok" ? result.knowledge : null;
     } catch (error) {
       logFailure("getFullGeneration", error);
       return null;
@@ -329,17 +388,22 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
       // different branch's title/sections/pages/commit sha under this
       // branch's URL and label. Filtering by `branch` here keeps this scoped
       // to the branch the caller actually asked for.
-      const { data: generation, error } = await supabase
+      const { data: generations, error } = await supabase
         .from("knowledge_generations")
         .select("id, commit_sha, title, summary, generated_at")
         .eq("repository_id", repositoryUuid)
         .eq("branch", branch)
         .order("generated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .limit(MAX_GENERATIONS_TO_CHECK);
       if (error) logFailure("getLatestGenerationForRepository", error);
-      if (!generation) return null;
-      return await reconstruct(repositoryUuid, generation as GenerationRow);
+      for (const generation of (generations ?? []) as GenerationRow[]) {
+        const result = await reconstruct(repositoryUuid, generation);
+        if (result.status === "ok") return result.knowledge;
+        // A failed read says nothing about the generation; don't show older
+        // docs as if they were the latest.
+        if (result.status === "error") return null;
+      }
+      return null;
     } catch (error) {
       logFailure("getLatestGenerationForRepository", error);
       return null;
@@ -358,7 +422,11 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
       if (!orgId) return { summaries: [], error: hadError };
       const { data: generations, error: generationsError } = await supabase
         .from("knowledge_generations")
-        .select("repository_id, branch")
+        // The embedded first page tells a complete generation from one whose
+        // pages were never saved (see `hasAllPages`), which can't be opened.
+        .select("repository_id, branch, knowledge_pages(id)")
+        .eq("knowledge_pages.position", 0)
+        .limit(1, { referencedTable: "knowledge_pages" })
         .order("generated_at", { ascending: false });
       if (generationsError) {
         logFailure(
@@ -385,6 +453,7 @@ class SupabaseKnowledgePersistenceRepository implements KnowledgePersistenceRepo
       const repoBranchPairs: { repositoryId: string; branch: string | null }[] =
         [];
       for (const row of generations) {
+        if (row.knowledge_pages.length === 0) continue;
         const repositoryId = row.repository_id as string;
         const branch = (row.branch as string | null) ?? null;
         const pairKey = `${repositoryId}\0${branch ?? ""}`;
