@@ -83,7 +83,9 @@ export function sourceConfigFor(input: SourceInput): {
     case "text":
       return {
         name: input.title,
-        config: { title: input.title, text: input.text },
+        // The saved copy is what a re-sync reads, and every team member can
+        // read it: it must not keep a secret the passages had removed.
+        config: { title: input.title, text: redactSecrets(input.text).text },
       };
     case "url":
       return { name: input.url, config: { url: input.url } };
@@ -239,7 +241,11 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
           "text",
           input.title,
           chunks,
-          { mime: "text/markdown", hashOf: input.text },
+          {
+            mime: "text/markdown",
+            // Same hash for the pasted text and for its saved, redacted copy.
+            hashOf: redactSecrets(input.text).text,
+          },
           stats,
         ),
       );
@@ -370,9 +376,10 @@ export async function syncSource(
   try {
     onProgress?.({ phase: "reading", done: 0, total: 1 });
     const built = await buildSource(input);
-    const batches = batchDocuments(
-      built.documents.filter((d) => d.chunks.length > 0),
-    );
+    // A document that is empty now is not sent, so it must not be kept
+    // either: its old passages would go on answering questions.
+    const filled = built.documents.filter((d) => d.chunks.length > 0);
+    const batches = batchDocuments(filled);
     let skipped = 0;
     for (let i = 0; i < batches.length; i += 1) {
       onProgress?.({ phase: "embedding", done: i, total: batches.length });
@@ -385,9 +392,7 @@ export async function syncSource(
       done: batches.length,
       total: batches.length,
     });
-    const keep = built.complete
-      ? built.documents.map((d) => d.external_id)
-      : null;
+    const keep = built.complete ? filled.map((d) => d.external_id) : null;
     const finished = await RagService.finishSync(source.id, keep);
     return {
       documents: finished.documents,
@@ -407,21 +412,36 @@ export async function syncSource(
   }
 }
 
-/** Creates the source row and runs its first sync. */
+/**
+ * Creates the source row and runs its first sync. Trying again after a failed
+ * sync passes the row that attempt created as `retryOf`; a second row for the
+ * same content would index everything twice.
+ */
 export async function addAndSyncSource(
   collectionId: string,
   orgId: string,
   input: SourceInput,
   onProgress?: (progress: SyncProgress) => void,
+  {
+    retryOf,
+    onCreated,
+  }: {
+    retryOf?: RagSource | null;
+    onCreated?: (source: RagSource) => void;
+  } = {},
 ): Promise<{ source: RagSource; result: SyncResult }> {
-  const { name, config } = sourceConfigFor(input);
-  const source = await RagService.createSource(
-    collectionId,
-    orgId,
-    input.kind as RagSourceKind,
-    name,
-    config,
-  );
+  let source = retryOf ?? null;
+  if (!source) {
+    const { name, config } = sourceConfigFor(input);
+    source = await RagService.createSource(
+      collectionId,
+      orgId,
+      input.kind as RagSourceKind,
+      name,
+      config,
+    );
+    onCreated?.(source);
+  }
   const result = await syncSource(source, input, onProgress);
   return { source, result };
 }

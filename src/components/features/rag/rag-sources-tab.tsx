@@ -11,6 +11,7 @@ import {
 import {
   addAndSyncSource,
   inputFromSource,
+  sourceConfigFor,
   syncSource,
   type SourceInput,
   type SyncProgress,
@@ -93,7 +94,7 @@ function ResultLine({ result }: { result: SyncResult | null }) {
       data-testid="rag-sync-result"
       className="flex flex-col gap-0.5 text-sm"
     >
-      <span className="text-emerald-600">
+      <span className="text-success">
         {t(I18nKey.RAG$SYNC_DONE, {
           documents: result.documents,
           chunks: result.chunks,
@@ -107,14 +108,14 @@ function ResultLine({ result }: { result: SyncResult | null }) {
         })}
       </span>
       {result.unreadable.length ? (
-        <span className="text-amber-600">
+        <span className="text-[var(--warning-500)]">
           {t(I18nKey.RAG$SYNC_UNREADABLE, {
             files: result.unreadable.join(", "),
           })}
         </span>
       ) : null}
       {result.truncated.length ? (
-        <span className="text-amber-600">
+        <span className="text-[var(--warning-500)]">
           {t(I18nKey.RAG$SYNC_TRUNCATED, {
             files: result.truncated.join(", "),
           })}
@@ -126,9 +127,11 @@ function ResultLine({ result }: { result: SyncResult | null }) {
 
 function AddSourceForm({
   collection,
+  sources,
   onDone,
 }: {
   collection: RagCollection;
+  sources: RagSource[];
   onDone: () => void;
 }) {
   const { t } = useTranslation("openhands");
@@ -144,6 +147,8 @@ function AddSourceForm({
   const [progress, setProgress] = React.useState<SyncProgress | null>(null);
   const [result, setResult] = React.useState<SyncResult | null>(null);
   const [error, setError] = React.useState<unknown>(null);
+  /** The row a failed attempt left behind, and the input it was made from. */
+  const failed = React.useRef<{ key: string; source: RagSource } | null>(null);
   const busy = progress !== null;
 
   const knowledge = useKnowledgeStore((s) => s.byRepositoryId);
@@ -197,13 +202,26 @@ function AddSourceForm({
     setError(null);
     setResult(null);
     setProgress({ phase: "reading", done: 0, total: 1 });
+    const key = JSON.stringify([ready.kind, sourceConfigFor(ready)]);
+    const retryOf =
+      failed.current?.key === key &&
+      sources.some((s) => s.id === failed.current?.source.id)
+        ? failed.current.source
+        : null;
     try {
       const { result: done } = await addAndSyncSource(
         collection.id,
         collection.org_id,
         ready,
         setProgress,
+        {
+          retryOf,
+          onCreated: (source) => {
+            failed.current = { key, source };
+          },
+        },
       );
+      failed.current = null;
       setResult(done);
       setFiles([]);
       setTitle("");
@@ -385,6 +403,14 @@ function AddSourceForm({
   );
 }
 
+/** A sync that failed before storing anything is not "last synced". */
+function hasSynced(source: RagSource): boolean {
+  return Boolean(
+    source.last_synced_at &&
+    (source.status !== "error" || source.chunk_count > 0),
+  );
+}
+
 function SourceRow({
   source,
   onChanged,
@@ -420,6 +446,10 @@ function SourceRow({
     }
   };
   const resyncInput = inputFromSource(source);
+  const savedError =
+    source.status === "error" && source.error && !progress
+      ? errorMessage(source.error)
+      : null;
 
   return (
     <li
@@ -437,18 +467,18 @@ function SourceRow({
         {t(SOURCE_KIND_LABEL[source.kind])} ·{" "}
         {t(I18nKey.RAG$DOCUMENT_COUNT, { count: source.document_count })} ·{" "}
         {t(I18nKey.RAG$PASSAGE_COUNT, { count: source.chunk_count })} ·{" "}
-        {source.last_synced_at
+        {hasSynced(source)
           ? t(I18nKey.RAG$LAST_SYNCED, {
-              time: formatWhen(source.last_synced_at),
+              time: formatWhen(source.last_synced_at!),
             })
           : t(I18nKey.RAG$NEVER_SYNCED)}
       </p>
-      {source.status === "error" && source.error && !progress ? (
-        <p className="text-xs text-red-600">{errorMessage(source.error)}</p>
-      ) : null}
+      {savedError ? <p className="text-xs text-danger">{savedError}</p> : null}
       <ProgressLine progress={progress} />
       <ResultLine result={result} />
-      <ErrorNote error={error} />
+      {error && errorMessage(error) !== savedError ? (
+        <ErrorNote error={error} />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {resyncInput ? (
           <button
@@ -480,6 +510,8 @@ function SourceRow({
               )}
               onChange={(e) => {
                 const picked = Array.from(e.target.files ?? []);
+                // Picking the same file again must fire another change event.
+                if (fileInput.current) fileInput.current.value = "";
                 if (picked.length) void run({ kind: "upload", files: picked });
               }}
             />
@@ -497,7 +529,7 @@ function SourceRow({
         <button
           type="button"
           data-testid="rag-remove-source"
-          className={`${ragSecondaryButtonClassName} text-red-600`}
+          className={`${ragSecondaryButtonClassName} text-danger`}
           disabled={progress !== null}
           onClick={() => setConfirming(true)}
         >
@@ -585,7 +617,11 @@ export function RagSourcesTab({ collection }: { collection: RagCollection }) {
         </button>
       </div>
       {adding ? (
-        <AddSourceForm collection={collection} onDone={refresh} />
+        <AddSourceForm
+          collection={collection}
+          sources={list}
+          onDone={refresh}
+        />
       ) : null}
       {sources.error ? <ErrorNote error={sources.error} /> : null}
       {sources.isSuccess && list.length === 0 && !adding ? (

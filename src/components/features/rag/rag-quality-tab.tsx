@@ -216,7 +216,7 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
               {rank !== undefined ? (
                 <span
                   data-testid="rag-eval-rank"
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${rank ? "bg-emerald-500/15 text-emerald-600" : "bg-red-500/15 text-red-600"}`}
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${rank ? "bg-emerald-500/15 text-success" : "bg-red-500/15 text-danger"}`}
                 >
                   {rank
                     ? t(I18nKey.RAG$RANK, { rank })
@@ -225,7 +225,7 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
               ) : null}
               <button
                 type="button"
-                className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-red-600"
+                className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-danger"
                 onClick={async () => {
                   await RagService.deleteEvalCase(c.id).catch(setError);
                   void queryClient.invalidateQueries({

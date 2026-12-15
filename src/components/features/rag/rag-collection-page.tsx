@@ -101,7 +101,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
             <button
               type="button"
               data-testid="rag-delete-collection"
-              className={`${ragSecondaryButtonClassName} text-red-600`}
+              className={`${ragSecondaryButtonClassName} text-danger`}
               onClick={() => setConfirming(true)}
             >
               {t(I18nKey.RAG$DELETE_COLLECTION)}

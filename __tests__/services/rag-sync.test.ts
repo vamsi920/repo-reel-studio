@@ -9,9 +9,16 @@ import {
   resetWorkspaceMemoryStorage,
   writeRecords,
 } from "#/api/workspace-memory/workspace-memory-store.api";
-import { batchDocuments, buildSource, syncSource } from "#/services/rag-sync";
+import {
+  addAndSyncSource,
+  batchDocuments,
+  buildSource,
+  inputFromSource,
+  syncSource,
+} from "#/services/rag-sync";
 
 const ragService = vi.hoisted(() => ({
+  createSource: vi.fn(),
   markSourceSyncing: vi.fn(),
   ingest: vi.fn(),
   finishSync: vi.fn(),
@@ -200,5 +207,57 @@ describe("syncSource", () => {
       null,
       "repository_not_found",
     );
+  });
+
+  it("drops the old passages of a document that is empty now", async () => {
+    ragService.githubFiles.mockResolvedValue({
+      repository: "acme/api",
+      ref: null,
+      truncated: false,
+      files: [
+        { path: "a.md", content: "# A\n\nThis page still has its text.", sha: "1" },
+        { path: "b.md", content: "", sha: "2" },
+      ],
+    });
+
+    await syncSource(SOURCE, { kind: "github", repository: "acme/api" });
+
+    expect(ragService.finishSync).toHaveBeenCalledWith("src-1", ["a.md"]);
+  });
+});
+
+describe("addAndSyncSource", () => {
+  const TOKEN = `ghp_${"a1B2".repeat(9)}`;
+  const PASTED = {
+    kind: "text" as const,
+    title: "Runbook",
+    text: `# Deploy\n\nUse ${TOKEN} to deploy.`,
+  };
+
+  it("saves pasted text without its secrets, and a re-sync of it changes nothing", async () => {
+    ragService.createSource.mockImplementation(
+      async (_c, _o, kind, name, config) => ({ ...SOURCE, kind, name, config }),
+    );
+
+    const { source, result } = await addAndSyncSource("col-1", "org-1", PASTED);
+    await syncSource(source, inputFromSource(source)!);
+
+    expect(JSON.stringify(ragService.createSource.mock.calls)).not.toContain(
+      TOKEN,
+    );
+    expect(result.redacted).toBe(1);
+    const hashes = ragService.ingest.mock.calls.map(
+      ([, documents]) => documents[0].version_hash,
+    );
+    expect(hashes[1]).toBe(hashes[0]);
+  });
+
+  it("syncs the row a failed attempt left instead of adding a second one", async () => {
+    await addAndSyncSource("col-1", "org-1", PASTED, undefined, {
+      retryOf: SOURCE,
+    });
+
+    expect(ragService.createSource).not.toHaveBeenCalled();
+    expect(ragService.ingest.mock.calls[0][0]).toBe("src-1");
   });
 });

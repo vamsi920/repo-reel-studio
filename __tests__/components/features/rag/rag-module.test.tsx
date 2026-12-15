@@ -1,5 +1,5 @@
 // @spec RAG-001 — the Neo RAG module: collections and the Ask playground
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 
@@ -7,7 +7,11 @@ import { RagHome } from "#/components/features/rag/rag-home";
 import { RagAskTab } from "#/components/features/rag/rag-ask-tab";
 import { RagSourcesTab } from "#/components/features/rag/rag-sources-tab";
 import { RagCollectionPage } from "#/components/features/rag/rag-collection-page";
-import { RagServiceError, type RagCollection } from "#/api/rag/rag-service.api";
+import {
+  RagServiceError,
+  type RagCollection,
+  type RagSource,
+} from "#/api/rag/rag-service.api";
 
 const ragService = vi.hoisted(() => ({
   listCollections: vi.fn(),
@@ -125,6 +129,47 @@ describe("RagSourcesTab", () => {
     fireEvent.click(screen.getByTestId("rag-kind-text"));
 
     expect(form.queryByRole("alert")).toBeNull();
+  });
+
+  it("tries a failed source again on its own row, and does not call it synced", async () => {
+    const failed: RagSource = {
+      id: "src-1",
+      collection_id: "col-1",
+      org_id: "org-1",
+      kind: "text",
+      name: "Runbook",
+      config: {},
+      status: "error",
+      error: "provider_quota",
+      document_count: 0,
+      chunk_count: 0,
+      last_synced_at: "2026-12-15T12:00:00Z",
+      created_at: "2026-12-15T12:00:00Z",
+    };
+    ragService.listSources.mockResolvedValue([]);
+    addAndSyncSource.mockImplementation(async (_c, _o, _i, _p, options) => {
+      if (!options.retryOf) options.onCreated(failed);
+      throw new RagServiceError("provider_quota", 502);
+    });
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+    fireEvent.click(await screen.findByTestId("rag-add-source"));
+    fireEvent.click(screen.getByTestId("rag-kind-text"));
+    fireEvent.change(screen.getByTestId("rag-text-title"), {
+      target: { value: "Runbook" },
+    });
+    fireEvent.change(screen.getByTestId("rag-text-body"), {
+      target: { value: "Deploys need two approvals." },
+    });
+
+    ragService.listSources.mockResolvedValue([failed]);
+    fireEvent.submit(screen.getByTestId("rag-add-source-form"));
+    const row = await screen.findByTestId("rag-source-row");
+    fireEvent.submit(screen.getByTestId("rag-add-source-form"));
+
+    await waitFor(() => expect(addAndSyncSource).toHaveBeenCalledTimes(2));
+    expect(addAndSyncSource.mock.calls[1][4].retryOf).toEqual(failed);
+    expect(row).toHaveTextContent("RAG$NEVER_SYNCED");
+    expect(row).not.toHaveTextContent("RAG$LAST_SYNCED");
   });
 });
 

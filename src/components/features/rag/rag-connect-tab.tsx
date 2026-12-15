@@ -97,7 +97,7 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
           <div className="flex flex-wrap items-center gap-2">
             <span
               data-testid="rag-agents-connected"
-              className="text-sm text-emerald-600"
+              className="text-sm text-success"
             >
               {t(I18nKey.RAG$AGENTS_CONNECTED)}
             </span>
@@ -166,7 +166,7 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
             data-testid="rag-new-key"
             className="flex flex-col gap-1 rounded-md border border-amber-500/40 p-3"
           >
-            <span className="text-xs text-amber-600">
+            <span className="text-xs text-[var(--warning-500)]">
               {t(I18nKey.RAG$KEY_ONCE)}
             </span>
             <div className="flex items-center gap-2">
@@ -212,7 +212,7 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
               {!key.revoked_at ? (
                 <button
                   type="button"
-                  className="ml-auto text-xs text-red-600 hover:underline"
+                  className="ml-auto text-xs text-danger hover:underline"
                   disabled={busy}
                   onClick={() =>
                     void act(() => RagService.revokeApiKey(key.id))

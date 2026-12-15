@@ -72,9 +72,9 @@ const STATUS_LABEL: Record<RagSourceStatus, I18nKey> = {
 
 const STATUS_CLASS: Record<RagSourceStatus, string> = {
   pending: "bg-[var(--oh-interactive-hover)] text-[var(--text-secondary)]",
-  syncing: "bg-amber-500/15 text-amber-600",
-  ready: "bg-emerald-500/15 text-emerald-600",
-  error: "bg-red-500/15 text-red-600",
+  syncing: "bg-amber-500/15 text-[var(--warning-500)]",
+  ready: "bg-emerald-500/15 text-success",
+  error: "bg-red-500/15 text-danger",
 };
 
 export function SourceKindIcon({
@@ -171,7 +171,7 @@ export function ErrorNote({ error }: { error: unknown }) {
   const message = useErrorMessage();
   if (!error) return null;
   return (
-    <p role="alert" className="text-sm text-red-600">
+    <p role="alert" className="text-sm text-danger">
       {message(error)}
     </p>
   );

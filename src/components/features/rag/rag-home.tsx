@@ -40,6 +40,8 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
   const [description, setDescription] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
+  const nameRef = React.useRef<HTMLInputElement>(null);
+  React.useEffect(() => nameRef.current?.focus(), []);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return;
@@ -63,6 +65,7 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
       <label className="flex flex-col gap-1 text-sm text-[var(--text-primary)]">
         {t(I18nKey.RAG$COLLECTION_NAME)}
         <input
+          ref={nameRef}
           data-testid="rag-collection-name"
           className={ragInputClassName}
           value={name}
@@ -195,7 +198,7 @@ export function RagHome() {
                 })}
               </span>
               <span className="text-xs text-[var(--text-secondary)]">
-                {collection.last_synced_at
+                {collection.last_synced_at && collection.chunk_count > 0
                   ? t(I18nKey.RAG$LAST_SYNCED, {
                       time: formatWhen(collection.last_synced_at),
                     })

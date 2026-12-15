@@ -125,7 +125,7 @@ function AnswerView({ result }: { result: RagAnswerResponse }) {
                   className={`mx-0.5 rounded px-1 align-super text-[10px] font-semibold ${
                     segment.valid
                       ? "bg-[var(--primary-500)]/15 text-[var(--primary-500)]"
-                      : "bg-red-500/15 text-red-600"
+                      : "bg-red-500/15 text-danger"
                   }`}
                 >
                   {segment.n}
@@ -140,7 +140,7 @@ function AnswerView({ result }: { result: RagAnswerResponse }) {
         )}
       </div>
       {result.invalid_citations.length ? (
-        <p className="text-xs text-amber-600">
+        <p className="text-xs text-[var(--warning-500)]">
           {t(I18nKey.RAG$INVALID_CITATIONS, {
             list: result.invalid_citations.join(", "),
           })}
