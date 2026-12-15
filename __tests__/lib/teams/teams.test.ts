@@ -112,6 +112,27 @@ describe("invite emails", () => {
     expect(parsed.invalid).toEqual(["bob@"]);
   });
 
+  it.each([
+    "<b>x</b>@example.com",
+    "a(b)@example.com",
+    "a[b]@example.com",
+    'a"b@example.com',
+    "a\\b@example.com",
+    "a:b@example.com",
+    "ada@exa<m>ple.com",
+  ])("rejects %s, which no unquoted address can contain", (address) => {
+    const parsed = parseInviteEmails(address);
+    expect(parsed.valid).toEqual([]);
+    expect(parsed.invalid).toHaveLength(1);
+  });
+
+  it.each(["first.last+tag@sub.example.co.uk", "o'brien_1@my-firm.io"])(
+    "still accepts %s",
+    (address) => {
+      expect(parseInviteEmails(address).valid).toEqual([address]);
+    },
+  );
+
   it("points a link made in the desktop app's local mode at the hosted app", () => {
     const local = { origin: "http://localhost:8000", hostname: "localhost" };
 

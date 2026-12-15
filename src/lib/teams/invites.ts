@@ -13,7 +13,9 @@ export const INVITE_ROUTE_PREFIX = "/invite/";
  */
 export const POST_LOGIN_PATH_KEY = "neo-post-login-path";
 
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+/** Leaves out the characters an unquoted address cannot contain. */
+const EMAIL_PATTERN =
+  /^[^@\s<>()[\]\\",;:]+@[^@\s<>()[\]\\",;:]+\.[^@\s<>()[\]\\",;:]+$/;
 
 export function isValidEmail(value: string): boolean {
   const trimmed = value.trim();
