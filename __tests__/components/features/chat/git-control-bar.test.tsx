@@ -442,6 +442,27 @@ describe("GitControlBar - Auto-scroll on clone (issue #817)", () => {
     const sendOrder = send.mock.invocationCallOrder[0];
     expect(mintOrder).toBeLessThan(sendOrder);
   });
+
+  it.each([
+    ["feat/login-2", "feat/login-2"],
+    ["x;touch${IFS}pwned", "'x;touch${IFS}pwned'"],
+  ])("hands branch %s to the agent as one shell word", async (name, word) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useSendMessage).mockReturnValue({
+      send,
+    } as unknown as ReturnType<typeof useSendMessage>);
+    renderWithProviders(<GitControlBar onSuggestionsClick={vi.fn()} />);
+
+    mocks.modalLaunchHandler.current?.(
+      { full_name: "user/repo", git_provider: "github" },
+      { name },
+    );
+
+    await waitFor(() => expect(send).toHaveBeenCalled());
+    expect(send.mock.calls[0][0].args.content).toBe(
+      `Clone user/repo from Github and checkout branch ${word}.`,
+    );
+  });
 });
 
 describe("GitControlBar - modal state reset across a conversation switch", () => {

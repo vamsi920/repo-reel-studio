@@ -40,10 +40,13 @@ import {
   type WorkspaceMode,
 } from "#/api/conversation-metadata-store";
 import {
+  CLONE_INSTRUCTION_NOTE,
   CLONE_INSTRUCTION_PREFIX,
+  gitCheckoutCommand,
   gitIdentityCommands,
   resolveGitIdentity,
 } from "#/lib/git/clone-instruction";
+import { shellQuote } from "#/utils/shell-quote";
 import {
   GITHUB_CLONE_SECRET_NAME,
   mintLocalGithubCloneCredential,
@@ -63,8 +66,10 @@ async function buildLocalGithubCloneInstructions(repository: {
   const host = await mintLocalGithubCloneCredential(repository.gitProvider);
   if (!host) return null;
 
+  // Branch names are chosen by whoever can push to the repository, and git
+  // allows $ ( ) ; | & ` ' in them: everything interpolated is quoted.
   const checkout = repository.branch
-    ? ` && git checkout ${repository.branch}`
+    ? ` && ${gitCheckoutCommand(repository.branch)}`
     : "";
   // The working dir is a stable per-repo folder (`buildRepoWorkingDir`), so a
   // second conversation on the same repo finds the checkout already there --
@@ -80,13 +85,14 @@ async function buildLocalGithubCloneInstructions(repository: {
   // tokens, so the connection "disconnected" a day later. A credential
   // helper reads the secret from the environment on every fetch/push
   // instead; an older checkout gets its remote URL cleaned.
-  const remote = `https://${host}/${repository.name}.git`;
+  const remote = shellQuote(`https://${host}/${repository.name}.git`);
   const helper = `'!f() { echo username=x-access-token; echo "password=$${GITHUB_CLONE_SECRET_NAME}"; }; f'`;
   return (
     CLONE_INSTRUCTION_PREFIX +
     `if [ -d .git ]; then git remote set-url origin ${remote} && git config credential.helper ${helper} && git fetch origin${checkout} && git pull --ff-only || true; ` +
     `else git -c credential.helper=${helper} clone ${remote} .${checkout} && git config credential.helper ${helper}; fi` +
-    gitIdentityCommands(identity)
+    gitIdentityCommands(identity) +
+    CLONE_INSTRUCTION_NOTE
   );
 }
 

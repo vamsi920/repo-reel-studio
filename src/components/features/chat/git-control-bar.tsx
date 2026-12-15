@@ -27,6 +27,7 @@ import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useUserProviders } from "#/hooks/use-user-providers";
 import { useOptionalScrollContext } from "#/context/scroll-context";
 import { mintLocalGithubCloneCredential } from "#/api/git-service/mint-local-github-clone-credential";
+import { shellQuote } from "#/utils/shell-quote";
 
 interface GitControlBarProps {
   onSuggestionsClick: (value: string) => void;
@@ -192,7 +193,12 @@ export function GitControlBar({ onSuggestionsClick }: GitControlBarProps) {
           const providerName =
             repository.git_provider.charAt(0).toUpperCase() +
             repository.git_provider.slice(1);
-          const clonePrompt = `Clone ${repository.full_name} from ${providerName} and checkout branch ${branch.name}.`;
+          // The agent turns this sentence into a shell command, so a branch
+          // name with shell characters is handed over already quoted.
+          const branchName = /^[\w./@+-]+$/.test(branch.name)
+            ? branch.name
+            : shellQuote(branch.name);
+          const clonePrompt = `Clone ${repository.full_name} from ${providerName} and checkout branch ${branchName}.`;
           const pendingId = conversationId
             ? enqueuePendingMessage({ conversationId, text: clonePrompt })
             : null;

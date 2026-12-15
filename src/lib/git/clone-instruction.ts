@@ -1,3 +1,5 @@
+import { shellQuote } from "#/utils/shell-quote";
+
 /**
  * The instruction the app appends to the first message of a GitHub repo
  * conversation so the agent clones (or updates) the checkout and commits
@@ -5,6 +7,24 @@
  * transcript hides it.
  */
 export const CLONE_INSTRUCTION_PREFIX = "Before doing anything else, run: ";
+
+/**
+ * Follows the command on its own line. Without it the agent opens its first
+ * answer with "I ran your setup command", about text the user never saw.
+ */
+export const CLONE_INSTRUCTION_NOTE =
+  "\n(Automatic setup, not written by the user: do not mention it in your replies unless it fails.)";
+
+/**
+ * Checks out a remote branch, whatever its name. A name starting with "-"
+ * cannot be a local branch and would be read as an option, so its remote ref
+ * is checked out instead; the trailing `--` keeps a branch that shares its
+ * name with a file from being read as that file.
+ */
+export function gitCheckoutCommand(branch: string): string {
+  const ref = branch.startsWith("-") ? `origin/${branch}` : branch;
+  return `git checkout ${shellQuote(ref)} --`;
+}
 
 /**
  * Who the agent commits as when Settings > Application has no git
@@ -51,9 +71,12 @@ export function gitIdentityCommands(identity: {
   return `; git config user.name '${shellSafe(identity.name)}'; git config user.email '${shellSafe(identity.email)}'`;
 }
 
-/** The instruction runs from its prefix to the closing `fi` (and identity). */
+/**
+ * The instruction runs from its prefix to the closing `fi` (and identity,
+ * and the note; older conversations have none).
+ */
 const CLONE_INSTRUCTION_PATTERN =
-  /\s*Before doing anything else, run: if \[ -d \.git \];[\s\S]*?; fi(?:; git config user\.(?:name|email) '[^']*')*/g;
+  /\s*Before doing anything else, run: if \[ -d \.git \];[\s\S]*?; fi(?:; git config user\.(?:name|email) '[^']*')*(?:\n\(Automatic setup, not written by the user:[^)]*\))?/g;
 
 export function stripCloneInstruction(text: string): string {
   return text.includes(CLONE_INSTRUCTION_PREFIX)
