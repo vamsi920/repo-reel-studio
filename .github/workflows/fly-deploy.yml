@@ -44,21 +44,23 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      # Without these the gateway lets nobody in (or leaves the owner without
-      # their data), so keep the running version until someone sets them.
-      - name: Check the access settings exist
+      # GitHub holds the values, so changing one is: new repository secret,
+      # then run this workflow. Staged: they apply with the deploy below.
+      - name: Copy the access settings to Fly
         run: |
-          names="$(flyctl secrets list --app neo-agent-server --json | jq -r '.[] | (.Name // .name)')"
-          missing=""
-          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY NEO_OWNER_EMAILS; do
-            grep -qx "$name" <<< "$names" || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Not deployed. Set these on neo-agent-server first with 'fly secrets set':$missing"
+          for name in NEO_OWNER_EMAILS NEO_LLM_GATEWAY_TOKEN AGENT_BRIDGE_API_KEY; do
+            if [ -n "${!name}" ]; then printf '%s=%s\n' "$name" "${!name}"; fi
+          done | flyctl secrets import --stage --app neo-agent-server
+          # Without an owner nobody could open the existing chats and data.
+          if ! flyctl secrets list --app neo-agent-server --json | jq -e 'any(.[]; (.Name // .name) == "NEO_OWNER_EMAILS")' > /dev/null; then
+            echo "::error::Not deployed. Add the repository secret NEO_OWNER_EMAILS first."
             exit 1
           fi
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          NEO_OWNER_EMAILS: ${{ secrets.NEO_OWNER_EMAILS }}
+          NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
+          AGENT_BRIDGE_API_KEY: ${{ secrets.AGENT_BRIDGE_API_KEY }}
       # fly.agent-server.toml mounts neo_agent_data over ~/.openhands; deploy
       # refuses to start a machine whose volume does not exist yet.
       - name: Ensure the data volume exists
@@ -99,11 +101,19 @@ jobs:
     concurrency:
       group: fly-deploy-neo-deepwiki
       cancel-in-progress: false
+    env:
+      NEO_LLM_GATEWAY_TOKEN: ${{ secrets.NEO_LLM_GATEWAY_TOKEN }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # Must match the agent server's copy; both come from this one secret.
+      - name: Copy the gateway token to Fly
+        if: env.NEO_LLM_GATEWAY_TOKEN != ''
+        run: printf 'NEO_LLM_GATEWAY_TOKEN=%s\n' "$NEO_LLM_GATEWAY_TOKEN" | flyctl secrets import --stage --app neo-deepwiki
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN_DEEPWIKI }}
       - run: flyctl deploy --config fly.toml --app neo-deepwiki --remote-only --ha=false
         working-directory: vendor/deepwiki-open
         env:

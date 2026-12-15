@@ -6,13 +6,14 @@
 # checks the caller's Supabase sign-in and gives each person their own Unix
 # user, processes and data (AGENTS.md, "Agent access").
 #
-# Secrets to set with `fly secrets set` (names only; values never go here):
-#   SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY  required: without them nobody gets in
+# Secrets (names only; values never go here). The first three are copied from
+# the GitHub repository secrets of the same name by every deploy
+# (.github/workflows/fly-deploy.yml); set the others with `fly secrets set`.
 #   NEO_OWNER_EMAILS       required: who opens the data from before this change
 #   NEO_LLM_GATEWAY_TOKEN  the Claude gateway; stays in the gateway process
+#   AGENT_BRIDGE_API_KEY   optional: our Edge Functions (Jira token refresh)
 #   OH_SECRET_KEY          only if the owner's saved secrets were made with it
 #   NEO_ACCESS_EMAILS      optional: only these addresses or "@domains"
-#   AGENT_BRIDGE_API_KEY   optional: our Edge Functions (Jira token refresh)
 # Not used here any more: LOCAL_BACKEND_API_KEY, SUPABASE_SERVICE_ROLE_KEY.
 app = "neo-agent-server"
 primary_region = "iad"
@@ -28,6 +29,9 @@ primary_region = "iad"
 [env]
   PORT = "8000"
   NEO_MULTI_USER = "1"
+  # Both public: every visitor's browser gets them too.
+  SUPABASE_URL = "https://hyirnyyqwyvplwvuekda.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_y_ovob1YXyV7g8rCaV0dLw_K-WB3TjB"
   NEO_PUBLIC_URL = "https://neo-agent-server.fly.dev"
   NEODEVEX_APP_URL = "https://neo.neodevx.com"
   # The sites whose pages may call this server.

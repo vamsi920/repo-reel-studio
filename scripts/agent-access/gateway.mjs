@@ -12,7 +12,7 @@ import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { WebSocket, WebSocketServer } from "ws";
 
-import { loadClaudeModels } from "../load-claude-models.mjs";
+import { CLAUDE_MODELS, loadClaudeModels } from "../load-claude-models.mjs";
 import { Identity, safeEqual } from "./identity.mjs";
 import { OWNER_TENANT } from "./tenants.mjs";
 
@@ -453,9 +453,12 @@ export class Gateway {
     this.seeded.set(stack.id, stack.startedAt);
     const base = `http://127.0.0.1:${stack.port}`;
     try {
-      const current = await this.fetch(`${base}/api/profiles`, {
-        headers: { [KEY_HEADER]: stack.key },
-      }).then((response) => response.json());
+      const { active_profile: active } = await this.fetch(
+        `${base}/api/profiles`,
+        {
+          headers: { [KEY_HEADER]: stack.key },
+        },
+      ).then((response) => response.json());
       await loadClaudeModels({
         env: {
           NEO_BACKEND_URL: base,
@@ -463,8 +466,12 @@ export class Gateway {
           NEO_LLM_GATEWAY_TOKEN: stack.llmKey,
           NEO_LLM_GATEWAY_URL: `http://127.0.0.1:${LLM_PORT}`,
         },
-        // Someone who already picked a model keeps it.
-        activate: current.active_profile ? undefined : "claude-sonnet-5-5",
+        // Someone who already picked a model keeps it. A Claude one is picked
+        // again: the settings hold a copy of the key it was picked with.
+        activate:
+          !active || CLAUDE_MODELS.includes(active)
+            ? active || "claude-sonnet-5-5"
+            : undefined,
         fetchImpl: this.fetch,
       });
     } catch (error) {

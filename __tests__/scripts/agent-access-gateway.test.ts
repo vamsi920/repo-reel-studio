@@ -383,6 +383,31 @@ describe("starting a chat", () => {
     expect(sent.initial_message).toBe(body.initial_message);
   });
 
+  it.each([
+    ["claude-sonnet-5-5", true],
+    ["my-own-model", false],
+  ])(
+    "renews the model key of someone who picked %s without changing the pick",
+    async (picked, pickedAgain) => {
+      gateway.env = { NEO_LLM_GATEWAY_TOKEN: "real-token" } as never;
+      const sent: string[] = [];
+      gateway.fetch = (async (url: string, init: RequestInit) => {
+        sent.push(`${init.method ?? "GET"} ${new URL(url).pathname}`);
+        expect(String(init.body)).not.toContain("real-token");
+        return Response.json({ active_profile: picked, profiles: [] });
+      }) as never;
+      const { stacks: running } = await gateway.supervisor.call("list");
+      await gateway.seed(running[0]);
+      expect(sent).toContain("POST /api/profiles/claude-opus-5-5");
+      expect(sent.includes(`POST /api/profiles/${picked}/activate`)).toBe(
+        pickedAgain,
+      );
+      expect(sent.filter((call) => call.endsWith("/activate"))).toHaveLength(
+        pickedAgain ? 1 : 0,
+      );
+    },
+  );
+
   it("says the server is starting instead of failing", async () => {
     status[ANA] = "starting";
     const response = await fetch(`${base}/api/settings`, {
