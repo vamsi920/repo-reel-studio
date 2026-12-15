@@ -11,10 +11,16 @@ import {
   AgentServerUIProviders,
   DEFAULT_AGENT_SERVER_ANALYTICS,
 } from "./components/providers";
+import { USER_SESSION_MARKER } from "./api/agent-server-config";
+import { installUserSessions } from "./api/hosted-session";
+import { sendWebSocketAuth } from "./utils/websocket-auth";
 import { waitForI18n } from "./i18n";
 import { shouldStartMockWorker } from "./mocks/should-start-mock-worker";
 
 async function prepareApp() {
+  installUserSessions((socket) =>
+    sendWebSocketAuth(socket, USER_SESSION_MARKER),
+  );
   await waitForI18n();
 
   if (shouldStartMockWorker()) {

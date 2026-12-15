@@ -18,14 +18,9 @@
   # for DeepWiki (unreachable from a production browser).
   VITE_BACKEND_BASE_URL = "https://neo-agent-server.fly.dev"
   VITE_DEEPWIKI_SERVICE_URL = "https://neo-deepwiki.fly.dev"
-  # VITE_SESSION_API_KEY is set as a Netlify dashboard env var, not here (it's
-  # a live credential). It MUST match the Fly app's LOCAL_BACKEND_API_KEY
-  # secret (see fly.agent-server.toml) -- nothing keeps the two in sync
-  # automatically. If either is ever rotated, update the other and trigger a
-  # fresh Netlify build (env var changes alone don't re-bake an already-built
-  # bundle). A mismatch here causes every authenticated agent-server/
-  # automation-service call from production to 401 while unauthenticated
-  # endpoints keep working, which looks like random breakage.
+  # People reach the agent server with their own sign-in. Never set
+  # VITE_SESSION_API_KEY for a site: everything in a build is public.
+  VITE_AGENT_ACCESS = "user-session"
 
 # The deployed GitHub/Jira OAuth callbacks still return to the old domain, so
 # a connect or self-heal that started on neo.neodevx.com ended on

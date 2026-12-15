@@ -44,6 +44,21 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
+      # Without these the gateway lets nobody in (or leaves the owner without
+      # their data), so keep the running version until someone sets them.
+      - name: Check the access settings exist
+        run: |
+          names="$(flyctl secrets list --app neo-agent-server --json | jq -r '.[] | (.Name // .name)')"
+          missing=""
+          for name in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY NEO_OWNER_EMAILS; do
+            grep -qx "$name" <<< "$names" || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not deployed. Set these on neo-agent-server first with 'fly secrets set':$missing"
+            exit 1
+          fi
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       # fly.agent-server.toml mounts neo_agent_data over ~/.openhands; deploy
       # refuses to start a machine whose volume does not exist yet.
       - name: Ensure the data volume exists
@@ -65,10 +80,12 @@ jobs:
           for _ in $(seq 1 20); do
             automations="$(code "$base/api/automation/health")"
             settings="$(code "$base/api/settings")"
-            [ "$automations" = 200 ] && [ "$settings" = 401 ] && exit 0
+            info="$(code "$base/server_info")"
+            docs="$(code "$base/docs")"
+            [ "$automations $settings $info $docs" = "200 401 401 404" ] && exit 0
             sleep 15
           done
-          echo "::error::automations answered $automations (want 200), settings without a key answered $settings (want 401)"
+          echo "::error::automations answered $automations (want 200), without signing in: settings $settings (want 401), server_info $info (want 401), docs $docs (want 404)"
           exit 1
       - name: Record what is live
         run: |

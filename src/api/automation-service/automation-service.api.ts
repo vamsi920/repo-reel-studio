@@ -38,6 +38,7 @@ import {
   getEffectiveLocalBackend,
 } from "../backend-registry/active-store";
 import { NoBackendAvailableError } from "../agent-server-client-options";
+import { signUserRequest } from "../hosted-session";
 import { callCloudProxy } from "../cloud/proxy";
 import {
   AGENT_CANVAS_CLIENT_HEADERS,
@@ -233,7 +234,10 @@ localAutomationAxios.interceptors.request.use(async (config) => {
 
   // Import uses an explicit baseURL/header pair so its POST, PATCH, and
   // cleanup stay pinned to the backend selected when the mutation started.
-  if (config.baseURL) return config;
+  if (config.baseURL) {
+    await signUserRequest(config);
+    return config;
+  }
 
   // Resolve the local backend on every call so it tracks the
   // currently-active local backend (and any host/key edits made via the
@@ -252,6 +256,7 @@ localAutomationAxios.interceptors.request.use(async (config) => {
   if (apiKey) {
     config.headers.set("X-Session-API-Key", apiKey);
   }
+  await signUserRequest(config);
   return config;
 });
 

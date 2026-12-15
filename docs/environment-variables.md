@@ -12,7 +12,7 @@ Every variable this deployment reads, grouped by where it is set. Generated from
 | Variable | Secret | Expected | Notes |
 | --- | --- | --- | --- |
 | `VITE_BACKEND_BASE_URL` | no | — |  |
-| `VITE_SESSION_API_KEY` | yes | — |  |
+| `VITE_AGENT_ACCESS` | no | `user-session` |  |
 | `VITE_SUPABASE_URL` | no | — |  |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | no | — |  |
 | `VITE_DEEPWIKI_SERVICE_URL` | no | — |  |
@@ -23,7 +23,9 @@ Set with `fly secrets set` on the agent-server app. `OH_SECRET_KEY` is generated
 
 | Variable | Secret | Expected | Notes |
 | --- | --- | --- | --- |
-| `LOCAL_BACKEND_API_KEY` | yes | — |  |
+| `SUPABASE_URL` | no | — |  |
+| `SUPABASE_PUBLISHABLE_KEY` | no | — |  |
+| `AGENT_BRIDGE_API_KEY` | yes | — |  |
 | `OH_SECRET_KEY` | yes | — | Auto-generated on first boot if unset. |
 | `FILE_STORE` | no | `local` |  |
 
@@ -42,8 +44,8 @@ Set with `supabase secrets set`. `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABA
 
 Nothing syncs these automatically. Drift is the single most common cause of a broken install, and it does not look like a configuration error — it looks like intermittent authentication failures.
 
-- `VITE_SESSION_API_KEY` (netlify) **must equal** `LOCAL_BACKEND_API_KEY` (fly).
-  Nothing syncs these. Drift produces 401s on authenticated endpoints ONLY, so /health still returns 200 and the failure looks random. Verified by the backend-key probe hitting an authenticated endpoint.
+- `AGENT_BRIDGE_API_KEY` (supabase-edge) **must equal** `AGENT_BRIDGE_API_KEY` (fly).
+  Nothing syncs these. People are unaffected (they use their own sign-in), but the Edge Functions get 401 from the agent server, so Jira-triggered automations run with a stale token. Verified by the backend-key probe.
 
 ## Outbound network
 

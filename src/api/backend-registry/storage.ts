@@ -3,6 +3,7 @@ import {
   makeDefaultLocalBackend,
   makeLockedCloudBackend,
 } from "./default-backend";
+import { usesUserSessions } from "../agent-server-config";
 import type {
   Backend,
   BackendAuthMode,
@@ -76,6 +77,12 @@ function shouldSyncLauncherDefaultLocalBackend(
   backend: Backend,
   defaultBackend: Backend,
 ): boolean {
+  // On the hosted site every saved entry for this server, whatever its name,
+  // may still hold the shared key that used to open it.
+  if (usesUserSessions() && backend.kind === "local") {
+    return backend.host === defaultBackend.host;
+  }
+
   if (backend.id !== SEEDED_DEFAULT_BACKEND_ID || backend.kind !== "local") {
     return false;
   }

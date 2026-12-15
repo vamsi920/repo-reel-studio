@@ -23,12 +23,15 @@ export type AppRouteTask = Extract<
   "kt_generate" | "kt_ask" | "mermaid_repair" | "narration"
 >;
 
-/** Providers DeepWiki has keys for. Comma-separated, e.g. `google,openai`. */
-export const DEEPWIKI_PROVIDERS_ENV = "VITE_DEEPWIKI_PROVIDERS";
 const DEFAULT_DEEPWIKI_PROVIDERS = [KT_LLM_PROVIDER];
 
+/**
+ * Providers DeepWiki has keys for, from `VITE_DEEPWIKI_PROVIDERS` (e.g.
+ * `google,openai`). Always name a variable directly: `import.meta.env[name]`
+ * makes the bundler ship every VITE_ variable.
+ */
 export function getDeepWikiProviderAllowlist(
-  raw: string | undefined = import.meta.env[DEEPWIKI_PROVIDERS_ENV] as
+  raw: string | undefined = import.meta.env.VITE_DEEPWIKI_PROVIDERS as
     | string
     | undefined,
 ): string[] {

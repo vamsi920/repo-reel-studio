@@ -126,7 +126,7 @@ describe("Environment overview", () => {
           id: "a",
           featureId: "conversation.start",
           featureNameKey: "REQUIREMENT$FEATURE_CONVERSATION_START",
-          node: { kind: "env-pair", id: "session-key-drift" },
+          node: { kind: "env-pair", id: "bridge-key-drift" },
           severity: "blocking",
           status: "unsatisfied",
         },
@@ -147,7 +147,7 @@ describe("Environment overview", () => {
 
     expect(
       within(screen.getByTestId("environment-blocking")).getByText(
-        "VITE_SESSION_API_KEY = LOCAL_BACKEND_API_KEY",
+        "AGENT_BRIDGE_API_KEY = AGENT_BRIDGE_API_KEY",
       ),
     ).toBeInTheDocument();
     expect(

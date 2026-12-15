@@ -188,6 +188,11 @@ COPY vendor/agentops/ /opt/agent-canvas/vendor/agentops/
 # transient LLM error.
 COPY scripts/github-event-bridge.mjs scripts/automation-run-recovery.mjs scripts/automation-guard.mjs scripts/automation-guard-policy.mjs scripts/bot-check-ins.mjs scripts/automation-delivery-contract.mjs scripts/automation-event-trigger.mjs /opt/agent-canvas/scripts/
 
+# Per-person access on a shared host (NEO_MULTI_USER=1, see AGENTS.md).
+COPY scripts/agent-access/ /opt/agent-canvas/scripts/agent-access/
+COPY scripts/load-claude-models.mjs /opt/agent-canvas/scripts/load-claude-models.mjs
+COPY --from=frontend-build /build/node_modules/ws /opt/agent-canvas/node_modules/ws
+
 # The collector's only real dependency: the Supabase client used by
 # scripts/agentops/supabase-store.mjs (the real Postgres store — used
 # whenever SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY are set; the JSONL fallback
@@ -223,6 +228,13 @@ RUN mkdir -p /home/openhands/.openhands/agent-canvas/conversations \
 # then drops to openhands with setpriv (util-linux); fail the build early if
 # the base image ever stops shipping it.
 RUN command -v setpriv >/dev/null
+
+# The names of the variables the image itself sets. The supervisor hands a
+# person's stack these and a short list, so a secret set on the host is never
+# passed on by accident.
+RUN env | cut -d= -f1 | grep -vE '^(HOME|PWD|OLDPWD|SHLVL|_|HOSTNAME|USER|PATH)$' \
+      > /opt/agent-canvas/image-env-names \
+ && command -v useradd >/dev/null && command -v groupadd >/dev/null
 
 # Persistence volumes:
 #   /home/openhands/.openhands — settings, secrets, conversations, automation DB

@@ -168,10 +168,10 @@ async function checkBinary(entry) {
 }
 
 /**
- * The key-drift check. Deliberately hits an AUTHENTICATED endpoint: /health
- * answers 200 even when the session key is wrong, which is exactly why key
- * drift between Netlify's VITE_SESSION_API_KEY and Fly's LOCAL_BACKEND_API_KEY
- * has historically presented as random, hard-to-place 401s.
+ * Checks a session key against a self-hosted backend. Deliberately hits an
+ * AUTHENTICATED endpoint: /health answers 200 even when the key is wrong.
+ * NeoDevX's own hosted server takes no session key at all (people use their
+ * sign-in), so this has nothing to test there.
  */
 async function checkBackendKey() {
   const baseUrl = env("VITE_BACKEND_BASE_URL", "BACKEND_BASE_URL");
@@ -194,7 +194,7 @@ async function checkBackendKey() {
         observed: String(response.status),
         detail: `authenticated request rejected with ${response.status}`,
         remediation:
-          "The session key does not match the backend. Set Netlify's VITE_SESSION_API_KEY to the same value as Fly's LOCAL_BACKEND_API_KEY, then redeploy the frontend (the key is baked in at build time).",
+          "The session key does not match the backend's LOCAL_BACKEND_API_KEY. Never build the key into a site: anyone who opens the page can read it.",
       };
     }
     if (!response.ok) {

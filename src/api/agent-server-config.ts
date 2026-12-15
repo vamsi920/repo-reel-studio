@@ -100,11 +100,25 @@ function getConfiguredBaseUrl(): string | null {
 }
 
 /**
+ * Stands where a backend key goes when people are let in by their own sign-in
+ * (`VITE_AGENT_ACCESS=user-session`, the hosted site). Public on purpose: it
+ * opens nothing. `src/api/hosted-session.ts` swaps it for the visitor's access
+ * token; keep it equal to USER_SESSION_MARKER in
+ * `scripts/agent-access/gateway.mjs`.
+ */
+export const USER_SESSION_MARKER = "neo-user-session";
+
+export function usesUserSessions(): boolean {
+  return import.meta.env.VITE_AGENT_ACCESS === "user-session";
+}
+
+/**
  * Return the session API key supplied by the deployment host.
  *
  * Two sources are consulted, in order:
- *   1. `VITE_SESSION_API_KEY` — baked into the bundle at build time (used by
- *      `npm run dev` so the dev server has the key without a round-trip).
+ *   1. `VITE_SESSION_API_KEY` — used by the Vite dev server (`npm run dev`) so
+ *      it has the key without a round-trip. Production builds never contain
+ *      it: `vite.config.ts` blanks it.
  *   2. `window.__AGENT_CANVAS_SESSION_API_KEY__` — injected into `index.html`
  *      at serve time by `scripts/static-server.mjs --session-api-key <key>`.
  *      This is the path used by the published `agent-canvas` binary, where
@@ -117,6 +131,8 @@ function getConfiguredBaseUrl(): string | null {
  * instead of the onboarding flow.
  */
 export function getBakedSessionApiKey(): string | null {
+  if (usesUserSessions()) return USER_SESSION_MARKER;
+
   const envKey = trimToNull(import.meta.env.VITE_SESSION_API_KEY);
   if (envKey) return envKey;
 

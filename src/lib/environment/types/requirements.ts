@@ -15,7 +15,7 @@ export type RequirementNode =
   /**
    * Two variables in different places that must hold the same value. Nothing
    * syncs them, and the failure is invisible to a liveness check -- see the
-   * `session-key-drift` pair, where `/health` returns 200 while every
+   * `bridge-key-drift` pair, where `/health` returns 200 while every
    * authenticated call 401s.
    */
   | { kind: "env-pair"; id: string }

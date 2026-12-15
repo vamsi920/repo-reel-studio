@@ -131,13 +131,12 @@ async function probePgExtensions(
 }
 
 /**
- * The session-key drift check.
+ * The bridge-key drift check.
  *
- * Hits an AUTHENTICATED endpoint on purpose. `/health` answers 200 regardless
- * of the key, which is precisely why a mismatch between Netlify's
- * VITE_SESSION_API_KEY and Fly's LOCAL_BACKEND_API_KEY has historically
- * presented as random 401s that nobody could place -- every liveness check
- * said the server was fine.
+ * AGENT_BRIDGE_API_KEY lets our own Edge Functions make two narrow calls to
+ * the agent server (this check, and refreshing the Jira token); the gateway
+ * there refuses it for anything else. Hits an AUTHENTICATED path on purpose:
+ * `/health` answers 200 whatever the key.
  */
 async function probeBackendKey(): Promise<ProbeResult> {
   const started = Date.now();
