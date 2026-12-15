@@ -403,6 +403,43 @@ describe("KtRepository", () => {
     expect(screen.queryByTestId("kt-repository-error")).not.toBeInTheDocument();
   });
 
+  it("shows saved docs instead of 'Starting…' while the live conversation's commit is still unresolved", async () => {
+    connected.repositories = [
+      {
+        repositoryId: REPOSITORY_ID,
+        owner: "acme",
+        repo: "api",
+        branch: "main",
+        conversationUrl: "http://localhost:3000/conversations/c1",
+        sessionApiKey: "key",
+        workingDir: "/workspace/api",
+      },
+    ];
+    vi.mocked(resolveCommitSha).mockReturnValue(new Promise<string>(() => {}));
+    resolveOrgIdWithStatus.mockResolvedValue({
+      orgId: "org-1",
+      hadError: false,
+    });
+    vi.mocked(findRepositoryUuid).mockResolvedValue("repo-uuid");
+    vi.mocked(
+      knowledgePersistenceRepository.getLatestGenerationForRepository,
+    ).mockResolvedValue({
+      repositoryId: REPOSITORY_ID,
+      commitSha: "abcdef1234567890",
+      title: "API (persisted)",
+      summary: "",
+      sections: [],
+      pages: [],
+      generatedAt: new Date().toISOString(),
+    });
+
+    renderWithProviders(<KtRepository />);
+
+    expect(await screen.findByText("API (persisted)")).toBeInTheDocument();
+    expect(screen.queryByText(I18nKey.KT$STARTING)).not.toBeInTheDocument();
+    expect(generateKnowledge).not.toHaveBeenCalled();
+  });
+
   it("jumps straight to Watch mode from a page row without going through Read first", async () => {
     useKnowledgeStore.setState({
       byRepositoryId: {

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { usePaginatedConversations } from "#/hooks/query/use-paginated-conversations";
 import AgentServerGitService from "#/api/git-service/agent-server-git-service.api";
 import { getGitPath } from "#/utils/get-git-path";
+import { readCheckoutHeadSha } from "#/lib/knowledge/checkout-head";
 
 export interface RepoCandidate {
   repositoryId: string;
@@ -88,6 +89,12 @@ const COMMIT_POLL_INTERVAL_MS = 2000;
 // after being added, and had real commits moments later once the clone
 // actually finished. Poll instead of a single one-shot check.
 const COMMIT_POLL_TIMEOUT_MS = 90_000;
+const COMMIT_LOOKUP_CANCELLED = "commit lookup cancelled";
+
+export interface ResolveCommitShaOptions {
+  /** Checked between polls; once true the wait stops and this rejects. */
+  isCancelled?: () => boolean;
+}
 
 export async function resolveCommitSha(
   owner: string,
@@ -95,19 +102,33 @@ export async function resolveCommitSha(
   workingDir: string,
   conversationUrl: string | null,
   sessionApiKey: string | null,
+  options: ResolveCommitShaOptions = {},
 ): Promise<string> {
   const gitPath = getGitPath(`${owner}/${repo}`, workingDir);
   const deadline = Date.now() + COMMIT_POLL_TIMEOUT_MS;
+  const isCancelled = options.isCancelled ?? (() => false);
 
   for (;;) {
+    if (isCancelled()) throw new Error(COMMIT_LOOKUP_CANCELLED);
     const commitsPage = await AgentServerGitService.getGitCommits(
       conversationUrl,
       sessionApiKey,
       gitPath,
     );
-    const commitSha = commitsPage?.commits[0]?.sha;
-    if (commitSha) return commitSha;
+    const listedSha = commitsPage?.commits[0]?.sha;
+    if (listedSha) return listedSha;
+    // `/api/git/commits` lists only commits made since the conversation
+    // started, so a finished clone with no new work is still an empty page.
+    // The clone's own HEAD is the answer there.
+    const headSha = await readCheckoutHeadSha(
+      conversationUrl,
+      sessionApiKey,
+      gitPath,
+      { requireClone: true },
+    );
+    if (headSha) return headSha;
 
+    if (isCancelled()) throw new Error(COMMIT_LOOKUP_CANCELLED);
     if (Date.now() >= deadline) {
       throw new Error(
         "Couldn't resolve a commit for this repository after waiting for the clone to finish — it may not have any commits yet, or the clone may have failed. Check the conversation for details.",

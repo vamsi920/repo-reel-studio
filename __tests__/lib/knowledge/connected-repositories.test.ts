@@ -15,9 +15,15 @@ vi.mock("#/api/git-service/agent-server-git-service.api", () => ({
   },
 }));
 
-const { useConnectedRepositories, resolveCommitSha } = await import(
-  "#/lib/knowledge/connected-repositories"
-);
+const executeCommand = vi.fn();
+vi.mock("#/api/runtime-service/agent-server-runtime-service", () => ({
+  default: {
+    executeCommand: (...args: unknown[]) => executeCommand(...args),
+  },
+}));
+
+const { useConnectedRepositories, resolveCommitSha } =
+  await import("#/lib/knowledge/connected-repositories");
 
 function conversation(
   overrides: Partial<AppConversation> = {},
@@ -64,7 +70,9 @@ describe("useConnectedRepositories", () => {
 
   it("skips conversations with no selected repository", () => {
     mockUsePaginatedConversations.mockReturnValue({
-      data: { pages: [{ items: [conversation({ selected_repository: null })] }] },
+      data: {
+        pages: [{ items: [conversation({ selected_repository: null })] }],
+      },
       isLoading: false,
     });
 
@@ -132,9 +140,9 @@ describe("useConnectedRepositories", () => {
 
     const { result } = renderHook(() => useConnectedRepositories());
 
-    expect(result.current.repositories.map((r) => r.repositoryId).sort()).toEqual(
-      ["acme/api@main", "acme/widgets@main"],
-    );
+    expect(
+      result.current.repositories.map((r) => r.repositoryId).sort(),
+    ).toEqual(["acme/api@main", "acme/widgets@main"]);
   });
 
   it("forwards a refetch that re-runs the underlying conversation history query", () => {
@@ -173,6 +181,10 @@ describe("resolveCommitSha", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     getGitCommits.mockReset();
+    // Not a clone yet: no HEAD to read.
+    executeCommand
+      .mockReset()
+      .mockResolvedValue({ exit_code: 0, stdout: "", stderr: "" });
   });
 
   afterEach(() => {
@@ -227,6 +239,59 @@ describe("resolveCommitSha", () => {
 
     expect(sha).toBe("def456");
     expect(getGitCommits).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the checkout's HEAD when the commits list is empty, as it is for a fresh clone", async () => {
+    const head = "0123456789abcdef0123456789abcdef01234567";
+    getGitCommits.mockResolvedValue({ commits: [], has_more: false });
+    executeCommand.mockResolvedValue({
+      exit_code: 0,
+      stdout: `${head}\n`,
+      stderr: "",
+    });
+
+    const sha = await settle(
+      resolveCommitSha(
+        "acme",
+        "api",
+        "/workspace/acme-api",
+        "https://conversation.example",
+        "session-key",
+      ),
+    );
+
+    expect(sha).toBe(head);
+    expect(getGitCommits).toHaveBeenCalledTimes(1);
+    expect(executeCommand).toHaveBeenCalledWith(
+      "https://conversation.example",
+      "session-key",
+      expect.stringContaining("git rev-parse HEAD"),
+      "/workspace/acme-api",
+      expect.any(Number),
+    );
+  });
+
+  it("stops polling once the caller no longer wants the answer", async () => {
+    getGitCommits.mockResolvedValue({ commits: [], has_more: false });
+    let cancelled = false;
+    getGitCommits.mockImplementation(async () => {
+      cancelled = true;
+      return { commits: [], has_more: false };
+    });
+
+    await expect(
+      settle(
+        resolveCommitSha(
+          "acme",
+          "api",
+          "/workspace/acme-api",
+          "https://conversation.example",
+          "session-key",
+          { isCancelled: () => cancelled },
+        ),
+      ),
+    ).rejects.toThrow();
+    expect(getGitCommits).toHaveBeenCalledTimes(1);
   });
 
   it("throws a clear error once the clone never produces a commit before the deadline", async () => {

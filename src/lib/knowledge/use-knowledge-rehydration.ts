@@ -35,9 +35,9 @@ type ColdRehydrationResult =
 
 /** Content-only fallback: checks Supabase for a previously-persisted
  * generation and seeds the store from it, so Docs renders real content
- * instead of "hasn't been generated yet" even with no live session. Used
- * only when no live conversation exists for this repo (see
- * `useKnowledgeRehydration` below) — a hydrated entry this way has
+ * instead of "hasn't been generated yet" even with no live session. Tried
+ * first on every fresh attempt (see `useKnowledgeRehydration` below) — a
+ * hydrated entry this way has
  * `conversationUrl`/`sessionApiKey: null` and `localPath: ""`, so Watch KT
  * and CodeGraph correctly ask for a live session rather than silently
  * failing. Best-effort beyond the org lookup: a `findRepositoryUuid`/
@@ -88,14 +88,13 @@ async function tryColdRehydration(
 /**
  * On a cold page load (direct navigation, reload) the in-memory knowledge
  * store starts empty even for a repo generated in an earlier session. This
- * prefers a REAL, live entry whenever a conversation for this repo already
- * exists (found the same way kt-list.tsx finds connected repos) — resolving
- * its commit and calling `generateKnowledge`, which hits DeepWiki's own
- * cache for an already-generated commit (fast) and, critically, populates
- * real `conversationUrl`/`sessionApiKey`/`localPath`, so Watch KT and
- * CodeGraph work immediately rather than asking the user to "open a live
- * session" for a repo that already has one open. Only falls back to the
- * content-only Supabase stub when no live conversation exists at all.
+ * first loads the docs persisted in Supabase for the repo/branch and shows
+ * them at once. When a live conversation for this repo exists (found the
+ * same way kt-list.tsx finds connected repos), it then resolves that
+ * checkout's commit and attaches the live session (real `conversationUrl`/
+ * `sessionApiKey`/`localPath`, so Watch KT and CodeGraph work) in place, or
+ * calls `generateKnowledge` when nothing was persisted or the persisted docs
+ * describe another commit.
  *
  * Every `kt/:repositoryId/...` route calls this, not just the Docs tab: the
  * CodeGraph, Video KT and page routes are siblings of the Docs route, not
@@ -236,10 +235,8 @@ export function useKnowledgeRehydration(
     // upgrade attempt already has real, presentable content from the
     // existing settled entry, so it must not flip back to an unchecked/
     // loading state and hide that content while it silently tries to attach
-    // a live session behind the scenes.
-    if (!canUpgradeExistingEntry) {
-      setChecked(false);
-    }
+    // a live session behind the scenes, so it reports checked at once.
+    setChecked(canUpgradeExistingEntry);
 
     let cancelled = false;
     // `generateKnowledge` calls `store.startGenerating` synchronously at the
@@ -253,7 +250,38 @@ export function useKnowledgeRehydration(
     // cancellation (an actual unmount/repositoryId change).
     let liveGenerationFailed = false;
     const liveMatch = liveMatchRef.current;
+    const runColdRehydration = async (): Promise<
+      ColdRehydrationResult["status"] | "failed"
+    > => {
+      try {
+        return (await tryColdRehydration(repositoryId, parsed, hydrate)).status;
+      } catch (error) {
+        // Best-effort: an unconfigured/unreachable Supabase, an RLS
+        // denial, or a missing generation must not reject out of this
+        // effect — the empty-state fallback covers it. But the failure
+        // itself must not vanish silently (that's what made a
+        // genuinely-generated repo intermittently show "hasn't been
+        // generated yet" with zero console signal) — log it.
+        console.error(
+          "[kt-repository] cold rehydration failed",
+          repositoryId,
+          error,
+        );
+        return "failed";
+      }
+    };
     (async () => {
+      // Saved docs come first (BF-34). Waiting on the live conversation's
+      // commit before even looking at Supabase left a repo with real,
+      // persisted docs behind "Starting…" for as long as that lookup took.
+      // Once the saved docs land, this effect re-runs on the new settled,
+      // session-less entry and attaches the live session (if any) through
+      // the upgrade path, without hiding the content again.
+      let coldStatus: ColdRehydrationResult["status"] | "failed" | null = null;
+      if (!canUpgradeExistingEntry) {
+        coldStatus = await runColdRehydration();
+        if (coldStatus === "hydrated" || cancelled) return;
+      }
       if (liveMatch?.workingDir) {
         try {
           const commitSha = await resolveCommitSha(
@@ -262,6 +290,7 @@ export function useKnowledgeRehydration(
             liveMatch.workingDir,
             liveMatch.conversationUrl,
             liveMatch.sessionApiKey,
+            { isCancelled: () => cancelled },
           );
           if (cancelled) return;
           // Docs already persisted for this exact commit are the answer:
@@ -316,14 +345,8 @@ export function useKnowledgeRehydration(
           );
           // `generateKnowledge` never rethrows -- an internal failure (e.g.
           // DeepWiki down or rate-limited) resolves normally after calling
-          // `store.setError`. Without this check that "success" short-circuited
-          // straight past the cold-rehydration fallback below, so a repo with
-          // real persisted Supabase content showed the raw live-attempt error
-          // instead whenever a (currently failing) live conversation happened
-          // to be open for it -- strictly worse than having no live
-          // conversation at all. Only fall through when it actually failed; a
-          // genuine "ready" (or still-"generating") must not be overwritten
-          // by stale persisted content.
+          // `store.setError`. A genuine "ready" (or still-"generating") must
+          // not be overwritten by stale persisted content.
           if (
             useKnowledgeStore.getState().byRepositoryId[repositoryId]
               ?.status !== "error"
@@ -332,64 +355,52 @@ export function useKnowledgeRehydration(
           }
           liveGenerationFailed = true;
         } catch (error) {
-          // Fall through to the content-only Supabase stub below rather
-          // than leaving the page stuck on a live-session attempt that
-          // failed (e.g. the clone never finished). Logged so this failure
-          // isn't silently indistinguishable from "no live conversation at
-          // all" -- without it, resolveCommitSha timing out or
-          // generateKnowledge throwing left zero console signal, unlike the
-          // cold-rehydration catch right below, which already logs.
+          // A cancelled wait (unmount, repository or live match changed)
+          // is not a failure: the effect's next run owns the outcome.
+          if (cancelled) return;
+          // Logged so this failure isn't silently indistinguishable from
+          // "no live conversation at all" (e.g. the clone never finished).
           console.error(
             "[kt-repository] live rehydration failed",
             repositoryId,
             error,
           );
+          liveGenerationFailed = true;
         }
       }
-      if (!cancelled || liveGenerationFailed) {
-        try {
-          const result = await tryColdRehydration(
-            repositoryId,
-            parsed,
-            hydrate,
-          );
-          // Only a genuinely fresh attempt (no entry at all yet, checked
-          // against the live store rather than this closure's own -- possibly
-          // stale by now -- `hasEntry` capture) turns an org-lookup glitch
-          // into a visible error: an upgrade attempt already has a settled
-          // entry (real content, or a live-failure's own more specific
-          // error) to fall back on, which this must not clobber.
-          if (
-            result.status === "org-error" &&
-            !useKnowledgeStore.getState().byRepositoryId[repositoryId]
-          ) {
-            console.error(
-              "[kt-repository] cold rehydration org lookup failed",
-              repositoryId,
-            );
-            startGenerating(
-              { repositoryId, ...parsed, commitSha: "", localPath: "" },
-              null,
-              null,
-            );
-            setError(
-              repositoryId,
-              "We couldn't check for existing content for this repository. This may be temporary — please try again.",
-            );
-          }
-        } catch (error) {
-          // Best-effort: an unconfigured/unreachable Supabase, an RLS
-          // denial, or a missing generation must not reject out of this
-          // effect — the empty-state fallback below covers it. But the
-          // failure itself must not vanish silently (that's what made a
-          // genuinely-generated repo intermittently show "hasn't been
-          // generated yet" with zero console signal) — log it.
-          console.error(
-            "[kt-repository] cold rehydration failed",
-            repositoryId,
-            error,
-          );
+      if (canUpgradeExistingEntry) {
+        // A failed live regeneration replaced the saved docs with its error;
+        // put the saved docs back.
+        if (
+          useKnowledgeStore.getState().byRepositoryId[repositoryId]?.status ===
+          "error"
+        ) {
+          await runColdRehydration();
         }
+        return;
+      }
+      // Only a genuinely fresh attempt (no entry at all yet, checked against
+      // the live store rather than this closure's own -- possibly stale by
+      // now -- `hasEntry` capture) turns an org-lookup glitch into a visible
+      // error: a live failure's own, more specific error must not be
+      // clobbered.
+      if (
+        coldStatus === "org-error" &&
+        !useKnowledgeStore.getState().byRepositoryId[repositoryId]
+      ) {
+        console.error(
+          "[kt-repository] cold rehydration org lookup failed",
+          repositoryId,
+        );
+        startGenerating(
+          { repositoryId, ...parsed, commitSha: "", localPath: "" },
+          null,
+          null,
+        );
+        setError(
+          repositoryId,
+          "We couldn't check for existing content for this repository. This may be temporary — please try again.",
+        );
       }
     })().finally(() => {
       if (!cancelled || liveGenerationFailed) setChecked(true);

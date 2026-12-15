@@ -144,6 +144,7 @@ describe("useKnowledgeRehydration", () => {
       "/workspace/acme-api",
       "https://conversation.example",
       "session-key",
+      expect.objectContaining({ isCancelled: expect.any(Function) }),
     );
     expect(
       useKnowledgeStore.getState().byRepositoryId[repositoryId]?.status,
@@ -365,11 +366,81 @@ describe("useKnowledgeRehydration", () => {
       "/workspace/acme-api",
       "https://conversation.example",
       "session-key",
+      expect.objectContaining({ isCancelled: expect.any(Function) }),
     );
     expect(
       useKnowledgeStore.getState().byRepositoryId[repositoryId]?.sessionApiKey,
     ).toBe("session-key");
     expect(result.current).toBe(true);
+  });
+
+  it("shows saved docs at once while the live conversation's commit is still unresolved", async () => {
+    useConnectedRepositoriesMock.mockReturnValue({
+      repositories: [
+        {
+          repositoryId,
+          owner: "acme",
+          repo: "api",
+          branch: "main",
+          conversationUrl: "https://conversation.example",
+          sessionApiKey: "session-key",
+          workingDir: "/workspace/acme-api",
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+    // A fresh clone whose commit lookup never settles (BF-34).
+    resolveCommitSha.mockReturnValue(new Promise<string>(() => {}));
+    resolveOrgIdWithStatus.mockResolvedValue({
+      orgId: "org-1",
+      hadError: false,
+    });
+    findRepositoryUuid.mockResolvedValue("repo-uuid");
+    getLatestGenerationForRepository.mockResolvedValue(persistedKnowledge());
+
+    const { result } = renderHook(() => useKnowledgeRehydration(repositoryId));
+
+    await waitFor(() => expect(result.current).toBe(true));
+    const entry = useKnowledgeStore.getState().byRepositoryId[repositoryId];
+    expect(entry?.status).toBe("ready");
+    expect(entry?.knowledge?.commitSha).toBe("persisted-sha");
+    expect(generateKnowledge).not.toHaveBeenCalled();
+  });
+
+  it("stops waiting on the live conversation's commit once the page goes away", async () => {
+    useConnectedRepositoriesMock.mockReturnValue({
+      repositories: [
+        {
+          repositoryId,
+          owner: "acme",
+          repo: "api",
+          branch: "main",
+          conversationUrl: "https://conversation.example",
+          sessionApiKey: "session-key",
+          workingDir: "/workspace/acme-api",
+        },
+      ],
+      isLoading: false,
+      isError: false,
+    });
+    resolveCommitSha.mockReturnValue(new Promise<string>(() => {}));
+    resolveOrgIdWithStatus.mockResolvedValue({
+      orgId: "org-1",
+      hadError: false,
+    });
+    findRepositoryUuid.mockResolvedValue(null);
+
+    const { unmount } = renderHook(() => useKnowledgeRehydration(repositoryId));
+    await waitFor(() => expect(resolveCommitSha).toHaveBeenCalledTimes(1));
+    const options = resolveCommitSha.mock.calls[0][5] as {
+      isCancelled: () => boolean;
+    };
+    expect(options.isCancelled()).toBe(false);
+
+    unmount();
+
+    expect(options.isCancelled()).toBe(true);
   });
 
   it("leaves the store untouched and still reports checked when nothing was ever generated for this repo", async () => {

@@ -8,6 +8,7 @@
  */
 import AgentServerGitService from "#/api/git-service/agent-server-git-service.api";
 import { getGitPath } from "#/utils/get-git-path";
+import { readCheckoutHeadSha } from "#/lib/knowledge/checkout-head";
 import type { RepositorySnapshot } from "#/lib/knowledge/knowledge-engine";
 
 /**
@@ -42,7 +43,12 @@ export async function resolveHeadCommitSha(
       sessionApiKey,
       gitPath,
     );
-    return page?.commits[0]?.sha ?? null;
+    // `/api/git/commits` lists only commits made since the conversation
+    // started, so it is empty for a fresh clone; read HEAD itself then.
+    return (
+      page?.commits[0]?.sha ??
+      (await readCheckoutHeadSha(conversationUrl, sessionApiKey, gitPath))
+    );
   } catch {
     return null;
   }
