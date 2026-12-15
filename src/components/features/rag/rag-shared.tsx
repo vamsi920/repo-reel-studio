@@ -27,8 +27,10 @@ export const RAG_QUERY_KEYS = {
 export const ragCardClassName =
   "rounded-xl border border-[var(--border-color)] bg-[var(--oh-surface,transparent)] p-4";
 export const ragMutedClassName = "text-sm text-[var(--text-secondary)]";
+// Cards and --border-color are the same colour in the light theme, so a
+// transparent input on a card had no visible edge at all.
 export const ragInputClassName =
-  "w-full rounded-md border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary,var(--text-secondary))] focus:outline-none focus:ring-1 focus:ring-[var(--primary-500)]";
+  "w-full rounded-md border border-[var(--oh-border)] bg-[var(--background-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary,var(--text-secondary))] focus:outline-none focus:ring-1 focus:ring-[var(--primary-500)]";
 export const ragPrimaryButtonClassName =
   "rounded-md bg-[var(--primary-500)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
 export const ragSecondaryButtonClassName =

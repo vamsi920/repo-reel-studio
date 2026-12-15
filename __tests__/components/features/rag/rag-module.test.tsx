@@ -5,6 +5,7 @@ import { renderWithProviders } from "test-utils";
 
 import { RagHome } from "#/components/features/rag/rag-home";
 import { RagAskTab } from "#/components/features/rag/rag-ask-tab";
+import { RagSourcesTab } from "#/components/features/rag/rag-sources-tab";
 import { RagCollectionPage } from "#/components/features/rag/rag-collection-page";
 import { RagServiceError, type RagCollection } from "#/api/rag/rag-service.api";
 
@@ -12,6 +13,13 @@ const ragService = vi.hoisted(() => ({
   listCollections: vi.fn(),
   answer: vi.fn(),
   search: vi.fn(),
+  listSources: vi.fn(),
+}));
+const addAndSyncSource = vi.hoisted(() => vi.fn());
+
+vi.mock("#/services/rag-sync", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  addAndSyncSource,
 }));
 
 vi.mock("#/api/rag/rag-service.api", async (importOriginal) => ({
@@ -78,6 +86,29 @@ describe("RagCollectionPage", () => {
 
     // A tall Add source form used to squeeze the tab bar to 1px (BF-33).
     expect(await screen.findByRole("tablist")).toHaveClass("shrink-0");
+  });
+});
+
+describe("RagSourcesTab", () => {
+  it("drops a failed source's error when another kind of source is chosen", async () => {
+    ragService.listSources.mockResolvedValue([]);
+    addAndSyncSource.mockRejectedValue(
+      new RagServiceError("blocked_host", 400),
+    );
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+
+    fireEvent.click(await screen.findByTestId("rag-add-source"));
+    fireEvent.click(screen.getByTestId("rag-kind-url"));
+    fireEvent.change(screen.getByTestId("rag-url"), {
+      target: { value: "http://169.254.169.254/" },
+    });
+    fireEvent.submit(screen.getByTestId("rag-add-source-form"));
+    const form = within(screen.getByTestId("rag-add-source-form"));
+    expect(await form.findByRole("alert")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("rag-kind-text"));
+
+    expect(form.queryByRole("alert")).toBeNull();
   });
 });
 

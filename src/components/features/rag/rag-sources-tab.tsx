@@ -233,7 +233,12 @@ function AddSourceForm({
             role="radio"
             aria-checked={kind === k}
             data-testid={`rag-kind-${k}`}
-            onClick={() => setKind(k)}
+            onClick={() => {
+              setKind(k);
+              // The last attempt's outcome belongs to the kind it was for.
+              setError(null);
+              setResult(null);
+            }}
             className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
               kind === k
                 ? "border-[var(--primary-500)] text-[var(--text-primary)]"
