@@ -93,7 +93,11 @@ describe("Collector writes", () => {
       client: clientWithToolCall(),
       store,
       now: () => "2026-01-15T00:05:00.000Z",
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+      } as unknown as Console,
     });
 
   it("keeps the timeline of a run first seen with a tool call already in it", async () => {
