@@ -1,0 +1,17 @@
+{
+  "name": "neo-bots-launch-videos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.512",
+    "@remotion/cli": "4.0.512",
+    "@remotion/renderer": "4.0.512",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.512"
+  }
+}
