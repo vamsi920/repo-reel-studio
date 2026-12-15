@@ -124,6 +124,7 @@ export function LlmSettingsScreen({
   scope = "personal",
   onSaveSuccess,
   initialValueOverrides,
+  profileConfig,
   embedded,
   hideSaveButton,
   suppressSuccessToast,
@@ -134,6 +135,12 @@ export function LlmSettingsScreen({
   onSaveSuccess?: () => void;
   /** Forwarded to {@link SdkSectionPage}. */
   initialValueOverrides?: SettingsFormValues;
+  /**
+   * The LLM config of the profile being edited (`{}` for a new one). Fields
+   * and the starting view then come from it and the schema defaults, not
+   * from the active settings. Must be referentially stable.
+   */
+  profileConfig?: Record<string, unknown>;
   /** Forwarded to {@link SdkSectionPage}. */
   embedded?: boolean;
   /** Forwarded to {@link SdkSectionPage}. */
@@ -149,6 +156,19 @@ export function LlmSettingsScreen({
   const { data: schema } = useAgentSettingsSchema(
     settings?.agent_settings_schema,
   );
+  const profileSettings = React.useMemo<Settings | undefined>(() => {
+    if (!settings || !profileConfig) return undefined;
+    const { model, base_url: baseUrl } = profileConfig;
+    return {
+      ...settings,
+      llm_model: typeof model === "string" ? model : "",
+      llm_base_url: typeof baseUrl === "string" ? baseUrl : "",
+      agent_settings: {
+        ...settings.agent_settings,
+        llm: profileConfig as NonNullable<Settings["agent_settings"]>[string],
+      },
+    };
+  }, [settings, profileConfig]);
   const persistedLlmSettings = settings?.agent_settings?.llm as
     | Record<string, unknown>
     | undefined;
@@ -522,6 +542,7 @@ export function LlmSettingsScreen({
       allowAllView
       onSaveSuccess={onSaveSuccess}
       initialValueOverrides={initialValueOverrides}
+      settingsOverride={profileSettings}
       embedded={embedded}
       hideSaveButton={hideSaveButton}
       suppressSuccessToast={suppressSuccessToast}

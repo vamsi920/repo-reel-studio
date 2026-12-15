@@ -12,6 +12,7 @@ import { Settings } from "#/types/settings";
 import * as activeBackendContext from "#/contexts/active-backend-context";
 import type { Backend } from "#/api/backend-registry/types";
 import * as useLlmProfilesHook from "#/hooks/query/use-llm-profiles";
+import ProfilesService from "#/api/profiles-service/profiles-service.api";
 import LLMSubscriptionService from "#/api/llm-subscription-service";
 
 vi.mock("#/hooks/query/use-llm-profiles");
@@ -452,5 +453,112 @@ describe("LlmSettingsRoute - backend mode rendering", () => {
     // — same view as local — rather than the plain settings form.
     await screen.findByTestId("add-llm-profile");
     expect(screen.getByTestId("add-llm-profile")).toBeInTheDocument();
+  });
+
+  describe("profile forms while the active profile has custom values", () => {
+    const REASONING_INPUT = "sdk-settings-llm.reasoning_effort";
+    const baseSchema = MOCK_DEFAULT_USER_SETTINGS.agent_settings_schema!;
+    const schema = {
+      ...baseSchema,
+      sections: [
+        {
+          key: "llm",
+          label: "LLM",
+          fields: [
+            ...baseSchema.sections
+              .find((section) => section.key === "llm")!
+              .fields.filter((field) => field.key !== "llm.reasoning_effort"),
+            {
+              key: "llm.reasoning_effort",
+              label: "Reasoning Effort",
+              section: "llm",
+              section_label: "LLM",
+              value_type: "string" as const,
+              default: "high",
+              choices: [],
+              depends_on: [],
+              prominence: "minor" as const,
+              secret: false,
+              required: false,
+            },
+          ],
+        },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.spyOn(activeBackendContext, "useActiveBackend").mockReturnValue({
+        backend: mockLocalBackend,
+        orgId: null,
+      });
+      vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+        buildSettings({
+          agent_settings_schema: schema,
+          llm_model: "openai/gpt-4o",
+          llm_base_url: "https://custom.example/v1",
+          agent_settings: {
+            ...MOCK_DEFAULT_USER_SETTINGS.agent_settings,
+            llm: {
+              model: "openai/gpt-4o",
+              base_url: "https://custom.example/v1",
+              reasoning_effort: "medium",
+            },
+          },
+        }),
+      );
+      vi.mocked(useLlmProfilesHook.useLlmProfiles).mockReturnValue(
+        createMockLlmProfilesReturn({
+          data: {
+            profiles: [
+              {
+                name: "plain",
+                model: "openai/gpt-4o",
+                base_url: null,
+                api_key_set: true,
+              },
+            ],
+            active_profile: null,
+          },
+        }),
+      );
+    });
+
+    it("starts a new profile on Basic with the schema defaults", async () => {
+      const user = userEvent.setup();
+      renderLlmSettingsRoute();
+
+      await user.click(await screen.findByTestId("add-llm-profile"));
+
+      expect(
+        await screen.findByTestId("llm-settings-form-basic"),
+      ).toBeInTheDocument();
+      await user.click(screen.getByTestId("sdk-section-all-toggle"));
+      expect(await screen.findByTestId(REASONING_INPUT)).toHaveValue("high");
+    });
+
+    it.each([
+      ["basic", { model: "openai/gpt-4o" }],
+      [
+        "advanced",
+        { model: "openai/gpt-4o", base_url: "https://own.example/v1" },
+      ],
+    ])(
+      "opens an existing profile on the view its own values need (%s)",
+      async (form, config) => {
+        const user = userEvent.setup();
+        vi.spyOn(ProfilesService, "getProfile").mockResolvedValue({
+          name: "plain",
+          config,
+        } as never);
+        renderLlmSettingsRoute();
+
+        await user.click(await screen.findByTestId("profile-menu-trigger"));
+        await user.click(await screen.findByTestId("profile-edit"));
+
+        expect(
+          await screen.findByTestId(`llm-settings-form-${form}`),
+        ).toBeInTheDocument();
+      },
+    );
   });
 });

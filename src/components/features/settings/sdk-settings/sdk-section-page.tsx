@@ -189,6 +189,7 @@ export function SdkSectionPage({
   forceShowAdvancedView = false,
   allowAllView = true,
   initialValueOverrides,
+  settingsOverride,
   embedded = false,
   hideSaveButton = false,
   suppressSuccessToast = false,
@@ -229,6 +230,12 @@ export function SdkSectionPage({
    * particular default (e.g. onboarding pre-filling OpenHands/Opus).
    */
   initialValueOverrides?: SettingsFormValues;
+  /**
+   * Settings the form reads its values and starting view from, instead of
+   * the saved ones. For forms that edit something other than the active
+   * settings (an LLM profile). Must be referentially stable.
+   */
+  settingsOverride?: Settings;
   embedded?: boolean;
   hideSaveButton?: boolean;
   /** Suppress the default success toast after save completes. */
@@ -244,7 +251,8 @@ export function SdkSectionPage({
 }) {
   const { t } = useTranslation("openhands");
   const { mutate: saveSettings, isPending } = useSaveSettings(scope);
-  const { data: settings, isLoading, isFetching } = useSettings(scope);
+  const { data: savedSettings, isLoading, isFetching } = useSettings(scope);
+  const settings = settingsOverride ?? savedSettings;
   const agentSchemaQuery = useAgentSettingsSchema(
     settings?.agent_settings_schema,
   );

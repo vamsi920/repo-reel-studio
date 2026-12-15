@@ -50,6 +50,9 @@ import { useSettingsSectionHeader } from "#/contexts/settings-section-header-con
 
 type ViewMode = "list" | "create" | "edit";
 
+/** A new profile starts from the schema defaults, not the active profile. */
+const NEW_PROFILE_CONFIG: Record<string, unknown> = {};
+
 interface EditingProfile {
   profile: ProfileInfo;
   initialValues: SettingsFormValues;
@@ -551,6 +554,11 @@ export function LlmSettingsLocalView() {
                 [LLM_AUTH_TYPE_KEY]: LLM_AUTH_TYPE_API_KEY,
                 [LLM_SUBSCRIPTION_VENDOR_KEY]: OPENAI_SUBSCRIPTION_VENDOR,
               }
+        }
+        profileConfig={
+          viewMode === "edit" && editingProfile
+            ? editingProfile.baseConfig
+            : NEW_PROFILE_CONFIG
         }
         onSaveControlChange={handleSaveControlChange}
       />
