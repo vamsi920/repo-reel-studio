@@ -35,7 +35,7 @@ export function TurnOffConfirmationModal({
         <h2 className={modalTitleLgMediumClassName}>
           {t(I18nKey.AUTOMATIONS$TURN_OFF_CONFIRM_TITLE)}
         </h2>
-        <p className="mt-2 text-sm text-muted">
+        <p className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">
           {t(I18nKey.AUTOMATIONS$TURN_OFF_CONFIRM_MESSAGE, {
             name: automationName,
           })}

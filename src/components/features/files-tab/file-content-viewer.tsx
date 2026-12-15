@@ -295,7 +295,7 @@ export function FileContentViewer({ path, viewMode }: FileContentViewerProps) {
         data-testid="file-content-viewer-markdown"
         className="h-full w-full overflow-auto bg-[var(--oh-surface)] text-[var(--oh-foreground)] custom-scrollbar-always [--oh-scroll-fade-from:var(--oh-surface)]"
       >
-        <div className="prose prose-sm max-w-none p-6 [--tw-prose-body:var(--oh-foreground)] [--tw-prose-bold:var(--oh-foreground)] [--tw-prose-headings:var(--oh-foreground)] [--tw-prose-lead:var(--oh-foreground)] [--tw-prose-counters:var(--oh-foreground)] [--tw-prose-quotes:var(--oh-foreground)] [--tw-prose-quote-borders:var(--oh-border-subtle)] [--tw-prose-bullets:var(--oh-muted)] [--tw-prose-hr:var(--oh-border-subtle)] [--tw-prose-captions:var(--oh-muted)] [--tw-prose-links:var(--neo-link)] [--tw-prose-code:var(--oh-foreground)] [--tw-prose-kbd:var(--oh-foreground)]">
+        <div className="prose prose-sm max-w-none p-6 prose-code:before:content-none prose-code:after:content-none [--tw-prose-body:var(--oh-foreground)] [--tw-prose-bold:var(--oh-foreground)] [--tw-prose-headings:var(--oh-foreground)] [--tw-prose-lead:var(--oh-foreground)] [--tw-prose-counters:var(--oh-foreground)] [--tw-prose-quotes:var(--oh-foreground)] [--tw-prose-quote-borders:var(--oh-border-subtle)] [--tw-prose-bullets:var(--oh-muted)] [--tw-prose-hr:var(--oh-border-subtle)] [--tw-prose-captions:var(--oh-muted)] [--tw-prose-links:var(--neo-link)] [--tw-prose-code:var(--oh-foreground)] [--tw-prose-kbd:var(--oh-foreground)]">
           <MarkdownRenderer
             content={text ?? ""}
             includeStandard

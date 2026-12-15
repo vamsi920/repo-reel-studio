@@ -298,7 +298,7 @@ function FilesTab() {
             <RefreshIcon
               width={12.75}
               height={15}
-              color="#ffffff"
+              color="var(--color-white)"
               className={isFetchingGitChanges ? "animate-spin" : ""}
             />
           </button>

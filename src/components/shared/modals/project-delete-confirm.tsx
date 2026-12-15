@@ -28,10 +28,10 @@ export function ProjectDeleteConfirm({
         data-testid="project-delete-confirm"
         className="flex w-[min(420px,92vw)] flex-col gap-4 rounded-xl border border-[var(--border-color)] bg-base-secondary p-6 text-[var(--text-primary)]"
       >
-        <h2 className="text-base font-semibold">
+        <h2 className="text-base font-semibold [overflow-wrap:anywhere]">
           {t(I18nKey.STUDIO_PROJECT$DELETE_CONFIRM_TITLE, { name })}
         </h2>
-        <p className="text-sm text-[var(--text-secondary)]">
+        <p className="text-sm text-[var(--text-secondary)] [overflow-wrap:anywhere]">
           {body ?? t(I18nKey.STUDIO_PROJECT$DELETE_CONFIRM_BODY)}
         </p>
         <div className="flex justify-end gap-2">

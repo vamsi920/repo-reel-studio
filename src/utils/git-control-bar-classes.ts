@@ -12,8 +12,9 @@ export function gitControlBarActionButtonClassName(isEnabled: boolean) {
   );
 }
 
+/** `--color-white` is the theme's strongest ink (dark on the light theme). */
 export function gitControlBarActionIconColor(isEnabled: boolean) {
-  return isEnabled ? "white" : "var(--oh-muted)";
+  return isEnabled ? "var(--color-white)" : "var(--oh-muted)";
 }
 
 export const gitControlBarActionLabelClassName =

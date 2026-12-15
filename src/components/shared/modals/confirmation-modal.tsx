@@ -33,9 +33,9 @@ export function ConfirmationModal({
     >
       <div
         data-testid="confirmation-modal"
-        className="bg-base-secondary p-4 rounded-xl flex flex-col gap-4 border border-[var(--oh-border)]"
+        className="bg-base-secondary max-w-[90vw] p-4 rounded-xl flex flex-col gap-4 border border-[var(--oh-border)]"
       >
-        <p>{text}</p>
+        <p className="[overflow-wrap:anywhere]">{text}</p>
         <div className="w-full flex justify-end gap-2">
           <BrandButton
             testId="cancel-button"

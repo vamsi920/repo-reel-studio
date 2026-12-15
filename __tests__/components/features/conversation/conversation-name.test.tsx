@@ -747,6 +747,35 @@ describe("ConversationNameContextMenu", () => {
     ).toHaveAttribute("data-position", "bottom");
   });
 
+  it.each([
+    ["beside the window's right edge", 980, 1024 - 260 - 8],
+    ["with room on its right", 100, 100],
+  ])("keeps the anchored menu on screen %s", (_, anchorLeft, expectedLeft) => {
+    const originalInnerWidth = window.innerWidth;
+    window.innerWidth = 1024;
+    const menuWidth = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockReturnValue(260);
+    const anchor = document.createElement("div");
+    vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(
+      new DOMRect(anchorLeft, 10, 24, 24),
+    );
+
+    renderWithProviders(
+      <ConversationNameContextMenu
+        {...defaultProps}
+        onRename={vi.fn()}
+        anchorRef={{ current: anchor }}
+      />,
+    );
+
+    expect(
+      screen.getByTestId("conversation-name-context-menu").parentElement,
+    ).toHaveStyle({ position: "fixed", left: `${expectedLeft}px` });
+    window.innerWidth = originalInnerWidth;
+    menuWidth.mockRestore();
+  });
+
   it("should render correct text content for each menu option", () => {
     const handlers = {
       onRename: vi.fn(),

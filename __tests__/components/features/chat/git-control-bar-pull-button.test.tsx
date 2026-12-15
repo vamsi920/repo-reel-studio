@@ -58,7 +58,7 @@ describe("GitControlBarPullButton", () => {
     expect(button.className).toContain("hover:bg-tertiary");
     expect(screen.getByTestId("pull-icon")).toHaveAttribute(
       "data-color",
-      "white",
+      "var(--color-white)",
     );
   });
 });

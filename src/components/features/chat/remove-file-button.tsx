@@ -23,7 +23,12 @@ export function RemoveFileButton({ onClick, fileName }: RemoveFileButtonProps) {
         isMobile && "opacity-100",
       )}
     >
-      <CloseIcon width={10} height={10} color="#ffffff" aria-hidden />
+      <CloseIcon
+        width={10}
+        height={10}
+        color="var(--color-white)"
+        aria-hidden
+      />
     </button>
   );
 }

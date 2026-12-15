@@ -24,6 +24,9 @@ import { ConversationNameContextMenuIconText } from "./conversation-name-context
 import { ArchivedDisabledTooltip } from "../context-menu/archived-disabled-tooltip";
 import { useIsArchivedConversation } from "#/hooks/use-is-archived-conversation";
 
+/** Closest the anchored menu gets to the window's edges, in pixels. */
+const VIEWPORT_MARGIN = 8;
+
 interface ConversationNameContextMenuProps {
   onClose: () => void;
   onRename?: (event: React.MouseEvent<HTMLButtonElement>) => void;
@@ -113,7 +116,9 @@ export function ConversationNameContextMenu({
   const ref = useClickOutsideElement<HTMLUListElement>(onClose, anchorRef);
 
   const anchorElement = anchorRef?.current ?? null;
+  const portalRef = React.useRef<HTMLDivElement>(null);
   const [portalStyle, setPortalStyle] = React.useState<React.CSSProperties>();
+  const isPlaced = portalStyle !== undefined;
   React.useLayoutEffect(() => {
     if (!anchorElement) return undefined;
 
@@ -130,7 +135,12 @@ export function ConversationNameContextMenu({
       } else {
         style.top = rect.bottom + gap;
       }
-      style.left = rect.left;
+      // A long title pushes the anchor to the window's right edge.
+      const menuWidth = portalRef.current?.offsetWidth ?? 0;
+      style.left = Math.max(
+        VIEWPORT_MARGIN,
+        Math.min(rect.left, window.innerWidth - menuWidth - VIEWPORT_MARGIN),
+      );
       setPortalStyle(style);
     };
 
@@ -141,7 +151,8 @@ export function ConversationNameContextMenu({
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
-  }, [anchorElement, position]);
+    // Runs again once placed: only a rendered menu has a width to measure.
+  }, [anchorElement, position, isPlaced]);
   const hasTools = Boolean(onShowAgentTools || onShowSkills || onShowHooks);
   const hasInfo = Boolean(onDisplayCost);
   const hasControl = Boolean(onStop || onDelete);
@@ -165,7 +176,7 @@ export function ConversationNameContextMenu({
       position={position}
       alignment="left"
       className={cn(
-        isMobile ? "right-0 translate-x-[34%] left-auto" : "",
+        isMobile && !isPortaled ? "right-0 translate-x-[34%] left-auto" : "",
         portalClassName,
       )}
     >
@@ -348,7 +359,9 @@ export function ConversationNameContextMenu({
       return null;
     }
     return ReactDOM.createPortal(
-      <div style={portalStyle}>{menu}</div>,
+      <div ref={portalRef} style={portalStyle}>
+        {menu}
+      </div>,
       document.body,
     );
   }

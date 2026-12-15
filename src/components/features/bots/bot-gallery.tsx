@@ -564,7 +564,7 @@ export function BotGallery({ creating = false }: { creating?: boolean }) {
             data-testid="bot-delete-confirm"
             className="flex w-[min(420px,92vw)] flex-col gap-4 rounded-xl border border-[var(--border-color)] bg-base-secondary p-6 text-[var(--text-primary)]"
           >
-            <h2 className="text-base font-semibold">
+            <h2 className="text-base font-semibold [overflow-wrap:anywhere]">
               {t(I18nKey.BOTS$DELETE_CONFIRM_TITLE, { name: deleting.name })}
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">

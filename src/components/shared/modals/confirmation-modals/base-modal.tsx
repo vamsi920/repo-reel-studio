@@ -35,7 +35,7 @@ export function BaseModalDescription({
   children,
 }: BaseModalDescriptionProps) {
   return (
-    <span className="text-sm text-[var(--text-secondary)]">
+    <span className="text-sm text-[var(--text-secondary)] [overflow-wrap:anywhere]">
       {children || description}
     </span>
   );

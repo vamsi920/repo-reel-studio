@@ -216,7 +216,7 @@ export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
     if (isMarkdownFile) {
       return (
         <div
-          className="w-full border-b border-[var(--oh-border)] overflow-auto p-4 bg-base text-[var(--oh-foreground)] prose max-w-none [--tw-prose-body:var(--oh-foreground)] [--tw-prose-bold:var(--oh-foreground)] [--tw-prose-headings:var(--oh-foreground)] [--tw-prose-quotes:var(--oh-foreground)] [--tw-prose-code:var(--oh-foreground)] [--tw-prose-counters:var(--oh-muted)] [--tw-prose-bullets:var(--oh-muted)] [--tw-prose-links:var(--neo-link)]"
+          className="w-full border-b border-[var(--oh-border)] overflow-auto p-4 bg-base text-[var(--oh-foreground)] prose max-w-none prose-code:before:content-none prose-code:after:content-none [--tw-prose-body:var(--oh-foreground)] [--tw-prose-bold:var(--oh-foreground)] [--tw-prose-headings:var(--oh-foreground)] [--tw-prose-quotes:var(--oh-foreground)] [--tw-prose-code:var(--oh-foreground)] [--tw-prose-counters:var(--oh-muted)] [--tw-prose-bullets:var(--oh-muted)] [--tw-prose-links:var(--neo-link)]"
           data-testid="markdown-preview"
         >
           <MarkdownRenderer

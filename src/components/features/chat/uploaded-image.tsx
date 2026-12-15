@@ -36,7 +36,10 @@ export function UploadedImage({
   return (
     <div className="group relative flex h-[49px] w-[51px] min-h-[49px] min-w-[51px] items-center justify-center rounded-lg bg-[var(--oh-interactive-hover)]">
       {isLoading ? (
-        <LoaderCircle className="animate-spin w-5 h-5" color="white" />
+        <LoaderCircle
+          className="animate-spin w-5 h-5"
+          color="var(--color-white)"
+        />
       ) : (
         imageUrl && (
           <img
