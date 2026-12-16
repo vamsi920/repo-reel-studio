@@ -107,10 +107,7 @@ function renderDetailWithNavigation() {
     const navigate = useNavigate();
     return (
       <>
-        <button
-          type="button"
-          onClick={() => navigate("/automations/auto-2")}
-        >
+        <button type="button" onClick={() => navigate("/automations/auto-2")}>
           go-to-auto-2
         </button>
         <Routes>
@@ -309,9 +306,7 @@ describe("AutomationDetail — backend-change guard", () => {
     // navigation away from this page in between.
     setActiveSelection({ backendId: cloudBackend.id });
     await waitFor(() => {
-      expect(
-        screen.queryByText("Test Automation"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByText("Test Automation")).not.toBeInTheDocument();
     });
     setActiveSelection({ backendId: localBackend.id });
     expect(await screen.findByText("Test Automation")).toBeInTheDocument();
@@ -357,9 +352,8 @@ describe("AutomationDetail — backend-change guard", () => {
     fireEvent.click(runNow);
 
     // Assert
-    const { displaySuccessToast } = await import(
-      "#/utils/custom-toast-handlers"
-    );
+    const { displaySuccessToast } =
+      await import("#/utils/custom-toast-handlers");
     await waitFor(() => expect(displaySuccessToast).toHaveBeenCalled());
     expect(AutomationService.dispatchAutomation).toHaveBeenCalledTimes(1);
   });
@@ -443,7 +437,11 @@ describe("AutomationDetail — failed actions are reported", () => {
       .mockRejectedValue(
         new HttpError(404, "Not Found", { detail: "Automation not found" }),
       );
-    vi.mocked(AutomationService.deleteAutomation).mockResolvedValue(undefined);
+    vi.mocked(AutomationService.deleteAutomation)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(
+        new HttpError(404, "Not Found", { detail: "Automation not found" }),
+      );
     const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
     const user = userEvent.setup();
     renderDetail(createAgentServerQueryClient());
@@ -456,9 +454,12 @@ describe("AutomationDetail — failed actions are reported", () => {
     await user.click(
       screen.getByRole("button", { name: I18nKey.AUTOMATIONS$DELETE }),
     );
-    await user.click(
-      await screen.findByRole("button", { name: I18nKey.AUTOMATIONS$DELETE }),
-    );
+    const confirm = await screen.findByRole("button", {
+      name: I18nKey.AUTOMATIONS$DELETE,
+    });
+    // A double click lands before the button is disabled.
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
 
     // Assert
     await waitFor(() => {
@@ -586,5 +587,41 @@ describe("AutomationDetail — failed actions are reported", () => {
     await waitFor(() => {
       expect(displayErrorToast).toHaveBeenCalledWith("No workspace archive");
     });
+  });
+});
+
+describe("AutomationDetail — last run", () => {
+  it("uses the newest run when the service never set last_triggered_at", async () => {
+    const run = (id: string, startedAt: string) => ({
+      id,
+      status: AutomationRunStatus.COMPLETED,
+      conversation_id: null,
+      bash_command_id: null,
+      error_detail: null,
+      started_at: startedAt,
+      completed_at: startedAt,
+    });
+    vi.mocked(AutomationService.getAutomation).mockResolvedValue({
+      ...automation,
+      last_triggered_at: null,
+    });
+    vi.mocked(AutomationService.getAutomationRuns).mockResolvedValue({
+      runs: [
+        run("r1", "2026-01-02T00:00:00Z"),
+        run("r2", "2026-01-03T00:00:00Z"),
+      ],
+      total: 2,
+    });
+
+    renderDetail();
+
+    await waitFor(() =>
+      expect(AutomationService.getAutomationRuns).toHaveBeenCalled(),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText(I18nKey.AUTOMATIONS$DETAIL$TIME_NEVER),
+      ).not.toBeInTheDocument(),
+    );
   });
 });

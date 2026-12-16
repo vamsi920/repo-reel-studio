@@ -18,7 +18,8 @@ interface ActivityLogSectionProps {
   highlightedRunId?: string | null;
 }
 
-const PAGE_SIZE = 20;
+/** Runs loaded first; the page's "Last run" reads the same cached page. */
+export const ACTIVITY_LOG_PAGE_SIZE = 20;
 
 /**
  * Upper bound on auto-loading while searching for a `?run=` deep link, so a
@@ -33,7 +34,7 @@ export function ActivityLogSection({
   const { t } = useTranslation("openhands");
   const active = useActiveBackend();
   const { trackAutomationActivityLogExported } = useTracking();
-  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [limit, setLimit] = useState(ACTIVITY_LOG_PAGE_SIZE);
   const highlightedRef = useRef<HTMLDivElement | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const { data, isLoading, isFetching, isPlaceholderData, isError, refetch } =
@@ -84,7 +85,7 @@ export function ActivityLogSection({
     const index = data.runs.findIndex((run) => run.id === highlightedRunId);
     if (index < 0) {
       if (hasMore && limit < HIGHLIGHT_AUTO_LOAD_MAX_RUNS) {
-        setLimit((prev) => prev + PAGE_SIZE);
+        setLimit((prev) => prev + ACTIVITY_LOG_PAGE_SIZE);
       }
       return;
     }
@@ -195,7 +196,9 @@ export function ActivityLogSection({
               <button
                 type="button"
                 data-testid="activity-log-load-more"
-                onClick={() => setLimit((prev) => prev + PAGE_SIZE)}
+                onClick={() =>
+                  setLimit((prev) => prev + ACTIVITY_LOG_PAGE_SIZE)
+                }
                 disabled={isFetching}
                 aria-busy={isFetching}
                 className="text-sm text-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"

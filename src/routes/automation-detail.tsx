@@ -8,7 +8,10 @@ import {
 } from "#/utils/custom-toast-handlers";
 import { getApiErrorMessage } from "#/utils/api-error-message";
 import { getErrorStatus } from "#/hooks/query/use-settings";
-import { useAutomationDetail } from "#/hooks/query/use-automation-detail";
+import {
+  useAutomationDetail,
+  useAutomationRuns,
+} from "#/hooks/query/use-automation-detail";
 import {
   useToggleAutomation,
   useDeleteAutomation,
@@ -25,7 +28,11 @@ import { ConfigurationSection } from "#/components/features/automations/detail/c
 import { PluginsSection } from "#/components/features/automations/detail/plugins-section";
 import { LimitsSection } from "#/components/features/automations/detail/limits-section";
 import { ActivitySection } from "#/components/features/automations/detail/activity-section";
-import { ActivityLogSection } from "#/components/features/automations/detail/activity-log-section";
+import {
+  ACTIVITY_LOG_PAGE_SIZE,
+  ActivityLogSection,
+} from "#/components/features/automations/detail/activity-log-section";
+import { isValidRunTimestamp } from "#/manifests/automation-insights";
 import { DetailSkeleton } from "#/components/features/automations/detail/detail-skeleton";
 import { NotFoundState } from "#/components/features/automations/detail/not-found-state";
 import { ErrorState } from "#/components/features/automations/error-state";
@@ -100,6 +107,22 @@ export default function AutomationDetail() {
     id: automationId ?? "",
     enabled: isBackendHealthy && !backendChanged && !isDeleting,
   });
+
+  // Webhook, GitHub and manual runs do not move `last_triggered_at`, so the
+  // page said "Last run: Never" above a list of runs. Same cached page as the
+  // activity log below.
+  const { data: recentRuns } = useAutomationRuns({
+    id: automationId ?? "",
+    limit: ACTIVITY_LOG_PAGE_SIZE,
+    offset: 0,
+    enabled: Boolean(automation) && !backendChanged && !isDeleting,
+  });
+  const lastRunAt =
+    recentRuns?.runs
+      .map((run) => run.started_at)
+      .filter((startedAt) => isValidRunTimestamp(startedAt))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ??
+    automation?.last_triggered_at;
 
   const { trackPrebuiltAutomationEnabled, trackAutomationExported } =
     useTracking();
@@ -204,22 +227,25 @@ export default function AutomationDetail() {
     }
   };
 
-  const handleDelete = async () => {
-    try {
-      // Same drop-callback race as `handleToggle` above: a re-entrant click
-      // on the same mutation instance before the first settles must not
-      // silently swallow either call's outcome, so this awaits its own
-      // promise instead of relying on the shared per-call callbacks.
-      await deleteMutation.mutateAsync(automation.id);
-      navigate?.(automationListPath());
-    } catch (error) {
-      // A failed delete used to leave the confirmation modal sitting open
-      // with nothing to say. Close it and report why the automation is
-      // still here.
-      setShowDeleteModal(false);
-      displayErrorToast(getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)));
-    }
-  };
+  // The second click of a double click would delete again and answer
+  // "Automation not found" for a delete that worked.
+  const handleDelete = () =>
+    singleFlight(`delete:${automation.id}`, async () => {
+      try {
+        // Same drop-callback race as `handleToggle` above: a re-entrant click
+        // on the same mutation instance before the first settles must not
+        // silently swallow either call's outcome, so this awaits its own
+        // promise instead of relying on the shared per-call callbacks.
+        await deleteMutation.mutateAsync(automation.id);
+        navigate?.(automationListPath());
+      } catch (error) {
+        // A failed delete used to leave the confirmation modal sitting open
+        // with nothing to say. Close it and report why the automation is
+        // still here.
+        setShowDeleteModal(false);
+        displayErrorToast(getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)));
+      }
+    });
 
   // Every dispatch is a paid run, so a double click must not start two.
   const handleRunNow = () =>
@@ -287,7 +313,7 @@ export default function AutomationDetail() {
           )}
           <ActivitySection
             createdAt={automation.created_at}
-            lastRunAt={automation.last_triggered_at}
+            lastRunAt={lastRunAt}
           />
           <ActivityLogSection
             // Force a remount on automation change: the route doesn't

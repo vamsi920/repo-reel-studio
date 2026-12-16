@@ -30,6 +30,11 @@ export const AvailableLanguages = [
   { label: "Українська", value: "uk" },
 ] as const;
 
+/** Removes characters that force the direction of the text after them. */
+export function stripBidiOverrides(value: string): string {
+  return value.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+}
+
 const initializationPromises = new WeakMap<I18nInstance, Promise<unknown>>();
 
 const initializeI18n = (instance: I18nInstance) => {
@@ -52,11 +57,14 @@ const initializeI18n = (instance: I18nInstance) => {
         // React escapes interpolated values at render time; leaving i18next's
         // default escaping on double-escapes them, turning paths like
         // "~/.codex/auth.json" into "~&#x2F;.codex&#x2F;auth.json".
-        // Safe to disable globally: every translation renders through React
+        // Safe to replace globally: every translation renders through React
         // (no dangerouslySetInnerHTML on translated strings), which is the
         // standard react-i18next setup.
         interpolation: {
-          escapeValue: false,
+          // Only direction overrides are taken out: one in a user's title
+          // reversed the sentence around it ("This cannot be undone").
+          escapeValue: true,
+          escape: stripBidiOverrides,
         },
       });
 

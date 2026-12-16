@@ -80,7 +80,7 @@ const TERMINAL_STATUSES = new Set<AutomationRunStatus>([
  * (`activity-log-item.tsx`'s `isInvalidTimestamp`, `automation-run-health.ts`'s
  * `getLastRunTimestamp`, `automation-run-insights.tsx`'s `isValidTimestamp`).
  */
-function isValidRunTimestamp(
+export function isValidRunTimestamp(
   dateStr: string | null | undefined,
 ): dateStr is string {
   if (!dateStr) return false;
