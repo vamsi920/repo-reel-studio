@@ -10,6 +10,8 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
+import { isLoopbackHost } from "#/utils/is-loopback-host";
+import { isPrivateNetworkHost } from "#/lib/environment/runtime-connection";
 import { getApiErrorMessage } from "#/utils/api-error-message";
 import {
   buildWebhookCurl,
@@ -19,6 +21,11 @@ import {
 import { AUTOMATION_RUNS_QUERY_KEY } from "#/hooks/query/use-automation-detail";
 
 export const AUTOMATION_WEBHOOKS_QUERY_KEY = ["automation-webhooks"] as const;
+
+/** A hosted backend's URL already works from the internet. */
+function needsTunnel(url: string): boolean {
+  return isLoopbackHost(url) || isPrivateNetworkHost(new URL(url).hostname);
+}
 
 function CopyRow({
   label,
@@ -179,9 +186,11 @@ export function WebhookTriggerPanel({
           {t(I18nKey.AUTOMATIONS$WEBHOOK$SECRET_HIDDEN)}
         </p>
       )}
-      <p className="text-xs text-muted">
-        {t(I18nKey.AUTOMATIONS$WEBHOOK$REACHABILITY)}
-      </p>
+      {needsTunnel(webhook.webhook_url) ? (
+        <p className="text-xs text-muted">
+          {t(I18nKey.AUTOMATIONS$WEBHOOK$REACHABILITY)}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {secret && (
           <BrandButton

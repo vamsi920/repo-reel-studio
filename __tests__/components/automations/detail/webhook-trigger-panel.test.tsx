@@ -72,6 +72,23 @@ afterEach(() => {
 });
 
 describe("WebhookTriggerPanel", () => {
+  it.each([
+    ["http://localhost:8000", 1],
+    ["http://192.168.1.20:8000", 1],
+    ["https://neo-agent-server.fly.dev", 0],
+  ])("mentions a tunnel only when %s needs one", async (origin, notes) => {
+    vi.mocked(AutomationService.listCustomWebhooks).mockResolvedValue([
+      { ...HOOK, webhook_url: `${origin}/api/automation/v1/events/o/x` },
+    ]);
+
+    renderPanel(HOOK.source);
+
+    await screen.findByTestId("webhook-url");
+    expect(
+      screen.queryAllByText("AUTOMATIONS$WEBHOOK$REACHABILITY"),
+    ).toHaveLength(notes);
+  });
+
   it("shows the secret once after creation and sends a signed test event", async () => {
     const user = userEvent.setup();
     rememberWebhookSecret(HOOK.source, "whsec_fresh");
