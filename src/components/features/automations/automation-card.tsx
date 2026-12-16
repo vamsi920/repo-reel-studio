@@ -67,8 +67,8 @@ export function AutomationCard({
   const scheduleLabel =
     describeSchedule(automation, i18n?.language, t) || automation.trigger.type;
   const pills = useMemo(
-    () => buildAutomationMetadataPills(automation, scheduleLabel),
-    [automation, scheduleLabel],
+    () => buildAutomationMetadataPills(automation, scheduleLabel, t),
+    [automation, scheduleLabel, t],
   );
 
   const handleView = () => {

@@ -9,6 +9,7 @@ import { copyTextToClipboard } from "#/utils/copy-text-to-clipboard";
 import {
   displayErrorToast,
   displaySuccessToast,
+  displayWarningToast,
 } from "#/utils/custom-toast-handlers";
 import { isLoopbackHost } from "#/utils/is-loopback-host";
 import { isPrivateNetworkHost } from "#/lib/environment/runtime-connection";
@@ -132,9 +133,13 @@ export function WebhookTriggerPanel({
         signature_header: webhook.signature_header,
         secret,
       });
-      displaySuccessToast(
-        t(I18nKey.AUTOMATIONS$WEBHOOK$TEST_SENT, { count: started }),
-      );
+      if (started > 0) {
+        displaySuccessToast(
+          t(I18nKey.AUTOMATIONS$WEBHOOK$TEST_SENT, { count: started }),
+        );
+      } else {
+        displayWarningToast(t(I18nKey.AUTOMATIONS$WEBHOOK$TEST_NO_RUN));
+      }
       await queryClient.invalidateQueries({
         queryKey: [...AUTOMATION_RUNS_QUERY_KEY, automationId],
       });

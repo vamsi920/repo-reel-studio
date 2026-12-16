@@ -14,7 +14,11 @@ const baseAutomation: Automation = {
 };
 
 function renderPills(automation: Automation, scheduleLabel: string) {
-  const pills = buildAutomationMetadataPills(automation, scheduleLabel);
+  const pills = buildAutomationMetadataPills(
+    automation,
+    scheduleLabel,
+    (key: string) => key,
+  );
   render(<>{pills.map((pill) => <div key={pill.id}>{pill.node}</div>)}</>);
   return pills;
 }
@@ -48,8 +52,25 @@ describe("buildAutomationMetadataPills", () => {
     expect(screen.getByText("pull_request.opened (github)")).toBeInTheDocument();
   });
 
+  it("names a webhook trigger instead of showing its pattern and source id", () => {
+    const trigger = {
+      type: "event" as const,
+      source: "deploy-alerts-h7geimv2",
+      on: "*",
+    };
+    renderPills({ ...baseAutomation, trigger }, "Daily");
+    expect(
+      screen.getByText("AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/h7geimv2/)).toBeNull();
+  });
+
   it("omits the model pill when the automation has none, and renders it when present", () => {
-    const withoutModel = buildAutomationMetadataPills(baseAutomation, "Daily");
+    const withoutModel = buildAutomationMetadataPills(
+      baseAutomation,
+      "Daily",
+      (key: string) => key,
+    );
     expect(withoutModel.find((p) => p.id === "model")).toBeUndefined();
 
     const pills = renderPills(

@@ -11,6 +11,10 @@ import {
 } from "#/api/backend-registry/active-store";
 import { ActiveBackendProvider } from "#/contexts/active-backend-context";
 import AutomationService from "#/api/automation-service/automation-service.api";
+import {
+  displaySuccessToast,
+  displayWarningToast,
+} from "#/utils/custom-toast-handlers";
 import { rememberWebhookSecret } from "#/utils/automation-webhook";
 
 vi.mock("#/api/automation-service/automation-service.api", () => ({
@@ -24,6 +28,7 @@ vi.mock("#/api/automation-service/automation-service.api", () => ({
 vi.mock("#/utils/custom-toast-handlers", () => ({
   displayErrorToast: vi.fn(),
   displaySuccessToast: vi.fn(),
+  displayWarningToast: vi.fn(),
 }));
 
 const HOOK = {
@@ -108,6 +113,22 @@ describe("WebhookTriggerPanel", () => {
       signature_header: "X-Signature-256",
       secret: "whsec_fresh",
     });
+  });
+
+  it("warns instead of reporting success when the test event started no run", async () => {
+    const user = userEvent.setup();
+    rememberWebhookSecret(HOOK.source, "whsec_fresh");
+    vi.mocked(AutomationService.sendWebhookTestEvent).mockResolvedValue(0);
+
+    renderPanel(HOOK.source);
+    await user.click(await screen.findByTestId("webhook-send-test"));
+
+    await waitFor(() =>
+      expect(displayWarningToast).toHaveBeenCalledWith(
+        "AUTOMATIONS$WEBHOOK$TEST_NO_RUN",
+      ),
+    );
+    expect(displaySuccessToast).not.toHaveBeenCalled();
   });
 
   it("hides an unknown secret until a new one is generated", async () => {
