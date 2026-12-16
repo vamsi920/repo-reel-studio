@@ -100,6 +100,12 @@ function BotBackground() {
   return null;
 }
 
+/** Same: outside the provider every path reads "/" and navigate does nothing. */
+function GithubSelfHeal() {
+  useGithubSelfHeal();
+  return null;
+}
+
 export default function MainApp() {
   const location = useLocation();
   const outletScroll = useOutletScroll();
@@ -121,7 +127,6 @@ export default function MainApp() {
   useConversationArchiveSync();
   // Saved LLM profiles (keys encrypted in the user vault) follow the user.
   useLlmProfileSync();
-  useGithubSelfHeal();
 
   React.useEffect(() => {
     if (settings?.language) {
@@ -187,6 +192,7 @@ export default function MainApp() {
         </React.Suspense>
         <CommandMenuHost />
         <BotBackground />
+        <GithubSelfHeal />
         <ConnectionSyncSentinel />
         <OnboardingHost />
         <TutorialHost />

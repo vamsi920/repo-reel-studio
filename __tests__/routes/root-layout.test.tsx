@@ -99,6 +99,14 @@ const RouterStub = createRoutesStub([
         path: "/settings",
         Component: () => <div data-testid="outlet-content" />,
       },
+      {
+        path: "/settings/connections",
+        Component: () => <div data-testid="connections-page" />,
+      },
+      {
+        path: "/team",
+        Component: () => <div data-testid="team-page" />,
+      },
     ],
   },
 ]);
@@ -193,6 +201,25 @@ describe("root layout", () => {
     });
 
     expect(new Set(classNames).size).toBe(1);
+  });
+
+  it("returns the user to the page they were on after GitHub re-authorized", async () => {
+    // Arrange: the note left when the app went to GitHub from /team.
+    sessionStorage.setItem(
+      "neo-github-reconnect-return",
+      JSON.stringify({ path: "/team", at: Date.now() }),
+    );
+
+    // Act: GitHub's callback always lands on Settings > Connections.
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterStub initialEntries={["/settings/connections"]} />
+      </QueryClientProvider>,
+    );
+
+    // Assert
+    expect(await screen.findByTestId("team-page")).toBeInTheDocument();
+    expect(sessionStorage.getItem("neo-github-reconnect-return")).toBeNull();
   });
 
   it("sends what is typed right after Ctrl+K to the command menu, not the composer behind it", async () => {
