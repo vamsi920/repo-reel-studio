@@ -3,11 +3,11 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import {
   BOT_AUTONOMY_LEVELS,
   BOT_MODULES,
-  BOT_NAME_MAX,
   BOT_TEXT_MAX,
   MAX_BOTS,
   createBot,
   newBotId,
+  normalizeBotName,
   normalizeBudget,
   normalizeCheckIn,
   normalizeHome,
@@ -15,6 +15,7 @@ import {
   normalizeModel,
   normalizeModules,
   normalizePersonality,
+  normalizeTagline,
   normalizeVoice,
   type Bot,
   type BotActivity,
@@ -132,6 +133,8 @@ function emptyRecord(bot: Bot): BotRecord {
 function withDefaults(bot: BotRecord): BotRecord {
   return {
     ...bot,
+    name: normalizeBotName(bot.name) || "Neo Bot",
+    tagline: normalizeTagline(bot.tagline),
     model: normalizeModel(bot.model),
     teamModel: normalizeModel(bot.teamModel),
     checkIn: normalizeCheckIn(bot.checkIn),
@@ -142,10 +145,10 @@ function withDefaults(bot: BotRecord): BotRecord {
 function applyEdit(bot: BotRecord, edit: BotEdit): BotRecord {
   const next = { ...bot };
   if (typeof edit.name === "string") {
-    next.name = edit.name.trim().slice(0, BOT_NAME_MAX) || bot.name;
+    next.name = normalizeBotName(edit.name) || bot.name;
   }
   if (typeof edit.tagline === "string") {
-    next.tagline = edit.tagline.trim().slice(0, 140);
+    next.tagline = normalizeTagline(edit.tagline);
   }
   if (edit.look) next.look = normalizeLook({ ...bot.look, ...edit.look });
   if (edit.personality) {

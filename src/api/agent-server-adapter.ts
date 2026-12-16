@@ -5,6 +5,7 @@ import { BOT_TOOLS_MARKETPLACE, botToolsFolder } from "#/lib/bots/access";
 import { ExecutionStatus } from "#/types/agent-server/core";
 import { AgentKind, Settings, SettingsValue } from "#/types/settings";
 import { SUPPORTED_SKILLS_CATALOG } from "#/utils/skills-catalog";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import {
   getAcpPreferredDefaultModel,
   getAcpProvider,
@@ -441,7 +442,7 @@ export function toAppConversation(
     selected_workspace: metadata?.selected_workspace ?? null,
     active_profile: metadata?.active_profile ?? null,
     title: info.title?.trim()
-      ? info.title
+      ? stripBidiOverrides(info.title)
       : getDefaultConversationTitle(info.id),
     trigger: null,
     pr_number: [],

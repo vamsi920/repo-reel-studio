@@ -120,8 +120,7 @@ vi.mock("react-i18next", async () => {
           BUTTON$SHOW_AGENT_TOOLS_AND_METADATA: "Show Agent Tools",
           CONVERSATION$SHOW_SKILLS: "Show Skills",
           BUTTON$DISPLAY_COST: "Display Usage and Cost",
-          COMMON$CLOSE_CONVERSATION_STOP_RUNTIME:
-            "Stop Conversation (Runtime)",
+          COMMON$CLOSE_CONVERSATION_STOP_RUNTIME: "Stop Conversation (Runtime)",
           COMMON$STOP_CONVERSATION: "Stop Conversation",
           COMMON$DELETE_CONVERSATION: "Delete Conversation",
           CONVERSATION$SHARE_PUBLICLY: "Share Publicly",
@@ -226,6 +225,22 @@ describe("ConversationName", () => {
         conversationId: "test-conversation-id",
         newTitle: "New Conversation Title",
       },
+      expect.any(Object),
+    );
+  });
+
+  it("saves a renamed title without its direction overrides", async () => {
+    const user = userEvent.setup();
+    renderConversationNameWithRouter();
+    await user.dblClick(screen.getByTestId("conversation-name-title"));
+
+    const inputElement = screen.getByTestId("conversation-name-input");
+    await user.clear(inputElement);
+    await user.type(inputElement, "\u202ENew title");
+    await user.tab();
+
+    expect(mockMutate).toHaveBeenCalledWith(
+      { conversationId: "test-conversation-id", newTitle: "New title" },
       expect.any(Object),
     );
   });
@@ -452,9 +467,9 @@ describe("ConversationName", () => {
       expect(
         screen.queryByTestId("conversation-name-input"),
       ).not.toBeInTheDocument();
-      expect(
-        screen.getByTestId("conversation-name-title"),
-      ).toHaveTextContent("Conversation B");
+      expect(screen.getByTestId("conversation-name-title")).toHaveTextContent(
+        "Conversation B",
+      );
       expect(mockMutate).not.toHaveBeenCalled();
     } finally {
       // Restore the module-level default so later tests/describe blocks

@@ -13,7 +13,7 @@ import { useBotsStore, type BotRecord } from "#/stores/bots-store";
 import { CHECK_IN_LABEL, CHECK_IN_OUTCOME_LABEL, relativeTime } from "./labels";
 
 const SELECT =
-  "w-full min-w-0 rounded-lg border border-[var(--border-color)] bg-base-secondary px-2.5 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--nb-primary)]";
+  "w-full min-w-0 rounded-lg border border-[var(--oh-border)] bg-base-secondary px-2.5 py-1.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--nb-primary)]";
 const NOTES_REFRESH_MS = 60_000;
 
 /** Auto plus every saved model. A deleted profile stays visible as chosen. */

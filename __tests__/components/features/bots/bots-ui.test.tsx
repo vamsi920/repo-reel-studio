@@ -187,11 +187,14 @@ describe("BotGallery", () => {
 });
 
 describe("BotBuilder", () => {
-  const renderBuilder = (initial: BotDraft) => {
+  const renderBuilder = (
+    initial: BotDraft,
+    mode: "create" | "edit" = "create",
+  ) => {
     const onSubmit = vi.fn();
     renderWithProviders(
       <BotBuilder
-        mode="create"
+        mode={mode}
         initial={initial}
         onClose={vi.fn()}
         onSubmit={onSubmit}
@@ -241,6 +244,45 @@ describe("BotBuilder", () => {
     expect(draft.modules).toContain("testing");
     expect(draft.autonomy).toBe("ask_first");
     expect(draft.budgetUsd).toBe(2.5);
+  });
+
+  it.each([
+    ["create", "-5"],
+    ["edit", "0"],
+    ["create", "five"],
+    ["edit", "0.001"],
+  ] as const)(
+    "refuses to %s a bot with the budget %s and shows why, whichever tab is open",
+    (mode, budget) => {
+      const onSubmit = renderBuilder({ name: "Rex", budgetUsd: 5 }, mode);
+      fireEvent.click(screen.getByTestId("bot-builder-tab-powers"));
+      fireEvent.change(screen.getByTestId("bot-builder-budget"), {
+        target: { value: budget },
+      });
+      fireEvent.click(screen.getByTestId("bot-builder-tab-look"));
+
+      fireEvent.click(screen.getByTestId("bot-builder-submit"));
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(screen.getByTestId("bot-builder-budget")).toHaveFocus();
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "BOTS$BUDGET_INVALID",
+      );
+    },
+  );
+
+  it("saves an emptied budget as no cap", () => {
+    const onSubmit = renderBuilder({ name: "Rex", budgetUsd: 5 }, "edit");
+    fireEvent.click(screen.getByTestId("bot-builder-tab-powers"));
+    fireEvent.change(screen.getByTestId("bot-builder-budget"), {
+      target: { value: "" },
+    });
+
+    fireEvent.click(screen.getByTestId("bot-builder-submit"));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ budgetUsd: null }),
+    );
   });
 
   it("says so on the Voice tab when the browser cannot speak", () => {

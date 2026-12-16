@@ -1,4 +1,5 @@
 import { cn } from "#/utils/utils";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { stripLeadingEmoji } from "#/utils/strip-title-emoji";
 
 export type ConversationCardTitleMode = "view" | "edit";
@@ -27,8 +28,7 @@ export function ConversationCardTitle({
           event.stopPropagation();
         }}
         onBlur={(e) => {
-          const trimmed = e.currentTarget?.value?.trim?.() ?? "";
-          onSave(trimmed);
+          onSave(stripBidiOverrides(e.currentTarget?.value ?? "").trim());
         }}
         onKeyUp={(event: React.KeyboardEvent<HTMLInputElement>) => {
           // Ignore Enter key during IME composition (e.g., Chinese, Japanese, Korean input)

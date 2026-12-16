@@ -210,7 +210,9 @@ export function BotDeck({
     >
       {/* Stage */}
       <div className="nb-stage flex shrink-0 flex-col gap-3 border-b border-[var(--border-color)] p-5">
-        <div className="flex items-center gap-4">
+        {/* Wraps in a narrow deck, so the name never shares what is left of
+            the avatar's row with the buttons. */}
+        <div className="flex flex-wrap items-center gap-4">
           <div className="relative shrink-0">
             <BotAvatar
               look={bot.look}
@@ -239,17 +241,17 @@ export function BotDeck({
               </div>
             ) : null}
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
+          <div className="flex min-w-[12rem] flex-1 flex-col gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-[9rem] flex-1">
                 <h2
                   data-testid="bot-deck-name"
-                  className="truncate text-xl font-semibold"
+                  className="line-clamp-2 break-words text-xl font-semibold"
                 >
                   {bot.name}
                 </h2>
                 {bot.tagline ? (
-                  <p className="truncate text-xs text-[var(--text-secondary)]">
+                  <p className="line-clamp-2 break-words text-xs text-[var(--text-secondary)]">
                     {bot.tagline}
                   </p>
                 ) : null}

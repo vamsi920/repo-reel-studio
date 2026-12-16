@@ -8,6 +8,7 @@ import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalBody } from "#/components/shared/modals/modal-body";
 import { BrandButton } from "../settings/brand-button";
 import { I18nKey } from "#/i18n/declaration";
+import { stripLeadingEmoji } from "#/utils/strip-title-emoji";
 
 interface ConfirmDeleteModalProps {
   onConfirm: () => void;
@@ -34,7 +35,7 @@ export function ConfirmDeleteModal({
       <Trans
         ns="openhands"
         i18nKey={I18nKey.CONVERSATION$DELETE_WARNING_WITH_TITLE}
-        values={{ title: conversationTitle }}
+        values={{ title: stripLeadingEmoji(conversationTitle) }}
         components={{
           title: <span className="font-medium text-[var(--oh-foreground)]" />,
         }}

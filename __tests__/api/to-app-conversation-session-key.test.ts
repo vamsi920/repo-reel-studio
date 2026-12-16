@@ -19,6 +19,17 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+describe("toAppConversation title", () => {
+  it("drops direction overrides, which would reverse the text around it", () => {
+    const { title } = toAppConversation({
+      ...directInfo("conv-1"),
+      title: "Fix \u202Elogin",
+    });
+
+    expect(title).toBe("Fix login");
+  });
+});
+
 describe("toAppConversation session_api_key hydration", () => {
   it("uses the active backend registry apiKey instead of VITE_SESSION_API_KEY", () => {
     vi.stubEnv("VITE_SESSION_API_KEY", "fresh-session-key");

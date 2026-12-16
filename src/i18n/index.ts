@@ -3,6 +3,7 @@ import Backend from "i18next-http-backend";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import { buildAgentCanvasPath } from "#/utils/base-path";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 
 // Re-export so library consumers (`@openhands/agent-canvas/i18n`) keep working
 // without pulling the 1 MB `translation.json` into the app build. Rollup drops
@@ -29,11 +30,6 @@ export const AvailableLanguages = [
   { label: "Türkçe", value: "tr" },
   { label: "Українська", value: "uk" },
 ] as const;
-
-/** Removes characters that force the direction of the text after them. */
-export function stripBidiOverrides(value: string): string {
-  return value.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
-}
 
 const initializationPromises = new WeakMap<I18nInstance, Promise<unknown>>();
 

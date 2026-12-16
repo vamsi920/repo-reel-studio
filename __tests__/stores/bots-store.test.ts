@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
+  BOTS_STORAGE_KEY,
   MAX_ACTIVITY,
   activeMission,
   botConversationIds,
@@ -89,6 +90,23 @@ describe("bots store", () => {
     // A bad colour keeps the default; the valid part of the edit lands.
     expect(bot(id).look).toMatchObject({ species: "cat", primary: "#7c5cff" });
     expect(Object.keys(store().bots)).toEqual([id]);
+  });
+
+  it("takes direction overrides out of a renamed and an already stored bot", async () => {
+    const { id } = store().createBot({ name: "Forge" })!;
+    store().updateBot(id, { name: "\u202ERex", tagline: "a\u2066b" });
+    expect(bot(id)).toMatchObject({ name: "Rex", tagline: "ab" });
+
+    localStorage.setItem(
+      BOTS_STORAGE_KEY,
+      JSON.stringify({
+        state: { bots: { [id]: { ...bot(id), name: "Old\u202Etob" } } },
+        version: 1,
+      }),
+    );
+    await useBotsStore.persist.rehydrate();
+
+    expect(bot(id).name).toBe("Oldtob");
   });
 
   it("duplicates the design but none of the history", () => {

@@ -14,6 +14,7 @@ import { HooksModal } from "../conversation-panel/hooks-modal";
 import { ConfirmDeleteModal } from "../conversation-panel/confirm-delete-modal";
 import { ConfirmStopModal } from "../conversation-panel/confirm-stop-modal";
 import { TranscriptExportModal } from "./transcript-export-modal";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { stripLeadingEmoji } from "#/utils/strip-title-emoji";
 
 export function ConversationName() {
@@ -74,7 +75,7 @@ export function ConversationName() {
   const handleBlur = () => {
     // Trim before the empty check: a whitespace-only value used to pass the
     // truthiness test and get saved as "" — a conversation with no title.
-    const trimmed = inputRef.current?.value.trim() ?? "";
+    const trimmed = stripBidiOverrides(inputRef.current?.value ?? "").trim();
     if (trimmed && conversationId) {
       if (trimmed !== conversation?.title) {
         updateConversation(

@@ -76,6 +76,7 @@ import {
   recordConversationStartDecision,
   routeConversationStart,
 } from "#/lib/model-routing/start";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { resolveTitleLlmProfile } from "#/utils/title-llm-profile";
 import {
   getApiErrorBody,
@@ -966,7 +967,7 @@ class AgentServerConversationService {
     return {
       id: data.id,
       title: data.title?.trim()
-        ? data.title
+        ? stripBidiOverrides(data.title)
         : getDefaultConversationTitle(data.id),
       metrics: normalizeMetrics(data.metrics),
       created_at: data.created_at,

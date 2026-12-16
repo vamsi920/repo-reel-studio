@@ -17,7 +17,6 @@ import {
   BOT_TEXT_MAX,
   PERSONALITY_TRAITS,
   isHexColor,
-  normalizeBudget,
   normalizeCheckIn,
   normalizeHome,
   normalizeLook,
@@ -25,6 +24,7 @@ import {
   normalizeModules,
   normalizePersonality,
   normalizeVoice,
+  readBudget,
   type BotAutonomy,
   type BotCheckIn,
   type BotDraft,
@@ -172,7 +172,7 @@ function Field({
 }
 
 const INPUT =
-  "w-full rounded-lg border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--nb-primary)]";
+  "w-full rounded-lg border border-[var(--oh-border)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--nb-primary)]";
 
 interface BotBuilderProps {
   mode: "create" | "edit";
@@ -216,8 +216,22 @@ export function BotBuilder({
   const name = draft.name.trim();
   const canSubmit = name.length > 0;
 
+  const budgetUsd = readBudget(draft.budget);
+  const budgetErrorId = React.useId();
+  const budgetRef = React.useRef<HTMLInputElement>(null);
+  const [budgetRefused, setBudgetRefused] = React.useState(0);
+  React.useEffect(() => {
+    if (budgetRefused) budgetRef.current?.focus();
+  }, [budgetRefused]);
+
   const submit = () => {
     if (!canSubmit) return;
+    if (budgetUsd === undefined) {
+      // The field may be on a tab the user has left: take them to it.
+      setTab("powers");
+      setBudgetRefused((count) => count + 1);
+      return;
+    }
     onSubmit({
       name,
       tagline: draft.tagline.trim(),
@@ -229,9 +243,7 @@ export function BotBuilder({
       instructions: draft.instructions.trim(),
       modules: draft.modules,
       autonomy: draft.autonomy,
-      budgetUsd: normalizeBudget(
-        draft.budget.trim() === "" ? null : Number(draft.budget),
-      ),
+      budgetUsd,
       home: draft.home,
       model: draft.model,
       teamModel: draft.teamModel,
@@ -737,17 +749,36 @@ export function BotBuilder({
                   label={t(I18nKey.BOTS$FIELD_BUDGET)}
                   hint={t(I18nKey.BOTS$BUDGET_HINT)}
                 >
+                  {/* Text, not number: a number field reports "-" or "abc"
+                      as empty, which would mean "no cap". */}
                   <input
-                    type="number"
-                    min={0}
-                    step="0.5"
+                    ref={budgetRef}
+                    type="text"
                     inputMode="decimal"
                     data-testid="bot-builder-budget"
+                    aria-label={t(I18nKey.BOTS$FIELD_BUDGET)}
+                    aria-invalid={budgetUsd === undefined}
+                    aria-describedby={
+                      budgetUsd === undefined ? budgetErrorId : undefined
+                    }
                     value={draft.budget}
                     placeholder={t(I18nKey.BOTS$BUDGET_PLACEHOLDER)}
                     onChange={(e) => patch({ budget: e.target.value })}
-                    className={cn(INPUT, "max-w-[180px]")}
+                    className={cn(
+                      INPUT,
+                      "max-w-[180px]",
+                      budgetUsd === undefined && "border-red-500",
+                    )}
                   />
+                  {budgetUsd === undefined ? (
+                    <p
+                      id={budgetErrorId}
+                      role="alert"
+                      className="text-xs text-danger"
+                    >
+                      {t(I18nKey.BOTS$BUDGET_INVALID)}
+                    </p>
+                  ) : null}
                 </Field>
               </>
             ) : null}

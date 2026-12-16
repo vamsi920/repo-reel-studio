@@ -52,6 +52,20 @@ describe("bot model", () => {
     });
   });
 
+  it("drops direction overrides from a name and tagline, typed or imported", () => {
+    const created = createBot({ name: "\u202ERex\u2069", tagline: "\u202Aok" });
+    const file = JSON.parse(exportBot(created));
+    file.bot.name = "\u202ERex";
+    const imported = importBot(JSON.stringify(file));
+    const nameless = importBot(
+      JSON.stringify({ ...file, bot: { ...file.bot, name: "\u202E" } }),
+    );
+
+    expect(created).toMatchObject({ name: "Rex", tagline: "ok" });
+    expect(imported).toMatchObject({ ok: true, draft: { name: "Rex" } });
+    expect(nameless).toEqual({ ok: false, reason: "no_name" });
+  });
+
   it("normalizers replace a bad hex or species and clamp traits", () => {
     const look = normalizeLook({
       species: "dragon" as never,
@@ -264,6 +278,15 @@ describe("bot brief", () => {
     expect(line(buildBotBrief({ ...bot, modules: [] }))).toContain(
       "Modules you may operate: none.",
     );
+  });
+
+  it("tells the bot that people come from the Team module, not from its own teammates", () => {
+    const line = buildBotBrief(createBot({ name: "Rex" }))
+      .split("\n")
+      .find((l) => l.startsWith("- team:"));
+
+    expect(line).toContain("only bots you delegated to");
+    expect(line).toContain('act on module "team"');
   });
 
   it("gives each autonomy level its own line", () => {

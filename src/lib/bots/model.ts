@@ -1,3 +1,4 @@
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import type { BotAccess } from "./access";
 
 /**
@@ -535,6 +536,27 @@ export function normalizeBudget(value: unknown): number | null {
   return Math.round(value * 100) / 100;
 }
 
+/**
+ * A budget as typed: null for an empty field (no cap), undefined when it is
+ * not an amount above zero. Never turned into "no cap" silently.
+ */
+export function readBudget(typed: string): number | null | undefined {
+  if (!typed.trim()) return null;
+  return normalizeBudget(Number(typed)) || undefined;
+}
+
+export function normalizeBotName(value: unknown): string {
+  return typeof value === "string"
+    ? stripBidiOverrides(value).trim().slice(0, BOT_NAME_MAX)
+    : "";
+}
+
+export function normalizeTagline(value: unknown): string {
+  return typeof value === "string"
+    ? stripBidiOverrides(value).trim().slice(0, 140)
+    : "";
+}
+
 export function newBotId(prefix = "bot"): string {
   const random = Math.random().toString(36).slice(2, 10);
   return `${prefix}-${Date.now().toString(36)}-${random}`;
@@ -547,8 +569,8 @@ export function createBot(
 ): Bot {
   return {
     id,
-    name: draft.name.trim().slice(0, BOT_NAME_MAX) || "Neo Bot",
-    tagline: (draft.tagline ?? "").trim().slice(0, 140),
+    name: normalizeBotName(draft.name) || "Neo Bot",
+    tagline: normalizeTagline(draft.tagline),
     templateId: draft.templateId ?? "blank",
     look: normalizeLook(draft.look),
     personality: normalizePersonality(draft.personality),
@@ -682,14 +704,14 @@ export function importBot(text: string): ImportResult {
   if (!raw || typeof raw !== "object")
     return { ok: false, reason: "not_a_bot" };
   const bot = raw as Record<string, unknown>;
-  if (typeof bot.name !== "string" || !bot.name.trim())
-    return { ok: false, reason: "no_name" };
+  const name = normalizeBotName(bot.name);
+  if (!name) return { ok: false, reason: "no_name" };
   const text_ = (value: unknown) => (typeof value === "string" ? value : "");
   return {
     ok: true,
     draft: {
-      name: bot.name,
-      tagline: text_(bot.tagline),
+      name,
+      tagline: normalizeTagline(bot.tagline),
       templateId: text_(bot.templateId) || "blank",
       look: normalizeLook(bot.look as Partial<BotLook>),
       personality: normalizePersonality(
