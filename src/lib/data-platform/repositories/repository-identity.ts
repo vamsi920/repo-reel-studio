@@ -170,10 +170,17 @@ async function ensurePersonalOrg(userId: string): Promise<string | null> {
   }
 }
 
+/** One registration per user and folder; see `resolveRegisteredWorkspaceId`. */
+const registrations = new Map<
+  string,
+  { promise: Promise<string | null>; failedAt: number | null }
+>();
+
 /** Test seam -- drops any in-flight org bootstrap so the next call re-queries. */
 export function resetPersonalOrgBootstrap(): void {
   inFlightOrg = null;
   lastActiveTeam = null;
+  registrations.clear();
 }
 
 /**
@@ -452,6 +459,84 @@ export async function ensureWorkspaceAccess(
     logFailure("ensureWorkspaceAccess", error);
     return false;
   }
+}
+
+/** How long a failed registration is not tried again. */
+const REGISTRATION_RETRY_MS = 60_000;
+
+async function registerWorkspace(
+  userId: string,
+  input: { backendId: string; path: string },
+): Promise<string | null> {
+  const orgId = await ensurePersonalOrg(userId);
+  if (!orgId) return null;
+  const workspaceId = orgScopedWorkspaceId(orgId, input.backendId, input.path);
+  if (!workspaceId) return null;
+  const registered = await ensureWorkspaceMembership(
+    userId,
+    orgId,
+    workspaceId,
+    input.backendId,
+    input.path,
+  );
+  return registered ? workspaceId : null;
+}
+
+/**
+ * The id this folder is registered under in the database, registering it when
+ * needed. Row level security only accepts rows for this id: the plain
+ * `computeWorkspaceId` one usually belongs to the AgentOps collector's row in
+ * another org (see `orgScopedWorkspaceId`).
+ *
+ * Safe to call on every update: a success is kept for the page load, callers
+ * share one attempt, and a failure is not retried for a minute.
+ */
+export async function resolveRegisteredWorkspaceId(input: {
+  backendId: string;
+  path: string;
+}): Promise<string | null> {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const userId = await ensureSupabaseSession();
+    const localId = computeWorkspaceId(input.backendId, input.path);
+    if (!userId || !localId) return null;
+
+    const key = `${userId}:${localId}`;
+    const known = registrations.get(key);
+    if (
+      known &&
+      (known.failedAt === null ||
+        Date.now() - known.failedAt < REGISTRATION_RETRY_MS)
+    ) {
+      return await known.promise;
+    }
+
+    const entry = {
+      promise: registerWorkspace(userId, input).catch((error) => {
+        logFailure("resolveRegisteredWorkspaceId", error);
+        return null;
+      }),
+      failedAt: null as number | null,
+    };
+    registrations.set(key, entry);
+    const registeredId = await entry.promise;
+    if (!registeredId) entry.failedAt = Date.now();
+    return registeredId;
+  } catch (error) {
+    logFailure("resolveRegisteredWorkspaceId", error);
+    return null;
+  }
+}
+
+/**
+ * The same id for readers that only know the local one (the Usage page), and
+ * without registering anything: reading must not create a workspace.
+ */
+export async function registeredWorkspaceIdFor(
+  localWorkspaceId: string,
+): Promise<string | null> {
+  const orgId = await resolveOrgId();
+  return orgId ? `${orgId}_${localWorkspaceId}` : null;
 }
 
 export interface PersistenceIds {

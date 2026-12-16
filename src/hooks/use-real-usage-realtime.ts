@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 
-import { usageRepository, type UsageEventRow } from "#/lib/data-platform";
+import { registeredWorkspaceIdFor, usageRepository } from "#/lib/data-platform";
+import { usageEventFromRow } from "#/lib/real-usage/usage-event-row";
 import useRealUsageStore from "#/stores/real-usage-store";
 
 /**
@@ -23,28 +24,21 @@ export function useRealUsageRealtime(workspaceId: string | null): void {
   useEffect(() => {
     if (!workspaceId) return undefined;
 
-    return usageRepository.subscribe(workspaceId, (row: UsageEventRow) => {
-      const tokens = (row.tokens ?? {}) as {
-        promptTokens?: number;
-        completionTokens?: number;
-        cacheReadTokens?: number;
-        cacheWriteTokens?: number;
-        model?: string | null;
-      };
-      useRealUsageStore.getState().recordUsageEvent({
-        id: row.id,
-        workspaceId: row.workspaceId,
-        conversationId: row.runId ?? null,
-        at: row.occurredAt,
-        costUsd: row.costUsd ?? null,
-        usage: {
-          promptTokens: tokens.promptTokens ?? 0,
-          completionTokens: tokens.completionTokens ?? 0,
-          cacheReadTokens: tokens.cacheReadTokens ?? 0,
-          cacheWriteTokens: tokens.cacheWriteTokens ?? 0,
-        },
-        model: tokens.model ?? null,
-      });
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    // Rows are filed under the team-scoped id; the local store is not.
+    void registeredWorkspaceIdFor(workspaceId).then((registeredId) => {
+      if (cancelled || !registeredId) return;
+      unsubscribe = usageRepository.subscribe(registeredId, (row) =>
+        useRealUsageStore
+          .getState()
+          .recordUsageEvent(usageEventFromRow(row, workspaceId)),
+      );
     });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, [workspaceId]);
 }

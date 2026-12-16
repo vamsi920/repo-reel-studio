@@ -32,6 +32,8 @@ const TABS = [
   { id: "brain", labelKey: I18nKey.USAGE$TAB_BRAIN },
 ] as const;
 
+const TAB_PANEL_ID = "usage-tabpanel";
+
 type Tab = (typeof TABS)[number]["id"];
 
 const SELECTED_WORKSPACE_KEY = "oh:usage-selected-workspace-id";
@@ -119,11 +121,19 @@ export default function UsageRoute() {
         />
       </header>
 
-      <nav className="flex gap-1 border-b border-[var(--border-color)]">
+      <div
+        role="tablist"
+        aria-label={t(I18nKey.USAGE$PAGE_TITLE)}
+        className="flex gap-1 border-b border-[var(--border-color)]"
+      >
         {TABS.map(({ id, labelKey }) => (
           <button
             key={id}
             type="button"
+            role="tab"
+            id={`usage-tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={TAB_PANEL_ID}
             data-testid={`usage-tab-${id}`}
             onClick={() => setTab(id)}
             className={
@@ -135,18 +145,24 @@ export default function UsageRoute() {
             {t(labelKey)}
           </button>
         ))}
-      </nav>
+      </div>
 
-      {tab === "overview" ? <UsageOverviewTab data={data} /> : null}
-      {tab === "tokens" ? <UsageTokensTab data={data} /> : null}
-      {tab === "costs" ? <UsageCostsTab data={data} /> : null}
-      {tab === "savings" ? <UsageSavingsTab data={data} /> : null}
-      {tab === "memory-health" ? (
-        <MemoryHealthTab data={data} workspaceLabels={labelByWorkspaceId} />
-      ) : null}
-      {tab === "brain" ? (
-        <NeoBrainPanel workspaceId={data.workspaceId} />
-      ) : null}
+      <div
+        role="tabpanel"
+        id={TAB_PANEL_ID}
+        aria-labelledby={`usage-tab-${tab}`}
+      >
+        {tab === "overview" ? <UsageOverviewTab data={data} /> : null}
+        {tab === "tokens" ? <UsageTokensTab data={data} /> : null}
+        {tab === "costs" ? <UsageCostsTab data={data} /> : null}
+        {tab === "savings" ? <UsageSavingsTab data={data} /> : null}
+        {tab === "memory-health" ? (
+          <MemoryHealthTab data={data} workspaceLabels={labelByWorkspaceId} />
+        ) : null}
+        {tab === "brain" ? (
+          <NeoBrainPanel workspaceId={data.workspaceId} />
+        ) : null}
+      </div>
 
       <UsageSection
         title={t(I18nKey.USAGE$RECENT_MEMORY_UPDATES_TITLE)}

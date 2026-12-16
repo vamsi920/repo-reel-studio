@@ -158,7 +158,9 @@ import {
   resetPersonalOrgBootstrap,
   resolveActiveTeam,
   resolveOrgId,
+  resolveRegisteredWorkspaceId,
 } from "./repository-identity";
+import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { resetSupabaseSessionBootstrap } from "#/lib/data-platform/auth-bootstrap";
 
 const INPUT = {
@@ -362,17 +364,59 @@ describe("ensureWorkspaceAccess", () => {
   });
 });
 
-describe("team resolution", () => {
-  const BASE = {
-    session: { userId: "user-1" },
-    signInResult: "ok" as const,
-    orgMembership: null,
-    orgInsert: ok(),
-    orgMemberInsert: ok(),
-    workspaceUpsert: ok(),
-    workspaceMemberInsert: ok(),
-  };
+const BASE = {
+  session: { userId: "user-1" },
+  signInResult: "ok" as const,
+  orgMembership: null,
+  orgInsert: ok(),
+  orgMemberInsert: ok(),
+  workspaceUpsert: ok(),
+  workspaceMemberInsert: ok(),
+};
 
+describe("resolveRegisteredWorkspaceId", () => {
+  const LOCATION = { backendId: "backend-1", path: "/w/a" };
+
+  it("registers the team-scoped id once, however many callers ask", async () => {
+    const { client, calls } = makeFakeClient({
+      ...BASE,
+      rpc: { resolve_active_team: ok({ id: "team-9", role: "owner" }) },
+    });
+    clientState.client = client;
+    clientState.isSupabaseConfigured = true;
+
+    const ids = await Promise.all([
+      resolveRegisteredWorkspaceId(LOCATION),
+      resolveRegisteredWorkspaceId(LOCATION),
+    ]);
+    ids.push(await resolveRegisteredWorkspaceId(LOCATION));
+
+    const expected = `team-9_${computeWorkspaceId("backend-1", "/w/a")}`;
+    expect(ids).toEqual([expected, expected, expected]);
+    expect(countCalls(calls, "workspaces.insert")).toBe(1);
+  });
+
+  it("does not retry a failed registration on every call", async () => {
+    const { client, calls } = makeFakeClient({
+      ...BASE,
+      workspaceUpsert: fail("denied"),
+      rpc: { resolve_active_team: ok({ id: "team-9", role: "viewer" }) },
+    });
+    clientState.client = client;
+    clientState.isSupabaseConfigured = true;
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    expect(await resolveRegisteredWorkspaceId(LOCATION)).toBeNull();
+    expect(await resolveRegisteredWorkspaceId(LOCATION)).toBeNull();
+    expect(countCalls(calls, "workspaces.insert")).toBe(1);
+
+    consoleError.mockRestore();
+  });
+});
+
+describe("team resolution", () => {
   it("uses the team the database resolved and never touches the legacy bootstrap", async () => {
     const { client, calls } = makeFakeClient({
       ...BASE,

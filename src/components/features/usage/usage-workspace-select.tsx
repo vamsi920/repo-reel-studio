@@ -23,7 +23,7 @@ export interface UsageWorkspaceOption {
  * from another, for data that outlived the workspace it came from (removed
  * from the picker, or from a different browser profile).
  */
-function shortWorkspaceId(workspaceId: string): string {
+export function shortWorkspaceId(workspaceId: string): string {
   return workspaceId.slice(0, 10);
 }
 

@@ -129,6 +129,25 @@ describe("usageRepository.recordEvent", () => {
     );
     expect(vi.mocked(console.warn).mock.calls[0][1]).toEqual(state.error);
   });
+
+  it("stops posting for a workspace after a permission refusal, and only for that one", async () => {
+    state.error = { code: "42501", message: "row-level security" };
+
+    await usageRepository.recordEvent(input);
+    await usageRepository.recordEvent(input);
+    expect(state.inserted).toHaveLength(1);
+
+    await usageRepository.recordEvent({ ...input, workspaceId: "ws_b" });
+    expect(state.inserted).toHaveLength(2);
+  });
+
+  it("keeps trying after a failure that is not a refusal", async () => {
+    state.error = { code: "57014", message: "timeout" };
+
+    await usageRepository.recordEvent(input);
+    await usageRepository.recordEvent(input);
+    expect(state.inserted).toHaveLength(2);
+  });
 });
 
 describe("usageRepository.listEvents", () => {

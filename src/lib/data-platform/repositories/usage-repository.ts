@@ -24,6 +24,11 @@ export interface UsageRepository {
   /** Returns the inserted row's server-generated id, or null on any failure. */
   recordEvent(input: UsageEventInput): Promise<string | null>;
   listEvents(workspaceId: string, since: string): Promise<UsageEventRow[]>;
+  /** Everything recorded for one conversation, or null when it cannot be read. */
+  listConversationEvents(
+    workspaceId: string,
+    runId: string,
+  ): Promise<UsageEventRow[] | null>;
   /**
    * Live cross-tab feed: fires `onEvent` for every `usage_events` row
    * inserted for this workspace by ANY session, including this tab's own
@@ -67,9 +72,20 @@ function warnRecordFailureOnce(reason: unknown): void {
   );
 }
 
+/** Postgres: the statement was refused by row level security. */
+const RLS_DENIED = "42501";
+
+/**
+ * Workspaces the database refused a row for. Metrics change many times a
+ * minute and a refusal does not heal by itself, so each gets one answer per
+ * page load instead of a 403 per update.
+ */
+const refusedWorkspaces = new Set<string>();
+
 class SupabaseUsageRepository implements UsageRepository {
   async recordEvent(input: UsageEventInput): Promise<string | null> {
     if (!isSupabaseConfigured || !supabase || !input.workspaceId) return null;
+    if (refusedWorkspaces.has(input.workspaceId)) return null;
     try {
       const { data, error } = await supabase
         .from("usage_events")
@@ -83,6 +99,7 @@ class SupabaseUsageRepository implements UsageRepository {
         })
         .select("id")
         .single();
+      if (error?.code === RLS_DENIED) refusedWorkspaces.add(input.workspaceId);
       if (error || !data) {
         warnRecordFailureOnce(error ?? "no row returned");
         return null;
@@ -113,6 +130,27 @@ class SupabaseUsageRepository implements UsageRepository {
       return data.map(toUsageEventRow);
     } catch {
       return [];
+    }
+  }
+
+  async listConversationEvents(
+    workspaceId: string,
+    runId: string,
+  ): Promise<UsageEventRow[] | null> {
+    if (!isSupabaseConfigured || !supabase || !workspaceId) return null;
+    try {
+      const { data, error } = await supabase
+        .from("usage_events")
+        .select(
+          "id, workspace_id, source, run_id, automation_id, cost_usd, tokens, occurred_at",
+        )
+        .eq("workspace_id", workspaceId)
+        .eq("source", "conversation")
+        .eq("run_id", runId);
+      if (error || !data) return null;
+      return data.map(toUsageEventRow);
+    } catch {
+      return null;
     }
   }
 
@@ -148,4 +186,5 @@ export const usageRepository: UsageRepository = new SupabaseUsageRepository();
 /** Test-only. */
 export function resetUsageRecordFailureWarning(): void {
   warnedRecordFailure = false;
+  refusedWorkspaces.clear();
 }

@@ -27,6 +27,8 @@ export {
   findRepositoryUuid,
   resolvePersistenceIds,
   ensureWorkspaceAccess,
+  registeredWorkspaceIdFor,
+  resolveRegisteredWorkspaceId,
 } from "#/lib/data-platform/repositories/repository-identity";
 export type {
   PersistenceIds,

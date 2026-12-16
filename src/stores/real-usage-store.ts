@@ -21,6 +21,12 @@ interface RealUsageActions {
   recordUsageEvent: (event: RealUsageEvent) => void;
   /** Swaps a client-generated id for the id Supabase assigned on insert. */
   patchEventId: (workspaceId: string, oldId: string, newId: string) => void;
+  /** Puts `events` in the place of one recorded event (none removes it). */
+  replaceEvent: (
+    workspaceId: string,
+    eventId: string,
+    events: RealUsageEvent[],
+  ) => void;
   clearWorkspace: (workspaceId: string) => void;
 }
 
@@ -34,12 +40,22 @@ function upsertById(
   return [...withoutExisting, event].slice(-MAX_EVENTS_PER_WORKSPACE);
 }
 
+/**
+ * Takes over what other tabs wrote before this one writes. The whole record is
+ * one localStorage entry, so a tab that saved its own stale copy would erase
+ * every event recorded elsewhere since it was opened.
+ */
+function readOtherTabs(): void {
+  void useRealUsageStore.persist.rehydrate();
+}
+
 export const useRealUsageStore = create<RealUsageStore>()(
   persist(
     (set) => ({
       eventsByWorkspace: {},
 
-      recordUsageEvent: (event) =>
+      recordUsageEvent: (event) => {
+        readOtherTabs();
         set((state) => {
           const existing = state.eventsByWorkspace[event.workspaceId] ?? [];
           return {
@@ -48,9 +64,26 @@ export const useRealUsageStore = create<RealUsageStore>()(
               [event.workspaceId]: upsertById(existing, event),
             },
           };
-        }),
+        });
+      },
 
-      patchEventId: (workspaceId, oldId, newId) =>
+      replaceEvent: (workspaceId, eventId, events) => {
+        readOtherTabs();
+        set((state) => {
+          const others = (state.eventsByWorkspace[workspaceId] ?? []).filter(
+            (event) => event.id !== eventId,
+          );
+          return {
+            eventsByWorkspace: {
+              ...state.eventsByWorkspace,
+              [workspaceId]: events.reduce(upsertById, others),
+            },
+          };
+        });
+      },
+
+      patchEventId: (workspaceId, oldId, newId) => {
+        readOtherTabs();
         set((state) => {
           const existing = state.eventsByWorkspace[workspaceId];
           if (!existing) return state;
@@ -73,7 +106,8 @@ export const useRealUsageStore = create<RealUsageStore>()(
               [workspaceId]: [...withoutOldAndNew, { ...target, id: newId }],
             },
           };
-        }),
+        });
+      },
 
       clearWorkspace: (workspaceId) =>
         set((state) => {

@@ -133,6 +133,36 @@ describe("Usage route", () => {
     expect(screen.queryByText(I18nKey.USAGE$NO_DATA)).toBeNull();
   });
 
+  it("marks the open tab for assistive technology", () => {
+    render(<UsageRoute />);
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: I18nKey.USAGE$TAB_TOKENS }),
+    );
+
+    expect(screen.getAllByRole("tab", { selected: true })).toEqual([
+      screen.getByRole("tab", { name: I18nKey.USAGE$TAB_TOKENS }),
+    ]);
+    expect(
+      screen.getByRole("tabpanel", { name: I18nKey.USAGE$TAB_TOKENS }),
+    ).toBeInTheDocument();
+  });
+
+  it("never shows a raw workspace id in the memory health breakdown", () => {
+    // Real usage only: no memory record, so the workspace picker has no name.
+    useRealUsageStore
+      .getState()
+      .recordUsageEvent(realEvent("ws_f03b5c1a01147f8a"));
+    render(<UsageRoute />);
+
+    fireEvent.click(
+      screen.getByRole("tab", { name: I18nKey.USAGE$MEMORY_HEALTH_TITLE }),
+    );
+
+    expect(screen.queryByText("ws_f03b5c1a01147f8a")).toBeNull();
+    expect(screen.getByText(I18nKey.USAGE$UNKNOWN_WORKSPACE)).toBeVisible();
+  });
+
   it("renders a dash instead of a cost for an unpriced model", async () => {
     useRealUsageStore.getState().recordUsageEvent(
       realEvent(WORKSPACE, {

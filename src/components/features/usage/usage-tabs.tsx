@@ -9,6 +9,7 @@ import type {
 import { formatRelativeTime } from "#/utils/format-relative-time";
 import { formatCompactTokenCount } from "#/utils/format-token-count";
 
+import { shortWorkspaceId } from "./usage-workspace-select";
 import type { UsageData } from "./use-usage-data";
 import { formatCount, formatPercent, formatUsd, UNKNOWN } from "./usage-format";
 import {
@@ -335,7 +336,10 @@ export function MemoryHealthTab({
                     className="border-t border-[var(--border-color)]"
                   >
                     <td className="py-2 pr-4">
-                      {workspaceLabels[row.workspaceId] ?? row.workspaceId}
+                      {workspaceLabels[row.workspaceId] ??
+                        t(I18nKey.USAGE$UNKNOWN_WORKSPACE, {
+                          id: shortWorkspaceId(row.workspaceId),
+                        })}
                     </td>
                     <td className="py-2 pr-4 tabular-nums">
                       {formatCount(row.total)}
