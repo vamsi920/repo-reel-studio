@@ -1,5 +1,6 @@
 import {
   primaryKeyOf,
+  rangeExceptions,
   type DataModel,
   type Dataset,
   type Entity,
@@ -379,7 +380,13 @@ export function toSqlSchema(
           field.min !== undefined ? `${q(field.name)} >= ${field.min}` : null,
           field.max !== undefined ? `${q(field.name)} <= ${field.max}` : null,
         ].filter(Boolean);
-        parts.push(`CHECK (${bounds.join(" AND ")})`);
+        const range = bounds.join(" AND ");
+        const exceptions = rangeExceptions(model.rules, entity.id, field);
+        parts.push(
+          exceptions.length > 0
+            ? `CHECK ((${range}) OR ${q(field.name)} IN (${exceptions.join(", ")}))`
+            : `CHECK (${range})`,
+        );
       }
       if (field.references && dialect === "sqlite") {
         const parent = byId.get(field.references.entity);

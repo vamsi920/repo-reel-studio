@@ -145,6 +145,17 @@ const EMBEDDED: {
   },
 ];
 
+/**
+ * A capitalised name written right before contact details ("Jane Roe,
+ * jane@x.com", "Jane Roe <jane@x.com>"). Names cannot be recognised on their
+ * own; next to a personal identifier they are one. The separator is required,
+ * so a column label ("Contact Email jane@x.com") is left alone.
+ */
+const NAME_BEFORE_IDENTIFIER =
+  /\p{Lu}[\p{L}'’-]+(?: \p{Lu}\.)?(?: \p{Lu}[\p{L}'’-]+){1,2}(?=(?:, ?| ?[(<] ?)\[(?:email|phone|ssn)\])/gu;
+const NOT_A_NAME =
+  /\b(?:e-?mail|phone|contact|support|help|desk|team|sales|office|number|address|department|customer|service)\b/i;
+
 /** Replaces personal data found inside free text with placeholders. */
 export function scrubFreeText(text: string): { text: string; found: number } {
   let found = 0;
@@ -156,6 +167,11 @@ export function scrubFreeText(text: string): { text: string; found: number } {
       return label;
     });
   }
+  out = out.replace(NAME_BEFORE_IDENTIFIER, (match) => {
+    if (NOT_A_NAME.test(match)) return match;
+    found += 1;
+    return "[name]";
+  });
   return { text: out, found };
 }
 

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateDataset } from "#/lib/synth/generate";
-import { toSql } from "#/lib/synth/exporters";
+import { toSql, toSqlSchema } from "#/lib/synth/exporters";
+import { inferSemantic } from "#/lib/synth/semantics";
+import { validateDataset } from "#/lib/synth/validate";
 import { scrubFreeText } from "#/lib/synth/pii-detect";
 import {
   modelHash,
@@ -218,6 +220,16 @@ describe("break-fix: synth SQL exporters", () => {
 });
 
 describe("break-fix: free-text PII scrubbing", () => {
+  it("removes a name written next to contact details, not a column label", () => {
+    expect(
+      scrubFreeText(
+        "Example contact: Jane Roe, jane.roe@acme-health.com. Ana María O'Neil <ana@acme.io>. Support Desk, help@acme.io. Work Email x@acme.io",
+      ).text,
+    ).toBe(
+      "Example contact: [name], [email]. [name] <[email]>. Support Desk, [email]. Work Email [email]",
+    );
+  });
+
   it.each([
     ["US phone in parentheses", "Call me at (415) 555-2671 today", "555-2671"],
     ["phone with country code", "ring +1 (415) 555-2671", "555-2671"],
@@ -229,5 +241,97 @@ describe("break-fix: free-text PII scrubbing", () => {
 
     // Assert
     expect(scrubbed).not.toContain(leaked);
+  });
+});
+
+describe("break-fix: a range with an exception", () => {
+  // "A fee is 10-500. A cancelled visit costs 0." failed its own checks.
+  const visit = (feeRange: { min?: number; max?: number }): Entity => ({
+    id: "visit",
+    name: "Visit",
+    evidence: [],
+    fields: [
+      { name: "id", type: "integer", primaryKey: true },
+      { name: "status", type: "enum", enumValues: ["done", "cancelled"] },
+      { name: "fee", type: "decimal", semantic: "price", ...feeRange },
+    ],
+  });
+  const exception: DataModel["rules"][number] = {
+    id: "r1",
+    entity: "visit",
+    description: "cancelled visits are free",
+    spec: {
+      kind: "implies",
+      if: { field: "status", in: ["cancelled"] },
+      then: { field: "fee", equals: 0 },
+    },
+  };
+
+  it.each([
+    [
+      "a range rule",
+      {
+        ...one(visit({})),
+        rules: [
+          exception,
+          {
+            id: "r2",
+            entity: "visit",
+            description: "fee is 10-500",
+            spec: { kind: "range", field: "fee", min: 10, max: 500 },
+          },
+        ],
+      } as DataModel,
+    ],
+    [
+      "the field's own range",
+      { ...one(visit({ min: 10, max: 500 })), rules: [exception] },
+    ],
+  ])("generates valid rows with %s", (_label, model) => {
+    const dataset = generateDataset(model, scenario({ visit: 60 }), {
+      seed: 42,
+      now: NOW,
+    });
+
+    const failed = validateDataset(model, dataset).checks.filter(
+      (check) => !check.passed,
+    );
+    expect(failed).toEqual([]);
+    const fees = (status: string) =>
+      dataset.tables.visit
+        .filter((row) => row.status === status)
+        .map((row) => Number(row.fee));
+    expect(new Set(fees("cancelled"))).toEqual(new Set([0]));
+    expect(Math.min(...fees("done"))).toBeGreaterThanOrEqual(10);
+  });
+
+  it("still fails a value out of range that no rule wrote", () => {
+    const model = { ...one(visit({ min: 10 })), rules: [exception] };
+    const dataset = generateDataset(model, scenario({ visit: 2 }), {
+      seed: 1,
+      now: NOW,
+    });
+    dataset.tables.visit = [{ id: 1, status: "done", fee: 0 }];
+
+    expect(validateDataset(model, dataset).ok).toBe(false);
+  });
+
+  it("lets the exception into the table's CHECK", () => {
+    const model = { ...one(visit({ min: 10, max: 500 })), rules: [exception] };
+
+    expect(toSqlSchema(model, ["visit"], "sqlite")).toContain(
+      'OR "fee" IN (0)',
+    );
+  });
+});
+
+describe("break-fix: names of organizations", () => {
+  it.each([
+    ["clinic", "company"],
+    ["partner_banks", "company"],
+    ["bank_account", "full_name"],
+    ["product", "title"],
+  ])("a %s's name is a %s", (entity, semantic) => {
+    expect(inferSemantic("name", "string", { entity })).toBe(semantic);
   });
 });

@@ -1,4 +1,5 @@
 import {
+  impliesApplies,
   insertionOrder,
   modelHash,
   primaryKeyOf,
@@ -507,12 +508,7 @@ function enforceRule(
   switch (spec.kind) {
     case "implies": {
       for (const row of rows) {
-        const v = row[spec.if.field];
-        const matches =
-          spec.if.isNull !== undefined
-            ? (v === null || v === undefined) === spec.if.isNull
-            : (spec.if.in ?? []).some((x) => String(x) === String(v));
-        if (!matches) continue;
+        if (!impliesApplies(spec.if, row)) continue;
         const target = entity.fields.find((f) => f.name === spec.then.field);
         if (!target) continue;
         if (spec.then.isNull === true) row[spec.then.field] = null;
@@ -667,7 +663,10 @@ export function generateDataset(
     }
   }
   // Rules run per entity after FKs so "compare" can see every value.
-  for (const rule of model.rules) {
+  // Ranges go first: an "if ... then" rule may write an exception to one.
+  const ranges = model.rules.filter((rule) => rule.spec.kind === "range");
+  const others = model.rules.filter((rule) => rule.spec.kind !== "range");
+  for (const rule of [...ranges, ...others]) {
     const entity = byId.get(rule.entity);
     if (!entity) continue;
     enforceRule(

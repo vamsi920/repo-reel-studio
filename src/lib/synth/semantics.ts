@@ -6,6 +6,10 @@ import {
   piiClassOfSemantic,
 } from "./pii-catalog";
 
+/** Entities whose `name` is an organization, not a product or a person. */
+const ORGANIZATION_ENTITY =
+  /(?:^|[_\s])(?:company|companies|organi[sz]ation|clinic|hospital|pharmacy|bank|school|university|college|agency|firm|employer|vendor|supplier|merchant|manufacturer|carrier|insurer|hotel|restaurant)s?$/i;
+
 /**
  * Guess what a field means from its name and type (and, when given, the
  * column's description and the entity it belongs to). Personal-data rules
@@ -139,9 +143,8 @@ export function inferSemantic(
   if (type === "json") return "json";
   // A thing's name or title is not a person's name.
   if (/^(name|title)$/i.test(name)) {
-    return hints.entity && !PERSON_ENTITY.test(hints.entity)
-      ? "title"
-      : "full_name";
+    if (!hints.entity || PERSON_ENTITY.test(hints.entity)) return "full_name";
+    return ORGANIZATION_ENTITY.test(hints.entity) ? "company" : "title";
   }
   const pii = piiRuleFor(name, type);
   if (pii) return pii;

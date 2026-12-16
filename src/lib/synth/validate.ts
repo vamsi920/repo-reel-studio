@@ -6,6 +6,8 @@ import {
   type Field,
   type Row,
   type Rule,
+  impliesApplies,
+  isRangeException,
 } from "./model";
 
 /**
@@ -213,6 +215,7 @@ function checkField(
         (field.min !== undefined && v < field.min) ||
         (field.max !== undefined && v > field.max)
       ) {
+        if (isRangeException(model.rules, entity.id, field.name, row)) return;
         failures += 1;
         sample(samples, `row ${i}: ${v}`);
       }
@@ -299,7 +302,11 @@ function compareValues(a: unknown, b: unknown, op: string): boolean {
   }
 }
 
-export function checkRule(rule: Rule, rows: Row[]): ValidationCheck {
+export function checkRule(
+  rule: Rule,
+  rows: Row[],
+  rules: readonly Rule[] = [],
+): ValidationCheck {
   const spec = rule.spec;
   let failures = 0;
   const samples: string[] = [];
@@ -308,11 +315,7 @@ export function checkRule(rule: Rule, rows: Row[]): ValidationCheck {
     case "implies":
       rows.forEach((row, i) => {
         const v = row[spec.if.field];
-        const matches =
-          spec.if.isNull !== undefined
-            ? isNull(v) === spec.if.isNull
-            : (spec.if.in ?? []).some((x) => String(x) === String(v));
-        if (!matches) return;
+        if (!impliesApplies(spec.if, row)) return;
         const t = row[spec.then.field];
         let ok = true;
         if (spec.then.isNull !== undefined && isNull(t) !== spec.then.isNull)
@@ -370,6 +373,7 @@ export function checkRule(rule: Rule, rows: Row[]): ValidationCheck {
           (spec.min !== undefined && v < spec.min) ||
           (spec.max !== undefined && v > spec.max)
         ) {
+          if (isRangeException(rules, rule.entity, spec.field, row)) return;
           failures += 1;
           sample(samples, `row ${i}: ${v}`);
         }
@@ -438,7 +442,9 @@ export function validateDataset(
     }
   }
   for (const rule of model.rules) {
-    checks.push(checkRule(rule, dataset.tables[rule.entity] ?? []));
+    checks.push(
+      checkRule(rule, dataset.tables[rule.entity] ?? [], model.rules),
+    );
   }
   const checksPassed = checks.filter((c) => c.passed).length;
   return {

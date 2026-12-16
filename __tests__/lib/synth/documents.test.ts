@@ -212,7 +212,8 @@ describe("BRD to data model", () => {
   });
 
   it("removes personal values from the text before anything is kept", () => {
-    expect(result.personalValuesRemoved).toBe(2);
+    expect(result.personalValuesRemoved).toBe(3);
+    expect(result.text).not.toContain("Jane Doe");
     expect(result.text).not.toContain("123-45-6789");
     expect(result.text).not.toContain("jane.doe@gmail.com");
     expect(JSON.stringify(result.requirements)).not.toContain("123-45-6789");

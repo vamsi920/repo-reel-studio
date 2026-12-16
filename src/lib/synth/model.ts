@@ -520,3 +520,62 @@ export function modelHash(model: DataModel): string {
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
 }
+
+/** Does an `implies` condition hold for this row? */
+export function impliesApplies(
+  condition: { field: string; in?: unknown[]; isNull?: boolean },
+  row: Row,
+): boolean {
+  const value = row[condition.field];
+  return condition.isNull !== undefined
+    ? (value === null || value === undefined) === condition.isNull
+    : (condition.in ?? []).some((x) => String(x) === String(value));
+}
+
+/**
+ * The values an `implies` rule writes into a field. Requirements state the
+ * general range and then its exception ("a fee is 10-500; a cancelled visit
+ * costs 0"), so these values may lie outside the field's range.
+ */
+function impliedValues(rule: Rule, entityId: string, field: string): unknown[] {
+  const { spec } = rule;
+  if (rule.entity !== entityId || spec.kind !== "implies") return [];
+  if (spec.then.field !== field) return [];
+  return spec.then.equals !== undefined
+    ? [spec.then.equals]
+    : (spec.then.in ?? []);
+}
+
+/** Is this row's value set by a rule that overrides the field's range? */
+export function isRangeException(
+  rules: readonly Rule[],
+  entityId: string,
+  field: string,
+  row: Row,
+): boolean {
+  return rules.some(
+    (rule) =>
+      rule.spec.kind === "implies" &&
+      impliedValues(rule, entityId, field).some(
+        (x) => String(x) === String(row[field]),
+      ) &&
+      impliesApplies(rule.spec.if, row),
+  );
+}
+
+/** Numbers outside the field's own range that a rule can still write. */
+export function rangeExceptions(
+  rules: readonly Rule[],
+  entityId: string,
+  field: Field,
+): number[] {
+  const numbers = rules
+    .flatMap((rule) => impliedValues(rule, entityId, field.name))
+    .filter(
+      (x): x is number =>
+        typeof x === "number" &&
+        ((field.min !== undefined && x < field.min) ||
+          (field.max !== undefined && x > field.max)),
+    );
+  return [...new Set(numbers)];
+}
