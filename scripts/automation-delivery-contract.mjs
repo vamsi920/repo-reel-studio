@@ -17,7 +17,7 @@
  */
 
 export const DELIVERY_CONTRACT_MARKER =
-  "<!-- neodevex:delivery-contract v7 -->";
+  "<!-- neodevex:delivery-contract v8 -->";
 
 /** Matches the marker of any contract version, so older prompts upgrade. */
 const ANY_CONTRACT_MARKER = /<!-- neodevex:delivery-contract v\d+ -->/;
@@ -26,7 +26,7 @@ const ANY_CONTRACT_MARKER = /<!-- neodevex:delivery-contract v\d+ -->/;
 export const AUTOMATION_BRANCH_PREFIX = "neodevex/";
 
 /** Signature line for anything an automation posts on GitHub. */
-export const AUTOMATION_SIGNATURE = "_Posted by a NeoDevX automation._";
+export const AUTOMATION_SIGNATURE = "_Posted by NeoDevX._";
 
 // v2: a v1 run asked to "push a fix to that pull request's branch" opened a
 // second, stacked PR instead, because v1 always demanded a new branch. Devin
@@ -50,8 +50,12 @@ export const AUTOMATION_SIGNATURE = "_Posted by a NeoDevX automation._";
 // v7: a task that asks for no change ("run the check and tell me") had no
 // honest RESULT line, so a successful run reported FAILED, showed "Not
 // delivered" and raised a failure alert. It now ends with RESULT: NONE.
+// v8: the words "automation" and "Authorization" in these rules are keyword
+// triggers of the bundled openhands-automation (39 KB) and security skills, so
+// every run of every automation loaded both, unasked. Neither word may come
+// back; a test matches the text against the skills catalog.
 export const DELIVERY_CONTRACT = `${DELIVERY_CONTRACT_MARKER}
-## How to do this automation run well
+## How to do this run well
 Unattended run. Work like careful senior engineer; deliver; prove it.
 
 ### First, set up (do these before anything else)
@@ -69,7 +73,7 @@ Unattended run. Work like careful senior engineer; deliver; prove it.
 ### Deliver it
 - Run about existing PR (CI failed, comment): check out its head branch, commit fix there, push (\`gh pr checkout <number>\` then \`git push\`). No second PR. RESULT = URL of pushed commit or posted comment.
 - Else new branch \`${AUTOMATION_BRANCH_PREFIX}<short-task-slug>\`, never default branch.
-- Open PR: push branch, run \`gh pr create --fill --head <branch>\` (GITHUB_TOKEN set). No \`gh\`: REST \`POST https://api.github.com/repos/<owner>/<repo>/pulls\` with \`Authorization: Bearer $GITHUB_TOKEN\`. \`/pull/new/<branch>\` link is NOT a PR.
+- Open PR: push branch, run \`gh pr create --fill --head <branch>\` (GITHUB_TOKEN set). No \`gh\`: REST \`curl -u "x-access-token:$GITHUB_TOKEN" -X POST https://api.github.com/repos/<owner>/<repo>/pulls\`. \`/pull/new/<branch>\` link is NOT a PR.
 - Repo unreachable: run \`gh repo view <owner>/<repo>\`, report missing vs no access.
 - Exactly one comment per issue or PR, via \`gh issue comment\` / \`gh pr comment\` or REST. Never \`--body "..."\` (shell eats backticks). Use quoted heredoc exactly (closing NEODEVEX_EOF at line start):
 \`\`\`

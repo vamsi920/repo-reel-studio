@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SKILLS_CATALOG } from "@openhands/extensions/skills";
 import {
   DELIVERY_CONTRACT_MARKER,
   latestRunError,
@@ -27,6 +28,23 @@ describe("withDeliveryContract", () => {
     expect(withoutDeliveryContract(upgraded)).toBe("Fix failing CI");
     // A run about an existing PR must push to it, not open a stacked PR.
     expect(upgraded).toContain("No second PR.");
+  });
+
+  it("does not set off keyword skills the user never asked for", () => {
+    // The runtime loads a skill in full when a keyword appears as a whole
+    // word anywhere in the prompt, the hidden rules included. `github` is
+    // wanted: the rules are about delivering there.
+    const text = withDeliveryContract("Run the check").toLowerCase();
+    const loaded = SKILLS_CATALOG.filter((skill) =>
+      (skill.triggers ?? []).some((trigger) => {
+        const escaped = trigger
+          .toLowerCase()
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`).test(text);
+      }),
+    ).map((skill) => skill.name);
+
+    expect(loaded).toEqual(["github"]);
   });
 });
 
