@@ -1,12 +1,20 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { supabasePublishableKey } from "../_shared/supabase-keys.ts";
+import {
+  ANTHROPIC_VERSION,
+  buildClaudeRequest,
+  claudeAccess,
+  guideModel,
+  toOpenAiCompletion,
+} from "./claude.ts";
 
 /**
- * OpenAI-compatible pass-through for the in-app AI guide (page-agent in
- * "guide mode", see src/components/features/tutorial/ai-guide/). The Gemini
- * key lives only here, as the GEMINI_API_KEY function secret, never in the
- * browser bundle.
+ * OpenAI-compatible endpoint for the in-app AI guide (page-agent in "guide
+ * mode", see src/components/features/tutorial/ai-guide/), answered by Claude.
+ * The browser speaks the OpenAI chat format both ways; `claude.ts` translates.
+ * The key lives only here (NEO_LLM_GATEWAY_URL + NEO_LLM_GATEWAY_TOKEN, else
+ * ANTHROPIC_API_KEY), never in the browser bundle.
  *
  * - Only real (non-anonymous) signed-in users may call it.
  * - The model and the output cap are fixed server-side; the browser can't
@@ -15,23 +23,20 @@ import { supabasePublishableKey } from "../_shared/supabase-keys.ts";
  *   function instance, not global, which is enough for that purpose.
  *
  * `mode: "route_classify"` serves the frontend's model router ("Auto"): it
- * labels one user message LIGHT / STANDARD / HEAVY. The prompt, model and an
- * 8-token cap are fixed here; only the last user message is forwarded,
+ * labels one user message LIGHT / STANDARD / HEAVY. The prompt, model and a
+ * 16-token cap are fixed here; only the last user message is forwarded,
  * truncated, and the browser never sees a key. It has its own rate bucket so
  * routing can't starve the guide (or vice versa).
  */
 
-const GEMINI_OPENAI_URL =
-  "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-const DEFAULT_MODEL = "gemini-2.5-flash";
 const MAX_OUTPUT_TOKENS = 2048;
 const MAX_REQUEST_BYTES = 200_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_CALLS = 40;
 
 const ROUTE_CLASSIFY_MODE = "route_classify";
-const ROUTE_CLASSIFY_MODEL = "gemini-2.5-flash-lite";
-const ROUTE_CLASSIFY_MAX_TOKENS = 8;
+const ROUTE_CLASSIFY_MODEL = "claude-haiku-5-5";
+const ROUTE_CLASSIFY_MAX_TOKENS = 16;
 const ROUTE_CLASSIFY_MAX_INPUT_CHARS = 4000;
 const ROUTE_CLASSIFY_MAX_CALLS = 30;
 const ROUTE_CLASSIFY_PROMPT = [
@@ -103,9 +108,10 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "unauthorized" }, { status: 401 });
   }
 
-  const apiKey = Deno.env.get("GEMINI_API_KEY");
-  if (!apiKey) {
-    console.error("GEMINI_API_KEY is not set");
+  const env = (name: string) => Deno.env.get(name);
+  const claude = claudeAccess(env);
+  if (!claude) {
+    console.error("ai-guide: no Claude gateway or ANTHROPIC_API_KEY is set");
     return jsonResponse({ error: "not_configured" }, { status: 503 });
   }
 
@@ -135,62 +141,60 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: "rate_limited" }, { status: 429 });
   }
 
-  let upstreamBody: Record<string, unknown>;
+  let upstreamBody: Record<string, unknown> | null;
   if (isClassify) {
     const text = lastUserText(body.messages);
-    if (!text) {
-      return jsonResponse({ error: "messages_required" }, { status: 400 });
-    }
-    upstreamBody = {
+    upstreamBody = buildClaudeRequest({
       model: ROUTE_CLASSIFY_MODEL,
+      maxTokens: ROUTE_CLASSIFY_MAX_TOKENS,
       messages: [
         { role: "system", content: ROUTE_CLASSIFY_PROMPT },
         { role: "user", content: text },
       ],
-      max_tokens: ROUTE_CLASSIFY_MAX_TOKENS,
-      temperature: 0,
-    };
+      // One word, and the browser waits 1.5 s at most.
+      thinking: false,
+    });
   } else if (body.mode === PLAN_GUIDE_MODE) {
-    upstreamBody = {
-      model: Deno.env.get("AI_GUIDE_MODEL") ?? DEFAULT_MODEL,
+    upstreamBody = buildClaudeRequest({
+      model: guideModel(env),
+      maxTokens: PLAN_GUIDE_MAX_TOKENS,
       messages: body.messages,
-      max_tokens: PLAN_GUIDE_MAX_TOKENS,
-      response_format: { type: "json_object" },
-      reasoning_effort: "low",
-    };
+    });
   } else {
-    upstreamBody = {
-      model: Deno.env.get("AI_GUIDE_MODEL") ?? DEFAULT_MODEL,
+    upstreamBody = buildClaudeRequest({
+      model: guideModel(env),
+      maxTokens: MAX_OUTPUT_TOKENS,
       messages: body.messages,
       tools: body.tools,
-      tool_choice: body.tools ? "required" : undefined,
-      max_tokens: MAX_OUTPUT_TOKENS,
-      // A small thinking budget: the default pass roughly doubled each
-      // step's latency, but none at all made the picks sloppy (empty tips,
-      // hidden elements). "low" keeps steps quick and the picks sound.
-      reasoning_effort: "low",
-    };
+      toolChoice: body.tool_choice,
+    });
+  }
+  if (!upstreamBody) {
+    return jsonResponse({ error: "messages_required" }, { status: 400 });
   }
 
-  const upstream = await fetch(GEMINI_OPENAI_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify(upstreamBody),
-  });
-
-  const text = await upstream.text();
-  if (!upstream.ok) {
-    // Never echo the provider body back: it can include request details.
-    console.error(`ai-guide upstream ${upstream.status}: ${text.slice(0, 500)}`);
+  try {
+    const upstream = await fetch(`${claude.url}/v1/messages`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": claude.key,
+        "anthropic-version": ANTHROPIC_VERSION,
+      },
+      body: JSON.stringify(upstreamBody),
+    });
+    const answer = await upstream.json().catch(() => null);
+    if (upstream.ok && answer) return jsonResponse(toOpenAiCompletion(answer));
+    // Never log or echo the provider's message: it can quote the request.
+    console.error(
+      `ai-guide upstream ${upstream.status}: ${answer?.error?.type ?? "unreadable answer"}`,
+    );
     return jsonResponse(
       { error: "upstream_error", status: upstream.status },
       { status: 502 },
     );
+  } catch {
+    console.error("ai-guide upstream unreachable");
+    return jsonResponse({ error: "upstream_error" }, { status: 502 });
   }
-  return new Response(text, {
-    headers: { "Content-Type": "application/json", ...corsHeaders },
-  });
 });
