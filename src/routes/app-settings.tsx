@@ -230,7 +230,12 @@ export function AppSettingsScreen() {
   return (
     <form
       data-testid="app-settings-screen"
-      action={formAction}
+      // Not `action`: React resets an action form once it is done, which put
+      // the previous language back in the field, and the next save wrote it.
+      onSubmit={(event) => {
+        event.preventDefault();
+        formAction(new FormData(event.currentTarget));
+      }}
       className="flex flex-col gap-6"
     >
       {shouldBeLoading && <AppSettingsInputsSkeleton />}

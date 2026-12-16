@@ -56,7 +56,7 @@ describe("SettingsDropdownInput", () => {
 
     const input = screen.getByLabelText("Language");
     await user.click(input);
-    await user.clear(input);
+    // No clearing first: typing replaces the current choice.
     await user.keyboard("Germ");
 
     expect(await screen.findByText("German")).toBeInTheDocument();

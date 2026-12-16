@@ -85,6 +85,12 @@ export function SettingsDropdownInput({
           selectorButton: heroUiAutocompleteSelectorButtonClassName,
         }}
         selectorButtonProps={{ disableRipple: true }}
+        listboxProps={{ emptyContent: t(I18nKey.COMMON$NO_RESULTS) }}
+        // The field holds the current choice, so typing to search would
+        // otherwise append to it ("ArabicEng") and match nothing.
+        onFocus={(event) => {
+          if (event.target instanceof HTMLInputElement) event.target.select();
+        }}
         inputProps={{
           classNames: {
             inputWrapper: cn(

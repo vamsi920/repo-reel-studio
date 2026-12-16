@@ -277,6 +277,13 @@ describe("AppSettingsScreen", () => {
         expect.objectContaining({ language: "ar" }),
       );
     });
+
+    // Regression: the form reset after a save put the previous language back,
+    // and the next save (of anything on the page) wrote it.
+    await waitFor(() =>
+      expect(screen.getByTestId("submit-button")).toBeDisabled(),
+    );
+    expect(languageInput).toHaveValue("Arabic");
   });
 
   it("confirms a language change in the language just chosen", async () => {
