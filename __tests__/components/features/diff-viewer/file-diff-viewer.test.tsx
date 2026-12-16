@@ -1,7 +1,8 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { persistAppearance } from "#/themes/appearance";
 import { FileDiffViewer } from "#/components/features/diff-viewer/file-diff-viewer";
 
 const MOCK_DIFF = { original: "old content", modified: "new content" };
@@ -66,10 +67,14 @@ vi.mock("@monaco-editor/react", () => ({
         onInnerEditorDispose();
         mockDisposals.push("editor");
       };
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return (
-      <div data-testid="file-diff-viewer" data-original={props.original} data-modified={props.modified} />
+      <div
+        data-testid="file-diff-viewer"
+        data-original={props.original}
+        data-modified={props.modified}
+        data-theme={props.theme}
+      />
     );
   },
   Editor: (props: Record<string, unknown>) => {
@@ -79,11 +84,8 @@ vi.mock("@monaco-editor/react", () => ({
         getContentHeight: () => mockContentHeight,
         onDidContentSizeChange: () => {},
       });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
-    return (
-      <div data-testid="file-single-viewer" data-value={props.value} />
-    );
+    return <div data-testid="file-single-viewer" data-value={props.value} />;
   },
 }));
 
@@ -130,9 +132,7 @@ describe("FileDiffViewer", () => {
 
   it("disposes the diff models only after the diff editor is gone", async () => {
     const user = userEvent.setup();
-    const { unmount } = render(
-      <FileDiffViewer path="src/index.ts" type="M" />,
-    );
+    const { unmount } = render(<FileDiffViewer path="src/index.ts" type="M" />);
     await expand(user);
 
     unmount();
@@ -152,6 +152,22 @@ describe("FileDiffViewer", () => {
     expect(screen.queryByTestId("file-single-viewer")).not.toBeInTheDocument();
   });
 
+  it("colors the diff for the light or dark look of the app", async () => {
+    const user = userEvent.setup();
+    render(<FileDiffViewer path="src/index.ts" type="M" />);
+    await user.click(screen.getByTestId("collapse"));
+    const themeOf = () =>
+      screen.getByTestId("file-diff-viewer").getAttribute("data-theme");
+
+    act(() => persistAppearance("light"));
+    const light = themeOf();
+    act(() => persistAppearance("dark"));
+    const dark = themeOf();
+    act(() => persistAppearance("light"));
+
+    expect(light).not.toBe(dark);
+  });
+
   it("switches to single editor on 'new' mode", async () => {
     const user = userEvent.setup();
     render(<FileDiffViewer path="src/index.ts" type="M" />);
@@ -160,7 +176,10 @@ describe("FileDiffViewer", () => {
     await user.click(screen.getByTestId("view-mode-new"));
 
     expect(screen.getByTestId("file-single-viewer")).toBeInTheDocument();
-    expect(screen.getByTestId("file-single-viewer")).toHaveAttribute("data-value", "new content");
+    expect(screen.getByTestId("file-single-viewer")).toHaveAttribute(
+      "data-value",
+      "new content",
+    );
     expect(screen.queryByTestId("file-diff-viewer")).not.toBeInTheDocument();
   });
 
@@ -172,7 +191,10 @@ describe("FileDiffViewer", () => {
     await user.click(screen.getByTestId("view-mode-old"));
 
     expect(screen.getByTestId("file-single-viewer")).toBeInTheDocument();
-    expect(screen.getByTestId("file-single-viewer")).toHaveAttribute("data-value", "old content");
+    expect(screen.getByTestId("file-single-viewer")).toHaveAttribute(
+      "data-value",
+      "old content",
+    );
   });
 
   it("returns to diff editor when switching back to 'diff' mode", async () => {
@@ -196,7 +218,9 @@ describe("FileDiffViewer", () => {
     await user.click(screen.getByTestId("view-mode-new"));
 
     expect(screen.getByTestId("markdown-preview")).toBeInTheDocument();
-    expect(screen.getByTestId("markdown-renderer")).toHaveTextContent(/New Heading/);
+    expect(screen.getByTestId("markdown-renderer")).toHaveTextContent(
+      /New Heading/,
+    );
     expect(screen.getByTestId("markdown-renderer")).toHaveTextContent(/bold/);
     expect(screen.queryByTestId("file-single-viewer")).not.toBeInTheDocument();
   });
@@ -209,7 +233,9 @@ describe("FileDiffViewer", () => {
     await expand(user);
     await user.click(screen.getByTestId("view-mode-old"));
 
-    expect(screen.getByTestId("markdown-renderer")).toHaveTextContent(MOCK_MD_DIFF.original);
+    expect(screen.getByTestId("markdown-renderer")).toHaveTextContent(
+      MOCK_MD_DIFF.original,
+    );
   });
 
   it("shows diff editor for .md files in 'diff' mode", async () => {

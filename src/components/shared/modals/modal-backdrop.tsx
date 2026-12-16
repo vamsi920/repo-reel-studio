@@ -11,6 +11,12 @@ const FOCUSABLE_SELECTOR = [
   "[contenteditable='true']",
 ].join(",");
 
+// Comboboxes are left out: focusing one can open its list.
+const FIELD_SELECTOR = [
+  "input:not([type='checkbox']):not([type='radio']):not([type='button']):not([type='submit']):not([type='file']):not([role='combobox'])",
+  "textarea",
+].join(",");
+
 function getFocusableElements(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
 }
@@ -113,8 +119,13 @@ export function ModalBackdrop({
 
     // Children's effects run first, so respect a control they already focused.
     if (!dialog.contains(document.activeElement)) {
-      const [first] = getFocusableElements(dialog);
-      (first ?? dialog).focus();
+      // A form starts at its first field, not at the close button above it,
+      // where Enter would throw the dialog away.
+      const focusable = getFocusableElements(dialog);
+      const field = focusable.find((element) =>
+        element.matches(FIELD_SELECTOR),
+      );
+      (field ?? focusable[0] ?? dialog).focus();
     }
 
     const handleTab = (e: KeyboardEvent) => {

@@ -24,6 +24,20 @@ function OpenerWithModal() {
 }
 
 describe("ModalBackdrop", () => {
+  it("starts a form at its first field, not at the close button above it", () => {
+    // Arrange / Act
+    render(
+      <ModalBackdrop>
+        <button type="button">close</button>
+        <input type="checkbox" aria-label="option" />
+        <input type="text" aria-label="source" />
+      </ModalBackdrop>,
+    );
+
+    // Assert
+    expect(screen.getByRole("textbox", { name: "source" })).toHaveFocus();
+  });
+
   it("moves focus into the dialog on open and returns it to the opener on close", async () => {
     // Arrange
     const user = userEvent.setup();

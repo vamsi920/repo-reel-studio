@@ -17,6 +17,8 @@ import { I18nKey } from "#/i18n/declaration";
 import { isSdkHttpError } from "#/api/agent-server-compatibility";
 import { getLanguageFromPath } from "#/utils/get-language-from-path";
 import { cn } from "#/utils/utils";
+import { useAppearance } from "#/hooks/use-appearance";
+import type { ResolvedAppearance } from "#/themes/appearance";
 import ChevronUp from "#/icons/chveron-up.svg?react";
 import { useUnifiedGitDiff } from "#/hooks/query/use-unified-git-diff";
 import { MarkdownRenderer } from "#/components/features/markdown/markdown-renderer";
@@ -68,8 +70,13 @@ const STATUS_MAP: Record<GitChangeStatus, string | IconType> = {
   U: "Untracked",
 };
 
+const DIFF_THEMES: Record<ResolvedAppearance, string> = {
+  dark: "custom-diff-theme",
+  light: "custom-diff-theme-light",
+};
+
 const beforeMount = (monaco: Monaco) => {
-  monaco.editor.defineTheme("custom-diff-theme", {
+  monaco.editor.defineTheme(DIFF_THEMES.dark, {
     base: "vs-dark",
     inherit: true,
     rules: [
@@ -88,6 +95,13 @@ const beforeMount = (monaco: Monaco) => {
       "editorUnnecessaryCode.opacity": "rgba(0, 0, 0, 0.467)",
     },
   });
+  // Monaco's own light colors: they are made to be read on white.
+  monaco.editor.defineTheme(DIFF_THEMES.light, {
+    base: "vs",
+    inherit: true,
+    rules: [],
+    colors: {},
+  });
 };
 
 export interface FileDiffViewerProps {
@@ -103,6 +117,7 @@ export interface FileDiffViewerProps {
 
 export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
   const { t } = useTranslation("openhands");
+  const appearance = useAppearance();
   const [isCollapsed, setIsCollapsed] = React.useState(true);
   const [editorHeight, setEditorHeight] = React.useState(400);
   const [viewMode, setViewMode] = React.useState<ViewMode>("diff");
@@ -213,7 +228,7 @@ export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
             modified={isDeleted ? "" : (diff?.modified ?? "")}
             keepCurrentOriginalModel
             keepCurrentModifiedModel
-            theme="custom-diff-theme"
+            theme={DIFF_THEMES[appearance]}
             onMount={handleDiffEditorMount}
             beforeMount={beforeMount}
             options={{
@@ -248,7 +263,7 @@ export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
           className="w-full h-full"
           language={language}
           value={singleViewContent}
-          theme="custom-diff-theme"
+          theme={DIFF_THEMES[appearance]}
           beforeMount={beforeMount}
           onMount={handleSingleEditorMount}
           options={SHARED_EDITOR_OPTIONS}

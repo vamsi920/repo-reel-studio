@@ -38,6 +38,37 @@ describe("transformAgentServerUISelector", () => {
     },
   );
 
+  // <body> is a scope root and hosts every portaled dialog and menu. Without
+  // this their text stayed near-black in dark mode.
+  it.each([".dark", '[data-theme="dark"]', "[data-theme=dark]"])(
+    "applies the %s theme block to a dark scope root as well",
+    (selector) => {
+      // Arrange
+      const body = document.createElement("div");
+      body.setAttribute("data-agent-server-ui", "");
+      const wrapper = document.createElement("div");
+      wrapper.className = "dark";
+      wrapper.setAttribute("data-theme", "dark");
+      body.append(wrapper);
+      document.body.append(body);
+
+      // Act
+      const scoped = transformAgentServerUISelector(
+        AGENT_SERVER_UI_SCOPE_SELECTOR,
+        selector,
+        `${AGENT_SERVER_UI_SCOPE_SELECTOR} ${selector}`,
+      );
+
+      // Assert
+      expect(wrapper.matches(scoped)).toBe(true);
+      body.setAttribute("data-appearance", "light");
+      expect(body.matches(scoped)).toBe(false);
+      body.setAttribute("data-appearance", "dark");
+      expect(body.matches(scoped)).toBe(true);
+      body.remove();
+    },
+  );
+
   it("does not double-prefix selectors that are already scoped", () => {
     const selector = `${AGENT_SERVER_UI_SCOPE_SELECTOR} .xterm`;
 

@@ -113,6 +113,9 @@ export type AgentServerUIStyleOverrides = Partial<
 
 const GLOBAL_SCOPE_SELECTORS = new Set([":root", "body", "html"]);
 
+/** HeroUI's dark theme block: `.dark, [data-theme="dark"]`. */
+const DARK_THEME_SELECTOR = /^(?:\.dark|\[data-theme=["']?dark["']?\])$/;
+
 export function transformAgentServerUISelector(
   prefix: string,
   selector: string,
@@ -128,6 +131,15 @@ export function transformAgentServerUISelector(
 
   if (GLOBAL_SCOPE_SELECTORS.has(selector.trim())) {
     return prefix;
+  }
+
+  // Dialogs, menus and lists portal to <body>: a scope root itself, so never a
+  // descendant of one, and outside the themed wrapper. It must take the dark
+  // theme from its own `data-appearance` (themes/appearance.ts), or everything
+  // in them keeps the light theme's near-black text on a dark surface.
+  // `:where` keeps the specificity below color-themes.ts.
+  if (DARK_THEME_SELECTOR.test(selector.trim())) {
+    return `${prefixedSelector}, ${prefix}:where([data-appearance="dark"])`;
   }
 
   return prefixedSelector;
