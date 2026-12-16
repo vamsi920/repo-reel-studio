@@ -253,7 +253,7 @@ export function FileContentViewer({ path, viewMode }: FileContentViewerProps) {
         src={bustedStaticUrl}
         sandbox="allow-same-origin"
         data-testid="file-content-viewer-iframe"
-        className="h-full w-full bg-white"
+        className="h-full w-full bg-[#fff]"
       />
     );
   }
@@ -277,7 +277,7 @@ export function FileContentViewer({ path, viewMode }: FileContentViewerProps) {
         src={bustedStaticUrl}
         sandbox="allow-same-origin"
         data-testid="file-content-viewer-iframe"
-        className="h-full w-full bg-white"
+        className="h-full w-full bg-[#fff]"
       />
     );
   }
