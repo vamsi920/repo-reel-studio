@@ -50,6 +50,8 @@ import { APP_HOME_PATH } from "../../support/app-paths";
 const AUTOMATION_REPLY_TOKEN = "MOCK_AUTOMATION_REPLY_OK";
 
 const AUTOMATION_NAME = "Hello World Cron";
+/** How the app words CRON_SCHEDULE (with its "UTC" time zone) in English. */
+const SCHEDULE_SUMMARY = "Every day at 9:00 AM (UTC)";
 const CRON_SCHEDULE = "0 9 * * *";
 
 // The ingress URL reachable from the agent's terminal. The agent-server
@@ -519,11 +521,13 @@ test.describe("mock-LLM automation lifecycle", () => {
       await expect(activeBadge).toBeVisible({ timeout: 10_000 });
     });
 
-    // Verify the cron schedule is displayed in the configuration section.
-    // The ConfigurationSection renders schedule_human (e.g. "Every day at 9:00 AM")
-    // or falls back to the raw cron expression.
+    // Verify the schedule is displayed in the configuration section. A daily
+    // cron is worded for the reader with its time zone (`describeSchedule`);
+    // step 2 already checked the raw cron expression the backend stored.
     await test.step("verify cron schedule displayed on detail page", async () => {
-      await expect(page.getByText(CRON_SCHEDULE)).toBeVisible({
+      await expect(
+        page.getByText(SCHEDULE_SUMMARY, { exact: true }),
+      ).toBeVisible({
         timeout: 10_000,
       });
     });

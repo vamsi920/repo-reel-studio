@@ -293,21 +293,22 @@ async function readBackendIdByHost(
 }
 
 /**
- * First run against a frontend with no reachable backend: the Manage backends
- * recovery dialog is the screen the user gets, and adding one there connects
- * the app. Afterwards the one-question onboarding may appear; skip it.
+ * First run against a frontend-only instance: it has no session key, so no
+ * default backend is registered. Waiting cannot help, so the Manage backends
+ * recovery dialog opens by itself (the reconnecting screen is only for a
+ * registered backend that does not answer), and adding one there connects the
+ * app. Afterwards the one-question onboarding may appear; skip it.
  */
 async function addFirstBackendViaManageBackends(
   page: Page,
   opts: { name: string; host: string; apiKey: string },
 ) {
-  // An unreachable backend shows the reconnecting screen first.
-  await page
-    .getByTestId("reconnecting-manage-backends")
-    .click({ timeout: 30_000 });
   await expect(page.getByTestId("manage-backends-modal")).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   });
+  await expect(
+    page.getByTestId("agent-server-reconnecting-screen"),
+  ).toHaveCount(0);
   await page.getByTestId("manage-backends-add").click();
   await expect(page.getByTestId("add-backend-agent-server-panel")).toBeVisible({
     timeout: 5_000,
@@ -554,13 +555,7 @@ test.describe("cross-connect: frontend-only → multiple backends", () => {
       waitUntil: "domcontentloaded",
     });
 
-    // The first-run onboarding backend step should appear before the
-    // Manage Backends recovery modal.
-    await expect(page.getByTestId("manage-backends-modal")).not.toBeVisible({
-      timeout: 1_000,
-    });
-
-    // ── 5. Add Backend A through onboarding ──────────────────────────
+    // ── 5. Add Backend A from the recovery dialog ────────────────────
     await addFirstBackendViaManageBackends(page, {
       name: "Backend A",
       host: beUrlA,
