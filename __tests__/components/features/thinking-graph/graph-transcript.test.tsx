@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import { renderWithProviders } from "test-utils";
+import { screen } from "@testing-library/react";
+import { ChatSurfaceProvider } from "#/context/chat-surface-context";
+import { isSynthReceiptEvent } from "#/utils/synth-receipt";
+import { SYNTH_RESULT_PREFIX } from "#/constants/synth-control";
 import {
+  GraphTranscript,
   isTurnOutputEvent,
   splitIntoTurns,
 } from "#/components/features/thinking-graph/graph-transcript";
@@ -48,5 +54,30 @@ describe("isTurnOutputEvent", () => {
     expect(isTurnOutputEvent(message("r", "assistant"))).toBe(true);
     expect(isTurnOutputEvent(action("b", "ExecuteBashAction"))).toBe(false);
     expect(isTurnOutputEvent(message("u", "user"))).toBe(false);
+  });
+});
+
+describe("GraphTranscript in a studio", () => {
+  it("keeps the steps around a hidden receipt in one turn", () => {
+    const events = [
+      message("build the data", "user"),
+      action("a1", "ExecuteBashAction"),
+      message(`${SYNTH_RESULT_PREFIX} {"status":"ok"}`, "user"),
+      action("a2", "ExecuteBashAction"),
+    ];
+
+    renderWithProviders(
+      <ChatSurfaceProvider
+        value={{ showGitControls: false, hideEvent: isSynthReceiptEvent }}
+      >
+        <GraphTranscript
+          renderableEvents={events.filter((e) => !isSynthReceiptEvent(e))}
+          allEvents={events}
+          isAgentRunning={false}
+        />
+      </ChatSurfaceProvider>,
+    );
+
+    expect(screen.getAllByTestId("thinking-panel")).toHaveLength(1);
   });
 });

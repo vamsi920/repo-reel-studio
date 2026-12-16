@@ -9,6 +9,7 @@ import {
   isUserMessageEvent,
 } from "#/types/agent-server/type-guards";
 import { Messages } from "#/components/conversation-events/chat/messages";
+import { useChatSurface } from "#/context/chat-surface-context";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 
@@ -144,7 +145,16 @@ export function GraphTranscript({
   allEvents: OpenHandsEvent[];
   isAgentRunning: boolean;
 }) {
-  const turns = React.useMemo(() => splitIntoTurns(allEvents), [allEvents]);
+  // A studio's receipt is sent as a user message. Left in, each one opened a
+  // turn of its own with the receipt's raw JSON as the goal of the graph.
+  const { hideEvent } = useChatSurface();
+  const turns = React.useMemo(
+    () =>
+      splitIntoTurns(
+        hideEvent ? allEvents.filter((event) => !hideEvent(event)) : allEvents,
+      ),
+    [allEvents, hideEvent],
+  );
   const turnOf = React.useMemo(() => {
     const map = new Map<string | undefined, number>();
     turns.forEach((turn, index) => {
