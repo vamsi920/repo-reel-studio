@@ -28,8 +28,9 @@ async function searchIssues(cloudId: string, token: string, jql: string) {
     maxResults: "25",
     fields: "summary,status,issuetype,priority,updated",
   });
+  // Atlassian removed `/rest/api/3/search`; it answers 410.
   const response = await fetch(
-    `${jiraApiBaseUrl(cloudId)}/rest/api/3/search?${params}`,
+    `${jiraApiBaseUrl(cloudId)}/rest/api/3/search/jql?${params}`,
     { headers: jiraHeaders(token) },
   );
   return response;

@@ -1829,12 +1829,13 @@ export const CONNECTOR_MANIFESTS: ConnectorManifest[] = [
       {
         "id": "list_issues",
         "method": "GET",
-        "pathTemplate": "/ex/jira/{{cloudId}}/rest/api/3/search",
+        "pathTemplate": "/ex/jira/{{cloudId}}/rest/api/3/search/jql",
         "params": [
           "cloudId",
           "jql",
           "maxResults",
-          "startAt"
+          "nextPageToken",
+          "fields"
         ]
       },
       {

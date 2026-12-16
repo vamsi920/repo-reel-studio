@@ -12,7 +12,7 @@ import { LoadingSpinner } from "#/components/shared/loading-spinner";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { useGithubConnection } from "#/hooks/query/use-github-connection";
 import { useJiraConnection } from "#/hooks/query/use-jira-connection";
-import { useJiraIssues } from "#/hooks/query/use-jira-issues";
+import { JIRA_AUTH_ERROR, useJiraIssues } from "#/hooks/query/use-jira-issues";
 import { useConnections } from "#/hooks/query/use-connections";
 import { needsReconnect } from "#/lib/environment/connection-health";
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
@@ -192,13 +192,14 @@ function JiraConnectionCard() {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const { data: connection, isLoading, isError, refetch } = useJiraConnection();
-  const { data: issues } = useJiraIssues(!!connection);
+  const { data: issues, error: issuesError } = useJiraIssues(!!connection);
   const [isConnecting, setIsConnecting] = React.useState(false);
   const [isDisconnecting, setIsDisconnecting] = React.useState(false);
   const { data: orgConnections } = useConnections();
-  const reconnectNeeded = needsReconnect(
-    orgConnections?.find((record) => record.providerId === "jira-cloud"),
-  );
+  const reconnectNeeded =
+    needsReconnect(
+      orgConnections?.find((record) => record.providerId === "jira-cloud"),
+    ) || issuesError?.message === JIRA_AUTH_ERROR;
 
   const handleConnect = async () => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -320,7 +321,11 @@ function JiraConnectionCard() {
             </ul>
           ) : (
             <p className="text-xs text-tertiary-light">
-              {t(I18nKey.CONNECTIONS$NO_ISSUES)}
+              {t(
+                issuesError
+                  ? I18nKey.CONNECTIONS$STATUS_CHECK_ERROR
+                  : I18nKey.CONNECTIONS$NO_ISSUES,
+              )}
             </p>
           )}
           <JiraInstantTriggers cloudId={connection.cloudId} />

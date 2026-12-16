@@ -34,6 +34,7 @@ vi.mock("#/hooks/query/use-jira-connection", () => ({
 }));
 
 vi.mock("#/hooks/query/use-jira-issues", () => ({
+  JIRA_AUTH_ERROR: "jira_auth_error",
   useJiraIssues: () => ({ data: [] }),
 }));
 

@@ -10,12 +10,30 @@ export interface JiraIssueSummary {
   updated?: string;
 }
 
+/** The proxy's answer when Jira no longer accepts the saved sign-in. */
+export const JIRA_AUTH_ERROR = "jira_auth_error";
+
+/** The reason the proxy gave; supabase-js keeps it in `error.context`. */
+async function proxyErrorCode(error: unknown): Promise<string> {
+  const context = (error as { context?: unknown } | null)?.context;
+  if (context instanceof Response) {
+    const body = (await context
+      .clone()
+      .json()
+      .catch(() => null)) as { error?: string } | null;
+    if (body?.error) return body.error;
+  }
+  return "jira_api_error";
+}
+
 async function fetchRecentIssues(): Promise<JiraIssueSummary[]> {
   if (!isSupabaseConfigured || !supabase) return [];
   const { data, error } = await supabase.functions.invoke<{
     issues: JiraIssueSummary[];
   }>("jira-api-proxy", { body: { action: "issues" } });
-  if (error || !data) return [];
+  // A failed lookup is not an empty list: the card must not say "no issues".
+  if (error) throw new Error(await proxyErrorCode(error));
+  if (!data) return [];
   return data.issues;
 }
 

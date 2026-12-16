@@ -9,6 +9,11 @@ const state = vi.hoisted(() => ({
   githubConnection: null as { githubUsername: string } | null,
   githubIsError: false,
   githubRefetch: vi.fn(),
+  jiraConnection: null as {
+    siteName: string;
+    siteUrl: string;
+    cloudId: string;
+  } | null,
   jiraIsError: false,
   jiraRefetch: vi.fn(),
 }));
@@ -29,15 +34,11 @@ vi.mock("#/hooks/query/use-github-connection", () => ({
 
 vi.mock("#/hooks/query/use-jira-connection", () => ({
   useJiraConnection: () => ({
-    data: null,
+    data: state.jiraConnection,
     isLoading: false,
     isError: state.jiraIsError,
     refetch: state.jiraRefetch,
   }),
-}));
-
-vi.mock("#/hooks/query/use-jira-issues", () => ({
-  useJiraIssues: () => ({ data: [] }),
 }));
 
 const displayErrorToast = vi.hoisted(() => vi.fn());
@@ -76,6 +77,7 @@ describe("ConnectionsSettingsScreen", () => {
     state.githubConnection = { githubUsername: "octocat" };
     state.githubIsError = false;
     state.jiraIsError = false;
+    state.jiraConnection = null;
   });
 
   it("reports a failed GitHub disconnect instead of failing silently", async () => {
@@ -130,6 +132,33 @@ describe("ConnectionsSettingsScreen", () => {
 
     await userEvent.click(screen.getByTestId("connections-github-retry"));
     expect(state.githubRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  // Regression: a refused Jira call rendered "No issues assigned to you" under
+  // "Connected", so a dead sign-in looked like an empty list.
+  it.each([
+    ["jira_auth_error", "ENVIRONMENT$NEEDS_RECONNECT_HINT"],
+    ["jira_api_error_410", "CONNECTIONS$CONNECTED_TO_SITE"],
+  ])("says the Jira issues could not be read on %s", async (code, status) => {
+    state.jiraConnection = {
+      siteName: "acme",
+      siteUrl: "https://acme.atlassian.net",
+      cloudId: "cloud-1",
+    };
+    state.invoke.mockResolvedValue({
+      data: null,
+      error: Object.assign(new Error("non-2xx"), {
+        context: new Response(JSON.stringify({ error: code }), { status: 502 }),
+      }),
+    });
+
+    renderConnectionsScreen();
+
+    expect(
+      await screen.findByText("CONNECTIONS$STATUS_CHECK_ERROR"),
+    ).toBeVisible();
+    expect(screen.getByText(status)).toBeVisible();
+    expect(screen.queryByText("CONNECTIONS$NO_ISSUES")).not.toBeInTheDocument();
   });
 
   it("shows a retry banner instead of a plain disconnected state when the Jira lookup itself failed", async () => {

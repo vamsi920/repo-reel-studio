@@ -35,8 +35,8 @@ export const ISSUE_TRACKER_MANIFESTS: ConnectorManifest[] = [
       {
         id: "list_issues",
         method: "GET",
-        pathTemplate: "/ex/jira/{{cloudId}}/rest/api/3/search",
-        params: ["cloudId", "jql", "maxResults", "startAt"],
+        pathTemplate: "/ex/jira/{{cloudId}}/rest/api/3/search/jql",
+        params: ["cloudId", "jql", "maxResults", "nextPageToken", "fields"],
       },
       {
         id: "get_issue",
