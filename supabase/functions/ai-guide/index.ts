@@ -1,5 +1,6 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { supabasePublishableKey } from "../_shared/supabase-keys.ts";
 
 /**
  * OpenAI-compatible pass-through for the in-app AI guide (page-agent in
@@ -79,7 +80,7 @@ async function getRealUserId(req: Request): Promise<string | null> {
   if (!authHeader) return null;
   const client = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
+    supabasePublishableKey((name) => Deno.env.get(name)),
     { global: { headers: { Authorization: authHeader } } },
   );
   const {

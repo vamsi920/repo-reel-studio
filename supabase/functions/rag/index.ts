@@ -16,6 +16,7 @@
  * invalid credential is rejected here, never by the gateway.
  */
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { supabasePublishableKey, supabaseSecretKey } from "../_shared/supabase-keys.ts";
 
 /**
  * SSRF guard for `fetch_url`, same list as `_shared/template.ts`
@@ -79,7 +80,7 @@ class RagError extends Error {
 function admin(): SupabaseClient {
   return createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    supabaseSecretKey((name) => Deno.env.get(name)),
   );
 }
 
@@ -153,7 +154,7 @@ async function authenticate(req: Request, db: SupabaseClient): Promise<Caller> {
   if (!authHeader) throw new RagError("unauthorized", 401);
   const userClient = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
+    supabasePublishableKey((name) => Deno.env.get(name)),
     { global: { headers: { Authorization: authHeader } } },
   );
   const {
