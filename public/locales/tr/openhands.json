@@ -4583,6 +4583,7 @@
   "RAG$OPTION_EXPAND_HINT": "Sorunun yeniden ifade edilmiş sürümleriyle de arar.",
   "RAG$THINKING": "Aranıyor…",
   "RAG$NOT_FOUND_NOTE": "Bağlı kaynaklarda bunun yanıtı yok. Yanıtı içeren bir kaynak ekleyin veya yeniden ifade edin.",
+  "RAG$PASSAGES_ONLY_NOTE": "Şu anda yazılı bir yanıt sunulamıyor. Bu bölümler sorunuzla eşleşiyor.",
   "RAG$SOURCES_USED": "Kaynaklar",
   "RAG$WHY_RETRIEVED": "anlam #{{vector}} · anahtar kelimeler #{{text}} · benzerlik {{similarity}}",
   "RAG$RERANK_SCORE": "ilgi {{score}}/3",

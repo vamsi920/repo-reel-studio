@@ -4583,6 +4583,7 @@
   "RAG$OPTION_EXPAND_HINT": "Também pesquisa com versões reescritas da pergunta.",
   "RAG$THINKING": "Pesquisando…",
   "RAG$NOT_FOUND_NOTE": "Nada nas fontes conectadas responde a isso. Adicione uma fonte que responda ou reformule.",
+  "RAG$PASSAGES_ONLY_NOTE": "Uma resposta escrita não está disponível no momento. Estes trechos correspondem à sua pergunta.",
   "RAG$SOURCES_USED": "Fontes",
   "RAG$WHY_RETRIEVED": "significado #{{vector}} · palavras-chave #{{text}} · similaridade {{similarity}}",
   "RAG$RERANK_SCORE": "relevância {{score}}/3",

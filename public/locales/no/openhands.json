@@ -4583,6 +4583,7 @@
   "RAG$OPTION_EXPAND_HINT": "Søker også med omformulerte versjoner av spørsmålet.",
   "RAG$THINKING": "Søker…",
   "RAG$NOT_FOUND_NOTE": "Ingenting i de tilkoblede kildene svarer på dette. Legg til en kilde som gjør det, eller omformuler.",
+  "RAG$PASSAGES_ONLY_NOTE": "Et skrevet svar er ikke tilgjengelig akkurat nå. Disse avsnittene passer til spørsmålet ditt.",
   "RAG$SOURCES_USED": "Kilder",
   "RAG$WHY_RETRIEVED": "betydning #{{vector}} · nøkkelord #{{text}} · likhet {{similarity}}",
   "RAG$RERANK_SCORE": "relevans {{score}}/3",

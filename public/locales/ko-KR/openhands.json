@@ -4583,6 +4583,7 @@
   "RAG$OPTION_EXPAND_HINT": "질문을 바꿔 쓴 버전으로도 검색합니다.",
   "RAG$THINKING": "검색 중…",
   "RAG$NOT_FOUND_NOTE": "연결된 소스에는 이에 대한 답이 없습니다. 답이 있는 소스를 추가하거나 질문을 바꿔 보세요.",
+  "RAG$PASSAGES_ONLY_NOTE": "지금은 작성된 답변을 제공할 수 없습니다. 질문과 일치하는 구절입니다.",
   "RAG$SOURCES_USED": "출처",
   "RAG$WHY_RETRIEVED": "의미 #{{vector}} · 키워드 #{{text}} · 유사도 {{similarity}}",
   "RAG$RERANK_SCORE": "관련도 {{score}}/3",

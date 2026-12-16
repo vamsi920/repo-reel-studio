@@ -208,6 +208,27 @@ describe("RagAskTab", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows the passages with a note when no model could write an answer", async () => {
+    ragService.answer.mockResolvedValue({
+      query: "Who owns billing?",
+      answer: "No written answer is available right now.",
+      generated: false,
+      found: true,
+      cited: [],
+      invalid_citations: [],
+      sources: [],
+      timings: {},
+    });
+    renderWithProviders(<RagAskTab collection={COLLECTION} />);
+
+    fireEvent.change(screen.getByTestId("rag-question"), {
+      target: { value: "Who owns billing?" },
+    });
+    fireEvent.click(screen.getByTestId("rag-ask"));
+
+    expect(await screen.findByTestId("rag-passages-only")).toBeInTheDocument();
+  });
+
   it("says plainly when the sources do not contain the answer", async () => {
     ragService.answer.mockResolvedValue({
       query: "Who owns billing?",

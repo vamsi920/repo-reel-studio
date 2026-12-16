@@ -97,13 +97,18 @@ function AnswerView({ result }: { result: RagAnswerResponse }) {
   const { t } = useTranslation("openhands");
   const [focus, setFocus] = React.useState<number | null>(null);
   const segments = segmentAnswer(result.answer, result.sources.length);
+  const passagesOnly = result.generated === false;
   return (
     <div className="flex flex-col gap-3">
       <div
         data-testid="rag-answer"
         className={`${ragCardClassName} text-sm leading-relaxed text-[var(--text-primary)]`}
       >
-        {result.found ? (
+        {passagesOnly ? (
+          <p data-testid="rag-passages-only" className={ragMutedClassName}>
+            {t(I18nKey.RAG$PASSAGES_ONLY_NOTE)}
+          </p>
+        ) : result.found ? (
           <p className="whitespace-pre-wrap">
             {segments.map((segment, i) =>
               segment.kind === "text" ? (

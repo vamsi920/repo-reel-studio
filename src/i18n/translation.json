@@ -77927,6 +77927,23 @@
     "tr": "Bağlı kaynaklarda bunun yanıtı yok. Yanıtı içeren bir kaynak ekleyin veya yeniden ifade edin.",
     "uk": "У підключених джерелах немає відповіді на це. Додайте джерело, яке відповідає, або переформулюйте."
   },
+  "RAG$PASSAGES_ONLY_NOTE": {
+    "en": "A written answer is not available right now. These passages match your question.",
+    "ja": "現在、文章での回答は利用できません。質問に一致する箇所を表示しています。",
+    "zh-CN": "目前无法生成书面回答。以下段落与您的问题相符。",
+    "zh-TW": "目前無法產生書面回答。以下段落與您的問題相符。",
+    "ko-KR": "지금은 작성된 답변을 제공할 수 없습니다. 질문과 일치하는 구절입니다.",
+    "no": "Et skrevet svar er ikke tilgjengelig akkurat nå. Disse avsnittene passer til spørsmålet ditt.",
+    "ar": "لا تتوفر إجابة مكتوبة الآن. هذه المقاطع تطابق سؤالك.",
+    "de": "Eine ausformulierte Antwort ist gerade nicht verfügbar. Diese Abschnitte passen zu deiner Frage.",
+    "fr": "Aucune réponse rédigée n'est disponible pour le moment. Ces passages correspondent à votre question.",
+    "it": "Al momento non è disponibile una risposta scritta. Questi passaggi corrispondono alla tua domanda.",
+    "pt": "Uma resposta escrita não está disponível no momento. Estes trechos correspondem à sua pergunta.",
+    "es": "Ahora mismo no hay una respuesta redactada. Estos fragmentos coinciden con tu pregunta.",
+    "ca": "Ara mateix no hi ha cap resposta redactada. Aquests fragments coincideixen amb la teva pregunta.",
+    "tr": "Şu anda yazılı bir yanıt sunulamıyor. Bu bölümler sorunuzla eşleşiyor.",
+    "uk": "Письмова відповідь зараз недоступна. Ці уривки відповідають вашому запитанню."
+  },
   "RAG$SOURCES_USED": {
     "en": "Sources",
     "ja": "出典",
