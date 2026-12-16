@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   KtTutorialComposition,
@@ -23,16 +23,22 @@ vi.mock("remotion", () => ({
   Sequence: ({
     children,
     name,
+    from,
   }: {
     children?: React.ReactNode;
     name?: string;
-  }) => <div data-testid={`sequence-${name}`}>{children}</div>,
+    from?: number;
+  }) => (
+    <div data-testid={`sequence-${name}`} data-from={from}>
+      {children}
+    </div>
+  ),
   Audio: ({ src }: { src: string }) => (
     <div data-testid="beat-audio" data-src={src} />
   ),
   interpolate: (_frame: number, _input: number[], output: number[]) =>
     output[output.length - 1],
-  spring: () => 1,
+  spring: ({ frame }: { frame: number }) => (frame <= 0 ? 0 : 1),
   Easing: { out: () => undefined, inOut: () => undefined, cubic: undefined },
   useCurrentFrame: () => currentFrame,
   useVideoConfig: () => ({ fps: 30 }),
@@ -208,6 +214,30 @@ describe("buildBeatContexts", () => {
 });
 
 describe("KtTutorialComposition", () => {
+  it.each([
+    ["its title card", { kind: "title", heading: "Routing" }],
+    [
+      "the page title when it opens on code",
+      { kind: "code", path: "src/app.ts", startLine: 1, endLine: 4 },
+    ],
+  ] as [string, TutorialVisual][])(
+    "shows %s on the very first frame",
+    (_name, visual) => {
+      currentFrame = 0;
+      render(
+        <KtTutorialComposition
+          tutorial={tutorialOf([
+            chapter("c1", "intro", [beat("b1", visual, 33)]),
+          ])}
+        />,
+      );
+
+      const opening = screen.getByTestId("sequence-opening");
+      expect(opening).toHaveAttribute("data-from", "0");
+      expect(within(opening).getByText("Routing")).toBeVisible();
+    },
+  );
+
   it("renders every beat's visual, captions and narration audio with the chapter chrome", () => {
     currentFrame = 40;
     const tutorial = tutorialOf(
@@ -280,10 +310,11 @@ describe("KtTutorialComposition", () => {
 
     render(<KtTutorialComposition tutorial={tutorial} />);
 
+    const titleBeat = within(screen.getByTestId("sequence-b1"));
     expect(
-      screen.getByRole("group", { name: "Routing in acme" }),
+      titleBeat.getByRole("group", { name: "Routing in acme" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Where it lives")).toBeInTheDocument();
+    expect(titleBeat.getByText("Where it lives")).toBeInTheDocument();
     expect(
       screen.getByRole("group", {
         name: /Editor showing src\/app.ts lines 5 to 12/,

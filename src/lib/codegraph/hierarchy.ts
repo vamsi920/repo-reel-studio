@@ -213,6 +213,43 @@ function relabelBucketsWithHints(
 }
 
 /**
+ * One DeepWiki section can cover two buckets, which then carry the same name.
+ * Adds what tells them apart: the folder their files share, else the name the
+ * code structure gave them, else a number.
+ */
+function disambiguateBucketNames(
+  buckets: Map<string, { name: string; nodes: GraphNode[] }>,
+  structuralNames: Map<string, string>,
+): void {
+  const byName = new Map<string, string[]>();
+  for (const [key, bucket] of buckets) {
+    byName.set(bucket.name, [...(byName.get(bucket.name) ?? []), key]);
+  }
+  for (const [name, keys] of byName) {
+    if (keys.length < 2) continue;
+    const folders = keys.map((key) =>
+      commonDirPrefix(
+        buckets
+          .get(key)!
+          .nodes.filter((node) => node.filePath)
+          .map((node) => normalizePath(node.filePath!)),
+      ).replace(/\/$/, ""),
+    );
+    const structural = keys.map((key) => structuralNames.get(key) ?? "");
+    const details =
+      [folders, structural].find(
+        (list) =>
+          list.every((detail) => detail && detail !== name) &&
+          new Set(list).size === list.length,
+      ) ?? keys.map((_, index) => String(index + 1));
+    keys.forEach((key, index) => {
+      const bucket = buckets.get(key)!;
+      bucket.name = `${name} (${details[index]})`;
+    });
+  }
+}
+
+/**
  * Caps how many level-1 subsystem buckets exist before the tree is even
  * assembled. Every other level in this module enforces `MAX_LEVEL_CHILDREN`
  * by splitting a folder into further module levels, but the buckets here come
@@ -686,6 +723,10 @@ function bucketAlphabetically(
   return created;
 }
 
+function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 function registerAggregate(
   ctx: TreeContext,
   id: string,
@@ -706,8 +747,8 @@ function registerAggregate(
     name,
     summary:
       level === "subsystem"
-        ? `${descendantFiles.size} files across ${children.length} modules`
-        : `${children.length} items`,
+        ? `${countOf(descendantFiles.size, "file")} across ${countOf(children.length, "module")}`
+        : countOf(children.length, "item"),
     complexity: "moderate",
     tags: [],
     childCount: children.length,
@@ -872,8 +913,12 @@ export function buildHierarchy(
   // naming rule exists to prevent. Doing it first means every bucket that
   // ends up in "Other" was still real and whole when it was (or wasn't)
   // relabeled, and the merge itself never earns a hint-derived name.
+  const structuralNames = new Map(
+    [...buckets].map(([key, bucket]) => [key, bucket.name]),
+  );
   relabelBucketsWithHints(buckets, hints);
   capSubsystemBuckets(buckets);
+  disambiguateBucketNames(buckets, structuralNames);
 
   // --- Assemble the tree ---------------------------------------------------
   const ctx: TreeContext = {

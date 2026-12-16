@@ -30,6 +30,7 @@ import type {
   CodeGraphNode,
 } from "#/lib/codegraph/codegraph-types";
 import { I18nKey } from "#/i18n/declaration";
+import { nodeSummary } from "./node-summary";
 
 /**
  * Above this many nodes a minimap earns its place; below it, it is chrome that
@@ -226,9 +227,7 @@ function CodeGraphCanvasInner({
           data: {
             label: node.name,
             nodeType: node.type,
-            summary:
-              node.summary ||
-              (node.childCount > 0 ? `${node.childCount} items` : ""),
+            summary: nodeSummary(node, t),
             complexity: node.complexity,
             isHighlighted: highlightedIds.has(node.id),
             isSelected,
@@ -253,6 +252,7 @@ function CodeGraphCanvasInner({
       downstream,
       highlightedIds,
       handleNodeClick,
+      t,
     ],
   );
 

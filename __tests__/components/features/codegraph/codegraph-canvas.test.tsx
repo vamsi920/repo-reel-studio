@@ -154,13 +154,20 @@ describe("CodeGraphCanvas layout failure", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "CODEGRAPH$LAYOUT_FAILED",
     );
-    expect(
-      screen.queryByTestId(`rf__node-${LEAF.id}`),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId(`rf__node-${LEAF.id}`)).not.toBeInTheDocument();
   });
 });
 
 describe("CodeGraphCanvas keyboard access", () => {
+  it("counts a node's contents in the user's language, singular included", async () => {
+    await renderCanvas({
+      nodes: [node({ ...FOLDER, summary: "3 items" }), node({ childCount: 1 })],
+    });
+
+    expect(screen.getAllByText("CODEGRAPH$ITEM_COUNT")).toHaveLength(2);
+    expect(screen.queryByText(/\d items/)).toBeNull();
+  });
+
   it("labels each focusable node with its name", async () => {
     await renderCanvas();
     const wrapper = screen.getByTestId(`rf__node-${FOLDER.id}`);

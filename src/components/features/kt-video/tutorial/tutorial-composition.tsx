@@ -88,6 +88,14 @@ function sameVisualFamily(
   return true;
 }
 
+const SCENE_STYLE: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  paddingTop: TOP_BAR_HEIGHT,
+  paddingBottom: CAPTION_HEIGHT,
+};
+
 function BeatScene({
   tutorial,
   context,
@@ -155,6 +163,7 @@ function BeatScene({
           durationInFrames={beat.durationInFrames}
           repoName={tutorial.repoName}
           chapterIndex={context.chapterIndex}
+          settled={previous === null}
         />
       );
       break;
@@ -180,17 +189,40 @@ function BeatScene({
   }
 
   return (
-    <AbsoluteFill
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        paddingTop: TOP_BAR_HEIGHT,
-        paddingBottom: CAPTION_HEIGHT,
-        opacity: fade,
-      }}
-    >
+    <AbsoluteFill style={{ ...SCENE_STYLE, opacity: fade }}>
       {body}
+    </AbsoluteFill>
+  );
+}
+
+/**
+ * What the player shows before play, and the lead-in before the first words.
+ * The first beat starts a second into the video and animates in from nothing,
+ * so frame 0 used to be an empty dark picture.
+ */
+function Opening({
+  tutorial,
+  first,
+}: {
+  tutorial: KtTutorial;
+  first: TutorialBeat;
+}) {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill style={SCENE_STYLE}>
+      <TitleCard
+        visual={
+          first.visual.kind === "title"
+            ? first.visual
+            : { kind: "title", heading: tutorial.pageTitle }
+        }
+        // Bullets still arrive with the narration of the first beat.
+        relativeFrame={frame - first.startFrame}
+        durationInFrames={first.durationInFrames}
+        repoName={tutorial.repoName}
+        chapterIndex={0}
+        settled
+      />
     </AbsoluteFill>
   );
 }
@@ -237,6 +269,7 @@ export function KtTutorialComposition({
     );
   }
 
+  const opening = contexts[0].beat;
   const leadFrames = Math.round(CHAPTER_LEAD_SECONDS * tutorial.fps);
 
   return (
@@ -256,6 +289,11 @@ export function KtTutorialComposition({
             "radial-gradient(1200px 700px at 50% 20%, rgba(34,224,255,0.07) 0%, transparent 65%), radial-gradient(800px 500px at 90% 90%, rgba(180,140,255,0.06) 0%, transparent 60%)",
         }}
       />
+      {opening.startFrame > 0 ? (
+        <Sequence from={0} durationInFrames={opening.startFrame} name="opening">
+          <Opening tutorial={tutorial} first={opening} />
+        </Sequence>
+      ) : null}
       {contexts.map((context) => (
         <Sequence
           key={context.beat.id}

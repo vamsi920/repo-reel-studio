@@ -40,7 +40,11 @@ function fn(
   };
 }
 
-function cls(path: string, name: string, lineRange: [number, number]): GraphNode {
+function cls(
+  path: string,
+  name: string,
+  lineRange: [number, number],
+): GraphNode {
   return {
     id: `class:${path}:${name}`,
     type: "class",
@@ -283,12 +287,49 @@ describe("buildHierarchy", () => {
     expect(subsystemNames).toContain("foo_bar");
 
     const fooBarId = subsystemIds[subsystemNames.indexOf("Foo-Bar")];
-    const fooBarUnderscoreId =
-      subsystemIds[subsystemNames.indexOf("foo_bar")];
+    const fooBarUnderscoreId = subsystemIds[subsystemNames.indexOf("foo_bar")];
     expect(fooBarId).not.toBe(fooBarUnderscoreId);
     expect(result.nodesById[fooBarId].filePaths).toEqual(["Foo-Bar/a.ts"]);
     expect(result.nodesById[fooBarUnderscoreId].filePaths).toEqual([
       "foo_bar/b.ts",
+    ]);
+  });
+
+  it("tells two subsystems with the same name apart by their folder", () => {
+    const paths = [
+      "src/api/a.ts",
+      "src/api/b.ts",
+      "src/ui/c.ts",
+      "src/ui/d.ts",
+    ];
+    const nodes = paths.map(file);
+    const graph = {
+      nodes,
+      edges: [],
+      layers: [
+        {
+          id: "l1",
+          name: "API",
+          description: "",
+          nodeIds: nodes.slice(0, 2).map((n) => n.id),
+        },
+        {
+          id: "l2",
+          name: "UI",
+          description: "",
+          nodeIds: nodes.slice(2).map((n) => n.id),
+        },
+      ],
+    } as unknown as KnowledgeGraph;
+
+    const { levels } = buildHierarchy(graph, [
+      { id: "core", title: "Core Components", filePaths: paths },
+    ]);
+
+    const system = levels.find((level) => level.parentId === null)!;
+    expect(system.nodes.map((node) => node.name).sort()).toEqual([
+      "Core Components (src/api)",
+      "Core Components (src/ui)",
     ]);
   });
 
@@ -364,7 +405,10 @@ describe("buildHierarchy", () => {
     // *more focused* section (fewer files cited overall) instead — this pins
     // that down by putting the sprawling hint first in the array, where a
     // first-wins bug would otherwise hide.
-    const nodes = [file("src/pay/webhooks/stripe.ts"), file("src/pay/charge.ts")];
+    const nodes = [
+      file("src/pay/webhooks/stripe.ts"),
+      file("src/pay/charge.ts"),
+    ];
     const hints: SubsystemHint[] = [
       {
         id: "overview",

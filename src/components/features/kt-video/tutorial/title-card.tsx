@@ -8,16 +8,19 @@ export function TitleCard({
   durationInFrames,
   repoName,
   chapterIndex,
+  settled = false,
 }: {
   visual: TitleVisual;
   relativeFrame: number;
   durationInFrames: number;
   repoName: string;
   chapterIndex: number;
+  /** Heading and subtitle are simply there: the opening is the still frame. */
+  settled?: boolean;
 }) {
   const { fps } = useVideoConfig();
-  const headingIn = enter(relativeFrame, fps, 4);
-  const subIn = enter(relativeFrame, fps, 14);
+  const headingIn = settled ? 1 : enter(relativeFrame, fps, 4);
+  const subIn = settled ? 1 : enter(relativeFrame, fps, 14);
   const bullets = visual.bullets ?? [];
   // Bullets land spread across the first 70% of the beat so each one
   // arrives roughly as the narration reaches it.
@@ -67,7 +70,7 @@ export function TitleCard({
             fontSize: 16,
             letterSpacing: 1,
             textTransform: "uppercase",
-            opacity: 0.5 + 0.5 * easeOut(relativeFrame, 0, 12),
+            opacity: settled ? 1 : 0.5 + 0.5 * easeOut(relativeFrame, 0, 12),
           }}
         >
           <span
@@ -92,7 +95,7 @@ export function TitleCard({
           }}
         >
           {words.map((word, i) => {
-            const t = enter(relativeFrame, fps, i * 2);
+            const t = settled ? 1 : enter(relativeFrame, fps, i * 2);
             return (
               <span
                 key={`${word}-${i}`}

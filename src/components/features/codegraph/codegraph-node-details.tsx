@@ -8,6 +8,7 @@ import type {
 } from "#/lib/codegraph/codegraph-types";
 import type { KnowledgeLink } from "#/lib/codegraph/deepwiki-bridge";
 import { I18nKey } from "#/i18n/declaration";
+import { nodeSummary } from "./node-summary";
 import { copyTextToClipboard } from "#/utils/copy-text-to-clipboard";
 
 const MAX_RELEVANT_FILES_SHOWN = 12;
@@ -163,6 +164,8 @@ export function CodeGraphNodeDetails({
     setCopiedPath(null);
   }, [node.id]);
 
+  const summary = nodeSummary(node, t);
+
   const excerpt = React.useMemo(() => {
     // `""` is a real (empty) file that loaded fine — only `null` means "not
     // loaded yet"; the two must not both show the "Open source" button.
@@ -209,10 +212,10 @@ export function CodeGraphNodeDetails({
         </button>
       </div>
 
-      {node.summary ? (
+      {summary ? (
         <Section title={t(I18nKey.CODEGRAPH$PURPOSE)}>
           <p className="text-xs leading-relaxed text-[var(--oh-foreground)]">
-            {node.summary}
+            {summary}
           </p>
         </Section>
       ) : null}
