@@ -421,7 +421,6 @@ async function ensureRepositoryRow(
 }
 
 export interface WorkspaceAccessInput {
-  workspaceId: string;
   backendId: string;
   path: string;
   name?: string;
@@ -432,8 +431,7 @@ export interface WorkspaceAccessInput {
  * without `resolvePersistenceIds`'s repository-row step, which needs an
  * `owner`/`repo`/`branch` that a plain local workspace (no repository
  * generation involved) never has. Once this resolves `true`, every other
- * write already gated by `is_workspace_member(workspaceId)` for this
- * workspace -- `memory_records`, `activity_events`, `usage_events` -- starts
+ * write gated by `is_workspace_member` for the registered workspace id -- `memory_records`, `activity_events`, `usage_events` -- starts
  * actually persisting instead of silently failing RLS with no session.
  */
 export async function ensureWorkspaceAccess(
@@ -447,10 +445,18 @@ export async function ensureWorkspaceAccess(
     const orgId = await ensurePersonalOrg(userId);
     if (!orgId) return false;
 
+    // The id every reader and writer uses (`registeredWorkspaceIdFor`).
+    const workspaceId = orgScopedWorkspaceId(
+      orgId,
+      input.backendId,
+      input.path,
+    );
+    if (!workspaceId) return false;
+
     return await ensureWorkspaceMembership(
       userId,
       orgId,
-      input.workspaceId,
+      workspaceId,
       input.backendId,
       input.path,
       input.name,

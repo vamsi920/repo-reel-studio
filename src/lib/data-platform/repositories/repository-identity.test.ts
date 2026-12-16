@@ -164,7 +164,6 @@ import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { resetSupabaseSessionBootstrap } from "#/lib/data-platform/auth-bootstrap";
 
 const INPUT = {
-  workspaceId: "ws_test",
   backendId: "backend-1",
   path: "/w/a",
 };

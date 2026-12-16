@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
+import { registeredWorkspaceIdFor } from "#/lib/data-platform/repositories/repository-identity";
 import type { MemoryRecord } from "#/lib/workspace-memory/types";
 
 /**
@@ -35,10 +36,13 @@ interface MemoryRecordRow {
   token_cost: number | null;
 }
 
-function toRow(record: MemoryRecord): MemoryRecordRow {
+function toRow(
+  record: MemoryRecord,
+  registeredWorkspaceId: string,
+): MemoryRecordRow {
   return {
     id: record.id,
-    workspace_id: record.workspaceId,
+    workspace_id: registeredWorkspaceId,
     kind: record.kind,
     subject: record.subject,
     statement: record.statement,
@@ -55,10 +59,10 @@ function toRow(record: MemoryRecord): MemoryRecordRow {
   };
 }
 
-function fromRow(row: MemoryRecordRow): MemoryRecord {
+function fromRow(row: MemoryRecordRow, workspaceId: string): MemoryRecord {
   return {
     id: row.id,
-    workspaceId: row.workspace_id,
+    workspaceId,
     kind: row.kind as MemoryRecord["kind"],
     subject: row.subject,
     statement: row.statement,
@@ -89,9 +93,13 @@ class SupabaseMemoryRepository implements MemoryRepository {
     );
     if (owned.length === 0) return { ok: true };
     try {
-      const { error } = await supabase
-        .from("memory_records")
-        .upsert(owned.map(toRow), { onConflict: "id" });
+      // Row level security refuses the plain local id.
+      const registeredId = await registeredWorkspaceIdFor(workspaceId);
+      if (!registeredId) return { ok: false, error: "no active team" };
+      const { error } = await supabase.from("memory_records").upsert(
+        owned.map((record) => toRow(record, registeredId)),
+        { onConflict: "id" },
+      );
       if (error) return { ok: false, error: error.message };
       return { ok: true };
     } catch (error) {
@@ -105,12 +113,16 @@ class SupabaseMemoryRepository implements MemoryRepository {
   async listRecords(workspaceId: string): Promise<MemoryRecord[]> {
     if (!isSupabaseConfigured || !supabase || !workspaceId) return [];
     try {
+      const registeredId = await registeredWorkspaceIdFor(workspaceId);
+      if (!registeredId) return [];
       const { data, error } = await supabase
         .from("memory_records")
         .select("*")
-        .eq("workspace_id", workspaceId);
+        .eq("workspace_id", registeredId);
       if (error || !data) return [];
-      return (data as MemoryRecordRow[]).map(fromRow);
+      return (data as MemoryRecordRow[]).map((row) =>
+        fromRow(row, workspaceId),
+      );
     } catch {
       return [];
     }

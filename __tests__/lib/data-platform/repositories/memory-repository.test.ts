@@ -3,6 +3,7 @@ import type { MemoryRecord } from "#/lib/workspace-memory/types";
 
 const state = vi.hoisted(() => ({
   isSupabaseConfigured: true,
+  orgId: "org-1" as string | null,
   upserted: null as Record<string, unknown>[] | null,
   upsertError: null as { message: string } | null,
   selectData: null as Record<string, unknown>[] | null,
@@ -24,6 +25,11 @@ vi.mock("#/lib/data-platform/client", () => ({
       }),
     }),
   },
+}));
+
+vi.mock("#/lib/data-platform/repositories/repository-identity", () => ({
+  registeredWorkspaceIdFor: async (id: string) =>
+    state.orgId ? `${state.orgId}_${id}` : null,
 }));
 
 const { memoryRepository } = await import(
@@ -78,6 +84,20 @@ describe("memoryRepository.upsertRecords", () => {
     ).resolves.toEqual({ ok: true });
     expect(state.upserted).toHaveLength(1);
     expect(state.upserted?.[0]).toMatchObject({ id: "rec-owned" });
+  });
+
+  it("files records under the id the database registered for this team", async () => {
+    await memoryRepository.upsertRecords("ws-1", [makeRecord()]);
+    expect(state.upserted?.[0]).toMatchObject({ workspace_id: "org-1_ws-1" });
+  });
+
+  it("writes nothing while the team is unknown", async () => {
+    state.orgId = null;
+    await expect(
+      memoryRepository.upsertRecords("ws-1", [makeRecord()]),
+    ).resolves.toMatchObject({ ok: false });
+    expect(state.upserted).toBeNull();
+    state.orgId = "org-1";
   });
 
   it("skips the upsert entirely when nothing is owned by the workspace", async () => {

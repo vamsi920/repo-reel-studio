@@ -57,7 +57,6 @@ export function useSupabaseIdentity(): void {
 
     const attempt = (retriesLeft: number) => {
       void ensureWorkspaceAccess({
-        workspaceId,
         backendId: backend.id,
         path,
         name: baseName(path),

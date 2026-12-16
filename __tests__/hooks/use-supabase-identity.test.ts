@@ -37,7 +37,6 @@ describe("useSupabaseIdentity", () => {
 
     await vi.waitFor(() =>
       expect(ensureWorkspaceAccess).toHaveBeenCalledWith({
-        workspaceId: "ws_test",
         backendId: "backend-1",
         path: "/workspace/project",
         name: "project",
