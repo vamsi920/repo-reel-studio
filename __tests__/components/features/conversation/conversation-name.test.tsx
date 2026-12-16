@@ -531,6 +531,22 @@ describe("ConversationName", () => {
     }
   });
 
+  it("closes the title menu on Escape and gives focus back to its button", async () => {
+    const user = userEvent.setup();
+    renderConversationNameWithRouter();
+    await user.click(screen.getByTestId("ellipsis-button"));
+    expect(
+      screen.getByTestId("conversation-name-context-menu"),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    expect(
+      screen.queryByTestId("conversation-name-context-menu"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("ellipsis-button")).toHaveFocus();
+  });
+
   it("closes the context menu instead of leaving it stuck open when downloading the conversation fails", async () => {
     // handleDownloadConversation awaits mutateAsync directly with no
     // try/catch; the mutation's own onError only shows a toast, it doesn't

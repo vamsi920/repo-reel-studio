@@ -1,3 +1,4 @@
+import { clearConversationListCache } from "#/lib/conversation-list-cache";
 import { supabase, isSupabaseConfigured } from "./client";
 
 /**
@@ -216,6 +217,8 @@ export async function signUpWithPassword(
 export async function signOutAndRedirect(
   navigate: (to: string, options?: { replace?: boolean }) => void,
 ): Promise<void> {
+  // Conversation titles must not outlive the session on a shared computer.
+  clearConversationListCache();
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
   }

@@ -165,3 +165,37 @@ describe("useEventStore (break-fix)", () => {
     ]);
   });
 });
+
+describe("order of parallel steps", () => {
+  beforeEach(() => useEventStore.getState().clearEvents());
+
+  it("shows parallel results in the order the agent asked for them, not the order they finished", () => {
+    const { addEvents } = useEventStore.getState();
+
+    addEvents([
+      makeAction("page", "2026-01-01T00:00:01.000Z"),
+      makeAction("notes", "2026-01-01T00:00:02.000Z"),
+      makeObservation("notes-done", "notes", "2026-01-01T00:00:03.000Z"),
+      makeObservation("page-done", "page", "2026-01-01T00:00:04.000Z"),
+    ]);
+
+    expect(useEventStore.getState().uiEvents.map((event) => event.id)).toEqual([
+      "page-done",
+      "notes-done",
+    ]);
+  });
+
+  it("falls back to its own time when the action is not loaded", () => {
+    const { addEvents } = useEventStore.getState();
+
+    addEvents([
+      makeMessage("later", "user", "hi", "2026-01-01T00:00:05.000Z"),
+      makeObservation("orphan", "gone", "2026-01-01T00:00:04.000Z"),
+    ]);
+
+    expect(useEventStore.getState().uiEvents.map((event) => event.id)).toEqual([
+      "orphan",
+      "later",
+    ]);
+  });
+});

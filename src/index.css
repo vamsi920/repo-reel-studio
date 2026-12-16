@@ -140,3 +140,11 @@ code {
 .environment-switch-overlay > div {
   animation: environment-switch-overlay-fade 980ms ease-in-out forwards;
 }
+
+/* Prism names a Markdown table token `table`, which Tailwind's `.table`
+   utility (display: table) turns into one line per token. Unlayered on
+   purpose: it has to win over the utilities layer. No other token name of
+   the registered grammars collides with a layout utility. */
+.token.table {
+  display: inline;
+}

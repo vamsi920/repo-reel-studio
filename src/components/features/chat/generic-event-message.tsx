@@ -62,19 +62,19 @@ export function GenericEventMessage({
 
   return (
     <div className="flex flex-col gap-1.5 my-1 py-1 text-sm w-full">
-      <div className="flex items-center justify-between font-normal text-[var(--oh-muted)]">
-        <div className="flex items-center">
+      <div className="flex items-center justify-between gap-2 font-normal text-[var(--oh-muted)]">
+        <div className="flex min-w-0 items-center">
           {chevronPosition === "before" && chevron}
           {titleIcon}
           {/* Wrap the title in a span so any whitespace inside Trans-rendered
               fragments (e.g. "Editing <path>...</path>") is preserved by
               normal inline flow instead of being collapsed between
               anonymous flex items. */}
-          <span>{title}</span>
+          <span className="min-w-0 break-words">{title}</span>
           {chevronPosition === "after" && chevron}
         </div>
 
-        <div className="flex items-center">
+        <div className="flex shrink-0 items-center">
           {titleTrailing}
           {success && <SuccessIndicator status={success} />}
         </div>

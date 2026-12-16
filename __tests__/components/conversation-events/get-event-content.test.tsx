@@ -12,8 +12,11 @@ import { getEventContent } from "#/components/conversation-events/chat";
 import {
   ActionEvent,
   ObservationEvent,
+  OpenHandsEvent,
   SecurityRisk,
 } from "#/types/agent-server/core";
+import { getActionEventTitleDescriptor } from "#/components/conversation-events/chat/event-content-helpers/get-action-event-title";
+import { findInterruptedActionIds } from "#/components/conversation-events/chat/interrupted-actions";
 
 const terminalActionEvent: ActionEvent = {
   id: "action-1",
@@ -530,5 +533,86 @@ describe("getEventContent", () => {
     const alone = getEventContent(observation);
     expect(alone.title).toBe("test_control");
     expect(alone.details).toBe("Tool call dispatched to client.");
+  });
+});
+
+describe("titles inside the conversation's working directory", () => {
+  const workingDir = "/home/openhands/workspace/project/8d8f";
+
+  it.each([
+    [`cd ${workingDir} && cat > page.html`, "cat > page.html"],
+    [`cd "${workingDir}/" && ls`, "ls"],
+    // Only the exact working directory is noise; any other one is information.
+    [`cd ${workingDir}/src && ls`, `cd ${workingDir}/src && ls`],
+    [`cd ${workingDir}`, `cd ${workingDir}`],
+  ])("titles %s as %s", (command, expected) => {
+    expect(
+      getActionEventTitleDescriptor(
+        {
+          ...terminalActionEvent,
+          summary: undefined,
+          action: { ...terminalActionEvent.action, command } as never,
+        },
+        { workingDir },
+      ),
+    ).toMatchObject({ values: { command: expected } });
+  });
+
+  it("shows a file path relative to the working directory, others in full", () => {
+    const titleFor = (path: string) =>
+      getActionEventTitleDescriptor(
+        {
+          ...terminalActionEvent,
+          summary: undefined,
+          action: { kind: "FileEditorAction", command: "create", path } as never,
+        },
+        { workingDir },
+      );
+
+    expect(titleFor(`${workingDir}/docs/notes.md`)).toMatchObject({
+      values: { path: "docs/notes.md" },
+    });
+    expect(titleFor("/etc/hosts")).toMatchObject({
+      values: { path: "/etc/hosts" },
+    });
+  });
+});
+
+describe("interrupted commands", () => {
+  const pause = (id: string, kind: string) =>
+    ({
+      id,
+      kind,
+      source: "user",
+      timestamp: new Date().toISOString(),
+    }) as unknown as OpenHandsEvent;
+
+  it.each(["InterruptEvent", "PauseEvent"])(
+    "finds a command a %s cut short",
+    (kind) => {
+      const other = { ...terminalActionEvent, id: "action-2" };
+
+      expect([
+        ...findInterruptedActionIds([
+          terminalActionEvent,
+          terminalObservationEvent,
+          other,
+          pause("p1", kind),
+          { ...terminalActionEvent, id: "action-3" },
+        ]),
+      ]).toEqual(["action-2"]);
+    },
+  );
+
+  it("titles it as stopped instead of running", () => {
+    const { title } = getEventContent(
+      { ...terminalActionEvent, summary: undefined },
+      undefined,
+      { isInterrupted: true },
+    );
+
+    render(<span>{title}</span>);
+
+    expect(screen.getByText("ACTION_MESSAGE$RUN_STOPPED")).toBeInTheDocument();
   });
 });

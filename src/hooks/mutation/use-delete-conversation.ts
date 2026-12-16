@@ -1,18 +1,50 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { deleteConversationAndArchive } from "#/lib/data-platform/conversation-archive";
+import { useEventStore } from "#/stores/use-event-store";
+import { getHttpResponseStatus } from "#/utils/api-error-message";
 import { clearConversationLocalStorage } from "#/utils/conversation-local-storage";
+
+/** Deletes under way, so a second confirm joins the first one's request. */
+const deletionsInFlight = new Map<string, Promise<void>>();
+
+/**
+ * The agent-server answers 400 (cloud: 404) when the conversation is already
+ * gone. That is what was asked for, so only a conversation that still exists
+ * makes it an error.
+ */
+async function deleteUnlessGone(conversationId: string): Promise<void> {
+  try {
+    await AgentServerConversationService.deleteConversation(conversationId);
+  } catch (error) {
+    const status = getHttpResponseStatus(error);
+    if (status !== 400 && status !== 404) throw error;
+    const [conversation] =
+      await AgentServerConversationService.batchGetAppConversations([
+        conversationId,
+      ]).catch(() => {
+        throw error;
+      });
+    if (conversation) throw error;
+  }
+}
+
+function deleteOnce(conversationId: string): Promise<void> {
+  const running = deletionsInFlight.get(conversationId);
+  if (running) return running;
+  const deletion = deleteConversationAndArchive(conversationId, () =>
+    deleteUnlessGone(conversationId),
+  ).finally(() => deletionsInFlight.delete(conversationId));
+  deletionsInFlight.set(conversationId, deletion);
+  return deletion;
+}
 
 export const useDeleteConversation = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (variables: { conversationId: string }) =>
-      deleteConversationAndArchive(variables.conversationId, () =>
-        AgentServerConversationService.deleteConversation(
-          variables.conversationId,
-        ),
-      ),
+      deleteOnce(variables.conversationId),
     onMutate: async (variables) => {
       await queryClient.cancelQueries({ queryKey: ["user", "conversations"] });
       const previousConversations = queryClient.getQueryData([
@@ -31,8 +63,21 @@ export const useDeleteConversation = () => {
       return { previousConversations };
     },
 
-    onSuccess: (_, variables) => {
-      clearConversationLocalStorage(variables.conversationId);
+    onSuccess: async (_, { conversationId }) => {
+      clearConversationLocalStorage(conversationId);
+      // A studio reads its chat from these caches and would go on showing the
+      // deleted one with live controls. null is the server's answer for a
+      // chat that is gone; a refetch under way must not put it back.
+      const chat = { queryKey: ["user", "conversation", conversationId] };
+      await queryClient.cancelQueries(chat);
+      queryClient.setQueriesData(chat, null);
+      queryClient.removeQueries({
+        queryKey: ["conversation-history", conversationId],
+      });
+      const eventStore = useEventStore.getState();
+      if (eventStore.loadedConversationId === conversationId) {
+        eventStore.clearEvents();
+      }
     },
 
     onError: (err, variables, context) => {

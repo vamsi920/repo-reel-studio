@@ -138,6 +138,19 @@ describe("ChatInputLlmProfilePicker", () => {
     ).toHaveTextContent("OpenHands GLM-5.2 (free)");
   });
 
+  it("closes on Escape and gives focus back to the pill", () => {
+    renderWithProviders(<ChatInputLlmProfilePicker />);
+    const pill = screen.getByTestId("chat-input-llm-profile");
+    fireEvent.click(pill);
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    expect(
+      screen.queryByTestId("chat-input-llm-profile-popover"),
+    ).not.toBeInTheDocument();
+    expect(pill).toHaveFocus();
+  });
+
   it("links to the LLM profiles settings page", () => {
     const { container } = renderWithProviders(<ChatInputLlmProfilePicker />);
     fireEvent.click(screen.getByTestId("chat-input-llm-profile"));

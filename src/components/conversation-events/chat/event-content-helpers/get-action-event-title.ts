@@ -1,6 +1,7 @@
 import { CANVAS_UI_CLIENT_ACTION_KIND } from "#/constants/canvas-ui";
 import { LAUNCH_CHILD_CONVERSATION_ACTION_KIND } from "#/constants/child-conversation";
 import type { ActionEvent } from "#/types/agent-server/core";
+import { commandForTitle, pathForTitle } from "#/utils/working-dir-display";
 import { getClientToolTitle, isClientToolAction } from "./client-tool-content";
 
 export type EventTitleDescriptor =
@@ -13,6 +14,13 @@ export type EventTitleDescriptor =
       readonly kind: "text";
       readonly text: string;
     };
+
+export interface EventTitleOptions {
+  /** The conversation's working directory, left out of titles. */
+  readonly workingDir?: string;
+  /** The user stopped the run before this action finished. */
+  readonly isInterrupted?: boolean;
+}
 
 export const trimEventTitleText = (text: string, maxLength: number): string => {
   if (!text) return "";
@@ -29,6 +37,7 @@ export const getActionSummaryTitle = (event: ActionEvent): string | null => {
 
 export const getActionEventTitleDescriptor = (
   event: ActionEvent,
+  { workingDir, isInterrupted = false }: EventTitleOptions = {},
 ): EventTitleDescriptor => {
   const summary = getActionSummaryTitle(event);
   if (summary) {
@@ -42,8 +51,15 @@ export const getActionEventTitleDescriptor = (
     case "TerminalAction":
       return {
         kind: "translation",
-        key: "ACTION_MESSAGE$RUN",
-        values: { command: trimEventTitleText(event.action.command, 80) },
+        key: isInterrupted
+          ? "ACTION_MESSAGE$RUN_STOPPED"
+          : "ACTION_MESSAGE$RUN",
+        values: {
+          command: trimEventTitleText(
+            commandForTitle(event.action.command, workingDir),
+            80,
+          ),
+        },
       };
     case "FileEditorAction":
     case "StrReplaceEditorAction": {
@@ -56,7 +72,7 @@ export const getActionEventTitleDescriptor = (
       return {
         kind: "translation",
         key,
-        values: { path: event.action.path },
+        values: { path: pathForTitle(event.action.path, workingDir) },
       };
     }
     case "MCPToolAction":

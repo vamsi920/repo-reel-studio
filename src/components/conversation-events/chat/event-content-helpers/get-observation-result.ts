@@ -30,6 +30,8 @@ export const getObservationResult = (
       const exitCode = observation.exit_code;
       const { metadata } = observation;
 
+      // A refused command also reports -1, but nothing is still running.
+      if (observation.error && !observation.timeout) return "error";
       if (exitCode === -1 || metadata.exit_code === -1) return "timeout"; // Command timed out
       if (exitCode === 0 || metadata.exit_code === 0) return "success"; // Command executed successfully
       return "error"; // Command failed
@@ -38,9 +40,9 @@ export const getObservationResult = (
       const exitCode =
         observation.exit_code ?? observation.metadata.exit_code ?? null;
 
+      // A refused command also reports -1, but nothing is still running.
+      if (observation.is_error && !observation.timeout) return "error";
       if (observation.timeout || exitCode === -1) return "timeout";
-      if (exitCode === 0) return "success";
-      if (observation.is_error) return "error";
       return "success";
     }
     case "FileEditorObservation":

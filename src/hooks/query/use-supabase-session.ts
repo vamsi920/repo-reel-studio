@@ -2,6 +2,7 @@ import React from "react";
 import type { User } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
+import { clearConversationListCache } from "#/lib/conversation-list-cache";
 import {
   ENVIRONMENT_QUERY_KEYS,
   GITHUB_CONNECTION_QUERY_KEY,
@@ -47,6 +48,7 @@ export function useSupabaseSession(): SupabaseSessionState {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       const nextUserId = session?.user?.id ?? null;
       if (previousUserId !== undefined && nextUserId !== previousUserId) {
+        clearConversationListCache();
         queryClient.invalidateQueries({
           queryKey: ENVIRONMENT_QUERY_KEYS.all,
         });

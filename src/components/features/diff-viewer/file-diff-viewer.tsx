@@ -165,6 +165,17 @@ export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
 
   const handleDiffEditorMount = (editor: editor_t.IStandaloneDiffEditor) => {
     diffEditorRef.current = editor;
+    // The wrapper disposes the models before the editor, which Monaco reports
+    // as an uncaught error. It is told to keep them (below), so drop them
+    // here, once the whole editor is gone: the inner editor goes first, and
+    // the diff editor itself never fires `onDidDispose`.
+    const models = editor.getModel();
+    editor.getModifiedEditor().onDidDispose(() => {
+      queueMicrotask(() => {
+        models?.original.dispose();
+        models?.modified.dispose();
+      });
+    });
     updateEditorHeight();
     editor.getOriginalEditor().onDidContentSizeChange(updateEditorHeight);
     editor.getModifiedEditor().onDidContentSizeChange(updateEditorHeight);
@@ -200,6 +211,8 @@ export function FileDiffViewer({ path, type, commit }: FileDiffViewerProps) {
             language={language}
             original={isAdded ? "" : (diff?.original ?? "")}
             modified={isDeleted ? "" : (diff?.modified ?? "")}
+            keepCurrentOriginalModel
+            keepCurrentModifiedModel
             theme="custom-diff-theme"
             onMount={handleDiffEditorMount}
             beforeMount={beforeMount}

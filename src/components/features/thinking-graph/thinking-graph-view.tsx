@@ -9,6 +9,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Crosshair, Maximize2, Play, X } from "lucide-react";
+import { useWorkingDir } from "#/context/working-dir-context";
 import { I18nKey } from "#/i18n/declaration";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 import {
@@ -139,6 +140,7 @@ function ThinkingGraphCanvas({
 }) {
   const { t } = useTranslation("openhands");
   const { setCenter, fitView, getZoom } = useReactFlow();
+  const workingDir = useWorkingDir();
   const subagentTraces = useSubagentTraces(events);
   const [expanded, setExpanded] = React.useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -146,8 +148,8 @@ function ThinkingGraphCanvas({
   const [revealCount, setRevealCount] = React.useState<number | null>(null);
 
   const graph = React.useMemo(
-    () => buildThinkingGraph(events, expanded, subagentTraces),
-    [events, expanded, subagentTraces],
+    () => buildThinkingGraph(events, expanded, subagentTraces, workingDir),
+    [events, expanded, subagentTraces, workingDir],
   );
   const eventsById = React.useMemo(
     () => new Map(events.map((event) => [event.id, event] as const)),

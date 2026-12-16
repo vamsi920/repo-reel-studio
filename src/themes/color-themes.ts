@@ -100,6 +100,7 @@ import { AGENT_SERVER_UI_THEMEABLE_BRAND_VARIABLES } from "#/styles/agent-server
 import {
   APPEARANCE_ATTRIBUTE,
   darkPaletteDeclarations,
+  type ResolvedAppearance,
 } from "#/themes/appearance";
 
 /** CSS custom properties overridden by color themes (see applyColorTheme). */
@@ -222,6 +223,17 @@ export function persistColorTheme(key: ColorThemeKey): void {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Whether surfaces are light right now. Only a light palette in a light
+ * appearance is: the other color themes paint dark surfaces in both.
+ */
+export function isLightSurface(appearance: ResolvedAppearance): boolean {
+  return (
+    appearance === "light" &&
+    COLOR_THEMES[readPersistedColorTheme()].lightPaletteOnly === true
+  );
 }
 
 const THEME_STYLE_TAG_ID = "oh-color-theme-override";

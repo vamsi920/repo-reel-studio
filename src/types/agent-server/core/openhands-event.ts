@@ -13,6 +13,7 @@ import {
   ConversationStateUpdateEvent,
   ConversationErrorEvent,
   HookExecutionEvent,
+  InterruptEvent,
   PauseEvent,
   ServerErrorEvent,
   StreamingDeltaEvent,
@@ -42,5 +43,6 @@ export type OpenHandsEvent =
   | ConversationErrorEvent
   // Control events
   | PauseEvent
+  | InterruptEvent
   | ServerErrorEvent
   | StreamingDeltaEvent;

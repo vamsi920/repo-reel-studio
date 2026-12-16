@@ -316,6 +316,43 @@ describe("useWorkspaceFiles — cloud backend", () => {
   });
 });
 
+describe("useWorkspaceFiles — Neo's own folder", () => {
+  it("prunes .neodevex from the local listing", async () => {
+    useActiveBackendMock.mockReturnValue(makeBackend("local"));
+    executeCommandSpy.mockResolvedValue({
+      exit_code: 0,
+      stdout: "./a.txt\n",
+      stderr: "",
+    });
+
+    const { result } = renderHook(() => useWorkspaceFiles(), {
+      wrapper: makeWrapper(),
+    });
+    await waitFor(() => expect(result.current.data).toEqual(["a.txt"]));
+
+    expect(executeCommandSpy.mock.calls[0][2]).toContain(
+      "-name '.neodevex' -prune",
+    );
+  });
+
+  it("leaves .neodevex out of the cloud listing", () => {
+    useActiveBackendMock.mockReturnValue(makeBackend("cloud"));
+    useUnifiedGetGitChangesMock.mockReturnValue(
+      gitChangesResult([
+        { status: "A", path: ".neodevex/brain/BRAIN.md" },
+        { status: "A", path: "src/a.ts" },
+      ]),
+    );
+
+    const { result } = renderHook(() => useWorkspaceFiles(), {
+      wrapper: makeWrapper(),
+    });
+
+    expect(result.current.data).toEqual(["src/a.ts"]);
+    expect(result.current.totalCount).toBe(1);
+  });
+});
+
 describe("parseListingOutput", () => {
   it("separates the paths from the trailing total marker", () => {
     expect(parseListingOutput("./a.txt\n./b/c.txt\n__NEO_TOTAL__ 2\n")).toEqual(

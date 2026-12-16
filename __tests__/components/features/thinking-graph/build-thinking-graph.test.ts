@@ -75,6 +75,46 @@ describe("buildThinkingGraph", () => {
     expect(done.edges[0].active).toBe(false);
   });
 
+  it("stops a step the user interrupted and titles it as stopped", () => {
+    const interrupt = {
+      id: "i1",
+      kind: "InterruptEvent",
+      timestamp: ts(),
+      source: "user",
+    } as unknown as OpenHandsEvent;
+
+    const graph = buildThinkingGraph([
+      userMessage("u1", "go"),
+      bash("a1"),
+      interrupt,
+    ]);
+
+    expect(graph.nodes[1]).toMatchObject({
+      status: "error",
+      title: { key: "ACTION_MESSAGE$RUN_STOPPED" },
+    });
+    expect(graph.edges[0].active).toBe(false);
+  });
+
+  it("names the file of a step relative to the working directory", () => {
+    const graph = buildThinkingGraph(
+      [
+        userMessage("u1", "go"),
+        action("a1", "FileEditorAction", {
+          command: "create",
+          path: "/w/8d8f/notes.md",
+        }),
+      ],
+      undefined,
+      undefined,
+      "/w/8d8f",
+    );
+
+    expect(graph.nodes[1].title).toMatchObject({
+      values: { path: "notes.md" },
+    });
+  });
+
   it("puts an action's thought on the line just before the step it led to", () => {
     const events = [
       userMessage("u1", "go"),

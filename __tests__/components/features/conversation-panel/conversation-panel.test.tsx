@@ -29,8 +29,12 @@ import { useConversationPanelPreferencesStore } from "#/stores/conversation-pane
 import { useArchivedConversationsStore } from "#/stores/archived-conversations-store";
 import { usePinnedConversationsStore } from "#/stores/pinned-conversations-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
-import { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import {
+  AppConversation,
+  AppConversationPage,
+} from "#/api/conversation-service/agent-server-conversation-service.types";
 import { ExecutionStatus } from "#/types/agent-server/core";
+import { clearConversationListCache } from "#/lib/conversation-list-cache";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { __resetActiveStoreForTests } from "#/api/backend-registry/active-store";
 import { SEEDED_DEFAULT_BACKEND_ID } from "#/api/backend-registry/default-backend";
@@ -120,6 +124,7 @@ describe("ConversationPanel", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clearConversationListCache();
     mockStopConversationMutate.mockClear();
     _mockConversationCounter = 0;
     usePinnedConversationsStore.setState({ pinsByBackendId: {} });
@@ -165,6 +170,43 @@ describe("ConversationPanel", () => {
     // NOTE that we filter out conversations that don't have a created_at property
     // (mock data has 4 conversations, but only 3 have a created_at property)
     expect(cards).toHaveLength(3);
+  });
+
+  it("shows the last known list while the server is busy, then the fresh one", async () => {
+    localStorage.clear();
+    const search = vi.spyOn(
+      AgentServerConversationService,
+      "searchConversations",
+    );
+    search.mockResolvedValue({
+      items: [createMockConversation({ id: "old", title: "Known chat" })],
+      next_page_id: null,
+    });
+    const first = renderConversationPanel();
+    await screen.findByText("Known chat");
+    first.unmount();
+
+    let answer: (page: AppConversationPage) => void = () => {};
+    search.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    renderConversationPanel();
+
+    expect(await screen.findByText("Known chat")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("conversation-card-skeleton"),
+    ).not.toBeInTheDocument();
+
+    await waitFor(() => expect(search).toHaveBeenCalledTimes(2));
+    answer({
+      items: [createMockConversation({ id: "new", title: "Fresh chat" })],
+      next_page_id: null,
+    });
+    expect(await screen.findByText("Fresh chat")).toBeInTheDocument();
+    expect(screen.queryByText("Known chat")).not.toBeInTheDocument();
   });
 
   it("should display an empty state when there are no conversations", async () => {

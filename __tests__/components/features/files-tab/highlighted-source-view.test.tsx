@@ -1,5 +1,9 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import {
+  coldarkCold,
+  vscDarkPlus,
+} from "react-syntax-highlighter/dist/esm/styles/prism";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import {
   HighlightedSourceView,
@@ -11,8 +15,19 @@ import {
 // Prism is the expensive part under test; stub it so these tests assert
 // *which* path is chosen without paying for a real highlight.
 vi.mock("#/components/features/markdown/syntax-highlighter", () => ({
-  SyntaxHighlighter: ({ children }: { children: string }) => (
-    <code data-testid="prism-stub">{children.length}</code>
+  SyntaxHighlighter: ({
+    children,
+    style,
+  }: {
+    children: string;
+    style: Record<string, { color?: string }>;
+  }) => (
+    <code
+      data-testid="prism-stub"
+      data-text-color={style['pre[class*="language-"]'].color}
+    >
+      {children.length}
+    </code>
   ),
 }));
 
@@ -37,6 +52,29 @@ describe("isTooLargeToHighlight", () => {
 });
 
 describe("HighlightedSourceView", () => {
+  afterEach(() => localStorage.clear());
+
+  // The panel behind the code follows the colour theme, and Neo-Neutral /
+  // Neo-Neo paint it dark even while the appearance says light.
+  it.each([
+    ["light", "openhands-deepsea", coldarkCold],
+    ["dark", "openhands-deepsea", vscDarkPlus],
+    ["light", "openhands-neutral", vscDarkPlus],
+  ] as const)(
+    "picks a readable palette for %s appearance on %s",
+    (appearance, colorTheme, expected) => {
+      localStorage.setItem("openhands-appearance", appearance);
+      localStorage.setItem("openhands-color-theme", colorTheme);
+
+      render(<HighlightedSourceView path="data.json" text="{}" />);
+
+      expect(screen.getByTestId("prism-stub")).toHaveAttribute(
+        "data-text-color",
+        expected['pre[class*="language-"]'].color,
+      );
+    },
+  );
+
   it("highlights a small source file with Prism", () => {
     // Arrange + Act
     render(<HighlightedSourceView path="a.py" text={"print(1)\n"} />);

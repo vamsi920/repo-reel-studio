@@ -8,6 +8,7 @@ import {
   isActionEvent,
   isObservationEvent,
 } from "#/types/agent-server/type-guards";
+import { useWorkingDir } from "#/context/working-dir-context";
 import { I18nKey } from "#/i18n/declaration";
 import { getEventContent } from "../event-content-helpers/get-event-content";
 import { IsInEventGroupContext } from "../../../features/chat/is-in-event-group-context";
@@ -26,6 +27,8 @@ interface EventGroupProps {
    * when omitted.
    */
   actionsById?: Map<string, ActionEvent>;
+  /** Actions in the group that the user stopped; they are not in flight. */
+  interruptedActionIds?: ReadonlySet<string>;
   /**
    * `true` once an event outside this group has been emitted after it, so the
    * group is no longer the "live" tail of the chat. While `false` (the
@@ -62,10 +65,12 @@ interface EventGroupProps {
 export function EventGroup({
   events,
   actionsById,
+  interruptedActionIds,
   isFinalized = false,
   children,
 }: EventGroupProps) {
   const { t } = useTranslation("openhands");
+  const workingDir = useWorkingDir();
   const [expanded, setExpanded] = React.useState(false);
   const contentId = React.useId();
   const buttonId = `${contentId}-toggle`;
@@ -77,10 +82,11 @@ export function EventGroup({
   // Each ObservationEvent in the group is a completed action. An ActionEvent
   // that's still here (i.e. not yet replaced by its observation in the UI
   // events array) is an action currently in flight.
-  const pendingAction = events.find((e): e is ActionEvent => isActionEvent(e));
+  const isInterrupted = (event: OpenHandsEvent) =>
+    isActionEvent(event) && !!interruptedActionIds?.has(event.id);
+  const isRunning = events.some((e) => isActionEvent(e) && !isInterrupted(e));
   const completedCount = events.filter(isObservationEvent).length;
   const totalCount = events.length;
-  const isRunning = !!pendingAction;
 
   // Title of the most recent groupable event. While running this is the
   // pending action; otherwise it's the latest observation, with its
@@ -90,20 +96,27 @@ export function EventGroup({
   let latestTitle: React.ReactNode = null;
   if (latestEvent) {
     if (isActionEvent(latestEvent)) {
-      latestTitle = getEventContent(latestEvent).title;
+      latestTitle = getEventContent(latestEvent, undefined, {
+        workingDir,
+        isInterrupted: isInterrupted(latestEvent),
+      }).title;
     } else if (isObservationEvent(latestEvent)) {
       const lookup = actionsById ?? buildActionsById(events);
       const correspondingAction = lookup.get(latestEvent.action_id);
-      latestTitle = getEventContent(latestEvent, correspondingAction).title;
+      latestTitle = getEventContent(latestEvent, correspondingAction, {
+        workingDir,
+      }).title;
     }
   }
 
-  const countSummary = isRunning
-    ? t(I18nKey.EVENT_GROUP$ACTIONS_PROGRESS, {
-        completed: completedCount,
-        total: totalCount,
-      })
-    : t(I18nKey.EVENT_GROUP$ACTIONS_COMPLETED, { count: totalCount });
+  // A stopped action never completed, so the group must not count it as done.
+  const countSummary =
+    completedCount < totalCount
+      ? t(I18nKey.EVENT_GROUP$ACTIONS_PROGRESS, {
+          completed: completedCount,
+          total: totalCount,
+        })
+      : t(I18nKey.EVENT_GROUP$ACTIONS_COMPLETED, { count: totalCount });
 
   const Chevron = expanded ? ArrowUp : ArrowDown;
 

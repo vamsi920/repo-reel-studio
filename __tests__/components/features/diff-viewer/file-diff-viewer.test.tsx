@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -19,6 +19,8 @@ const mockRefetch = vi.fn();
 // Content height Monaco reports for the mocked editor(s), settable per test
 // so we can exercise the small-diff (auto-fit) and huge-diff (capped) paths.
 let mockContentHeight = 380;
+// Order in which the mocked Monaco objects were disposed.
+let mockDisposals: string[] = [];
 
 vi.mock("#/hooks/query/use-unified-git-diff", () => ({
   useUnifiedGitDiff: () => ({
@@ -36,14 +38,34 @@ vi.mock("@monaco-editor/react", () => ({
   DiffEditor: (props: Record<string, unknown>) => {
     const onMount = props.onMount as ((editor: unknown) => void) | undefined;
     useEffect(() => {
+      let onInnerEditorDispose = () => {};
       const fakeSubEditor = {
         getContentHeight: () => mockContentHeight,
         onDidContentSizeChange: () => {},
       };
+      const models = {
+        original: { dispose: () => mockDisposals.push("original") },
+        modified: { dispose: () => mockDisposals.push("modified") },
+      };
       onMount?.({
+        getModel: () => models,
         getOriginalEditor: () => fakeSubEditor,
-        getModifiedEditor: () => fakeSubEditor,
+        getModifiedEditor: () => ({
+          ...fakeSubEditor,
+          onDidDispose: (listener: () => void) => {
+            onInnerEditorDispose = listener;
+          },
+        }),
       });
+      // Same order as @monaco-editor/react: the models first unless asked to
+      // keep them, then the editor, whose inner editor goes before its
+      // "model disposed too early" check does.
+      return () => {
+        if (!props.keepCurrentOriginalModel) models.original.dispose();
+        if (!props.keepCurrentModifiedModel) models.modified.dispose();
+        onInnerEditorDispose();
+        mockDisposals.push("editor");
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return (
@@ -83,6 +105,7 @@ describe("FileDiffViewer", () => {
     mockIsError = false;
     mockError = null;
     mockRefetch.mockClear();
+    mockDisposals = [];
     mockContentHeight = 380;
   });
 
@@ -103,6 +126,20 @@ describe("FileDiffViewer", () => {
     expect(screen.getByTestId("view-mode-old")).toBeInTheDocument();
     expect(screen.getByTestId("view-mode-diff")).toBeInTheDocument();
     expect(screen.getByTestId("view-mode-new")).toBeInTheDocument();
+  });
+
+  it("disposes the diff models only after the diff editor is gone", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <FileDiffViewer path="src/index.ts" type="M" />,
+    );
+    await expand(user);
+
+    unmount();
+
+    await waitFor(() =>
+      expect(mockDisposals).toEqual(["editor", "original", "modified"]),
+    );
   });
 
   it("shows diff editor by default when expanded", async () => {

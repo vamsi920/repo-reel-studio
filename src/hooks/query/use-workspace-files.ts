@@ -43,6 +43,8 @@ export interface WorkspaceFilesResult {
   refetch: () => void;
 }
 
+const NEO_DIR = ".neodevex";
+
 // Directory names that we never want to descend into when listing files.
 const EXCLUDED_DIRS = [
   ".git",
@@ -59,6 +61,8 @@ const EXCLUDED_DIRS = [
   ".turbo",
   ".parcel-cache",
   "target",
+  // Neo's own notes (memory, BRAIN.md, KT docs), not the user's work.
+  NEO_DIR,
 ];
 
 // Build a `find` invocation that lists files relative to the workspace root.
@@ -211,7 +215,8 @@ function useCloudWorkspaceFiles(enabled: boolean): WorkspaceFilesResult {
     if (!enabled) return undefined;
     const paths = gitChanges.data
       .filter((change) => change.status !== "D")
-      .map((change) => change.path);
+      .map((change) => change.path)
+      .filter((path) => normalizePath(path).split("/")[0] !== NEO_DIR);
     const unique = Array.from(new Set(paths));
     // `useUnifiedGetGitChanges` always hands back an array, so a request
     // that failed before anything arrived would otherwise look like an

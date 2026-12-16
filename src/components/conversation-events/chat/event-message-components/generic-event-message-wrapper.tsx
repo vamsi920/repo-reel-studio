@@ -5,6 +5,7 @@ import {
 } from "#/types/agent-server/core";
 import { InvokeSkillObservation } from "#/types/agent-server/core/base/observation";
 import { I18nKey } from "#/i18n/declaration";
+import { useWorkingDir } from "#/context/working-dir-context";
 import { GenericEventMessage } from "../../../features/chat/generic-event-message";
 import { getEventContent } from "../event-content-helpers/get-event-content";
 import {
@@ -31,6 +32,8 @@ interface GenericEventMessageWrapperProps {
   event: OpenHandsEvent | SkillReadyEvent;
   isLastMessage: boolean;
   correspondingAction?: ActionEvent;
+  /** The user stopped the run before this action finished. */
+  isInterrupted?: boolean;
 }
 
 /**
@@ -69,8 +72,13 @@ export function GenericEventMessageWrapper({
   event,
   isLastMessage,
   correspondingAction,
+  isInterrupted = false,
 }: GenericEventMessageWrapperProps) {
-  const { title, details } = getEventContent(event, correspondingAction);
+  const workingDir = useWorkingDir();
+  const { title, details } = getEventContent(event, correspondingAction, {
+    workingDir,
+    isInterrupted,
+  });
 
   // TaskTrackerObservation has its own rendering
   if (

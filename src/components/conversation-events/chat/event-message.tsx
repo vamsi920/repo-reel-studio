@@ -61,6 +61,8 @@ interface EventMessageProps {
    * Has no effect on `ThinkAction`, whose thought IS its action body.
    */
   suppressThought?: boolean;
+  /** The user stopped the run before this action finished. */
+  isInterrupted?: boolean;
 }
 
 /**
@@ -150,6 +152,7 @@ export function EventMessage({
   planPreviewEventIds,
   actionsById,
   suppressThought = false,
+  isInterrupted = false,
 }: EventMessageProps) {
   const { data: config } = useConfig();
   const { planContent } = useConversationStore();
@@ -256,6 +259,7 @@ export function EventMessage({
         <GenericEventMessageWrapper
           event={event}
           isLastMessage={isLastMessage}
+          isInterrupted={isInterrupted}
         />
       </>
     );

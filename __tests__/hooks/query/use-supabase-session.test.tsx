@@ -2,6 +2,11 @@ import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import {
+  readConversationListCache,
+  writeConversationListCache,
+} from "#/lib/conversation-list-cache";
 import { useSupabaseSession } from "#/hooks/query/use-supabase-session";
 import {
   ENVIRONMENT_QUERY_KEYS,
@@ -97,6 +102,21 @@ describe("useSupabaseSession", () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: NEODEVEX_PULL_REQUESTS_QUERY_KEY }),
     );
+  });
+
+  it("forgets the remembered conversation list when the user signs out", () => {
+    const scope = { backendId: "b", orgId: null, owner: "user-a" };
+    writeConversationListCache(scope, [
+      { id: "c1", title: "Private title" } as AppConversation,
+    ]);
+    const { wrapper } = makeWrapper();
+    renderHook(() => useSupabaseSession(), { wrapper });
+
+    state.authChangeCallback!("INITIAL_SESSION", session("user-a"));
+    expect(readConversationListCache(scope)).toBeDefined();
+    state.authChangeCallback!("SIGNED_OUT", null);
+
+    expect(readConversationListCache(scope)).toBeUndefined();
   });
 
   it("does not invalidate those caches when the same user's session merely refreshes", () => {

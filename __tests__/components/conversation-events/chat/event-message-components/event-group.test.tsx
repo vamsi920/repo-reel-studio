@@ -117,6 +117,28 @@ describe("EventGroup", () => {
     expect(screen.getByText(/ACTION_MESSAGE\$RUN/)).toBeInTheDocument();
   });
 
+  it("stops the spinner when the last action was interrupted", () => {
+    renderWithProviders(
+      <EventGroup
+        events={[
+          makeBashObservation("o1", "a1", "ls"),
+          makeBashAction("a2", "sleep 100"),
+        ]}
+        interruptedActionIds={new Set(["a2"])}
+      >
+        <div>child</div>
+      </EventGroup>,
+    );
+
+    expect(screen.queryByTestId("spinner-icon")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("ACTION_MESSAGE$RUN_STOPPED"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("EVENT_GROUP$ACTIONS_PROGRESS"),
+    ).toBeInTheDocument();
+  });
+
   it("keeps showing the latest completed action's title while the group is still the live tail", () => {
     // All observations -> nothing in flight, but the group has not been
     // "moved past" yet, so we expect the latest observation's title to keep

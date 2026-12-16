@@ -1,4 +1,5 @@
 import { Trans } from "react-i18next";
+import { useWorkingDir } from "#/context/working-dir-context";
 import type { OHEvent } from "#/stores/use-event-store";
 import type { UserRejectObservation } from "#/types/agent-server/core";
 import {
@@ -49,7 +50,10 @@ const LIVE_ACTION_KINDS = new Set([
   "BrowserCloseTabAction",
 ]);
 
-const getLiveActionTitle = (event: OHEvent): EventTitleDescriptor | null => {
+const getLiveActionTitle = (
+  event: OHEvent,
+  workingDir?: string,
+): EventTitleDescriptor | null => {
   if (!isActionEvent(event)) return null;
 
   const summary = getActionSummaryTitle(event);
@@ -58,7 +62,7 @@ const getLiveActionTitle = (event: OHEvent): EventTitleDescriptor | null => {
   }
 
   return LIVE_ACTION_KINDS.has(event.action.kind)
-    ? getActionEventTitleDescriptor(event)
+    ? getActionEventTitleDescriptor(event, { workingDir })
     : null;
 };
 
@@ -69,6 +73,7 @@ const isUserRejectObservation = (
 
 export const deriveLiveActivity = (
   events: readonly OHEvent[],
+  workingDir?: string,
 ): EventTitleDescriptor => {
   const resolvedActionIds = new Set<string>();
   const resolvedToolCallIds = new Set<string>();
@@ -116,7 +121,7 @@ export const deriveLiveActivity = (
       !resolvedActionIds.has(event.id) &&
       !resolvedToolCallIds.has(event.tool_call_id)
     ) {
-      return getLiveActionTitle(event) ?? THINKING_ACTIVITY;
+      return getLiveActionTitle(event, workingDir) ?? THINKING_ACTIVITY;
     }
   }
 
@@ -128,7 +133,7 @@ interface TypingIndicatorProps {
 }
 
 export function TypingIndicator({ events }: TypingIndicatorProps) {
-  const activity = deriveLiveActivity(events);
+  const activity = deriveLiveActivity(events, useWorkingDir());
 
   return (
     <div

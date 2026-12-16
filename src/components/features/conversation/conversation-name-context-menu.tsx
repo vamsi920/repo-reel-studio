@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
+import { useCloseOnEscape } from "#/hooks/use-close-on-escape";
 import { useBreakpoint } from "#/hooks/use-breakpoint";
 import { cn } from "#/utils/utils";
 import { ContextMenu } from "#/ui/context-menu";
@@ -114,6 +115,7 @@ export function ConversationNameContextMenu({
   const { data: conversation } = useActiveConversation();
   const isArchivedConversation = useIsArchivedConversation();
   const ref = useClickOutsideElement<HTMLUListElement>(onClose, anchorRef);
+  useCloseOnEscape(true, onClose, anchorRef);
 
   const anchorElement = anchorRef?.current ?? null;
   const portalRef = React.useRef<HTMLDivElement>(null);

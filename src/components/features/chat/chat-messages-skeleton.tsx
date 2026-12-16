@@ -1,7 +1,14 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useActiveBackend } from "#/contexts/active-backend-context";
 import { cn } from "#/utils/utils";
 import { I18nKey } from "#/i18n/declaration";
+
+/**
+ * A local agent-server cannot answer for a conversation while it is inside a
+ * tool call (it holds the state lock), so a wait this long means a step runs.
+ */
+const LONG_WAIT_MS = 5_000;
 
 const SKELETON_PATTERN = [
   { width: "w-[25%]", height: "h-4", align: "justify-end" },
@@ -25,6 +32,13 @@ function SkeletonBlock({ width, height }: { width: string; height: string }) {
 
 export function ChatMessagesSkeleton() {
   const { t } = useTranslation("openhands");
+  const { backend } = useActiveBackend();
+  const [isLongWait, setIsLongWait] = React.useState(false);
+
+  React.useEffect(() => {
+    const timer = window.setTimeout(() => setIsLongWait(true), LONG_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <div
@@ -32,6 +46,11 @@ export function ChatMessagesSkeleton() {
       data-testid="chat-messages-skeleton"
       aria-label={t(I18nKey.CHAT_INTERFACE$LOADING_CONVERSATION)}
     >
+      {isLongWait && backend.kind === "local" && (
+        <p role="status" className="text-sm text-[var(--oh-muted)]">
+          {t(I18nKey.CHAT_INTERFACE$HISTORY_WAITING_FOR_STEP)}
+        </p>
+      )}
       {SKELETON_PATTERN.map((item, i) => (
         <div key={i} className={cn("flex w-full", item.align)}>
           <SkeletonBlock width={item.width} height={item.height} />

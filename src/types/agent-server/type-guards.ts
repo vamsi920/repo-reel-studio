@@ -46,6 +46,7 @@ import { ACPToolCallEvent } from "./core/events/acp-tool-call-event";
 import { StreamingDeltaEvent } from "./core/events/streaming-delta-event";
 import { SystemPromptEvent } from "./core/events/system-event";
 import { CondensationEvent } from "./core/events/condensation-event";
+import { InterruptEvent, PauseEvent } from "./core/events/pause-event";
 
 /**
  * Type guard to check if an unknown value is a valid BaseEvent
@@ -344,3 +345,10 @@ export const isCondensationEvent = (
 export function isAgentServerEvent(event: unknown): event is OpenHandsEvent {
   return isBaseEvent(event);
 }
+
+/** The user paused or interrupted the run (see `pause-event.ts`). */
+export const isInterruptionEvent = (
+  event: OpenHandsEvent,
+): event is PauseEvent | InterruptEvent =>
+  "kind" in event &&
+  (event.kind === "PauseEvent" || event.kind === "InterruptEvent");

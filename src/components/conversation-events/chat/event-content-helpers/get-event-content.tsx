@@ -30,6 +30,7 @@ import { TaskTrackingObservationContent } from "../task-tracking/task-tracking-o
 import { TaskTrackerObservation } from "#/types/agent-server/core/base/observation";
 import { SkillReadyEvent, isSkillReadyEvent } from "./create-skill-ready-event";
 import { resolveVisualizerBody } from "../../../features/chat/tool-visualizers/dispatcher";
+import { commandForTitle, pathForTitle } from "#/utils/working-dir-display";
 import i18n from "#/i18n";
 import { I18nKey } from "#/i18n/declaration";
 import {
@@ -37,6 +38,7 @@ import {
   getActionSummaryTitle,
   trimEventTitleText,
   type EventTitleDescriptor,
+  type EventTitleOptions,
 } from "./get-action-event-title";
 
 // Helper function to create title from translation key
@@ -132,7 +134,10 @@ const getVisionInspectObservationTitle = (
 };
 
 // Action Event Processing
-const getActionEventTitle = (event: OpenHandsEvent): React.ReactNode => {
+const getActionEventTitle = (
+  event: OpenHandsEvent,
+  options?: EventTitleOptions,
+): React.ReactNode => {
   // Early return if not an action event
   if (!isActionEvent(event)) {
     return "";
@@ -143,13 +148,14 @@ const getActionEventTitle = (event: OpenHandsEvent): React.ReactNode => {
     return visionInspectTitle;
   }
 
-  return renderTitleDescriptor(getActionEventTitleDescriptor(event));
+  return renderTitleDescriptor(getActionEventTitleDescriptor(event, options));
 };
 
 // Observation Event Processing
 const getObservationEventTitle = (
   event: OpenHandsEvent,
   correspondingAction?: ActionEvent,
+  { workingDir }: EventTitleOptions = {},
 ): React.ReactNode => {
   // Early return if not an observation event
   if (!isObservationEvent(event)) {
@@ -186,7 +192,10 @@ const getObservationEventTitle = (
       observationKey = "OBSERVATION_MESSAGE$RUN";
       observationValues = {
         command: event.observation.command
-          ? trimEventTitleText(event.observation.command, 80)
+          ? trimEventTitleText(
+              commandForTitle(event.observation.command, workingDir),
+              80,
+            )
           : "",
       };
       break;
@@ -200,7 +209,7 @@ const getObservationEventTitle = (
         observationKey = "OBSERVATION_MESSAGE$EDIT";
       }
       observationValues = {
-        path: event.observation.path || "",
+        path: pathForTitle(event.observation.path || "", workingDir),
       };
       break;
     case "MCPToolObservation":
@@ -319,6 +328,7 @@ const getClientToolObservationDetails = (
 export const getEventContent = (
   event: OpenHandsEvent | SkillReadyEvent,
   correspondingAction?: ActionEvent,
+  options?: EventTitleOptions,
 ) => {
   let title: React.ReactNode = "";
   let details: string | React.ReactNode = "";
@@ -334,11 +344,11 @@ export const getEventContent = (
     }
     details = event._skillReadyContent;
   } else if (isActionEvent(event)) {
-    title = getActionEventTitle(event);
+    title = getActionEventTitle(event, options);
     // Per-tool React visualizer when one is registered; markdown otherwise.
     details = resolveVisualizerBody(event) ?? getActionContent(event);
   } else if (isObservationEvent(event)) {
-    title = getObservationEventTitle(event, correspondingAction);
+    title = getObservationEventTitle(event, correspondingAction, options);
 
     // For TaskTrackerObservation, use React component instead of markdown
     if (event.observation.kind === "TaskTrackerObservation") {

@@ -5,7 +5,11 @@ import {
   isSameStreamingSender,
   mergeStreamingDeltaEvent,
 } from "#/utils/handle-event-for-ui";
-import { isStreamingDeltaEvent } from "#/types/agent-server/type-guards";
+import {
+  isActionEvent,
+  isObservationEvent,
+  isStreamingDeltaEvent,
+} from "#/types/agent-server/type-guards";
 
 export type OHEvent = OpenHandsEvent & {
   isFromPlanningAgent?: boolean;
@@ -32,21 +36,20 @@ const compareTimestamps = (a: string, b: string): number => {
   return a.localeCompare(b);
 };
 
-/**
- * Compare two events by timestamp for sorting.
- * Events without timestamps are placed at the end.
- */
-const compareEventsByTimestamp = (a: OHEvent, b: OHEvent): number => {
-  const timestampA = getEventTimestamp(a);
-  const timestampB = getEventTimestamp(b);
-
-  // Events without timestamps go to the end
+/** Compare two timestamps for sorting; missing ones go to the end. */
+const compareOptionalTimestamps = (
+  timestampA: string | undefined,
+  timestampB: string | undefined,
+): number => {
   if (!timestampA && !timestampB) return 0;
   if (!timestampA) return 1;
   if (!timestampB) return -1;
 
   return compareTimestamps(timestampA, timestampB);
 };
+
+const compareEventsByTimestamp = (a: OHEvent, b: OHEvent): number =>
+  compareOptionalTimestamps(getEventTimestamp(a), getEventTimestamp(b));
 
 /**
  * Check if the new event needs sorting (i.e., it's out of order).
@@ -149,10 +152,32 @@ const appendEvent = (state: EventState, event: OHEvent): EventState => {
   };
 };
 
+/**
+ * Sort what the chat shows. A result stands in for the action it answers, so
+ * it belongs where the action was: ordered by its own finish time, parallel
+ * steps would shuffle and a result could precede the thought announcing it.
+ */
+const sortUiEvents = (uiEvents: OHEvent[], events: OHEvent[]): OHEvent[] => {
+  const actionTimestamps = new Map<string, string>();
+  for (const event of events) {
+    if (isActionEvent(event)) actionTimestamps.set(event.id, event.timestamp);
+  }
+  return uiEvents
+    .map((event) => ({
+      event,
+      timestamp:
+        (isObservationEvent(event)
+          ? actionTimestamps.get(event.action_id)
+          : undefined) ?? getEventTimestamp(event),
+    }))
+    .sort((a, b) => compareOptionalTimestamps(a.timestamp, b.timestamp))
+    .map(({ event }) => event);
+};
+
 const sortEventState = (state: EventState): EventState => ({
   ...state,
   events: [...state.events].sort(compareEventsByTimestamp),
-  uiEvents: [...state.uiEvents].sort(compareEventsByTimestamp),
+  uiEvents: sortUiEvents(state.uiEvents, state.events),
 });
 
 const applyAddEvent = (state: EventState, event: OHEvent): EventState => {

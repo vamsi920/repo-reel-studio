@@ -5,7 +5,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { useBackendScopedPath } from "#/hooks/use-backend-scoped-path";
-import { usePaginatedConversations } from "#/hooks/query/use-paginated-conversations";
+import { useSidebarConversations } from "#/hooks/query/use-sidebar-conversations";
 import { useStartTasks } from "#/hooks/query/use-start-tasks";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useUnifiedPauseConversation } from "#/hooks/mutation/use-unified-stop-conversation";
@@ -290,7 +290,8 @@ export function ConversationPanel({
     isFetching,
     isFetchingNextPage,
     fetchNextPage,
-  } = usePaginatedConversations();
+    isPlaceholderData,
+  } = useSidebarConversations();
 
   // Fetch in-progress start tasks
   const { data: startTasks } = useStartTasks();
@@ -999,7 +1000,11 @@ export function ConversationPanel({
   // Gate on `isLoading` / `!isFetched` (true only until the first fetch settles),
   // not `isFetching` — the latter flips back to true on every 10s background
   // refetch, causing the skeleton/empty-state to flicker when the list is empty.
-  const showInitialSkeleton = isLoading || !isFetched;
+  // The remembered list replaces the skeleton, except in the icon rail, which
+  // shows running conversations only and cannot know them yet.
+  const showInitialSkeleton = isPlaceholderData
+    ? compact
+    : isLoading || !isFetched;
   const showPinnedSection =
     !compact && !showInitialSkeleton && pinnedConversations.length > 0;
   const showEmptyState =

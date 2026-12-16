@@ -1,8 +1,10 @@
 import React from "react";
 import { OpenHandsEvent } from "#/types/agent-server/core";
+import { isActionEvent } from "#/types/agent-server/type-guards";
 import { EventMessage } from "./event-message";
 import { usePlanPreviewEvents } from "./hooks/use-plan-preview-events";
 import { groupEvents } from "./group-events";
+import { findInterruptedActionIds } from "./interrupted-actions";
 import { buildActionsById } from "./event-thought-helpers";
 import { EventGroup } from "./event-message-components/event-group";
 import { ThoughtEventMessage } from "./event-message-components/thought-event-message";
@@ -77,6 +79,11 @@ export const Messages: React.FC<MessagesProps> = React.memo(
       [allEvents],
     );
 
+    const interruptedActionIds = React.useMemo(
+      () => findInterruptedActionIds(allEvents),
+      [allEvents],
+    );
+
     const renderEventMessage = (
       event: OpenHandsEvent,
       index: number,
@@ -91,6 +98,9 @@ export const Messages: React.FC<MessagesProps> = React.memo(
         planPreviewEventIds={planPreviewEventIds}
         actionsById={actionsById}
         suppressThought={suppressThought}
+        isInterrupted={
+          isActionEvent(event) && interruptedActionIds.has(event.id)
+        }
       />
     );
 
@@ -129,6 +139,7 @@ export const Messages: React.FC<MessagesProps> = React.memo(
               <EventGroup
                 events={item.events}
                 actionsById={actionsById}
+                interruptedActionIds={interruptedActionIds}
                 isFinalized={isFinalized}
               >
                 {item.events.map((event, offset) =>

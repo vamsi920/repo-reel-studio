@@ -22,6 +22,7 @@ import {
   getActionEventTitleDescriptor,
   trimEventTitleText,
 } from "#/components/conversation-events/chat/event-content-helpers/get-action-event-title";
+import { findInterruptedActionIds } from "#/components/conversation-events/chat/interrupted-actions";
 import type {
   ThinkingGraph,
   ThinkingGraphEdge,
@@ -134,7 +135,14 @@ export function buildThinkingGraph(
   events: readonly OpenHandsEvent[],
   expandedClusters: ReadonlySet<string> = new Set(),
   subagentTraces: ReadonlyMap<string, SubagentTrace> = new Map(),
+  workingDir?: string,
 ): ThinkingGraph {
+  const interruptedActionIds = findInterruptedActionIds(events);
+  const titleOf = (event: ActionEvent) =>
+    getActionEventTitleDescriptor(event, {
+      workingDir,
+      isInterrupted: interruptedActionIds.has(event.id),
+    });
   const nodes = new Map<string, DraftNode>();
   const creation: string[] = [];
   const mainLine: string[] = [];
@@ -275,7 +283,7 @@ export function buildThinkingGraph(
             lane: 0,
             status: "running",
             label: "",
-            title: getActionEventTitleDescriptor(event),
+            title: titleOf(event),
             toolCategory: toolCategoryOf(event),
             eventId: event.id,
           });
@@ -326,7 +334,7 @@ export function buildThinkingGraph(
             lane: 0,
             status: "running",
             label: "",
-            title: getActionEventTitleDescriptor(event),
+            title: titleOf(event),
             toolCategory: toolCategoryOf(event),
             eventId: event.id,
             forkId: fork.id,
@@ -412,6 +420,12 @@ export function buildThinkingGraph(
         eventId: id,
       });
     }
+  }
+
+  // A step the user stopped gets no observation to end it.
+  for (const actionId of interruptedActionIds) {
+    const node = nodes.get(nodeByActionId.get(actionId) ?? "");
+    if (node?.status === "running") node.status = "error";
   }
 
   // Sub-agent internals, from the trace their hook writes.

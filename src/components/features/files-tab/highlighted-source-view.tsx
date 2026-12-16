@@ -1,8 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/esm/styles/prism";
+import {
+  coldarkCold,
+  vscDarkPlus,
+} from "react-syntax-highlighter/dist/esm/styles/prism";
 
 import { SyntaxHighlighter } from "#/components/features/markdown/syntax-highlighter";
+import { useAppearance } from "#/hooks/use-appearance";
 import { I18nKey } from "#/i18n/declaration";
+import { isLightSurface } from "#/themes/color-themes";
 import { getPrismLanguageForFile } from "#/utils/file-language";
 
 interface HighlightedSourceViewProps {
@@ -58,6 +63,7 @@ export function HighlightedSourceView({
   mimeType,
 }: HighlightedSourceViewProps) {
   const { t } = useTranslation("openhands");
+  const appearance = useAppearance();
   const language = getPrismLanguageForFile(path, mimeType);
   const tooLarge = language ? isTooLargeToHighlight(text) : false;
 
@@ -74,7 +80,7 @@ export function HighlightedSourceView({
         )}
         <pre
           data-testid="file-content-viewer-plain"
-          className="min-h-0 w-full flex-1 overflow-auto whitespace-pre-wrap break-words p-4 text-xs leading-5 text-white custom-scrollbar-always"
+          className="min-h-0 w-full flex-1 overflow-auto whitespace-pre-wrap break-words p-4 text-xs leading-5 text-[var(--oh-foreground)] custom-scrollbar-always"
         >
           {text}
         </pre>
@@ -90,7 +96,8 @@ export function HighlightedSourceView({
     >
       <SyntaxHighlighter
         language={language}
-        style={vscDarkPlus}
+        // The panel is themed, so the token colours have to follow it.
+        style={isLightSurface(appearance) ? coldarkCold : vscDarkPlus}
         showLineNumbers
         wrapLongLines={false}
         // Override the theme's hard-coded background so the highlighter
@@ -108,7 +115,7 @@ export function HighlightedSourceView({
           style: { background: "transparent", fontFamily: "inherit" },
         }}
         lineNumberStyle={{
-          color: "var(--oh-border)",
+          color: "var(--oh-muted)",
           minWidth: "2.5em",
           paddingRight: "1em",
           userSelect: "none",

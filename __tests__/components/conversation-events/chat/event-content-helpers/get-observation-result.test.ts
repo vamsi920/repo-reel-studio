@@ -120,3 +120,30 @@ describe("getObservationResult", () => {
     ).toBe("success");
   });
 });
+
+describe("getObservationResult for refused commands", () => {
+  const terminal = (extra: { is_error: boolean; timeout: boolean }) =>
+    makeObs({
+      kind: "TerminalObservation",
+      content: [],
+      command: "ls",
+      exit_code: -1,
+      metadata: {} as never,
+      ...extra,
+    });
+
+  it("is an error when the tool refused the command, even with exit code -1", () => {
+    expect(
+      getObservationResult(terminal({ is_error: true, timeout: false })),
+    ).toBe("error");
+  });
+
+  it("stays a timeout when the command is still running", () => {
+    expect(
+      getObservationResult(terminal({ is_error: false, timeout: false })),
+    ).toBe("timeout");
+    expect(
+      getObservationResult(terminal({ is_error: true, timeout: true })),
+    ).toBe("timeout");
+  });
+});
