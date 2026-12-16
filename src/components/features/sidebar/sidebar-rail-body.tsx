@@ -155,7 +155,14 @@ export function SidebarRailBody({
         ) : null}
       </div>
 
-      <nav className={sidebarNavListClassName(collapsed)}>
+      <nav
+        className={cn(
+          sidebarNavListClassName(collapsed),
+          // On a short window the menu scrolls and gives way: it used to take
+          // all the height and leave the conversation list none.
+          !collapsed && "min-h-0 shrink overflow-y-auto custom-scrollbar",
+        )}
+      >
         <CommandMenuTrigger collapsed={collapsed} />
         <SidebarNavLink
           to="/conversations"

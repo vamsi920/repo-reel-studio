@@ -28,7 +28,7 @@ export function SidebarConversationList({
   }
 
   return (
-    <div className="flex flex-col flex-1 min-h-0">
+    <div className="flex flex-col flex-1 min-h-52">
       {/* Avoid overflow-hidden here: ConversationPanel's header uses `-ml-2.5` +
           `w-[calc(100%+0.625rem)]` to full-bleed the divider with `md:pr-0` on
           the aside; clipping would inset the border. Scroll stays on the inner
