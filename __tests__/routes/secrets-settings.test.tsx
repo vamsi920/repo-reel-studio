@@ -79,6 +79,24 @@ describe("SecretsSettingsScreen", () => {
     expect(getSecrets).toHaveBeenCalledTimes(2);
   });
 
+  it("names the secret that is about to be deleted", async () => {
+    // Arrange
+    vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([
+      { name: "KEEP_ME", description: "" },
+      { name: "REMOVE_ME", description: "" },
+    ]);
+    renderSecretsSettingsScreen();
+    await screen.findByText("REMOVE_ME");
+
+    // Act
+    await userEvent.click(screen.getAllByTestId("delete-secret-button")[1]);
+
+    // Assert
+    expect(screen.getByTestId("confirmation-modal")).toHaveTextContent(
+      "REMOVE_ME",
+    );
+  });
+
   it("deletes a secret once for a double click on Confirm", async () => {
     // Arrange
     vi.spyOn(SecretsService, "getSecrets").mockResolvedValue([

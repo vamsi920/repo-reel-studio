@@ -225,6 +225,7 @@ export function SecretsSettingsScreen() {
       {confirmationModalIsVisible && (
         <ConfirmationModal
           text={t(I18nKey.SECRETS$CONFIRM_DELETE_KEY)}
+          subject={selectedSecret}
           onConfirm={onConfirmDeleteSecret}
           onCancel={onCancelDeleteSecret}
           isConfirming={isDeletingSecret}

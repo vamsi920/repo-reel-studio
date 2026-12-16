@@ -5,6 +5,8 @@ import { ModalBackdrop } from "./modal-backdrop";
 
 interface ConfirmationModalProps {
   text: string;
+  /** Name of the item the action is about, so the wrong row is noticed. */
+  subject?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
   /**
@@ -17,6 +19,7 @@ interface ConfirmationModalProps {
 
 export function ConfirmationModal({
   text,
+  subject,
   onConfirm,
   onCancel,
   isConfirming = false,
@@ -36,6 +39,11 @@ export function ConfirmationModal({
         className="bg-base-secondary max-w-[90vw] p-4 rounded-xl flex flex-col gap-4 border border-[var(--oh-border)]"
       >
         <p className="[overflow-wrap:anywhere]">{text}</p>
+        {subject && (
+          <p className="font-mono text-sm [overflow-wrap:anywhere]">
+            {subject}
+          </p>
+        )}
         <div className="w-full flex justify-end gap-2">
           <BrandButton
             testId="cancel-button"
