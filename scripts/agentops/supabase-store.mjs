@@ -95,7 +95,11 @@ export function runToRow(run, workspaceDbId) {
     updated_at: run.updatedAt,
     cost_usd: run.costUsd,
     max_budget_per_task: run.maxBudgetPerTask,
-    tokens: run.tokens,
+    // `activity` (working time) has no column of its own; it travels inside
+    // this JSON object and is taken back out in rowToRun.
+    tokens: run.activity
+      ? { ...run.tokens, activity: run.activity }
+      : run.tokens,
     tool_call_count: run.toolCallCount,
     llm_call_count: run.llmCallCount,
     error_count: run.errorCount,
@@ -114,6 +118,7 @@ export function runToRow(run, workspaceDbId) {
  */
 export function rowToRun(row) {
   if (!row) return null;
+  const { activity, ...tokens } = row.tokens ?? {};
   return {
     runId: row.run_id,
     workspaceId: row.workspaces?.path ?? row.workspace_id ?? "unknown",
@@ -128,7 +133,9 @@ export function rowToRun(row) {
     costUsd: Number(row.cost_usd ?? 0),
     maxBudgetPerTask:
       row.max_budget_per_task === null ? null : Number(row.max_budget_per_task),
-    tokens: row.tokens ?? {},
+    tokens,
+    // Absent on rows written before working time was recorded.
+    ...(activity ? { activity } : {}),
     toolCallCount: row.tool_call_count ?? 0,
     llmCallCount: row.llm_call_count ?? 0,
     errorCount: row.error_count ?? 0,

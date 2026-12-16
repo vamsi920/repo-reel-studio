@@ -159,6 +159,71 @@ export function normalizeTimestamp(value) {
 }
 
 /**
+ * The instant (ms) of a runtime event, or null.
+ *
+ * Events are stamped with the runtime host's local time and no zone, unlike
+ * the conversation record, which is UTC. The collector runs on that same
+ * host, so a zone-less value is read as local time here. That matters only
+ * for the stretch still running, which is compared with the wall clock;
+ * finished stretches are differences between two events.
+ */
+function eventInstant(value) {
+  const time = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isNaN(time) ? null : time;
+}
+
+/**
+ * A run's working time: `ms` in stretches that are over, plus the start of
+ * the one still going (`since`, null when the agent is not working).
+ * `through` is the runtime timestamp of the last status event counted, so a
+ * restarted collector that is served it again does not add it twice.
+ */
+function newActivity(ms = 0, through = null) {
+  return { ms, since: null, through };
+}
+
+/** Close the stretch still going, if any, at `endMs`. */
+export function stopActivity(activity, endMs) {
+  if (!activity?.since) return;
+  const start = Date.parse(activity.since);
+  if (Number.isFinite(endMs)) activity.ms += Math.max(0, endMs - start);
+  activity.since = null;
+}
+
+/**
+ * Working time of a run recorded before `activity` existed: the time covered
+ * by its LLM and tool calls, overlaps counted once. Null when no call was
+ * recorded with a duration, so the caller never shows a made-up zero.
+ */
+export function activityFromSpans(spans, through = null) {
+  const intervals = [];
+  for (const span of spans ?? []) {
+    let start = Date.parse(span?.startTime);
+    let end = Date.parse(span?.endTime);
+    if (span?.kind === AgentOpsSpanKindValues.LLM) {
+      // An LLM span starts at its cost entry, which the runtime writes when
+      // the answer has arrived: the call itself ran before that.
+      const latency =
+        span.attributes?.[SpanAttributes.LLM_STREAMING_TIME_TO_GENERATE];
+      if (typeof latency !== "number") continue;
+      end = start;
+      start = end - latency * 1000;
+    }
+    if (end > start) intervals.push([start, end]);
+  }
+  intervals.sort((a, b) => a[0] - b[0]);
+
+  let ms = 0;
+  let coveredUntil = -Infinity;
+  for (const [start, end] of intervals) {
+    if (end <= coveredUntil) continue;
+    ms += end - Math.max(start, coveredUntil);
+    coveredUntil = end;
+  }
+  return ms > 0 ? newActivity(Math.round(ms), through) : null;
+}
+
+/**
  * Terminal statuses — a run in one of these is history, not a live run.
  *
  * "stuck" is terminal on purpose: the runtime's loop detector has halted the
@@ -350,6 +415,15 @@ function isStatsUpdateEvent(event) {
   );
 }
 
+/** The runtime's own record of when the agent started or stopped working. */
+function isExecutionStatusEvent(event) {
+  return (
+    event?.kind === "ConversationStateUpdateEvent" &&
+    event?.key === "execution_status" &&
+    typeof event?.value === "string"
+  );
+}
+
 /** Deterministic span ids, so replaying the same events is idempotent. */
 function spanId(runId, suffix) {
   return `${runId}:${suffix}`;
@@ -385,6 +459,10 @@ export class RunAggregator {
      * message was already tailed before a restart.
      */
     this.taskStarted = taskStarted;
+    /** A status event arrived since the last polled status was folded in. */
+    this.statusEventSeen = false;
+    /** The agent went back to work while the run was stored as over. */
+    this.restarted = false;
   }
 
   /** The run's current derived phase. */
@@ -415,6 +493,10 @@ export class RunAggregator {
     if (isObservationEvent(event)) return this.#applyObservation(event);
     if (isAgentErrorEvent(event)) return this.#applyAgentError(event);
     if (isUserMessageEvent(event)) return this.#applyUserMessage(event);
+    if (isExecutionStatusEvent(event)) {
+      this.#applyStatusEvent(event);
+      return { spans: [], audit: [] };
+    }
     if (isStatsUpdateEvent(event)) {
       // Same fold as the polled `conversation.stats`, so the cost a budget is
       // judged against is current mid-tool-call, not only between calls.
@@ -426,6 +508,45 @@ export class RunAggregator {
     }
 
     return { spans: [], audit: [] };
+  }
+
+  /**
+   * Count working time from the runtime's status events. The run's status
+   * itself stays with `applyStatus`: polls are up to 15 s apart, too coarse
+   * to time a short answer but the authority on where the run stands now.
+   */
+  #applyStatusEvent(event) {
+    const at = eventInstant(event.timestamp);
+    if (at === null) return;
+    const activity = (this.run.activity ??= newActivity());
+    if (activity.through && event.timestamp < activity.through) return;
+    activity.through = event.timestamp;
+    this.statusEventSeen = true;
+
+    if (event.value === "running") {
+      activity.since ??= new Date(at).toISOString();
+      if (isTerminalStatus(this.run.status)) this.restarted = true;
+    } else {
+      stopActivity(activity, at);
+    }
+  }
+
+  /**
+   * Follow the polled status where the events say nothing: a runtime that
+   * does not report status changes, or one that died before it could. A poll
+   * that did bring a status event trusts the event, which is newer than the
+   * status the poll started from.
+   */
+  #syncActivity(status, observedAt) {
+    const sawEvent = this.statusEventSeen;
+    this.statusEventSeen = false;
+    if (sawEvent) return;
+    if (status === "running") {
+      const activity = (this.run.activity ??= newActivity());
+      activity.since ??= observedAt;
+    } else {
+      stopActivity(this.run.activity, Date.parse(this.run.updatedAt));
+    }
   }
 
   #applyUserMessage(event) {
@@ -802,11 +923,19 @@ export class RunAggregator {
     return { spans, audit: [] };
   }
 
-  /** Fold a status change in, emitting the audit records it implies. */
+  /**
+   * Fold a status change in, emitting the audit records it implies. A run
+   * that was over, worked again and is over once more by this poll has ended
+   * a second time even though its status reads the same.
+   */
   applyStatus(nextStatus, observedAt) {
     const previous = this.run.status;
     const status = normalizeRunStatus(nextStatus);
-    if (status === previous) return { spans: [], audit: [] };
+    this.#syncActivity(status, observedAt);
+    const endedAgain =
+      this.restarted && isTerminalStatus(status) && !this.run.activity?.since;
+    if (status === previous && !endedAgain) return { spans: [], audit: [] };
+    this.restarted = false;
 
     this.run.status = status;
     this.run.updatedAt = observedAt;
@@ -814,6 +943,8 @@ export class RunAggregator {
     if (status === "waiting_for_confirmation")
       this.run.phase = "waiting_approval";
     if (status === "finished") this.run.phase = "completed";
+    if (status === "running" && this.run.phase === "completed")
+      this.run.phase = "planning";
 
     if (isTerminalStatus(status)) this.run.endedAt = observedAt;
     else this.run.endedAt = null;

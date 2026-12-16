@@ -75,6 +75,21 @@ describe("run row mapping", () => {
     ).toBe(0);
   });
 
+  it("round-trips the working time without adding a column or leaking it into the token counts", () => {
+    const activity = { ms: 52_000, since: null, through: null };
+    const row = runToRow({ ...run, activity }, FAKE_WORKSPACE_DB_ID);
+
+    expect(Object.keys(row)).toEqual(
+      Object.keys(runToRow(run, FAKE_WORKSPACE_DB_ID)),
+    );
+    expect(rowToRun(row)).toMatchObject({ activity });
+    expect(rowToRun(row)!.tokens).toEqual(run.tokens);
+    // A row written before it was recorded has none, rather than zero.
+    expect(
+      rowToRun(runToRow(run, FAKE_WORKSPACE_DB_ID))!.activity,
+    ).toBeUndefined();
+  });
+
   it("passes null through when the run has no resolved workspace", () => {
     const row = runToRow(run, null);
     expect(row.workspace_id).toBeNull();

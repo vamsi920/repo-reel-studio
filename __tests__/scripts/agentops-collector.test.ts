@@ -2023,6 +2023,179 @@ describe("Collector live event stream", () => {
   });
 });
 
+describe("Collector follow-up turns and late costs on a finished run", () => {
+  const stats = (cost: number) => ({
+    usage_to_metrics: {
+      agent: { accumulated_cost: cost, token_usages: [], costs: [] },
+    },
+  });
+  const conversation = (overrides: Record<string, unknown> = {}) => ({
+    id: "run-1",
+    title: "Explain the parser",
+    execution_status: "finished",
+    created_at: "2026-01-15T00:00:00.000Z",
+    updated_at: "2026-01-15T00:00:47.000Z",
+    workspace: { working_dir: "ws" },
+    stats: stats(0.09),
+    ...overrides,
+  });
+  const statusEvent = (value: string, timestamp: string) => ({
+    id: `state-${timestamp}`,
+    kind: "ConversationStateUpdateEvent",
+    source: "environment",
+    key: "execution_status",
+    value,
+    timestamp,
+  });
+  const firstTurn = [
+    statusEvent("running", "2026-01-15T00:00:00.000Z"),
+    statusEvent("finished", "2026-01-15T00:00:47.000Z"),
+  ];
+
+  function setup() {
+    let now = "2026-01-15T00:00:50.000Z";
+    const events: Array<{ timestamp: string }> = [...firstTurn];
+    const searchConversations = vi
+      .fn()
+      .mockResolvedValue({ items: [conversation()] });
+    const store = makeStore({ listRuns: vi.fn().mockResolvedValue([]) });
+    const client = makeClient({
+      searchConversations,
+      searchEvents: vi.fn(
+        async (_id: string, params: { timestampGte?: string }) => ({
+          items: events.filter(
+            (event) =>
+              !params.timestampGte || event.timestamp >= params.timestampGte,
+          ),
+        }),
+      ),
+    });
+    const collector = new Collector({ client, store, now: () => now });
+    return {
+      client,
+      collector,
+      store,
+      events,
+      serve: (item: Record<string, unknown>, at: string) => {
+        now = at;
+        searchConversations.mockResolvedValue({ items: [item] });
+      },
+      lastRun: () => store.upsertRun.mock.calls.at(-1)?.[0],
+    };
+  }
+
+  it("records a follow-up answered entirely between two polls", async () => {
+    // The idle poll is 15 s apart; a short answer starts and finishes inside
+    // that gap, so every poll sees "finished" and nothing but "finished".
+    const { client, collector, store, events, serve, lastRun } = setup();
+    await collector.tick();
+    await collector.tick();
+    await collector.tick(); // settled
+    const tailsWhenSettled = client.searchEvents.mock.calls.length;
+    await collector.tick();
+    expect(client.searchEvents).toHaveBeenCalledTimes(tailsWhenSettled);
+
+    events.push(
+      statusEvent("running", "2026-01-15T00:52:00.000Z"),
+      statusEvent("finished", "2026-01-15T00:52:08.000Z"),
+    );
+    serve(
+      conversation({
+        updated_at: "2026-01-15T00:52:08.000Z",
+        stats: stats(0.104),
+      }),
+      "2026-01-15T00:52:10.000Z",
+    );
+    await collector.tick();
+
+    expect(lastRun()).toMatchObject({
+      status: "finished",
+      costUsd: 0.104,
+      endedAt: "2026-01-15T00:52:10.000Z",
+      activity: { ms: 55_000, since: null },
+    });
+    const completions = () =>
+      store.appendedAudit.filter((row) => row.action === "task.completed");
+    expect(completions()).toHaveLength(2);
+
+    await collector.tick();
+    expect(completions()).toHaveLength(2);
+  });
+
+  it("records a cost the runtime adds after the run has finished", async () => {
+    const { collector, serve, lastRun } = setup();
+    await collector.tick();
+    await collector.tick(); // settled
+    serve(conversation({ stats: stats(0.095) }), "2026-01-15T00:01:20.000Z");
+    await collector.tick();
+    expect(lastRun()).toMatchObject({ costUsd: 0.095, status: "finished" });
+  });
+});
+
+describe("Collector working time of runs stored before it was recorded", () => {
+  const span = (start: string, end: string) => ({
+    spanId: `run-old:${start}`,
+    kind: "tool",
+    status: "succeeded",
+    startTime: start,
+    endTime: end,
+    attributes: {},
+  });
+
+  it("fills it in once from the recorded calls, leaving the rest of the row alone", async () => {
+    const runs = new Map<string, Record<string, unknown>>([
+      [
+        "run-old",
+        {
+          runId: "run-old",
+          workspaceId: "ws",
+          agentName: "agent",
+          status: "finished",
+          startedAt: "2026-01-01T00:00:00.000Z",
+          endedAt: "2026-01-01T00:52:12.000Z",
+          updatedAt: "2026-01-01T00:52:12.000Z",
+          costUsd: 0.1,
+        },
+      ],
+    ]);
+    const store = makeStore({
+      getRun: vi.fn(async (id: string) => runs.get(id) ?? null),
+      upsertRun: vi.fn(async (run: Record<string, unknown>) => {
+        runs.set(run.runId as string, structuredClone(run));
+      }),
+      listRuns: vi.fn(async ({ status }: { status?: string } = {}) =>
+        [...runs.values()].filter(
+          (run) => !status || status.split(",").includes(run.status as string),
+        ),
+      ),
+      listSpans: vi
+        .fn()
+        .mockResolvedValue([
+          span("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:30.000Z"),
+          span("2026-01-01T00:52:00.000Z", "2026-01-01T00:52:12.000Z"),
+        ]),
+    });
+    const collector = new Collector({
+      client: makeClient({
+        searchConversations: vi.fn().mockResolvedValue({ items: [] }),
+      }),
+      store,
+      now: () => "2026-01-15T00:00:00.000Z",
+    });
+
+    await collector.tick();
+    await collector.tick();
+
+    expect(store.upsertRun).toHaveBeenCalledTimes(1);
+    expect(runs.get("run-old")).toMatchObject({
+      activity: { ms: 42_000, since: null },
+      endedAt: "2026-01-01T00:52:12.000Z",
+      updatedAt: "2026-01-01T00:52:12.000Z",
+      costUsd: 0.1,
+    });
+  });
+});
+
 describe("Collector orphaned-run close-out", () => {
   // Regression: a run paused by a budget halt whose conversation was then
   // deleted from the runtime stayed "paused" in the store forever — Active
@@ -2112,6 +2285,37 @@ describe("Collector orphaned-run close-out", () => {
     await collector.tick();
     expect(getConversation).toHaveBeenCalledTimes(1);
     expect(store.upsertRun).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops the working clock of a deleted run at its last recorded change", async () => {
+    const store = makeStore({
+      listRuns: vi.fn(async ({ status }: { status?: string } = {}) =>
+        status?.includes("running")
+          ? [
+              {
+                ...pausedRun,
+                status: "running",
+                activity: { ms: 5_000, since: "2026-09-14T22:38:29.000Z" },
+              },
+            ]
+          : [],
+      ),
+    });
+    const collector = new Collector({
+      client: makeClient({
+        searchConversations: vi.fn().mockResolvedValue({ items: [] }),
+        getConversation: vi.fn().mockRejectedValue(notFound),
+      }),
+      store,
+      now: () => "2026-09-15T22:50:00.000Z",
+    });
+
+    await collector.tick();
+
+    expect(store.upsertRun.mock.calls.at(-1)?.[0]).toMatchObject({
+      status: "cancelled",
+      activity: { ms: 25_000, since: null },
+    });
   });
 
   // The Supabase store is shared by the laptop's and production's

@@ -48,14 +48,8 @@ export function parseTimestamp(value: string): number {
   return new Date(value).getTime();
 }
 
-export function formatElapsed(
-  startedAt: string,
-  endedAt: string | null,
-  now: number = Date.now(),
-): string {
-  const start = parseTimestamp(startedAt);
-  const end = endedAt ? parseTimestamp(endedAt) : now;
-  const seconds = Math.max(0, Math.round((end - start) / 1000));
+function formatDuration(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
   if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
@@ -63,10 +57,24 @@ export function formatElapsed(
   return `${hours}h ${minutes % 60}m`;
 }
 
+export function formatElapsed(
+  startedAt: string,
+  endedAt: string | null,
+  now: number = Date.now(),
+): string {
+  const start = parseTimestamp(startedAt);
+  const end = endedAt ? parseTimestamp(endedAt) : now;
+  return formatDuration(end - start);
+}
+
 /**
- * Elapsed time of a run, with the clock stopped while it is paused.
+ * Time the agent spent working on a run: every finished stretch plus the one
+ * still going. A chat left open overnight between two messages did not take
+ * all night.
  *
- * A paused run has no `endedAt`, so `formatElapsed` alone counted up to now
+ * Older runs may have no recorded working time. One that ended without a
+ * single recorded call shows a dash; the rest fall back to the time from
+ * start to end, with the clock stopped while paused. A paused run has no `endedAt`, so `formatElapsed` alone counted up to now
  * and a run paused for weeks read "1296h 56m". For a paused run the clock
  * stops at `updatedAt`: the collector sets it from the runtime's own
  * `conversation.updated_at` (last state change, i.e. when it was paused or
@@ -75,9 +83,17 @@ export function formatElapsed(
  * the time of the last poll.
  */
 export function formatRunElapsed(
-  run: Pick<AgentOpsRun, "startedAt" | "endedAt" | "updatedAt" | "status">,
+  run: Pick<AgentOpsRun, "startedAt" | "endedAt" | "updatedAt" | "status"> &
+    Partial<Pick<AgentOpsRun, "activity" | "llmCallCount" | "toolCallCount">>,
   now: number = Date.now(),
 ): string {
+  if (run.activity) {
+    const { ms, since } = run.activity;
+    const current = since ? Math.max(0, now - parseTimestamp(since)) : 0;
+    return formatDuration(ms + current);
+  }
+  if (run.endedAt && run.llmCallCount === 0 && run.toolCallCount === 0)
+    return "—";
   const stoppedAt =
     run.endedAt ?? (run.status === "paused" ? run.updatedAt : null);
   return formatElapsed(run.startedAt, stoppedAt, now);
@@ -169,6 +185,25 @@ export function phaseProgressPercent(phase: AgentOpsRunPhase): number {
   const index = RUN_PHASES.indexOf(phase);
   if (index < 0) return 0;
   return Math.round(((index + 1) / RUN_PHASES.length) * 100);
+}
+
+/**
+ * What the Progress column says. The phase alone cannot be trusted to say
+ * "completed": the agent's finish call sets it before the run is over, and a
+ * run can still be cancelled, fail or be picked up again after that. Only a
+ * finished run is shown as completed; for the others the last phase says
+ * nothing about how far they got, so the status is shown with an empty bar.
+ */
+export function runProgress(run: Pick<AgentOpsRun, "phase" | "status">): {
+  labelKey: I18nKey | undefined;
+  percent: number;
+} {
+  if (run.phase === "completed" && run.status !== "finished")
+    return { labelKey: RUN_STATUS_LABEL_KEYS[run.status], percent: 0 };
+  return {
+    labelKey: RUN_PHASE_LABEL_KEYS[run.phase],
+    percent: phaseProgressPercent(run.phase),
+  };
 }
 
 /** Last path segment of a workspace directory, for narrow table columns. */

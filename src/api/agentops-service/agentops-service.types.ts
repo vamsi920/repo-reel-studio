@@ -44,6 +44,14 @@ export interface AgentOpsTokens {
   total: number;
 }
 
+/** Time the agent spent working; waits between messages are not in it. */
+export interface AgentOpsActivity {
+  /** Total of the stretches that are over, in milliseconds. */
+  ms: number;
+  /** Start of the stretch still going, or null when the agent is not working. */
+  since: string | null;
+}
+
 export interface AgentOpsRun {
   runId: string;
   /** Agent-server workspace `working_dir`. */
@@ -56,6 +64,8 @@ export interface AgentOpsRun {
   startedAt: string;
   endedAt: string | null;
   updatedAt: string;
+  /** Absent on older runs whose working time could not be worked out. */
+  activity?: AgentOpsActivity;
   /**
    * Real accumulated cost reported by the runtime. `0` can mean "the provider
    * reported no cost", which is why the summary counts those runs separately

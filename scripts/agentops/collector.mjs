@@ -29,11 +29,13 @@
 
 import {
   RunAggregator,
+  activityFromSpans,
   createRun,
   isActiveStatus,
   isTerminalStatus,
   normalizeRunStatus,
   normalizeTimestamp,
+  stopActivity,
 } from "./map-events.mjs";
 import {
   AgentOpsSpanKindValues,
@@ -55,6 +57,8 @@ const DISCOVERY_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_WRITE_ATTEMPTS = 5;
 /** Events pulled per request while catching up on a busy conversation. */
 const EVENT_PAGE_SIZE = 100;
+/** Older finished runs given a working time per poll. */
+const ACTIVITY_BACKFILL_PER_TICK = 25;
 
 /**
  * Identify the agent behind a conversation.
@@ -102,6 +106,23 @@ export function deriveWorkspaceId(conversation) {
   return typeof workingDir === "string" && workingDir ? workingDir : "unknown";
 }
 
+/**
+ * What changes when anything happens in a conversation. The status alone is
+ * not enough: a follow-up answered between two polls goes from "finished" to
+ * "finished", and a late call (a generated title) adds cost with no status
+ * change at all.
+ */
+function conversationRevision(conversation) {
+  const metrics = Object.values(conversation.stats?.usage_to_metrics ?? {});
+  const cost = metrics.reduce(
+    (sum, entry) => sum + (entry?.accumulated_cost ?? 0),
+    0,
+  );
+  return [conversation.execution_status, conversation.updated_at, cost].join(
+    "|",
+  );
+}
+
 export class Collector {
   constructor({
     client,
@@ -124,6 +145,8 @@ export class Collector {
     this.lastTickAt = null;
     this.liveEventsReceived = 0;
     this.lastLiveEventAt = null;
+    /** Finished runs stored without a working time; listed on first use. */
+    this.activityBackfill = null;
   }
 
   start() {
@@ -190,7 +213,44 @@ export class Collector {
       this.tracked.delete(runId);
     }
     await this.#closeOrphanedRuns(seen, observedAt);
+    await this.#backfillActivity();
     return hasActive;
+  }
+
+  /**
+   * Give runs recorded before working time existed one, from their recorded
+   * calls. A few per poll, so a long history does not hold up live runs.
+   * Runs on the search page are handled when their tracker is made.
+   */
+  async #backfillActivity() {
+    try {
+      if (!this.activityBackfill) {
+        const runs = await this.store.listRuns({
+          status: "finished,error,stuck,cancelled",
+          limit: 10000,
+        });
+        this.activityBackfill = runs
+          .filter((run) => run?.runId && !run.activity)
+          .map((run) => run.runId);
+      }
+      const batch = this.activityBackfill.splice(0, ACTIVITY_BACKFILL_PER_TICK);
+      for (const runId of batch) {
+        if (this.tracked.has(runId)) continue;
+        const run = await this.store.getRun(runId);
+        if (!run || run.activity || !isTerminalStatus(run.status)) continue;
+        const activity = activityFromSpans(
+          await this.store.listSpans(runId),
+          run.lastEventTimestamp,
+        );
+        if (activity) await this.store.upsertRun({ ...run, activity });
+      }
+    } catch (error) {
+      // History is cosmetic next to the live poll; the rest of the batch is
+      // picked up by the next collector start.
+      this.logger.warn(
+        `[agentops] could not fill in the working time of older runs: ${error.message}`,
+      );
+    }
   }
 
   /**
@@ -249,6 +309,9 @@ export class Collector {
           continue;
         }
       }
+      // It was deleted at some point after its last recorded change; nothing
+      // says the agent worked any longer than that.
+      stopActivity(run.activity, Date.parse(run.updatedAt));
       run.status = "cancelled";
       run.endedAt = observedAt;
       run.updatedAt = observedAt;
@@ -301,6 +364,14 @@ export class Collector {
         observedAt,
       );
 
+    if (stored && !run.activity) {
+      const activity = activityFromSpans(
+        await this.store.listSpans(runId),
+        run.lastEventTimestamp,
+      );
+      if (activity) run.activity = activity;
+    }
+
     const tracker = {
       aggregator: new RunAggregator(run, {
         // A stored run with an event cursor already tailed its opening user
@@ -323,10 +394,12 @@ export class Collector {
       closingOut,
       /**
        * A terminal run that a whole tick found nothing new for. Skipped on
-       * later ticks until its status changes (a follow-up message can
-       * restart a finished conversation).
+       * later ticks until its conversation changes (a follow-up message can
+       * restart a finished one).
        */
       settled: false,
+      /** `conversationRevision` at the last poll. */
+      revision: null,
       /** Open events-websocket handle for an active run, or null. */
       liveStream: null,
       /** Events received on the websocket, folded in on the next tick. */
@@ -602,13 +675,10 @@ export class Collector {
     // A finished run stays on the search page for as long as the conversation
     // exists. Re-tailing and re-applying its stats every tick is what used to
     // inflate its counts and duplicate its audit rows, so once it has settled
-    // there is nothing to do until the runtime reports a different status.
-    if (
-      tracker.settled &&
-      normalizeRunStatus(conversation.execution_status) === run.status
-    ) {
-      return;
-    }
+    // there is nothing to do until the conversation changes.
+    const revision = conversationRevision(conversation);
+    if (tracker.settled && tracker.revision === revision) return;
+    tracker.revision = revision;
 
     // Identity can change mid-run (a title is generated, a model is switched).
     run.task = conversation.title ?? run.task;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   RunAggregator,
+  activityFromSpans,
   createRun,
   phaseForAction,
   summarizeActionParameters,
@@ -899,5 +900,106 @@ describe("summarizeActionParameters", () => {
     expect(params.kind).toBeUndefined();
     expect(params.file_text).toContain("truncated 4900 chars");
     expect(params.file_text.length).toBeLessThan(200);
+  });
+});
+
+describe("RunAggregator working time", () => {
+  const at = (clock: string) => `2026-01-01T${clock}.000Z`;
+  const statusEvent = (value: string, clock: string) => ({
+    id: `state-${value}-${clock}`,
+    kind: "ConversationStateUpdateEvent",
+    source: "environment",
+    key: "execution_status",
+    value,
+    timestamp: at(clock),
+  });
+
+  it("adds up the stretches the agent worked and leaves out the gap between two messages", () => {
+    const aggregator = new RunAggregator(newRun());
+    for (const event of [
+      statusEvent("running", "00:00:00"),
+      statusEvent("finished", "00:00:40"),
+      statusEvent("idle", "00:52:00"),
+      statusEvent("running", "00:52:00"),
+    ]) {
+      aggregator.applyEvent(event);
+    }
+    expect(aggregator.run.activity).toMatchObject({
+      ms: 40_000,
+      since: at("00:52:00"),
+    });
+
+    aggregator.applyEvent(statusEvent("finished", "00:52:12"));
+    expect(aggregator.run.activity).toMatchObject({ ms: 52_000, since: null });
+  });
+
+  it("does not count time spent paused or waiting for confirmation", () => {
+    const aggregator = new RunAggregator(newRun());
+    for (const event of [
+      statusEvent("running", "00:00:00"),
+      statusEvent("waiting_for_confirmation", "00:00:10"),
+      statusEvent("running", "01:00:00"),
+      statusEvent("paused", "01:00:05"),
+    ]) {
+      aggregator.applyEvent(event);
+    }
+    expect(aggregator.run.activity).toMatchObject({ ms: 15_000, since: null });
+  });
+
+  it("does not count a stretch twice when a restarted collector is served it again", () => {
+    const first = new RunAggregator(newRun());
+    const stretch = [
+      statusEvent("running", "00:00:00"),
+      statusEvent("finished", "00:00:40"),
+    ];
+    stretch.forEach((event) => first.applyEvent(event));
+
+    const restarted = new RunAggregator(first.run);
+    stretch.forEach((event) => restarted.applyEvent(event));
+    expect(restarted.run.activity).toMatchObject({ ms: 40_000, since: null });
+  });
+
+  it("falls back to the polled status when the runtime reports no status events", () => {
+    const aggregator = new RunAggregator(newRun());
+    aggregator.applyStatus("running", at("00:00:00"));
+    expect(aggregator.run.activity.since).toBe(at("00:00:00"));
+
+    aggregator.run.updatedAt = at("00:00:30");
+    aggregator.applyStatus("finished", at("00:00:45"));
+    expect(aggregator.run.activity).toMatchObject({ ms: 30_000, since: null });
+  });
+
+  it("reads an older run's working time from its recorded calls, counting overlaps once", () => {
+    const llm = (clock: string, latency: number) => ({
+      kind: "llm",
+      startTime: at(clock),
+      endTime: at(clock),
+      attributes: { "gen_ai.streaming.time_to_generate": latency },
+    });
+    const tool = (start: string, end: string | null) => ({
+      kind: "tool",
+      startTime: at(start),
+      endTime: end && at(end),
+      attributes: {},
+    });
+    expect(
+      activityFromSpans([
+        // Recorded when the answer arrived: the call ran 00:00 to 00:10.
+        llm("00:00:10", 10),
+        tool("00:00:10", "00:00:30"),
+        tool("00:00:20", "00:00:35"),
+        llm("00:52:05", 5),
+        // Never closed, so how long it ran is unknown.
+        tool("00:52:05", null),
+      ]),
+    ).toMatchObject({ ms: 40_000, since: null });
+    expect(activityFromSpans([])).toBeNull();
+  });
+
+  it("leaves the completed phase when a finished run starts working again", () => {
+    const aggregator = new RunAggregator(newRun());
+    aggregator.applyStatus("finished", OBSERVED_AT);
+    aggregator.applyStatus("running", OBSERVED_AT);
+    expect(aggregator.run.phase).toBe("planning");
   });
 });

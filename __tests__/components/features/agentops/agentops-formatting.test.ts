@@ -122,4 +122,45 @@ describe("formatRunElapsed", () => {
       ),
     ).toBe("42s");
   });
+
+  // Regression: a chat that worked about a minute in two bursts was listed
+  // as "52m 12s", because the wait between its messages was counted.
+  it("shows the time the agent worked, not the time since the run was created", () => {
+    expect(
+      formatRunElapsed(
+        {
+          ...base,
+          status: "finished",
+          endedAt: "2026-10-21T10:52:12.000Z",
+          activity: { ms: 62_000, since: null },
+        },
+        now,
+      ),
+    ).toBe("1m 2s");
+  });
+
+  it("adds the current stretch to the earlier ones while the agent works", () => {
+    const run = {
+      ...base,
+      status: "running" as const,
+      activity: { ms: 40_000, since: new Date(now - 5_000).toISOString() },
+    };
+    expect(formatRunElapsed(run, now)).toBe("45s");
+    expect(formatRunElapsed(run, now + 1_000)).toBe("46s");
+  });
+
+  it("shows no time for an old ended run with no recorded work", () => {
+    expect(
+      formatRunElapsed(
+        {
+          ...base,
+          status: "error",
+          endedAt: "2026-10-22T05:33:00.000Z",
+          llmCallCount: 0,
+          toolCallCount: 0,
+        },
+        now,
+      ),
+    ).toBe("—");
+  });
 });

@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
+import { I18nKey } from "#/i18n/declaration";
 import { LiveRunsTable } from "#/components/features/agentops/live-runs-table";
 import type { AgentOpsRun } from "#/api/agentops-service/agentops-service.types";
 
@@ -52,5 +53,40 @@ describe("LiveRunsTable", () => {
 
     expect(screen.getByText("no runs")).toBeInTheDocument();
     expect(screen.queryByTestId("agentops-runs-table")).not.toBeInTheDocument();
+  });
+
+  // The phase can already be "completed" (the agent's finish call) when a run
+  // is cancelled, fails or is picked up again.
+  it.each([
+    ["cancelled", I18nKey.AGENTOPS$STATUS_CANCELLED],
+    ["error", I18nKey.AGENTOPS$STATUS_ERROR],
+    ["stuck", I18nKey.AGENTOPS$STATUS_STUCK],
+    ["running", I18nKey.AGENTOPS$STATUS_RUNNING],
+  ] as const)(
+    "does not claim a %s run is completed in the Progress column",
+    (status, label) => {
+      renderTable([{ ...RUN, status, phase: "completed" }]);
+
+      const progress = screen.getByTestId("agentops-run-progress-run-1");
+      expect(
+        within(progress).queryByText(I18nKey.AGENTOPS$PHASE_COMPLETED),
+      ).not.toBeInTheDocument();
+      expect(within(progress).getByText(label)).toBeInTheDocument();
+      expect(
+        within(progress).getByTestId("agentops-run-progress-bar"),
+      ).toHaveStyle({ width: "0%" });
+    },
+  );
+
+  it("shows a finished run as completed", () => {
+    renderTable([{ ...RUN, status: "finished", phase: "completed" }]);
+
+    const progress = screen.getByTestId("agentops-run-progress-run-1");
+    expect(
+      within(progress).getByText(I18nKey.AGENTOPS$PHASE_COMPLETED),
+    ).toBeInTheDocument();
+    expect(
+      within(progress).getByTestId("agentops-run-progress-bar"),
+    ).toHaveStyle({ width: "100%" });
   });
 });

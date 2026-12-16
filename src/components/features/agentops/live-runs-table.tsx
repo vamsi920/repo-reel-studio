@@ -3,10 +3,9 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import type { AgentOpsRun } from "#/api/agentops-service/agentops-service.types";
 import {
-  RUN_PHASE_LABEL_KEYS,
   formatCostUsd,
   formatRunElapsed,
-  phaseProgressPercent,
+  runProgress,
   shortWorkspace,
 } from "./agentops-formatting";
 import { RunStatusBadge } from "./run-status-badge";
@@ -72,65 +71,70 @@ export function LiveRunsTable({
           </tr>
         </thead>
         <tbody>
-          {runs.map((run) => (
-            <tr
-              key={run.runId}
-              data-testid={`agentops-run-row-${run.runId}`}
-              onClick={() => navigate(`/agentops/runs/${run.runId}`)}
-              className="cursor-pointer border-b border-[var(--border-color)] last:border-b-0 hover:bg-[var(--background-secondary)]"
-            >
-              <td className="whitespace-nowrap px-4 py-3 text-[var(--text-primary)]">
-                {displayAgentName(run.agentName, t)}
-              </td>
-              <td className="max-w-[280px] px-4 py-3 text-[var(--text-primary)]">
-                {/* The row's own onClick is pointer-only. This link is what
+          {runs.map((run) => {
+            const progress = runProgress(run);
+            return (
+              <tr
+                key={run.runId}
+                data-testid={`agentops-run-row-${run.runId}`}
+                onClick={() => navigate(`/agentops/runs/${run.runId}`)}
+                className="cursor-pointer border-b border-[var(--border-color)] last:border-b-0 hover:bg-[var(--background-secondary)]"
+              >
+                <td className="whitespace-nowrap px-4 py-3 text-[var(--text-primary)]">
+                  {displayAgentName(run.agentName, t)}
+                </td>
+                <td className="max-w-[280px] px-4 py-3 text-[var(--text-primary)]">
+                  {/* The row's own onClick is pointer-only. This link is what
                     makes a run reachable by keyboard and gives it a real
                     href, so it can also be opened in a new tab. */}
-                <Link
-                  to={`/agentops/runs/${run.runId}`}
-                  onClick={(event) => event.stopPropagation()}
-                  className="block truncate rounded-[var(--radius-sm)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary-500)]"
-                >
-                  {run.task}
-                </Link>
-              </td>
-              <td
-                className="whitespace-nowrap px-4 py-3 text-[var(--text-secondary)]"
-                title={run.workspaceId}
-              >
-                {shortWorkspace(run.workspaceId)}
-              </td>
-              <td className="px-4 py-3">
-                <RunStatusBadge status={run.status} />
-              </td>
-              <td className="px-4 py-3">
-                <div className="flex min-w-[140px] flex-col gap-1">
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    {RUN_PHASE_LABEL_KEYS[run.phase]
-                      ? t(RUN_PHASE_LABEL_KEYS[run.phase])
-                      : run.phase}
-                  </span>
-                  <span className="h-1 w-full overflow-hidden rounded-full bg-[var(--background-tertiary)]">
-                    <span
-                      className="block h-full rounded-full bg-[var(--primary-500)]"
-                      style={{ width: `${phaseProgressPercent(run.phase)}%` }}
-                    />
-                  </span>
-                </div>
-              </td>
-              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
-                {run.model ?? "—"}
-              </td>
-              {showElapsed ? (
-                <td className="whitespace-nowrap px-4 py-3 text-[var(--text-secondary)]">
-                  {formatRunElapsed(run)}
+                  <Link
+                    to={`/agentops/runs/${run.runId}`}
+                    onClick={(event) => event.stopPropagation()}
+                    className="block truncate rounded-[var(--radius-sm)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary-500)]"
+                  >
+                    {run.task}
+                  </Link>
                 </td>
-              ) : null}
-              <td className="whitespace-nowrap px-4 py-3 text-right text-[var(--text-primary)]">
-                {formatCostUsd(run.costUsd)}
-              </td>
-            </tr>
-          ))}
+                <td
+                  className="whitespace-nowrap px-4 py-3 text-[var(--text-secondary)]"
+                  title={run.workspaceId}
+                >
+                  {shortWorkspace(run.workspaceId)}
+                </td>
+                <td className="px-4 py-3">
+                  <RunStatusBadge status={run.status} />
+                </td>
+                <td className="px-4 py-3">
+                  <div
+                    data-testid={`agentops-run-progress-${run.runId}`}
+                    className="flex min-w-[140px] flex-col gap-1"
+                  >
+                    <span className="text-xs text-[var(--text-secondary)]">
+                      {progress.labelKey ? t(progress.labelKey) : run.phase}
+                    </span>
+                    <span className="h-1 w-full overflow-hidden rounded-full bg-[var(--background-tertiary)]">
+                      <span
+                        data-testid="agentops-run-progress-bar"
+                        className="block h-full rounded-full bg-[var(--primary-500)]"
+                        style={{ width: `${progress.percent}%` }}
+                      />
+                    </span>
+                  </div>
+                </td>
+                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+                  {run.model ?? "—"}
+                </td>
+                {showElapsed ? (
+                  <td className="whitespace-nowrap px-4 py-3 text-[var(--text-secondary)]">
+                    {formatRunElapsed(run)}
+                  </td>
+                ) : null}
+                <td className="whitespace-nowrap px-4 py-3 text-right text-[var(--text-primary)]">
+                  {formatCostUsd(run.costUsd)}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>
