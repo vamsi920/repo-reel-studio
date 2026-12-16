@@ -140,16 +140,23 @@ describe("ConnectionHealthBanner", () => {
     expect(navigate).toHaveBeenCalledWith("/mcp");
   });
 
-  it("flags an LLM profile whose key a provider rejected", () => {
+  it("flags an LLM profile whose key a provider rejected and opens the profiles", async () => {
     useModelRoutingStore.setState({
       profiles: [{ name: "work" } as never],
     });
     useModelRoutingStore.getState().markFailure("work", "auth");
-    renderBanner();
+    const navigate = renderBanner();
     expect(screen.getByTestId("connection-health-banner")).toHaveAttribute(
       "data-kind",
       "llm-auth",
     );
+
+    await userEvent.click(
+      screen.getByTestId("connection-health-banner-reconnect"),
+    );
+
+    // "/settings" itself opens the Agent page, where there is no key to fix.
+    expect(navigate).toHaveBeenCalledWith("/settings/llm");
   });
 
   it("stays dismissed for the session once dismissed", async () => {

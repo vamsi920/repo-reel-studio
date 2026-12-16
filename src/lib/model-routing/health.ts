@@ -4,7 +4,8 @@
  *
  * - Rate limits open the circuit immediately (provider told us to back off).
  * - Outages/timeouts open it after a few consecutive failures.
- * - Auth failures mark the profile misconfigured until it is saved again.
+ * - Auth failures mark the profile misconfigured until it is saved again or
+ *   answers: an answer proves the key works.
  * - After the cooldown the circuit is half-open: one success closes it.
  */
 // @spec MR-005 — Profile health circuit breaker
@@ -138,6 +139,7 @@ export function recordSuccess(
     consecutiveFailures: 0,
     openedUntil: null,
     cooldownMs: 0,
+    misconfigured: false,
     successes: base.successes + 1,
     latencyEmaMs,
     lastChangedAt: now,

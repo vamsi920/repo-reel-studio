@@ -339,7 +339,9 @@ export function noteConversationLlmSuccess(conversationId: string): void {
   // An open circuit is still cooling down (stats can also arrive from the
   // condenser LLM), so it is left alone. A closed one with no streak has
   // nothing to reset; skipping it avoids a store write per stats update.
-  if (state === "open") return;
+  // A rejected key is different: no cooldown ever ends it, and any answer,
+  // whichever part of the conversation asked, shows the key works again.
+  if (state === "open" && !health.misconfigured) return;
   if (state === "closed" && health.consecutiveFailures === 0) return;
   useModelRoutingStore.getState().markSuccess(name);
 }

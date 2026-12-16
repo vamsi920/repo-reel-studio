@@ -52,7 +52,7 @@ export interface HealthIssue {
 }
 
 export const MCP_FIX_PATH = "/mcp";
-export const LLM_FIX_PATH = "/settings";
+export const LLM_FIX_PATH = "/settings/llm";
 export const GITHUB_FIX_PATH = "/settings/connections";
 
 export function useHealthIssues(): HealthIssue[] {

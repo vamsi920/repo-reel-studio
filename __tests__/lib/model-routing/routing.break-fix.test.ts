@@ -55,6 +55,27 @@ describe("break-fix: model routing health", () => {
   });
 });
 
+describe("break-fix: a rejected key that works again", () => {
+  it("is trusted again after the profile answers", () => {
+    // Arrange
+    const CONV = "conv-auth";
+    useModelRoutingStore.setState({
+      prefs: { ...DEFAULT_ROUTING_PREFERENCES, mode: "manual" },
+      health: {},
+      currentProfileByConversation: { [CONV]: "sonnet" },
+    });
+    useModelRoutingStore.getState().markFailure("sonnet", "auth");
+
+    // Act
+    noteConversationLlmSuccess(CONV);
+
+    // Assert -- otherwise the banner and Auto keep blaming a working key
+    const health = useModelRoutingStore.getState().health.sonnet;
+    expect(health?.misconfigured).toBe(false);
+    expect(isAvailable(health, Date.now())).toBe(true);
+  });
+});
+
 describe("break-fix: model routing catalog", () => {
   it.each(["openai/o3-mini", "gpt-5.1-codex-mini"])(
     "does not rank the small model %s as frontier",
