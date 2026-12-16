@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "Cerca anche con versioni riformulate della domanda.",
   "RAG$THINKING": "Ricerca in corso…",
   "RAG$NOT_FOUND_NOTE": "Niente nelle fonti collegate risponde a questo. Aggiungi una fonte adatta o riformula.",
+  "RAG$PASSAGES_ONLY_NOTE": "Al momento non è disponibile una risposta scritta. Questi passaggi corrispondono alla tua domanda.",
   "RAG$SOURCES_USED": "Fonti",
   "RAG$WHY_RETRIEVED": "significato #{{vector}} · parole chiave #{{text}} · somiglianza {{similarity}}",
   "RAG$RERANK_SCORE": "pertinenza {{score}}/3",

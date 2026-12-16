@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "Sucht auch mit umformulierten Versionen der Frage.",
   "RAG$THINKING": "Suche läuft…",
   "RAG$NOT_FOUND_NOTE": "Nichts in den verbundenen Quellen beantwortet das. Füge eine passende Quelle hinzu oder formuliere um.",
+  "RAG$PASSAGES_ONLY_NOTE": "Eine ausformulierte Antwort ist gerade nicht verfügbar. Diese Abschnitte passen zu deiner Frage.",
   "RAG$SOURCES_USED": "Quellen",
   "RAG$WHY_RETRIEVED": "Bedeutung #{{vector}} · Stichwörter #{{text}} · Ähnlichkeit {{similarity}}",
   "RAG$RERANK_SCORE": "Relevanz {{score}}/3",

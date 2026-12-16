@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "Also searches with reworded versions of the question.",
   "RAG$THINKING": "Searching…",
   "RAG$NOT_FOUND_NOTE": "Nothing in the connected sources answers this. Add a source that does, or rephrase.",
+  "RAG$PASSAGES_ONLY_NOTE": "A written answer is not available right now. These passages match your question.",
   "RAG$SOURCES_USED": "Sources",
   "RAG$WHY_RETRIEVED": "meaning #{{vector}} · keywords #{{text}} · similarity {{similarity}}",
   "RAG$RERANK_SCORE": "relevance {{score}}/3",

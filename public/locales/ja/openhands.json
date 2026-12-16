@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "言い換えた質問でも検索します。",
   "RAG$THINKING": "検索中…",
   "RAG$NOT_FOUND_NOTE": "接続されたソースにはこの答えがありません。答えを含むソースを追加するか、言い換えてください。",
+  "RAG$PASSAGES_ONLY_NOTE": "現在、文章での回答は利用できません。質問に一致する箇所を表示しています。",
   "RAG$SOURCES_USED": "出典",
   "RAG$WHY_RETRIEVED": "意味 #{{vector}} · キーワード #{{text}} · 類似度 {{similarity}}",
   "RAG$RERANK_SCORE": "関連度 {{score}}/3",

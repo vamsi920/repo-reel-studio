@@ -44,7 +44,14 @@ function assertHostAllowed(urlString: string): void {
 
 const EMBED_MODEL = "gemini-embedding-001";
 const EMBED_DIMS = 1536;
-const GEN_MODEL = Deno.env.get("RAG_MODEL") ?? "gemini-2.5-flash";
+const CLAUDE_MODEL = "claude-haiku-5-5";
+const GEMINI_MODEL = "gemini-2.5-flash";
+const ANTHROPIC = "https://api.anthropic.com";
+const ANTHROPIC_VERSION = "2023-06-01";
+/** Claude counts its thinking as output, so leave room beside the answer. */
+const CLAUDE_THINKING_TOKENS = 6000;
+/** Marks a document saved without embeddings, so the next sync tries again. */
+const KEYWORD_ONLY_SUFFIX = "#keyword-only";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_REQUEST_BYTES = 3_000_000;
 const MAX_CHUNKS_PER_INGEST = 250;
@@ -257,10 +264,10 @@ function rateLimited(actor: string): boolean {
   return calls.length > RATE_MAX;
 }
 
-// ----------------------------------------------------------------- gemini --
+// -------------------------------------------------------------- providers --
 
 /**
- * A failed Gemini call. Out of credit (402) or out of quota (429 /
+ * A failed provider call. Out of credit (402) or out of quota (429 /
  * RESOURCE_EXHAUSTED) is its own code so the app can tell the user the
  * provider, not their request, is the problem.
  */
@@ -305,11 +312,70 @@ function normalize(values: number[]): number[] {
   return values.map((v) => v / norm);
 }
 
-async function generate(
+interface GenerateOptions {
+  json?: boolean;
+  thinking?: number;
+  maxTokens?: number;
+}
+
+/** `RAG_MODEL` may name a model of either provider; it only applies to its own. */
+function modelFor(family: "claude" | "gemini"): string {
+  const chosen = Deno.env.get("RAG_MODEL") ?? "";
+  if (chosen.startsWith(`${family}-`)) return chosen;
+  return family === "claude" ? CLAUDE_MODEL : GEMINI_MODEL;
+}
+
+/** Claude through the gateway when it is set up, else with our own key. */
+function claudeAccess(): { url: string; key: string } | null {
+  const gateway = Deno.env.get("NEO_LLM_GATEWAY_URL");
+  const token = Deno.env.get("NEO_LLM_GATEWAY_TOKEN");
+  if (gateway && token) return { url: gateway.replace(/\/+$/, ""), key: token };
+  const key = Deno.env.get("ANTHROPIC_API_KEY");
+  return key ? { url: ANTHROPIC, key } : null;
+}
+
+async function generate(prompt: string, opts: GenerateOptions = {}): Promise<string> {
+  const claude = claudeAccess();
+  const text = claude
+    ? await generateWithClaude(claude, prompt, opts)
+    : await generateWithGemini(prompt, opts);
+  // Callers ask for a JSON array; a model may still wrap it in a code fence.
+  return opts.json ? text.slice(text.indexOf("["), text.lastIndexOf("]") + 1) : text;
+}
+
+async function generateWithClaude(
+  access: { url: string; key: string },
   prompt: string,
-  opts: { json?: boolean; thinking?: number; maxTokens?: number } = {},
+  opts: GenerateOptions,
 ): Promise<string> {
-  const res = await fetch(`${GEMINI}/${GEN_MODEL}:generateContent`, {
+  const res = await fetch(`${access.url}/v1/messages`, {
+    method: "POST",
+    headers: {
+      "x-api-key": access.key,
+      "anthropic-version": ANTHROPIC_VERSION,
+      "content-type": "application/json",
+    },
+    // No temperature: the current Claude models refuse a request that sets it.
+    body: JSON.stringify({
+      model: modelFor("claude"),
+      max_tokens: (opts.maxTokens ?? 2048) + CLAUDE_THINKING_TOKENS,
+      output_config: { effort: "low" },
+      messages: [{ role: "user", content: prompt }],
+    }),
+  });
+  if (!res.ok) throw await providerError(res, "generation_failed");
+  const body = await res.json();
+  const text = (body.content ?? [])
+    .filter((block: { type: string }) => block.type === "text")
+    .map((block: { text?: string }) => block.text ?? "")
+    .join("");
+  // A declined request is a 200 with no text.
+  if (!text.trim()) throw new RagError("generation_failed", 502, `empty answer (${body.stop_reason})`);
+  return text;
+}
+
+async function generateWithGemini(prompt: string, opts: GenerateOptions): Promise<string> {
+  const res = await fetch(`${GEMINI}/${modelFor("gemini")}:generateContent`, {
     method: "POST",
     headers: { "x-goog-api-key": geminiKey(), "content-type": "application/json" },
     body: JSON.stringify({
@@ -346,6 +412,22 @@ interface IngestDocument {
   chunks: IngestChunk[];
 }
 
+/**
+ * Embeddings for a document, or null when the provider cannot make them.
+ * Claude has no embedding model, so losing this one must not lose the text:
+ * rag_hybrid_search still finds chunks without a vector by keyword.
+ */
+async function embedDocument(texts: string[]): Promise<number[][] | null> {
+  if (texts.length === 0) return [];
+  try {
+    return await embed(texts, "RETRIEVAL_DOCUMENT");
+  } catch (e) {
+    if (!(e instanceof RagError)) throw e;
+    console.warn(`rag: embeddings failed (${e.code}), saved for keyword search only`);
+    return null;
+  }
+}
+
 function contextualText(title: string, heading: string, content: string): string {
   const where = heading ? `${title} > ${heading}` : title;
   return `${where}\n\n${content}`;
@@ -362,6 +444,7 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
   let written = 0;
   let skipped = 0;
   let chunksWritten = 0;
+  let keywordOnly = 0;
   for (const doc of documents) {
     if (!doc?.external_id || !doc.title || !doc.version_hash) {
       throw new RagError("invalid_document");
@@ -383,12 +466,10 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
         tokens: Number(c.tokens) || Math.ceil(String(c.content ?? "").length / 4),
       }))
       .filter((c) => c.content.trim().length > 0);
-    const vectors = chunks.length
-      ? await embed(
-          chunks.map((c) => contextualText(doc.title, c.heading_path, c.content)),
-          "RETRIEVAL_DOCUMENT",
-        )
-      : [];
+    const vectors = await embedDocument(
+      chunks.map((c) => contextualText(doc.title, c.heading_path, c.content)),
+    );
+    const hash = String(doc.version_hash).slice(0, 128);
     const docRow = {
       source_id: source.id,
       collection_id: source.collection_id,
@@ -397,7 +478,7 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
       title: String(doc.title).slice(0, 500),
       uri: doc.uri ?? null,
       mime: doc.mime ?? null,
-      version_hash: String(doc.version_hash).slice(0, 128),
+      version_hash: vectors ? hash : `${hash}${KEYWORD_ONLY_SUFFIX}`,
       token_count: chunks.reduce((n, c) => n + c.tokens, 0),
       chunk_count: chunks.length,
       meta: doc.meta ?? {},
@@ -421,16 +502,17 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
           content: c.content,
           heading_path: c.heading_path,
           tokens: c.tokens,
-          embedding: JSON.stringify(vectors[i]),
-          embed_model: `${EMBED_MODEL}@${EMBED_DIMS}`,
+          embedding: vectors ? JSON.stringify(vectors[i]) : null,
+          embed_model: vectors ? `${EMBED_MODEL}@${EMBED_DIMS}` : null,
         })),
       );
       if (error) throw new RagError("db_error", 500, error.message);
     }
     written += 1;
     chunksWritten += chunks.length;
+    if (!vectors) keywordOnly += 1;
   }
-  return { written, skipped, chunks: chunksWritten };
+  return { written, skipped, chunks: chunksWritten, keyword_only: keywordOnly };
 }
 
 async function finishSync(db: SupabaseClient, caller: Caller, body: Record<string, unknown>) {
@@ -643,13 +725,27 @@ function publicHit(hit: Hit, n: number) {
 }
 
 const NOT_FOUND = "I could not find this in the connected sources.";
+/** For callers that do not read `generated` (API clients, agents, older apps). */
+const PASSAGES_ONLY =
+  "No written answer is available right now. The sources below match the question.";
+
+/** The written answer, or null when no model can write one at the moment. */
+async function writeAnswer(prompt: string): Promise<string | null> {
+  try {
+    return await generate(prompt, { thinking: 512, maxTokens: 2048 });
+  } catch (e) {
+    if (!(e instanceof RagError)) throw e;
+    console.error(`rag: no written answer (${e.code})`, e.message);
+    return null;
+  }
+}
 
 async function answer(db: SupabaseClient, caller: Caller, body: Record<string, unknown>) {
   const result = await retrieve(db, caller, body, { k: 6, rerank: true });
   let t = Date.now();
   const relevant = result.hits.filter((h) => h.rerank_score === undefined || h.rerank_score > 0);
   if (relevant.length === 0) {
-    return { ...result, answer: NOT_FOUND, found: false, sources: [], cited: [], invalid_citations: [] };
+    return { ...result, answer: NOT_FOUND, generated: true, found: false, sources: [], cited: [], invalid_citations: [] };
   }
   const expanded = await withNeighbours(db, relevant);
   const sources = relevant
@@ -661,7 +757,7 @@ async function answer(db: SupabaseClient, caller: Caller, body: Record<string, u
         .map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${String(m.content ?? "").slice(0, 1500)}`)
         .join("\n")
     : "";
-  const text = await generate(
+  const written = await writeAnswer(
     [
       "You answer questions for a software team using ONLY the numbered sources below.",
       "Rules:",
@@ -674,8 +770,8 @@ async function answer(db: SupabaseClient, caller: Caller, body: Record<string, u
       `\nSources:\n${sources}`,
       `\nQuestion: ${result.query}`,
     ].join("\n"),
-    { thinking: 512, maxTokens: 2048 },
   );
+  const text = written ?? PASSAGES_ONLY;
   result.timings.generate_ms = Date.now() - t;
   t = Date.now();
   const cited = [...new Set([...text.matchAll(/\[(\d+)\]/g)].map((m) => Number(m[1])))];
@@ -685,6 +781,7 @@ async function answer(db: SupabaseClient, caller: Caller, body: Record<string, u
     ...result,
     hits: relevant,
     answer: text.trim(),
+    generated: written !== null,
     found,
     cited: cited.filter((n) => !invalid.includes(n)),
     invalid_citations: invalid,
@@ -1097,6 +1194,7 @@ Deno.serve(async (req) => {
         return json({
           query: result.query,
           answer: result.answer,
+          generated: result.generated,
           found: result.found,
           cited: result.cited,
           invalid_citations: result.invalid_citations,

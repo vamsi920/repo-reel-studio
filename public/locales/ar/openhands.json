@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "يبحث أيضًا بصيغ معاد صياغتها للسؤال.",
   "RAG$THINKING": "جارٍ البحث…",
   "RAG$NOT_FOUND_NOTE": "لا شيء في المصادر المتصلة يجيب عن هذا. أضف مصدرًا يجيب عنه أو أعد الصياغة.",
+  "RAG$PASSAGES_ONLY_NOTE": "لا تتوفر إجابة مكتوبة الآن. هذه المقاطع تطابق سؤالك.",
   "RAG$SOURCES_USED": "المصادر",
   "RAG$WHY_RETRIEVED": "المعنى #{{vector}} · الكلمات المفتاحية #{{text}} · التشابه {{similarity}}",
   "RAG$RERANK_SCORE": "الصلة {{score}}/3",

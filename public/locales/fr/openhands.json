@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "Cherche aussi avec des reformulations de la question.",
   "RAG$THINKING": "Recherche…",
   "RAG$NOT_FOUND_NOTE": "Rien dans les sources connectées ne répond à cela. Ajoutez une source pertinente ou reformulez.",
+  "RAG$PASSAGES_ONLY_NOTE": "Aucune réponse rédigée n'est disponible pour le moment. Ces passages correspondent à votre question.",
   "RAG$SOURCES_USED": "Sources",
   "RAG$WHY_RETRIEVED": "sens #{{vector}} · mots-clés #{{text}} · similarité {{similarity}}",
   "RAG$RERANK_SCORE": "pertinence {{score}}/3",

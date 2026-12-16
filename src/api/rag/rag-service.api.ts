@@ -101,6 +101,8 @@ export interface RagSearchResponse {
 export interface RagAnswerResponse {
   query: string;
   answer: string;
+  /** False when no model could write an answer and only passages came back. */
+  generated?: boolean;
   found: boolean;
   cited: number[];
   invalid_citations: number[];

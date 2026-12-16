@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "同時用改寫後的問題進行搜尋。",
   "RAG$THINKING": "正在搜尋…",
   "RAG$NOT_FOUND_NOTE": "已連接的來源中沒有能回答此問題的內容。請新增相關來源或換個說法。",
+  "RAG$PASSAGES_ONLY_NOTE": "目前無法產生書面回答。以下段落與您的問題相符。",
   "RAG$SOURCES_USED": "來源",
   "RAG$WHY_RETRIEVED": "語意 #{{vector}} · 關鍵字 #{{text}} · 相似度 {{similarity}}",
   "RAG$RERANK_SCORE": "相關度 {{score}}/3",

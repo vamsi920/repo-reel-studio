@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "También busca con versiones reformuladas de la pregunta.",
   "RAG$THINKING": "Buscando…",
   "RAG$NOT_FOUND_NOTE": "Nada en las fuentes conectadas responde a esto. Añade una fuente que lo haga o reformula.",
+  "RAG$PASSAGES_ONLY_NOTE": "Ahora mismo no hay una respuesta redactada. Estos fragmentos coinciden con tu pregunta.",
   "RAG$SOURCES_USED": "Fuentes",
   "RAG$WHY_RETRIEVED": "significado #{{vector}} · palabras clave #{{text}} · similitud {{similarity}}",
   "RAG$RERANK_SCORE": "relevancia {{score}}/3",

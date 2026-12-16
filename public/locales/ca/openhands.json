@@ -4580,6 +4580,7 @@
   "RAG$OPTION_EXPAND_HINT": "També cerca amb versions reformulades de la pregunta.",
   "RAG$THINKING": "S'està cercant…",
   "RAG$NOT_FOUND_NOTE": "Res de les fonts connectades ho respon. Afegeix una font que ho faci o reformula.",
+  "RAG$PASSAGES_ONLY_NOTE": "Ara mateix no hi ha cap resposta redactada. Aquests fragments coincideixen amb la teva pregunta.",
   "RAG$SOURCES_USED": "Fonts",
   "RAG$WHY_RETRIEVED": "significat #{{vector}} · paraules clau #{{text}} · similitud {{similarity}}",
   "RAG$RERANK_SCORE": "rellevància {{score}}/3",
