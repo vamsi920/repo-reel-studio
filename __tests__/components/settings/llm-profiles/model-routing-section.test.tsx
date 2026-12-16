@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
@@ -162,5 +162,34 @@ describe("ModelRoutingSection", () => {
         expect.objectContaining({ model_routing_budget_usd: null }),
       ),
     );
+  });
+
+  it("dates a recent decision that was not made today", () => {
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      DEFAULT_SETTINGS,
+    );
+    const today = new Date();
+    const earlier = new Date(today);
+    earlier.setDate(today.getDate() - 1);
+    const decision = (id: string, at: Date) =>
+      ({
+        id,
+        at: at.getTime(),
+        task: "chat_turn",
+        profileName: "pro",
+        reasons: [],
+        switched: false,
+      }) as never;
+    useModelRoutingStore.setState({
+      decisions: [decision("now", today), decision("before", earlier)],
+    });
+
+    renderWithProviders(<ModelRoutingSection profiles={PROFILES} canManage />);
+
+    const rows = within(
+      screen.getByTestId("model-routing-recent"),
+    ).getAllByRole("listitem");
+    expect(rows[0]).not.toHaveTextContent(today.toLocaleDateString());
+    expect(rows[1]).toHaveTextContent(earlier.toLocaleDateString());
   });
 });

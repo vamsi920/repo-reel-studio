@@ -1,7 +1,7 @@
 /* eslint-disable i18next/no-literal-string -- test mocks intentionally use literal labels */
 import { describe, expect, it, vi, beforeEach, type Mock } from "vitest";
 import { AxiosError } from "axios";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import {
@@ -359,10 +359,10 @@ describe("LlmSettingsLocalView", () => {
 
       // The profile name is auto-derived from the prefilled default model.
       const nameInput = screen.getByTestId("profile-name-input");
-      expect(nameInput).toHaveValue("gemini-4-argon");
+      expect(nameInput).toHaveValue("claude-sonnet-5-5");
 
       expect(screen.getByTestId("mock-basic-model-input")).toHaveValue(
-        "gemini/gemini-4-argon",
+        "anthropic/claude-sonnet-5-5",
       );
     });
 
@@ -376,7 +376,7 @@ describe("LlmSettingsLocalView", () => {
 
       // The profile name starts from the default-model derived default.
       const nameInput = screen.getByTestId("profile-name-input");
-      expect(nameInput).toHaveValue("gemini-4-argon");
+      expect(nameInput).toHaveValue("claude-sonnet-5-5");
 
       // Go back to list
       await user.click(screen.getByTestId("back-to-profiles"));
@@ -388,7 +388,7 @@ describe("LlmSettingsLocalView", () => {
       // The profile name should return to the default-model derived default
       // again (fresh form).
       const freshNameInput = screen.getByTestId("profile-name-input");
-      expect(freshNameInput).toHaveValue("gemini-4-argon");
+      expect(freshNameInput).toHaveValue("claude-sonnet-5-5");
     });
 
     it("does not carry over values from edit mode to create mode", async () => {
@@ -403,11 +403,57 @@ describe("LlmSettingsLocalView", () => {
 
       // Should be in create view with the default-model derived profile name.
       const nameInput = screen.getByTestId("profile-name-input");
-      expect(nameInput).toHaveValue("gemini-4-argon");
+      expect(nameInput).toHaveValue("claude-sonnet-5-5");
 
       // The key "new-profile" should be used, ensuring a fresh form mount
       // that doesn't inherit any existing profile data
     });
+  });
+
+  it("suggests a numbered name when the derived profile name is taken", async () => {
+    const user = userEvent.setup();
+    vi.mocked(useLlmProfilesHook.useLlmProfiles).mockReturnValue({
+      data: {
+        profiles: ["claude-sonnet-5-5", "claude-sonnet-5-5-2"].map((name) => ({
+          name,
+          model: "anthropic/claude-sonnet-5-5",
+          base_url: null,
+          api_key_set: true,
+        })),
+        active_profile: null,
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useLlmProfilesHook.useLlmProfiles>);
+    renderWithProviders(<LlmSettingsLocalView />);
+
+    await user.click(screen.getByTestId("add-llm-profile"));
+
+    expect(screen.getByTestId("profile-name-input")).toHaveValue(
+      "claude-sonnet-5-5-3",
+    );
+  });
+
+  it("saves once when Save is clicked three times in the same tick", async () => {
+    const user = userEvent.setup();
+    let finishSave: (value: { success: boolean }) => void = () => {};
+    mockSaveMutateAsync.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    renderWithProviders(<LlmSettingsLocalView />);
+    await user.click(screen.getByTestId("add-llm-profile"));
+    const save = screen.getByTestId("save-profile-btn");
+
+    act(() => {
+      save.click();
+      save.click();
+      save.click();
+    });
+
+    expect(mockSaveMutateAsync).toHaveBeenCalledTimes(1);
+    await act(async () => finishSave({ success: true }));
   });
 
   describe("profile save data-loss detection", () => {

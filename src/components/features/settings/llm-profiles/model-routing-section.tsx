@@ -23,6 +23,14 @@ import { formatModelNameForDisplay } from "#/utils/format-model-name";
 
 const RECENT_DECISIONS_SHOWN = 8;
 
+/** Time of day; with the date when it was not today. */
+function formatDecisionTime(at: number): string {
+  const date = new Date(at);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString()
+    : date.toLocaleString();
+}
+
 interface ModelRoutingSectionProps {
   profiles: ProfileInfo[];
   canManage: boolean;
@@ -293,7 +301,7 @@ export function ModelRoutingSection({
                     decision.switched && "text-white",
                   )}
                 >
-                  <span>{new Date(decision.at).toLocaleTimeString()}</span>
+                  <span>{formatDecisionTime(decision.at)}</span>
                   <span>{decision.profileName}</span>
                   {reason && <span>{t(ROUTE_REASON_LABEL[reason])}</span>}
                 </li>

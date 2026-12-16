@@ -30,6 +30,7 @@ import { I18nKey } from "#/i18n/declaration";
 import {
   deriveProfileNameFromModel,
   isProfileNameValid,
+  uniqueProfileName,
 } from "#/utils/derive-profile-name";
 import { SdkSectionSaveControl } from "../sdk-settings/sdk-section-page";
 import {
@@ -144,6 +145,9 @@ export function LlmSettingsLocalView() {
     null,
   );
   const [isSaving, setIsSaving] = useState(false);
+  // `isSaving` only disables the button on the next render; clicks landing in
+  // the same tick all still see it false, and each one saved.
+  const saveInFlightRef = useRef(false);
 
   // `handleEditProfile` awaits a network round-trip before seeding the form.
   // If a second Edit click fires before the first request resolves, whichever
@@ -290,10 +294,12 @@ export function LlmSettingsLocalView() {
       if (viewMode === "create" && !profileName) {
         const modelValue = control.values["llm.model"];
         if (typeof modelValue === "string" && modelValue) {
-          const derived = deriveProfileNameFromModel(modelValue);
-          if (!existingNames.has(derived)) {
-            setProfileName(derived);
-          }
+          setProfileName(
+            uniqueProfileName(
+              deriveProfileNameFromModel(modelValue),
+              existingNames,
+            ),
+          );
         }
       }
     },
@@ -301,7 +307,7 @@ export function LlmSettingsLocalView() {
   );
 
   const handleSave = useCallback(async () => {
-    if (!saveControl || !isNameValid) return;
+    if (!saveControl || !isNameValid || saveInFlightRef.current) return;
 
     // Coerced, dirty-only changes from the embedded form. Merging these over
     // the profile's existing full config preserves fields the user did not
@@ -386,6 +392,7 @@ export function LlmSettingsLocalView() {
     const previousProfileNames =
       profilesData?.profiles.map((p) => p.name) ?? [];
 
+    saveInFlightRef.current = true;
     setIsSaving(true);
     try {
       // If editing and name changed, rename the profile first. Goes through
@@ -465,6 +472,7 @@ export function LlmSettingsLocalView() {
       console.error("Failed to save profile:", error);
       displayErrorToast(t(I18nKey.ERROR$GENERIC));
     } finally {
+      saveInFlightRef.current = false;
       setIsSaving(false);
     }
   }, [

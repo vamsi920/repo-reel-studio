@@ -47,3 +47,19 @@ export function deriveProfileNameFromModel(model: string): string {
 
   return sanitized || "default-profile";
 }
+
+/**
+ * `name`, or the first free `name-2`, `name-3`, … when it is taken. Shortened
+ * where needed so the numbered name still fits the 64-character limit.
+ */
+export function uniqueProfileName(
+  name: string,
+  taken: ReadonlySet<string>,
+): string {
+  let candidate = name;
+  for (let index = 2; taken.has(candidate); index += 1) {
+    const suffix = `-${index}`;
+    candidate = `${name.slice(0, 64 - suffix.length)}${suffix}`;
+  }
+  return candidate;
+}

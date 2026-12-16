@@ -11,7 +11,7 @@ import {
 export const LATEST_SETTINGS_VERSION = 5;
 
 export const DEFAULT_SETTINGS: Settings = {
-  llm_model: "gemini/gemini-4-argon",
+  llm_model: "anthropic/claude-sonnet-5-5",
   llm_base_url: "",
   agent: "CodeActAgent",
   language: "en",
@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
     agent_kind: "openhands",
     agent: "CodeActAgent",
     llm: {
-      model: "gemini/gemini-4-argon",
+      model: "anthropic/claude-sonnet-5-5",
     },
     condenser: {
       enabled: true,
