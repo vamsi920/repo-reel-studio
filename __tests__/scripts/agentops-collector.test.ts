@@ -591,7 +591,7 @@ describe("Collector finished-run idempotence", () => {
     expect(
       store.appendedAudit.find((record) => record.action === "task.completed"),
     ).toMatchObject({
-      summary: "Run completed after 1 tool calls",
+      summary: "Run completed after 1 tool call",
       at: "2026-09-14T02:00:00.000Z",
     });
 

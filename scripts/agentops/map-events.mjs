@@ -822,7 +822,7 @@ export class RunAggregator {
     if (status === "finished") {
       audit.push({
         action: "task.completed",
-        summary: `Run completed after ${this.run.toolCallCount} tool calls`,
+        summary: `Run completed after ${this.run.toolCallCount} tool ${this.run.toolCallCount === 1 ? "call" : "calls"}`,
         at: observedAt,
         actor: "agent",
       });
