@@ -229,6 +229,30 @@ describe("translation.json", () => {
     expect(untranslated).toEqual([]);
   });
 
+  it("translates connector and health check copy in every language", () => {
+    // Regression: these were English copied into every language and silenced
+    // in IDENTICAL_VALUE_ALLOWLIST. Only brand names and placeholders belong
+    // there. Latin-script languages share words like "Host" with English, so
+    // only languages with their own script are compared key by key.
+    const ownScript = ["ja", "zh-CN", "zh-TW", "ko-KR", "ar", "uk"];
+    const untranslated = Object.entries(translationJson).flatMap(
+      ([key, translations]) =>
+        /^(CONNECTOR|PROBE)\$/.test(key) && !IDENTICAL_VALUE_ALLOWLIST.has(key)
+          ? ownScript
+              .filter((lang) => translations[lang] === translations.en)
+              .map((lang) => `${key} (${lang})`)
+          : [],
+    );
+    const allowlistedSentences = [...IDENTICAL_VALUE_ALLOWLIST].filter(
+      (key) =>
+        /^(CONNECTOR|PROBE)\$/.test(key) &&
+        translationJson[key]?.en.endsWith("."),
+    );
+
+    expect(untranslated).toEqual([]);
+    expect(allowlistedSentences).toEqual([]);
+  });
+
   it("preserves interpolation placeholders in every translation", () => {
     const mismatches: string[] = [];
 
