@@ -100,6 +100,49 @@ describe("synth studio store", () => {
     ).toEqual(["order"]);
   });
 
+  it("drops a rule when the columns it talks about are replaced away", () => {
+    const store = useSynthStudioStore.getState();
+    const { id } = store.createProject({
+      name: "library",
+      source: { kind: "folder", name: "/work/library" },
+    });
+    const date = { type: "date", nullable: true } as const;
+    store.upsertEntities(id, [
+      entity("loan", [
+        { name: "if_returned_on", ...date },
+        { name: "returned_on", ...date },
+        { name: "loaned_on", ...date },
+      ]),
+    ]);
+    const compare = (ruleId: string, field: string) => ({
+      id: ruleId,
+      entity: "loan",
+      description: `${field} >= loaned_on`,
+      spec: { kind: "compare", field, op: ">=", other: "loaned_on" } as const,
+    });
+    store.upsertRules(id, [
+      compare("stale", "if_returned_on"),
+      compare("kept", "returned_on"),
+    ]);
+
+    store.upsertEntities(
+      id,
+      [
+        entity("loan", [
+          { name: "returned_on", ...date },
+          { name: "loaned_on", ...date },
+        ]),
+      ],
+      { replace: true },
+    );
+
+    expect(
+      useSynthStudioStore
+        .getState()
+        .projects[id].model.rules.map((rule) => rule.id),
+    ).toEqual(["kept"]);
+  });
+
   it("edits field meaning and distribution, removes entities with their rules", () => {
     const store = useSynthStudioStore.getState();
     const { id } = store.createProject({

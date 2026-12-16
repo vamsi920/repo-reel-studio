@@ -206,11 +206,14 @@ export function splitSentences(text: string): string[] {
   const protectedText = text.replace(ABBREVIATIONS, (m) =>
     m.replace(/\./g, DOT_PLACEHOLDER),
   );
-  return protectedText
-    .split(/(?<=[.!?;])\s+(?=["'“([]?[A-Z0-9])/)
-    .map((s) => s.split(DOT_PLACEHOLDER).join(".").trim())
-    .filter((s) => s.length > 2)
-    .map((s) => s.slice(0, 600));
+  return (
+    protectedText
+      // A sentence may also open with a column name: "returned_on is optional."
+      .split(/(?<=[.!?;])\s+(?=["'“([]?(?:[A-Z0-9]|[a-z][a-z0-9]*_[a-z]))/)
+      .map((s) => s.split(DOT_PLACEHOLDER).join(".").trim())
+      .filter((s) => s.length > 2)
+      .map((s) => s.slice(0, 600))
+  );
 }
 
 /* ── Words: entities and fields ────────────────────────────────────────── */

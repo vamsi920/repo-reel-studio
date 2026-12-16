@@ -14,6 +14,7 @@ import {
   parseTypeSpec,
   parseValueList,
   toBlocks,
+  splitSentences,
 } from "#/lib/synth/documents/extract";
 import { formatMaskToPattern, valueFromPattern } from "#/lib/synth/pattern";
 import { builtinScenarios } from "#/lib/synth/scenarios";
@@ -666,6 +667,18 @@ describe("small parsers", () => {
       "^\\d{3}-\\d{2}-\\d{4}$",
     );
     expect(valueFromPattern("(?=x)a", rng)).toBeNull();
+  });
+
+  it("ends a sentence where the next one opens with a column name", () => {
+    expect(
+      splitSentences(
+        "If returned_on is empty then fee must be 0. returned_on is on or after loaned_on. Use e.g. a date.",
+      ),
+    ).toEqual([
+      "If returned_on is empty then fee must be 0.",
+      "returned_on is on or after loaned_on.",
+      "Use e.g. a date.",
+    ]);
   });
 
   it("splits headings, numbered sections, lists and tables", () => {

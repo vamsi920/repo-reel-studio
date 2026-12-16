@@ -1411,9 +1411,16 @@ export async function handleSynthControlAction(
         store.setStatus(projectId, "modeling");
       log("info", `Recorded ${entities.map((e) => e.name).join(", ")}`);
       const after = useSynthStudioStore.getState().projects[projectId];
+      const keptRules = new Set(after?.model.rules.map((r) => r.id));
+      const droppedRules = project.model.rules.filter(
+        (r) => after && !keptRules.has(r.id),
+      );
       postReceipt(context, {
         status: "ok",
         recorded: entities.map((e) => e.id),
+        dropped_rules: droppedRules.length
+          ? droppedRules.map((r) => `${r.description}: its columns are gone`)
+          : undefined,
         skipped: skipped.length ? skipped : undefined,
         entities_total: after?.model.entities.length ?? entities.length,
         model_problems: after ? modelProblems(after.model) : [],

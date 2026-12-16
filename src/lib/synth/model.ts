@@ -272,6 +272,20 @@ export interface Rule {
   evidence?: string[];
 }
 
+/** Every column a rule talks about. */
+export function ruleFields(spec: RuleSpec): string[] {
+  switch (spec.kind) {
+    case "implies":
+      return [spec.if.field, spec.then.field];
+    case "compare":
+      return [spec.field, spec.other];
+    case "unique_together":
+      return spec.fields;
+    default:
+      return [spec.field];
+  }
+}
+
 export interface DataFlow {
   id: string;
   name: string;
@@ -480,6 +494,21 @@ export function modelProblems(model: DataModel): string[] {
     }
   }
   return problems;
+}
+
+/**
+ * Drops rules about columns their entity no longer has. Such a rule has
+ * nothing to compare, so a run would count it as a check that passed.
+ */
+export function withoutStaleRules(model: DataModel): DataModel {
+  const byId = new Map(model.entities.map((e) => [e.id, e]));
+  const rules = model.rules.filter((rule) => {
+    const entity = byId.get(rule.entity);
+    if (!entity) return true;
+    const names = new Set(entity.fields.map((f) => f.name));
+    return ruleFields(rule.spec).every((name) => names.has(name));
+  });
+  return rules.length === model.rules.length ? model : { ...model, rules };
 }
 
 /** Stable fingerprint of the model so a run can say which model it came from. */

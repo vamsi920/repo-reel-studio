@@ -13,6 +13,7 @@ import {
   type Rule,
   type Scenario,
   type SemanticKind,
+  withoutStaleRules,
 } from "#/lib/synth/model";
 import type { ExportFormat, ExportedFile } from "#/lib/synth/exporters";
 import type { ValidationReport } from "#/lib/synth/validate";
@@ -400,7 +401,10 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
                 existing ? mergeEntity(existing, entity) : entity,
               );
             }
-            return { ...model, entities: [...byId.values()] };
+            return withoutStaleRules({
+              ...model,
+              entities: [...byId.values()],
+            });
           }),
 
         replaceEntities: (projectId, entities) =>
