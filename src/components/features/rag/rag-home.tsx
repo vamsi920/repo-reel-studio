@@ -40,11 +40,14 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
   const [description, setDescription] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
+  /** `busy` only disables the button on the next render. */
+  const inFlight = React.useRef(false);
   const nameRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => nameRef.current?.focus(), []);
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -53,6 +56,7 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
     } catch (e) {
       setError(e);
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };

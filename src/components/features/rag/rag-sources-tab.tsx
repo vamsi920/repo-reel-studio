@@ -18,6 +18,7 @@ import {
   type SyncResult,
 } from "#/services/rag-sync";
 import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
+import { parseWebUrl } from "#/lib/rag/url";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
 import { useUsageWorkspaceOptions } from "#/components/features/usage/usage-workspace-select";
 import { DOCUMENT_EXTENSIONS } from "#/lib/synth/documents/read";
@@ -54,6 +55,9 @@ const CODE_UPLOAD_EXTENSIONS = [
   ".yml",
   ".csv",
 ];
+
+/** Up to this many chosen files are listed by name, more as a count. */
+const MAX_NAMED_FILES = 5;
 
 function ProgressLine({ progress }: { progress: SyncProgress | null }) {
   const { t } = useTranslation("openhands");
@@ -149,6 +153,10 @@ function AddSourceForm({
   const [error, setError] = React.useState<unknown>(null);
   /** The row a failed attempt left behind, and the input it was made from. */
   const failed = React.useRef<{ key: string; source: RagSource } | null>(null);
+  /** `busy` only disables the button on the next render. */
+  const inFlight = React.useRef(false);
+  const fileInput = React.useRef<HTMLInputElement>(null);
+  const [urlRefused, setUrlRefused] = React.useState(false);
   const busy = progress !== null;
 
   const knowledge = useKnowledgeStore((s) => s.byRepositoryId);
@@ -167,9 +175,7 @@ function AddSourceForm({
           ? { kind, title: title.trim(), text }
           : null;
       case "url":
-        return /^https?:\/\/\S+$/i.test(url.trim())
-          ? { kind, url: url.trim() }
-          : null;
+        return parseWebUrl(url) ? { kind, url: url.trim() } : null;
       case "github":
         return /^[\w.-]+\/[\w.-]+$/.test(repository.trim())
           ? {
@@ -198,7 +204,10 @@ function AddSourceForm({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
+    setUrlRefused(kind === "url" && !ready);
     if (!ready) return;
+    inFlight.current = true;
     setError(null);
     setResult(null);
     setProgress({ phase: "reading", done: 0, total: 1 });
@@ -234,6 +243,7 @@ function AddSourceForm({
       setError(e);
       onDone();
     } finally {
+      inFlight.current = false;
       setProgress(null);
     }
   };
@@ -257,6 +267,7 @@ function AddSourceForm({
               // The last attempt's outcome belongs to the kind it was for.
               setError(null);
               setResult(null);
+              setUrlRefused(false);
             }}
             className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
               kind === k
@@ -272,23 +283,37 @@ function AddSourceForm({
       <p className={ragMutedClassName}>{t(SOURCE_KIND_HINT[kind])}</p>
 
       {kind === "upload" ? (
-        <label className="flex flex-col gap-1 text-sm text-[var(--text-primary)]">
-          {t(I18nKey.RAG$PICK_FILES)}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            className={ragSecondaryButtonClassName}
+            onClick={() => fileInput.current?.click()}
+          >
+            {t(I18nKey.RAG$PICK_FILES)}
+          </button>
           <input
+            ref={fileInput}
             data-testid="rag-files-input"
             type="file"
             multiple
+            hidden
             accept={[...DOCUMENT_EXTENSIONS, ...CODE_UPLOAD_EXTENSIONS].join(
               ",",
             )}
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+            onChange={(e) => {
+              setFiles(Array.from(e.target.files ?? []));
+              // Picking the same file again must fire another change event.
+              if (fileInput.current) fileInput.current.value = "";
+            }}
           />
           {files.length ? (
-            <span className={ragMutedClassName}>
-              {t(I18nKey.RAG$FILES_SELECTED, { count: files.length })}
+            <span className={`${ragMutedClassName} min-w-0 break-words`}>
+              {files.length <= MAX_NAMED_FILES
+                ? files.map((file) => file.name).join(", ")
+                : t(I18nKey.RAG$FILES_SELECTED, { count: files.length })}
             </span>
           ) : null}
-        </label>
+        </div>
       ) : null}
 
       {kind === "text" ? (
@@ -313,13 +338,24 @@ function AddSourceForm({
       ) : null}
 
       {kind === "url" ? (
-        <input
-          data-testid="rag-url"
-          className={ragInputClassName}
-          placeholder={t(I18nKey.RAG$URL_FIELD)}
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
+        <>
+          <input
+            data-testid="rag-url"
+            className={ragInputClassName}
+            placeholder={t(I18nKey.RAG$URL_FIELD)}
+            value={url}
+            aria-invalid={urlRefused}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              setUrlRefused(false);
+            }}
+          />
+          {urlRefused ? (
+            <p role="alert" className="text-sm text-danger">
+              {t(I18nKey.RAG$ERR_INVALID_URL)}
+            </p>
+          ) : null}
+        </>
       ) : null}
 
       {kind === "github" ? (
@@ -394,7 +430,8 @@ function AddSourceForm({
           type="submit"
           data-testid="rag-add-and-index"
           className={ragPrimaryButtonClassName}
-          disabled={!ready || busy}
+          // A wrong address is answered with the reason, not a dead button.
+          disabled={busy || (!ready && !(kind === "url" && url.trim()))}
         >
           {t(I18nKey.RAG$ADD_AND_INDEX)}
         </button>

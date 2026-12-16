@@ -9,6 +9,7 @@
  */
 import {
   RagService,
+  RagServiceError,
   type IngestDocumentPayload,
   type RagSource,
   type RagSourceKind,
@@ -16,6 +17,7 @@ import {
 import { readRecords } from "#/api/workspace-memory/workspace-memory-store.api";
 import { chunkDocument, chunkMarkdown, type Chunk } from "#/lib/rag/chunk";
 import { redactSecrets, versionHash } from "#/lib/rag/text";
+import { isPrivateUrl } from "#/lib/rag/url";
 import { loadPersistedKnowledge } from "#/lib/knowledge/persisted-knowledge";
 import { readDocument } from "#/lib/synth/documents/read";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
@@ -430,6 +432,9 @@ export async function addAndSyncSource(
     onCreated?: (source: RagSource) => void;
   } = {},
 ): Promise<{ source: RagSource; result: SyncResult }> {
+  if (input.kind === "url" && isPrivateUrl(input.url)) {
+    throw new RagServiceError("blocked_host", 400);
+  }
   let source = retryOf ?? null;
   if (!source) {
     const { name, config } = sourceConfigFor(input);
@@ -442,6 +447,15 @@ export async function addAndSyncSource(
     );
     onCreated?.(source);
   }
-  const result = await syncSource(source, input, onProgress);
-  return { source, result };
+  try {
+    const result = await syncSource(source, input, onProgress);
+    return { source, result };
+  } catch (error) {
+    // Refused as private after a redirect or a server-side check: trying again
+    // can never work, so the row would only be something to clean up.
+    if (error instanceof RagServiceError && error.code === "blocked_host") {
+      await RagService.deleteSource(source.id).catch(() => undefined);
+    }
+    throw error;
+  }
 }

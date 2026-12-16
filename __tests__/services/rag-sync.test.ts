@@ -5,6 +5,7 @@ import type {
   IngestDocumentPayload,
   RagSource,
 } from "#/api/rag/rag-service.api";
+import { RagServiceError } from "#/api/rag/rag-service.api";
 import {
   resetWorkspaceMemoryStorage,
   writeRecords,
@@ -24,6 +25,7 @@ const ragService = vi.hoisted(() => ({
   finishSync: vi.fn(),
   fetchUrl: vi.fn(),
   githubFiles: vi.fn(),
+  deleteSource: vi.fn(),
 }));
 
 vi.mock("#/api/rag/rag-service.api", async (importOriginal) => ({
@@ -215,7 +217,11 @@ describe("syncSource", () => {
       ref: null,
       truncated: false,
       files: [
-        { path: "a.md", content: "# A\n\nThis page still has its text.", sha: "1" },
+        {
+          path: "a.md",
+          content: "# A\n\nThis page still has its text.",
+          sha: "1",
+        },
         { path: "b.md", content: "", sha: "2" },
       ],
     });
@@ -250,6 +256,37 @@ describe("addAndSyncSource", () => {
       ([, documents]) => documents[0].version_hash,
     );
     expect(hashes[1]).toBe(hashes[0]);
+  });
+
+  it.each([
+    "http://169.254.169.254/latest",
+    "http://localhost:8000",
+    "http://2130706433/",
+    "http://[::1]/",
+    "https://wiki.internal/page",
+  ])("refuses %s before a source row exists", async (url) => {
+    await expect(
+      addAndSyncSource("col-1", "org-1", { kind: "url", url }),
+    ).rejects.toMatchObject({ code: "blocked_host" });
+
+    expect(ragService.createSource).not.toHaveBeenCalled();
+  });
+
+  it("removes the row of a page the server refused as private", async () => {
+    ragService.createSource.mockResolvedValue({ ...SOURCE, kind: "url" });
+    ragService.deleteSource.mockResolvedValue(undefined);
+    ragService.fetchUrl.mockRejectedValue(
+      new RagServiceError("blocked_host", 400),
+    );
+
+    await expect(
+      addAndSyncSource("col-1", "org-1", {
+        kind: "url",
+        url: "https://redirects-inside.example.com",
+      }),
+    ).rejects.toMatchObject({ code: "blocked_host" });
+
+    expect(ragService.deleteSource).toHaveBeenCalledWith("src-1");
   });
 
   it("syncs the row a failed attempt left instead of adding a second one", async () => {

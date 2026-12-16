@@ -1,5 +1,11 @@
 // @spec RAG-001 — the Neo RAG module: collections and the Ask playground
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 
@@ -19,6 +25,7 @@ const ragService = vi.hoisted(() => ({
   search: vi.fn(),
   listSources: vi.fn(),
   deleteCollection: vi.fn(),
+  createCollection: vi.fn(),
 }));
 const addAndSyncSource = vi.hoisted(() => vi.fn());
 
@@ -81,6 +88,28 @@ describe("RagHome", () => {
     ).toBeInTheDocument();
     expect(ragService.listCollections).toHaveBeenCalledTimes(1);
   });
+
+  it("creates one collection however often Create is clicked", async () => {
+    ragService.listCollections.mockResolvedValue([COLLECTION]);
+    ragService.createCollection.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<RagHome />);
+    fireEvent.click(await screen.findByTestId("rag-new-collection"));
+    fireEvent.change(screen.getByTestId("rag-collection-name"), {
+      target: { value: "Docs" },
+    });
+
+    const form = screen.getByTestId("rag-new-collection-form");
+    act(() => {
+      // One React batch, as three clicks within a tick are.
+      for (let i = 0; i < 3; i += 1) {
+        form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+      }
+    });
+
+    expect(ragService.createCollection).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("RagCollectionPage", () => {
@@ -110,6 +139,65 @@ describe("RagCollectionPage", () => {
 });
 
 describe("RagSourcesTab", () => {
+  async function openForm(kind: string) {
+    ragService.listSources.mockResolvedValue([]);
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+    fireEvent.click(await screen.findByTestId("rag-add-source"));
+    fireEvent.click(screen.getByTestId(`rag-kind-${kind}`));
+  }
+
+  it.each(["javascript:alert(1)", "docs.example.com", "https://"])(
+    "says why %s cannot be added instead of doing nothing",
+    async (address) => {
+      await openForm("url");
+      fireEvent.change(screen.getByTestId("rag-url"), {
+        target: { value: address },
+      });
+
+      fireEvent.click(screen.getByTestId("rag-add-and-index"));
+
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "RAG$ERR_INVALID_URL",
+      );
+      expect(addAndSyncSource).not.toHaveBeenCalled();
+    },
+  );
+
+  it("adds a source once on a double click", async () => {
+    addAndSyncSource.mockReturnValue(new Promise(() => {}));
+    await openForm("text");
+    fireEvent.change(screen.getByTestId("rag-text-title"), {
+      target: { value: "Runbook" },
+    });
+    fireEvent.change(screen.getByTestId("rag-text-body"), {
+      target: { value: "Deploys need two approvals." },
+    });
+
+    const form = screen.getByTestId("rag-add-source-form");
+    act(() => {
+      for (let i = 0; i < 2; i += 1) {
+        form.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+      }
+    });
+
+    expect(addAndSyncSource).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a translated file button and names the chosen files", async () => {
+    await openForm("upload");
+
+    expect(
+      screen.getByRole("button", { name: "RAG$PICK_FILES" }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("rag-files-input")).not.toBeVisible();
+    fireEvent.change(screen.getByTestId("rag-files-input"), {
+      target: { files: [new File(["x"], "runbook.md")] },
+    });
+    expect(screen.getByText("runbook.md")).toBeInTheDocument();
+  });
+
   it("drops a failed source's error when another kind of source is chosen", async () => {
     ragService.listSources.mockResolvedValue([]);
     addAndSyncSource.mockRejectedValue(
