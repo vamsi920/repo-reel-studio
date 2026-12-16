@@ -8,10 +8,17 @@ interface SearchInputProps {
   value: string;
   onChange: (value: string) => void;
   className?: string;
+  placeholder?: string;
 }
 
-export function SearchInput({ value, onChange, className }: SearchInputProps) {
+export function SearchInput({
+  value,
+  onChange,
+  className,
+  placeholder,
+}: SearchInputProps) {
   const { t } = useTranslation("openhands");
+  const hint = placeholder ?? t(I18nKey.AUTOMATIONS$SEARCH_PLACEHOLDER);
 
   return (
     <div
@@ -31,8 +38,8 @@ export function SearchInput({ value, onChange, className }: SearchInputProps) {
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={t(I18nKey.AUTOMATIONS$SEARCH_PLACEHOLDER)}
-        aria-label={t(I18nKey.AUTOMATIONS$SEARCH_PLACEHOLDER)}
+        placeholder={hint}
+        aria-label={hint}
         className={cn(
           "min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-white outline-none placeholder:text-tertiary-alt",
           value && "pr-8",

@@ -5,6 +5,7 @@ import { I18nKey } from "#/i18n/declaration";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { BrandButton } from "#/components/features/settings/brand-button";
+import { ConfirmationModal } from "#/components/shared/modals/confirmation-modal";
 import { copyTextToClipboard } from "#/utils/copy-text-to-clipboard";
 import {
   displayErrorToast,
@@ -96,6 +97,7 @@ export function WebhookTriggerPanel({
   const queryClient = useQueryClient();
   const [secret, setSecret] = useState(() => recallWebhookSecret(source));
   const [isRotating, setIsRotating] = useState(false);
+  const [isConfirmingRotate, setIsConfirmingRotate] = useState(false);
   const [isSending, setIsSending] = useState(false);
 
   const { data: webhook } = useQuery({
@@ -212,12 +214,22 @@ export function WebhookTriggerPanel({
           testId="webhook-rotate-secret"
           type="button"
           variant="secondary"
-          onClick={handleRotate}
+          onClick={() => setIsConfirmingRotate(true)}
           isDisabled={isRotating}
         >
           {t(I18nKey.AUTOMATIONS$WEBHOOK$ROTATE)}
         </BrandButton>
       </div>
+      {isConfirmingRotate ? (
+        <ConfirmationModal
+          text={t(I18nKey.AUTOMATIONS$WEBHOOK$ROTATE_CONFIRM)}
+          onConfirm={() => {
+            setIsConfirmingRotate(false);
+            void handleRotate();
+          }}
+          onCancel={() => setIsConfirmingRotate(false)}
+        />
+      ) : null}
     </div>
   );
 }

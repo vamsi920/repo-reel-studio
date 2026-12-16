@@ -10,12 +10,15 @@ const { listNeodevexPullRequestsMock } = vi.hoisted(() => ({
   listNeodevexPullRequestsMock: vi.fn(),
 }));
 
-vi.mock("#/api/git-service/local-github-service.api", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("#/api/git-service/local-github-service.api")
-  >()),
-  listNeodevexPullRequests: listNeodevexPullRequestsMock,
-}));
+vi.mock(
+  "#/api/git-service/local-github-service.api",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("#/api/git-service/local-github-service.api")
+    >()),
+    listNeodevexPullRequests: listNeodevexPullRequestsMock,
+  }),
+);
 
 const useGithubConnectionMock = vi.fn();
 vi.mock("#/hooks/query/use-github-connection", () => ({
@@ -107,7 +110,10 @@ beforeEach(() => {
 
 describe("AutomationPullRequests", () => {
   it("shows the not-connected message and never fetches PRs when GitHub isn't connected", async () => {
-    useGithubConnectionMock.mockReturnValue({ data: undefined, isLoading: false });
+    useGithubConnectionMock.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    });
 
     renderRoute();
 
@@ -148,9 +154,9 @@ describe("AutomationPullRequests", () => {
 
     const table = await screen.findByTestId("pull-requests-table");
     const rows = within(table).getAllByRole("row").slice(1); // drop header row
-    expect(rows.map((row) => within(row).getByRole("link").textContent)).toEqual(
-      [mergedPr.title, openPr.title, closedPr.title],
-    );
+    expect(
+      rows.map((row) => within(row).getByRole("link").textContent),
+    ).toEqual([mergedPr.title, openPr.title, closedPr.title]);
 
     const tiles = screen.getByTestId("pull-request-stat-tiles");
     expect(within(tiles).getAllByText("1")).toHaveLength(3); // open, merged, closed each = 1
@@ -171,7 +177,9 @@ describe("AutomationPullRequests", () => {
     await screen.findByTestId("pull-requests-table");
 
     await user.type(
-      screen.getByPlaceholderText(I18nKey.AUTOMATIONS$SEARCH_PLACEHOLDER),
+      screen.getByPlaceholderText(
+        I18nKey.AUTOMATIONS$PULL_REQUESTS$SEARCH_PLACEHOLDER,
+      ),
       "dark",
     );
 
@@ -180,6 +188,32 @@ describe("AutomationPullRequests", () => {
       expect(screen.queryByText(mergedPr.title)).not.toBeInTheDocument();
       expect(screen.queryByText(closedPr.title)).not.toBeInTheDocument();
     });
+  });
+
+  it("names what each filter covers while nothing is filtered", async () => {
+    useGithubConnectionMock.mockReturnValue({
+      data: { id: "conn-1" },
+      isLoading: false,
+    });
+    listNeodevexPullRequestsMock.mockResolvedValue({
+      items: [openPr],
+      next_page_id: null,
+    });
+
+    renderRoute();
+    await screen.findByTestId("pull-requests-table");
+
+    const unfiltered = ["status", "repository", "automation"].map(
+      (filter) =>
+        within(
+          screen.getByTestId(`pull-requests-${filter}-filter`),
+        ).getAllByRole("button")[0].textContent,
+    );
+    expect(unfiltered).toEqual([
+      I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_STATUSES,
+      I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_REPOSITORIES,
+      I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_AUTOMATIONS,
+    ]);
   });
 
   it("shows the no-matches state when a status filter excludes every PR", async () => {

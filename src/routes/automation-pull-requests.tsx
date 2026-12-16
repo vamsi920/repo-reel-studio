@@ -64,7 +64,10 @@ export default function AutomationPullRequests() {
   }, [all, searchQuery, statusFilter, repositoryFilter, automationFilter]);
 
   const statusItems = [
-    { key: "all", label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL) },
+    {
+      key: "all",
+      label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_STATUSES),
+    },
     {
       key: "open",
       label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$STATUS_OPEN),
@@ -79,11 +82,17 @@ export default function AutomationPullRequests() {
     },
   ];
   const repositoryItems = [
-    { key: ALL_VALUE, label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL) },
+    {
+      key: ALL_VALUE,
+      label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_REPOSITORIES),
+    },
     ...repositoryOptions.map((repo) => ({ key: repo, label: repo })),
   ];
   const automationItems = [
-    { key: ALL_VALUE, label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL) },
+    {
+      key: ALL_VALUE,
+      label: t(I18nKey.AUTOMATIONS$PULL_REQUESTS$FILTER_ALL_AUTOMATIONS),
+    },
     ...automationOptions.map((name) => ({ key: name, label: name })),
   ];
 
@@ -159,6 +168,9 @@ export default function AutomationPullRequests() {
                   value={searchQuery}
                   onChange={setSearchQuery}
                   className="min-w-[200px]"
+                  placeholder={t(
+                    I18nKey.AUTOMATIONS$PULL_REQUESTS$SEARCH_PLACEHOLDER,
+                  )}
                 />
                 <div className="min-w-[140px]">
                   <SettingsDropdownInput

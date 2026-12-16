@@ -146,6 +146,10 @@ describe("WebhookTriggerPanel", () => {
     expect(screen.queryByTestId("webhook-secret")).toBeNull();
     expect(screen.queryByTestId("webhook-send-test")).toBeNull();
     await user.click(screen.getByTestId("webhook-rotate-secret"));
+    expect(AutomationService.rotateWebhookSecret).not.toHaveBeenCalled();
+    await user.click(
+      screen.getByRole("button", { name: "BUTTON$CONFIRM" }),
+    );
     await waitFor(() =>
       expect(screen.getByTestId("webhook-secret")).toHaveTextContent(
         "whsec_rotated",
