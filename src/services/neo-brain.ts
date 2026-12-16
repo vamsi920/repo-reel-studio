@@ -262,6 +262,41 @@ export function dismissPending(workspaceId: string, id: string): boolean {
   return true;
 }
 
+/**
+ * Takes back something the brain learned. The record is marked superseded
+ * rather than removed: the cloud merge keeps the newer copy of a record, so a
+ * removed one would come back from the next sync. Saying it again teaches it
+ * again.
+ */
+export function forgetLearning(workspaceId: string, recordId: string): boolean {
+  const records = readRecords(workspaceId);
+  const target = records.find(
+    (record) => record.id === recordId && record.status !== "superseded",
+  );
+  if (!target) return false;
+  writeRecords(
+    workspaceId,
+    records.map((record) =>
+      record.id === recordId
+        ? {
+            ...record,
+            status: "superseded" as const,
+            supersededAt: new Date().toISOString(),
+            pinned: false,
+          }
+        : record,
+    ),
+  );
+  WorkspaceContextService.invalidate(workspaceId);
+  publish(
+    workspaceId,
+    "superseded",
+    `Neo Brain: forgot "${quote(target.statement)}"`,
+    { id: "brain-forgotten", values: { statement: quote(target.statement) } },
+  );
+  return true;
+}
+
 export interface ConsolidateResult {
   ran: boolean;
   reinforced: number;

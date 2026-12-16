@@ -108,6 +108,7 @@ export type WorkspaceActivityMessageId =
   | "brain-learned"
   | "brain-approved"
   | "brain-dismissed"
+  | "brain-forgotten"
   | "brain-consolidated";
 
 export interface WorkspaceActivityMessage {

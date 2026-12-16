@@ -16,6 +16,7 @@ import {
   approvePending,
   consolidateWorkspace,
   dismissPending,
+  forgetLearning,
 } from "#/services/neo-brain";
 import { useNeoBrainStore } from "#/stores/neo-brain-store";
 import {
@@ -34,7 +35,6 @@ const LAYER_LABELS: Record<BrainLayer, I18nKey> = {
   fact: I18nKey.NEO_BRAIN$LAYER_FACT,
 };
 
-const MAX_PER_LAYER = 8;
 const EMPTY_RECORDS: MemoryRecord[] = [];
 const EMPTY_PENDING: never[] = [];
 
@@ -166,7 +166,7 @@ function WorkspaceBrain({ workspaceId }: { workspaceId: string }) {
                     type="button"
                     data-testid="neo-brain-approve"
                     onClick={() => approvePending(workspaceId, learning.id)}
-                    className="rounded-md bg-[var(--primary-500)] px-3 py-1.5 text-xs font-medium text-white"
+                    className="rounded-md bg-[var(--primary-500)] px-3 py-1.5 text-xs font-medium text-[#ffffff]"
                   >
                     {t(I18nKey.NEO_BRAIN$APPROVE)}
                   </button>
@@ -201,13 +201,25 @@ function WorkspaceBrain({ workspaceId }: { workspaceId: string }) {
             >
               {(byLayer.get(layer) ?? [])
                 .sort((a, b) => Number(b.pinned) - Number(a.pinned))
-                .slice(0, MAX_PER_LAYER)
                 .map((record) => (
                   <li
                     key={record.id}
-                    className="text-sm text-[var(--text-primary)]"
+                    className="flex items-start justify-between gap-3 text-sm text-[var(--text-primary)]"
                   >
-                    {record.statement}
+                    <span className="min-w-0 break-words">
+                      {record.statement}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="neo-brain-forget"
+                      aria-label={t(I18nKey.NEO_BRAIN$FORGET_LABEL, {
+                        statement: record.statement,
+                      })}
+                      onClick={() => forgetLearning(workspaceId, record.id)}
+                      className="shrink-0 text-xs text-[var(--text-secondary)] underline hover:text-[var(--text-primary)]"
+                    >
+                      {t(I18nKey.NEO_BRAIN$FORGET)}
+                    </button>
                   </li>
                 ))}
             </ul>

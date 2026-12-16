@@ -29,6 +29,7 @@ const ACTIVITY_MESSAGE_KEYS: Record<WorkspaceActivityMessageId, I18nKey> = {
   "brain-learned": I18nKey.USAGE$ACTIVITY_LEARNED,
   "brain-approved": I18nKey.USAGE$ACTIVITY_APPROVED,
   "brain-dismissed": I18nKey.USAGE$ACTIVITY_DISMISSED,
+  "brain-forgotten": I18nKey.USAGE$ACTIVITY_FORGOTTEN,
   "brain-consolidated": I18nKey.USAGE$ACTIVITY_CONSOLIDATED,
 };
 

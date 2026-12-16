@@ -47429,6 +47429,23 @@
     "tr": "Neo Brain: \"{{statement}}\" reddedildi",
     "uk": "Neo Brain: відхилено «{{statement}}»"
   },
+  "USAGE$ACTIVITY_FORGOTTEN": {
+    "en": "Neo Brain: forgot \"{{statement}}\"",
+    "ja": "Neo Brain：「{{statement}}」を忘れました",
+    "zh-CN": "Neo Brain：已忘记“{{statement}}”",
+    "zh-TW": "Neo Brain：已忘記「{{statement}}」",
+    "ko-KR": "Neo Brain: \"{{statement}}\" 잊음",
+    "no": "Neo Brain: glemte «{{statement}}»",
+    "ar": "Neo Brain: تم نسيان \"{{statement}}\"",
+    "de": "Neo Brain: „{{statement}}“ vergessen",
+    "fr": "Neo Brain : « {{statement}} » oublié",
+    "it": "Neo Brain: dimenticato \"{{statement}}\"",
+    "pt": "Neo Brain: esqueceu \"{{statement}}\"",
+    "es": "Neo Brain: olvidó \"{{statement}}\"",
+    "ca": "Neo Brain: ha oblidat \"{{statement}}\"",
+    "tr": "Neo Brain: \"{{statement}}\" unutuldu",
+    "uk": "Neo Brain: забуто «{{statement}}»"
+  },
   "USAGE$ACTIVITY_CONSOLIDATED": {
     "en": "Neo Brain: consolidated ({{reinforced}} reinforced, {{pinned}} pinned, {{stale}} marked stale)",
     "ja": "Neo Brain：統合しました（強化 {{reinforced}} 件、固定 {{pinned}} 件、古いと判定 {{stale}} 件）",
@@ -65245,6 +65262,23 @@
     "uk": "Тестову подію надіслано. Запущено запусків: {{count}}",
     "ca": "S'ha enviat l'esdeveniment de prova. Execucions iniciades: {{count}}"
   },
+  "AUTOMATIONS$WEBHOOK$TEST_NO_RUN": {
+    "en": "The test event arrived but started no run. Turn the automation on, or check which event it waits for.",
+    "ja": "テストイベントは届きましたが、実行は開始されませんでした。オートメーションをオンにするか、待機しているイベントを確認してください。",
+    "zh-CN": "测试事件已送达，但没有启动任何运行。请开启该自动化，或检查它等待的事件。",
+    "zh-TW": "測試事件已送達，但沒有啟動任何執行。請開啟此自動化，或檢查它等待的事件。",
+    "ko-KR": "테스트 이벤트가 도착했지만 실행이 시작되지 않았습니다. 자동화를 켜거나 대기 중인 이벤트를 확인하세요.",
+    "no": "Testhendelsen kom frem, men startet ingen kjøring. Slå på automatiseringen, eller sjekk hvilken hendelse den venter på.",
+    "ar": "وصل حدث الاختبار لكنه لم يبدأ أي تشغيل. فعّل الأتمتة أو تحقق من الحدث الذي تنتظره.",
+    "de": "Das Testereignis kam an, hat aber keinen Lauf gestartet. Schalte die Automatisierung ein oder prüfe, auf welches Ereignis sie wartet.",
+    "fr": "L'événement de test est arrivé mais n'a lancé aucune exécution. Activez l'automatisation ou vérifiez l'événement attendu.",
+    "it": "L'evento di test è arrivato ma non ha avviato alcuna esecuzione. Attiva l'automazione o controlla quale evento attende.",
+    "pt": "O evento de teste chegou, mas não iniciou nenhuma execução. Ative a automação ou verifique qual evento ela aguarda.",
+    "es": "El evento de prueba llegó, pero no inició ninguna ejecución. Activa la automatización o revisa qué evento espera.",
+    "ca": "L'esdeveniment de prova ha arribat, però no ha iniciat cap execució. Activa l'automatització o comprova quin esdeveniment espera.",
+    "tr": "Test olayı ulaştı ancak hiçbir çalıştırma başlatmadı. Otomasyonu açın veya hangi olayı beklediğini kontrol edin.",
+    "uk": "Тестова подія надійшла, але не запустила жодного виконання. Увімкніть автоматизацію або перевірте, на яку подію вона чекає."
+  },
   "AUTOMATIONS$RUN_NOW_HINT_EVENT": {
     "en": "Runs once now on the newest matching item, as if the event had just happened.",
     "ja": "最新の該当アイテムに対して、イベントが今起きたかのように1回実行します。",
@@ -78334,6 +78368,40 @@
     "ca": "Descarta",
     "tr": "Reddet",
     "uk": "Відхилити"
+  },
+  "NEO_BRAIN$FORGET": {
+    "en": "Forget",
+    "ja": "忘れる",
+    "zh-CN": "忘记",
+    "zh-TW": "忘記",
+    "ko-KR": "잊기",
+    "no": "Glem",
+    "ar": "نسيان",
+    "de": "Vergessen",
+    "fr": "Oublier",
+    "it": "Dimentica",
+    "pt": "Esquecer",
+    "es": "Olvidar",
+    "ca": "Oblida",
+    "tr": "Unut",
+    "uk": "Забути"
+  },
+  "NEO_BRAIN$FORGET_LABEL": {
+    "en": "Forget: {{statement}}",
+    "ja": "忘れる: {{statement}}",
+    "zh-CN": "忘记：{{statement}}",
+    "zh-TW": "忘記：{{statement}}",
+    "ko-KR": "잊기: {{statement}}",
+    "no": "Glem: {{statement}}",
+    "ar": "نسيان: {{statement}}",
+    "de": "Vergessen: {{statement}}",
+    "fr": "Oublier : {{statement}}",
+    "it": "Dimentica: {{statement}}",
+    "pt": "Esquecer: {{statement}}",
+    "es": "Olvidar: {{statement}}",
+    "ca": "Oblida: {{statement}}",
+    "tr": "Unut: {{statement}}",
+    "uk": "Забути: {{statement}}"
   },
   "NEO_BRAIN$CONSOLIDATE_NOW": {
     "en": "Consolidate now",
