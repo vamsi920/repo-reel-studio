@@ -89,7 +89,7 @@ export default function AutomationPullRequests() {
 
   return (
     <div className="min-h-full">
-      <div className="mx-auto max-w-5xl p-6">
+      <div className="mx-auto max-w-5xl p-6 pb-24">
         <div className="flex flex-col gap-4">
           <BackLink />
 

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { Activity, ChevronDown, ChevronUp } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
+import { formatCompactTokenCount } from "#/utils/format-token-count";
 import {
   planProgress,
   type LogEntry,
@@ -237,7 +238,9 @@ export function LiveMigrationCard({
   const cost = metrics.cost != null ? `$${metrics.cost.toFixed(2)}` : "—";
   const tokens =
     metrics.usage?.prompt_tokens != null
-      ? `${Math.round(((metrics.usage.prompt_tokens ?? 0) + (metrics.usage.completion_tokens ?? 0)) / 1000)}k`
+      ? formatCompactTokenCount(
+          metrics.usage.prompt_tokens + (metrics.usage.completion_tokens ?? 0),
+        )
       : "—";
 
   return (

@@ -1042,7 +1042,7 @@ export function isCronExpression(value: string): boolean {
   );
 }
 
-function browserTimeZone(): string {
+export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {

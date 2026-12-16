@@ -459,7 +459,7 @@ export default function AutomationsList() {
       </ManifestSubpageLayout>
     ) : (
       <div className="min-h-full">
-        <div className="p-6 max-w-4xl mx-auto">{content}</div>
+        <div className="p-6 pb-24 max-w-4xl mx-auto">{content}</div>
       </div>
     );
 

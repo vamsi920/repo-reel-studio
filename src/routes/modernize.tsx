@@ -47,6 +47,7 @@ import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
+  planProgress,
   useModernizationStudioStore,
   type ModernizationProject,
   type ProjectSource,
@@ -727,8 +728,7 @@ function ProjectsScreen() {
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-xs text-[var(--text-tertiary)]">
-                    {project.plan.filter((s) => s.status === "done").length}/
-                    {project.plan.length} · {project.components.length}{" "}
+                    {`${planProgress(project.plan).done}/${planProgress(project.plan).total} · ${project.components.length} `}
                     {t(I18nKey.NEOME$STACK_TITLE).toLowerCase()}
                   </span>
                   <div className="flex gap-1">

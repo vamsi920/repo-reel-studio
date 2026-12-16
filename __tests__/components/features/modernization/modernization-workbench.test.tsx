@@ -1,4 +1,4 @@
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { ModernizationWorkbench } from "#/components/features/modernization/studio/modernization-workbench";
@@ -107,6 +107,32 @@ describe("ModernizationWorkbench", () => {
     const open = screen.getByTestId("neome-question-frontend");
     expect(open.textContent).toContain("Keep Flask");
     expect(open.textContent?.match(/FastAPI/g)).toHaveLength(1);
+  });
+
+  it("is ready to type once Something else is picked, and dims that tile when another answer won", () => {
+    useModernizationStudioStore.getState().askQuestion(projectId, {
+      ...question("cache", "2026-10-20T10:06:00Z", "open"),
+      allowOther: true,
+    });
+    renderWithProviders(
+      <ModernizationWorkbench
+        projectId={projectId}
+        postResult={vi.fn()}
+        onStart={vi.fn()}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        busy={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("neome-option-cache-other"));
+    expect(screen.getByTestId("neome-other-cache")).toHaveFocus();
+
+    fireEvent.click(screen.getByTestId("neome-option-cache-flask"));
+    fireEvent.click(screen.getByTestId("neome-confirm-cache"));
+    expect(
+      screen.getByTestId("neome-option-cache-other").parentElement,
+    ).toHaveClass("opacity-50");
   });
 
   it("returns to the live box once the last waiting card is answered", () => {

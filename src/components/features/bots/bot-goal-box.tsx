@@ -108,7 +108,7 @@ export function BotGoalBox({
               onChange={setHome}
               testId="bot-goal-home"
             />
-            <span className="w-44">
+            <span className="w-72 max-w-full">
               <BotModelSelect
                 testId="bot-goal-model"
                 label={t(I18nKey.BOTS$MODEL_OWN)}

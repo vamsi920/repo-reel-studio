@@ -165,8 +165,13 @@ describe("SynthWorkbench", () => {
       "data-status",
       "intake",
     );
+    fireEvent.click(screen.getByTestId("synth-option-purpose-other"));
+    expect(screen.getByTestId("synth-other-purpose")).toHaveFocus();
     fireEvent.click(screen.getByTestId("synth-option-purpose-tests"));
     fireEvent.click(screen.getByTestId("synth-confirm-purpose"));
+    expect(
+      screen.getByTestId("synth-option-purpose-other").parentElement,
+    ).toHaveClass("opacity-50");
     expect(screen.getByTestId("synth-question-purpose")).toHaveAttribute(
       "data-status",
       "answered",

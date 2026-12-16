@@ -77,6 +77,27 @@ describe("studio project list delete", () => {
     renderWithProviders(<Stub initialEntries={[base]} />);
   };
 
+  it("counts a project's steps without the skipped ones, as its live card does", async () => {
+    const store = useModernizationStudioStore.getState();
+    const { id } = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    store.setPlan(
+      id,
+      [
+        { id: "a", phase: "specify", title: "Spec", status: "done" },
+        { id: "b", phase: "migrate", title: "Port", status: "pending" },
+        { id: "c", phase: "data", title: "Data", status: "skipped" },
+      ],
+      null,
+    );
+
+    renderList("/modernize", ModernizeScreen);
+
+    expect(await screen.findByText(/^1\/2 · /)).toBeInTheDocument();
+  });
+
   it.each(STUDIOS)(
     "$base keeps the project when the confirm step is cancelled or dismissed",
     async ({ base, Screen, store, removeId }) => {

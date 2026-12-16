@@ -196,6 +196,31 @@ describe("modernization_control dispatcher", () => {
     expect(project.plan[0].status).toBe("active");
   });
 
+  it("the log counts the plan's steps the way the live card does, leaving skipped ones out", async () => {
+    await dispatch("record_discovery", {
+      components: [{ name: "UI", kind: "frontend", evidence: ["src/"] }],
+    });
+    const lastLog = () =>
+      useModernizationStudioStore.getState().projects[projectId].log.at(-1)
+        ?.text;
+
+    await dispatch("set_plan", {
+      steps: [
+        { id: "spec", phase: "specify", title: "Spec" },
+        { id: "port", phase: "migrate", title: "Port" },
+        { id: "db", phase: "data", title: "Move data", status: "skipped" },
+      ],
+    });
+    expect(lastLog()).toBe("Plan published: 2 steps (1 skipped)");
+
+    const [receipt] = await dispatch("update_progress", {
+      step_id: "port",
+      status: "skipped",
+    });
+    expect(receipt.progress).toEqual({ steps_done: 0, steps_total: 1 });
+    expect(lastLog()).toBe("Port skipped, 1 step left in the plan");
+  });
+
   it("update_progress tracks step status, counters, and derives the project status; unknown steps are refused", async () => {
     await dispatch("record_discovery", {
       components: [{ name: "UI", kind: "frontend", evidence: ["src/"] }],

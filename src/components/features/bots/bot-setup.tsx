@@ -107,7 +107,7 @@ function Row({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-center gap-3">
+    <div className="flex flex-col gap-1">
       <span className="text-sm text-[var(--text-secondary)]">{label}</span>
       {children}
     </div>

@@ -199,6 +199,26 @@ function describeCron(
   return t(I18nKey.AUTOMATIONS$SCHEDULE_WEEKLY_AT, { weekday, time });
 }
 
+/** How a bot records a cron trigger: "0 9 * * 1-5 (Europe/Paris)". */
+const RECORDED_CRON = /^((?:\S+ ){4}\S+) \(([^()]+)\)$/;
+
+/** The same words for a bot's recorded trigger; event triggers stay as is. */
+export function describeRecordedTrigger(
+  recorded: string,
+  locale: string | undefined,
+  t: Translate,
+): string {
+  const [, schedule, timezone] = recorded.match(RECORDED_CRON) ?? [];
+  if (!schedule) return recorded;
+  return (
+    describeSchedule(
+      { trigger: { type: "cron", schedule }, timezone },
+      locale,
+      t,
+    ) ?? recorded
+  );
+}
+
 /**
  * A schedule in the reader's language with its time zone, e.g. "Every day at
  * 9:00 AM (Europe/Paris)". Covers the shapes the create form offers; any other

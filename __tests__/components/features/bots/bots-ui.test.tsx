@@ -405,7 +405,9 @@ describe("BotDeck", () => {
   it("offers the template's suggested schedule and sets it up on click", async () => {
     const bot = seed({ templateId: SCHEDULED_TEMPLATE.id });
     renderDeck(bot.id);
-    expect(screen.getByTestId("bot-schedule-suggested")).toHaveTextContent(
+    const suggested = screen.getByTestId("bot-schedule-suggested");
+    expect(suggested).toHaveTextContent("AUTOMATIONS$SCHEDULE_WEEKDAYS_AT");
+    expect(suggested).not.toHaveTextContent(
       SCHEDULED_TEMPLATE.suggestedSchedule!.cron,
     );
 
@@ -418,6 +420,31 @@ describe("BotDeck", () => {
       ),
     );
     expect(displayErrorToast).not.toHaveBeenCalled();
+  });
+
+  it("words the schedules a bot already has, and leaves event triggers as they are", () => {
+    const bot = seed();
+    const trigger = "pull_request on acme/shop";
+    const base = {
+      botId: bot.id,
+      automationId: "a1",
+      name: "Watch",
+      createdAt: NOW,
+    };
+    const { addSchedule } = useBotsStore.getState();
+    addSchedule(bot.id, {
+      ...base,
+      id: "cron",
+      trigger: "0 * * * * (Europe/Paris)",
+    });
+    addSchedule(bot.id, { ...base, id: "event", trigger });
+
+    renderDeck(bot.id);
+
+    expect(screen.getByTestId("bot-schedule-cron")).toHaveTextContent(
+      "AUTOMATIONS$SCHEDULE_HOURLY_AT (Europe/Paris)",
+    );
+    expect(screen.getByTestId("bot-schedule-event")).toHaveTextContent(trigger);
   });
 
   it("offers no schedule to a bot whose template suggests none", () => {

@@ -364,14 +364,14 @@ export function ChoiceCard({
               )}
             >
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-2 text-sm font-medium text-[var(--text-primary)]">
+                <span className="text-sm font-medium text-[var(--text-primary)]">
                   {option.label}
-                  {option.recommended ? (
-                    <span className="ame-badge ame-badge-primary">
-                      {t(I18nKey.SYNTH$RECOMMENDED)}
-                    </span>
-                  ) : null}
                 </span>
+                {option.recommended ? (
+                  <span className="ame-badge ame-badge-primary my-1 self-start">
+                    {t(I18nKey.SYNTH$RECOMMENDED)}
+                  </span>
+                ) : null}
                 {option.description ? (
                   <span className="text-xs text-[var(--text-tertiary)]">
                     {option.description}
@@ -399,6 +399,7 @@ export function ChoiceCard({
               selected.includes(OTHER)
                 ? "border-[var(--primary-500)]"
                 : "border-[var(--border-color)]",
+              answered && !selected.includes(OTHER) && "opacity-50",
             )}
           >
             <button
@@ -413,6 +414,8 @@ export function ChoiceCard({
             {selected.includes(OTHER) ? (
               <input
                 type="text"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- the user just picked this answer to type it.
+                autoFocus
                 value={other}
                 disabled={answered}
                 onChange={(e) => setOther(e.target.value)}

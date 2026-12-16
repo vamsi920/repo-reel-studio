@@ -515,6 +515,9 @@ function parseOptions(raw: unknown): ChoiceOption[] {
   return options;
 }
 
+const stepCount = (count: number) =>
+  `${count} ${count === 1 ? "step" : "steps"}`;
+
 function parseSteps(raw: unknown): { steps: PlanStep[]; invalid: unknown[] } {
   const steps: PlanStep[] = [];
   const invalid: unknown[] = [];
@@ -925,10 +928,12 @@ export async function handleModernizationControlAction(
         steps.find((s) => s.status === "active")?.id ??
         null;
       store.setPlan(projectId, steps, currentStepId);
+      const { total } = planProgress(steps);
+      const skippedSteps = steps.length - total;
       store.appendLog(projectId, {
         id: newModernizationId("log"),
         level: "success",
-        text: `Plan published: ${steps.length} steps`,
+        text: `Plan published: ${stepCount(total)}${skippedSteps ? ` (${skippedSteps} skipped)` : ""}`,
         at: now,
       });
       postReceipt(context, {
@@ -1174,6 +1179,18 @@ export async function handleModernizationControlAction(
             id: newModernizationId("log"),
             level: "success",
             text: `${project.plan.find((s) => s.id === stepId)?.title ?? stepId} done`,
+            stepId,
+            at: now,
+          });
+        } else if (status === "skipped" && step && step.status !== "skipped") {
+          // Skipped steps leave the count, so say why the total went down.
+          const left = planProgress(
+            project.plan.filter((s) => s.id !== stepId),
+          ).total;
+          store.appendLog(projectId, {
+            id: newModernizationId("log"),
+            level: "info",
+            text: `${step.title} skipped, ${stepCount(left)} left in the plan`,
             stepId,
             at: now,
           });

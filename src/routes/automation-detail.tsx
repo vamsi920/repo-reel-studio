@@ -288,7 +288,8 @@ export default function AutomationDetail() {
 
   return (
     <div className="min-h-full">
-      <div className="p-6 max-w-4xl mx-auto">
+      {/* Room to scroll the last run clear of the floating onboarding button. */}
+      <div className="p-6 pb-24 max-w-4xl mx-auto">
         <div className="flex flex-col gap-4">
           <BackLink />
           {proactivationConfig && (

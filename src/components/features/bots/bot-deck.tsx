@@ -21,6 +21,8 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { useNavigation } from "#/context/navigation-context";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { describeRecordedTrigger } from "#/utils/automation-schedule";
+import { browserTimeZone } from "#/services/bot-modules";
 import {
   activeMission,
   openDecisions,
@@ -519,9 +521,9 @@ export function BotDeck({
                 <div className="truncate text-sm font-medium">
                   {schedule.name}
                 </div>
-                <code className="text-[11px] text-[var(--text-tertiary)]">
-                  {schedule.trigger}
-                </code>
+                <div className="text-[11px] text-[var(--text-tertiary)]">
+                  {describeRecordedTrigger(schedule.trigger, i18n.language, t)}
+                </div>
               </div>
               <button
                 type="button"
@@ -543,9 +545,13 @@ export function BotDeck({
                 <div className="truncate text-sm">
                   {t(I18nKey.BOTS$SCHEDULE_SUGGESTED, { name: suggested.name })}
                 </div>
-                <code className="text-[11px] text-[var(--text-tertiary)]">
-                  {suggested.cron}
-                </code>
+                <div className="text-[11px] text-[var(--text-tertiary)]">
+                  {describeRecordedTrigger(
+                    `${suggested.cron} (${browserTimeZone()})`,
+                    i18n.language,
+                    t,
+                  )}
+                </div>
               </div>
               <button
                 type="button"
