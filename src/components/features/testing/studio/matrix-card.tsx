@@ -4,6 +4,8 @@ import { Grid3x3 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { isRunnableSuite, runnerOf } from "#/lib/testing/command";
+import { kindVerdict, suiteVerdict } from "#/lib/testing/gates";
+import { tallyOf, type SuiteTally } from "#/lib/testing/report";
 import type { TestProject } from "#/stores/test-studio-store";
 import {
   KIND_LABELS,
@@ -11,14 +13,22 @@ import {
   type TestKind,
   type TestReport,
 } from "#/lib/testing/model";
+import { useTallyLabel } from "./tally";
 
 type CellState =
   | "missing"
   | "not_applicable"
   | "planned"
   | "passed"
+  | "warned"
   | "failed"
   | "running";
+
+interface Cell {
+  state: CellState;
+  tool?: string;
+  tally?: SuiteTally;
+}
 
 const CELL_CLASS: Record<CellState, string> = {
   missing: "bg-[var(--border-color)] text-[var(--text-tertiary)]",
@@ -27,6 +37,8 @@ const CELL_CLASS: Record<CellState, string> = {
   planned: "bg-[var(--primary-bg-subtle)] text-[var(--primary-600)]",
   passed:
     "bg-[var(--success-50,rgba(21,128,61,0.12))] text-[var(--success-600,#15803d)]",
+  warned:
+    "bg-[var(--warning-50,rgba(180,83,9,0.12))] text-[var(--warning-600,#b45309)]",
   failed:
     "bg-[var(--danger-50,rgba(220,38,38,0.12))] text-[var(--danger-500,#dc2626)]",
   running:
@@ -38,52 +50,85 @@ const CELL_KEY: Record<CellState, I18nKey> = {
   not_applicable: I18nKey.TESTING$NOT_APPLICABLE,
   planned: I18nKey.TESTING$MATRIX_PLANNED,
   passed: I18nKey.TESTING$MATRIX_PASSED,
+  warned: I18nKey.TESTING$VERDICT_WARNED,
   failed: I18nKey.TESTING$MATRIX_FAILED,
   running: I18nKey.TESTING$RUNNING,
 };
+
+/** Without a mutation gate, what still counts as proven. */
+const DEFAULT_MUTATION_SCORE = 60;
+
+/**
+ * Mutation is proven by the studio's own `prove` command, so it has a state
+ * whether or not the plan lists a suite for it.
+ */
+function mutationState(
+  project: TestProject,
+  report: TestReport | undefined,
+): Cell | null {
+  const mutation = report?.mutation;
+  if (report && mutation) {
+    const gated = report.gates.results.some(
+      (r) => r.rule.metric === "mutation_score",
+    );
+    return {
+      state: gated
+        ? kindVerdict(report, "mutation")
+        : (mutation.score ?? 0) >= DEFAULT_MUTATION_SCORE
+          ? "passed"
+          : "failed",
+      tool: mutation.source === "neotest_mutation" ? "prove" : mutation.source,
+      tally: {
+        unit: "mutants",
+        passed: mutation.killed,
+        total: mutation.total,
+      },
+    };
+  }
+  const hasCodeSuites = project.plan.some(
+    (s) =>
+      (s.kind === "unit" || s.kind === "integration") && isRunnableSuite(s),
+  );
+  return hasCodeSuites ? { state: "planned", tool: "prove" } : null;
+}
 
 /** One cell per kind: the plan, the latest result and the tool that ran. */
 export function kindState(
   project: TestProject,
   kind: TestKind,
   report: TestReport | undefined,
-): { state: CellState; tool?: string; tests?: number } {
+): Cell {
   // A saved suite that calls a studio command never runs; it is proven
   // through prove, like a mutation kind without a suite.
   const suites = project.plan.filter(
     (s) => s.kind === kind && (s.notApplicable || isRunnableSuite(s)),
   );
-  if (suites.length === 0) {
-    // Mutation can be proven without a suite.
-    if (kind === "mutation" && report?.mutation) {
-      return {
-        state:
-          report.mutation.score !== undefined && report.mutation.score >= 60
-            ? "passed"
-            : "failed",
-        tool:
-          report.mutation.source === "neotest_mutation"
-            ? "prove"
-            : report.mutation.source,
-        tests: report.mutation.total,
-      };
-    }
-    return { state: "missing" };
-  }
   const applicable = suites.filter((s) => !s.notApplicable);
-  if (applicable.length === 0) return { state: "not_applicable" };
+  if (applicable.length === 0) {
+    const proven = kind === "mutation" ? mutationState(project, report) : null;
+    return (
+      proven ?? { state: suites.length === 0 ? "missing" : "not_applicable" }
+    );
+  }
   const running = project.runs.find((r) => r.status === "running");
   if (running && applicable.some((s) => running.progress[s.id] === "running")) {
     return { state: "running" };
   }
   const results = (report?.suites ?? []).filter((s) => s.kind === kind);
-  if (results.length === 0)
+  if (!report || results.length === 0)
     return { state: "planned", tool: runnerOf(applicable[0].command) };
-  const failed = results.some((s) => s.status !== "passed");
+  const verdicts = [
+    kindVerdict(report, kind),
+    ...results.map((s) => suiteVerdict(report, s)),
+  ];
   return {
-    state: failed ? "failed" : "passed",
+    state: verdicts.includes("failed")
+      ? "failed"
+      : verdicts.includes("warned")
+        ? "warned"
+        : "passed",
     tool: runnerOf(results[0].command),
-    tests: results.reduce((a, s) => a + s.counts.total, 0),
+    tally: tallyOf(results) ?? undefined,
   };
 }
 
@@ -95,12 +140,13 @@ export function MatrixCard({
   report?: TestReport;
 }) {
   const { t } = useTranslation("openhands");
+  const tallyLabel = useTallyLabel();
   const cells = TEST_KINDS.map((kind) => ({
     kind,
     ...kindState(project, kind, report),
   }));
-  const covered = cells.filter(
-    (c) => c.state === "passed" || c.state === "failed",
+  const covered = cells.filter((c) =>
+    ["passed", "warned", "failed"].includes(c.state),
   ).length;
   const applicable = cells.filter((c) => c.state !== "not_applicable").length;
   return (
@@ -134,7 +180,7 @@ export function MatrixCard({
             {cell.tool ? (
               <span className="truncate font-mono opacity-80">
                 {cell.tool}
-                {cell.tests !== undefined ? ` · ${cell.tests}` : ""}
+                {cell.tally ? ` · ${tallyLabel(cell.tally)}` : ""}
               </span>
             ) : null}
           </li>

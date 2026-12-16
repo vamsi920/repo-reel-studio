@@ -10,6 +10,8 @@ import type {
   GateResult,
   GateRule,
   GateVerdict,
+  SuiteResult,
+  TestKind,
   TestReport,
 } from "./model";
 import { GATE_METRICS, passRate, round } from "./model";
@@ -248,6 +250,94 @@ export function evaluateGates(
   )
     verdict = "not_measured";
   return { verdict, results };
+}
+
+/**
+ * Kinds judged by what a tool measured rather than by test cases: the metrics
+ * their gates can use, and the one that counts severe problems.
+ */
+const MEASURED_KINDS: Partial<
+  Record<TestKind, { metrics: GateMetric[]; severe?: GateMetric }>
+> = {
+  performance: { metrics: ["p95_ms", "p99_ms", "error_rate"] },
+  data: {
+    metrics: ["critical_data_checks_failed", "data_checks_failed"],
+    severe: "critical_data_checks_failed",
+  },
+  security: {
+    metrics: ["security_critical_high", "security_total"],
+    severe: "security_critical_high",
+  },
+  accessibility: {
+    metrics: ["a11y_critical_serious", "a11y_total"],
+    severe: "a11y_critical_serious",
+  },
+  mutation: { metrics: ["mutation_score"] },
+};
+
+/** Metrics about the tests themselves; every other one judges the project. */
+const TEST_METRICS: readonly GateMetric[] = [
+  "failed_tests",
+  "pass_rate",
+  "line_coverage",
+  "coverage_delta",
+  "branch_coverage",
+  "mutation_score",
+  "flaky_tests",
+];
+export const isTestMetric = (metricId: GateMetric) =>
+  TEST_METRICS.includes(metricId);
+
+export type MeasuredVerdict = "passed" | "warned" | "failed";
+
+function worst(verdicts: MeasuredVerdict[]): MeasuredVerdict {
+  if (verdicts.includes("failed")) return "failed";
+  return verdicts.includes("warned") ? "warned" : "passed";
+}
+
+/**
+ * What the run's own gates say about one kind. An audit that exits 0 with
+ * critical findings did not pass. With no gate for the kind, severe findings
+ * are still a warning.
+ */
+export function kindVerdict(
+  report: TestReport,
+  kind: TestKind,
+): MeasuredVerdict {
+  const measured = MEASURED_KINDS[kind];
+  if (!measured) return "passed";
+  const results = report.gates.results
+    .filter((r) => measured.metrics.includes(r.rule.metric))
+    .map((r) => evaluateRule(report, r.rule).verdict);
+  if (results.length === 0) {
+    const severe = measured.severe && readMetric(report, measured.severe);
+    return severe ? "warned" : "passed";
+  }
+  return worst(
+    results.filter((v): v is MeasuredVerdict => v !== "not_measured"),
+  );
+}
+
+/** The same judgement for what a single suite measured. */
+export function suiteVerdict(
+  report: TestReport,
+  suite: SuiteResult,
+): MeasuredVerdict {
+  if (suite.status !== "passed") return "failed";
+  const alone: TestReport = {
+    ...report,
+    suites: [suite],
+    perf: suite.perf ?? [],
+    checks: suite.checks ?? [],
+    security: suite.security ?? [],
+    accessibility: suite.accessibility ?? [],
+    mutation: suite.mutation,
+  };
+  return worst(
+    (Object.keys(MEASURED_KINDS) as TestKind[]).map((kind) =>
+      kindVerdict(alone, kind),
+    ),
+  );
 }
 
 /** Validates agent/user-supplied rules; drops the invalid ones with a reason. */

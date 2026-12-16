@@ -924,7 +924,7 @@ describe("failure triage and KT docs", () => {
       expect.objectContaining({
         askedBy: "studio",
         status: "open",
-        titleKey: "TESTING$TRIAGE_TITLE",
+        titleKey: "TESTING$TRIAGE_TESTS_FAILED",
       }),
     );
     expect(triage?.options.map((o) => o.id)).toEqual([
@@ -957,6 +957,60 @@ describe("failure triage and KT docs", () => {
       .getState()
       .answerQuestion(projectId, triage!.id, ["fix_app"]);
     expect(openFailureTriage(projectId, greenReport, "t")).toBe(false);
+  });
+
+  it("a run where only a non-test gate failed names the gate and recommends recording findings", async () => {
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+    const { run } = fakeWorkspace();
+    await dispatch("run", { suite_ids: ["unit"] }, run);
+    const project = useTestStudioStore.getState().projects[projectId];
+    const first = project.questions.find((q) => q.status === "open")!;
+    useTestStudioStore
+      .getState()
+      .answerQuestion(projectId, first.id, ["fix_app"]);
+    const report = {
+      ...project.runs[0].report!,
+      runId: "run-gates",
+      counts: {
+        total: 1,
+        passed: 1,
+        failed: 0,
+        skipped: 0,
+        error: 0,
+        flaky: 0,
+      },
+      gates: {
+        verdict: "failed" as const,
+        results: [
+          {
+            rule: {
+              id: "security",
+              metric: "security_critical_high" as const,
+              op: "<=" as const,
+              threshold: 0,
+              blocking: true,
+            },
+            actual: 8,
+            verdict: "failed" as const,
+          },
+        ],
+      },
+    };
+
+    expect(openFailureTriage(projectId, report, "t")).toBe(true);
+
+    const card = useTestStudioStore
+      .getState()
+      .projects[projectId].questions.find((q) => q.status === "open")!;
+    expect(card.title).toBe(
+      "Quality gate failed: Critical/high security findings",
+    );
+    expect(card.title).not.toContain("run-gates");
+    expect(card.titleKey).toBe("TESTING$TRIAGE_GATES_FAILED");
+    expect(card.options.filter((o) => o.recommended).map((o) => o.id)).toEqual([
+      "findings_only",
+    ]);
   });
 
   it("describe reports KT docs Neo generated and writes them into the workspace", async () => {

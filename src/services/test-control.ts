@@ -43,6 +43,7 @@ import {
   DEFAULT_GATES,
   METRIC_LABELS,
   evaluateGates,
+  isTestMetric,
   normalizeGates,
 } from "#/lib/testing/gates";
 import {
@@ -733,18 +734,54 @@ export function openFailureTriage(
         .map((c) => `${s.name}: ${c.name}`),
     )
     .slice(0, 8);
+  // "Failed tests" only repeats the count the title already gives.
+  const namedGates = gatesFailed.filter(
+    (g) => failed === 0 || g.rule.metric !== "failed_tests",
+  );
+  const gateNames = namedGates
+    .map((g) => METRIC_LABELS[g.rule.metric])
+    .join(", ");
+  const details = [
+    ...failures,
+    ...namedGates.map(
+      (g) =>
+        `${METRIC_LABELS[g.rule.metric]}: ${g.actual} (${g.rule.op} ${g.rule.threshold})`,
+    ),
+  ].join("\n");
+  const testsTitle = `${failed} ${failed === 1 ? "test" : "tests"} failed`;
+  const gatesTitle = `Quality gate failed: ${gateNames}`;
+  const { title, titleKey } =
+    failed === 0
+      ? { title: gatesTitle, titleKey: "TESTING$TRIAGE_GATES_FAILED" }
+      : namedGates.length === 0
+        ? { title: testsTitle, titleKey: "TESTING$TRIAGE_TESTS_FAILED" }
+        : {
+            title: `${testsTitle}. ${gatesTitle}`,
+            titleKey: "TESTING$TRIAGE_BOTH_FAILED",
+          };
+  // With every test green, "the tests are right, fix the application" answers
+  // a question nobody asked: a missed coverage gate is about the tests, and an
+  // advisory or a slow page is the user's call.
+  const recommended: TriageOption =
+    failed > 0
+      ? "fix_app"
+      : namedGates.every((g) => isTestMetric(g.rule.metric))
+        ? "fix_tests"
+        : "findings_only";
   store.askQuestion(projectId, {
     id: `${TRIAGE_QUESTION_PREFIX}${report.runId}`,
     askedBy: "studio",
-    title: `${failed} test(s) failed, ${gatesFailed.length} gate(s) failed`,
-    titleKey: "TESTING$TRIAGE_TITLE",
-    prompt: failures.join("\n"),
+    title,
+    titleKey,
+    prompt: details,
     promptKey: "TESTING$TRIAGE_PROMPT",
     values: {
+      count: failed,
       failed,
       gates: gatesFailed.length,
+      gateNames,
       run: report.runId,
-      failures: failures.join("\n"),
+      failures: details,
       gateList: gatesFailed.map((g) => g.rule.id).join(", "),
     },
     kind: "single",
@@ -753,20 +790,28 @@ export function openFailureTriage(
         id: "fix_app",
         label: "Fix the application",
         labelKey: "TESTING$TRIAGE_FIX_APP",
-        descriptionKey: "TESTING$TRIAGE_FIX_APP_DESC",
-        recommended: true,
+        descriptionKey:
+          failed > 0
+            ? "TESTING$TRIAGE_FIX_APP_DESC"
+            : "TESTING$TRIAGE_FIX_APP_GATE_DESC",
+        recommended: recommended === "fix_app",
       },
       {
         id: "fix_tests",
         label: "Fix the tests",
         labelKey: "TESTING$TRIAGE_FIX_TESTS",
-        descriptionKey: "TESTING$TRIAGE_FIX_TESTS_DESC",
+        descriptionKey:
+          failed > 0
+            ? "TESTING$TRIAGE_FIX_TESTS_DESC"
+            : "TESTING$TRIAGE_FIX_TESTS_GATE_DESC",
+        recommended: recommended === "fix_tests",
       },
       {
         id: "findings_only",
         label: "Record as findings only",
         labelKey: "TESTING$TRIAGE_FINDINGS_ONLY",
         descriptionKey: "TESTING$TRIAGE_FINDINGS_ONLY_DESC",
+        recommended: recommended === "findings_only",
       },
     ],
     allowOther: true,

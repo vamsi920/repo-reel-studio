@@ -87,7 +87,7 @@ export function GatesCard({
       <p className="text-xs text-[var(--text-tertiary)]">
         {t(I18nKey.TESTING$GATES_HINT)}
       </p>
-      <ul className="flex flex-col gap-1">
+      <ul className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] gap-x-2 gap-y-1">
         {project.gates.map((g) => {
           const result = report?.gates.results.find((r) => r.rule.id === g.id);
           return (
@@ -95,7 +95,7 @@ export function GatesCard({
               key={g.id}
               data-testid={`testing-gate-${g.id}`}
               data-verdict={result?.verdict}
-              className="grid grid-cols-[1fr_auto_auto_auto_auto] items-center gap-2 text-xs"
+              className="col-span-full grid grid-cols-subgrid items-center text-xs"
             >
               <span className="truncate text-[var(--text-primary)]">
                 {METRIC_LABELS[g.metric]}
@@ -132,7 +132,7 @@ export function GatesCard({
                 />
                 {t(I18nKey.TESTING$GATE_BLOCKING)}
               </label>
-              <span className="flex items-center gap-1">
+              <span className="flex items-center justify-end gap-1">
                 {result ? (
                   <span
                     className={cn(

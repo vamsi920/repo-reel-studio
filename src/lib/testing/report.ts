@@ -28,7 +28,7 @@ import {
   passRate,
   round,
 } from "./model";
-import { evaluateGates } from "./gates";
+import { evaluateGates, suiteVerdict } from "./gates";
 
 export const REPORT_VERSION = 1;
 const MAX_CASES_PER_SUITE = 400;
@@ -164,6 +164,46 @@ export function buildSuiteResult(
     warnings,
     origin: plan.origin,
   };
+}
+
+/** What suites of one kind counted, in the unit their tool counts in. */
+export type SuiteTally =
+  | { unit: "tests" | "checks" | "mutants"; passed: number; total: number }
+  | { unit: "findings" | "scenarios"; total: number };
+
+/** Null when nothing was counted: "0" would read as a result. */
+export function tallyOf(suites: readonly SuiteResult[]): SuiteTally | null {
+  const measured = suites.filter((s) => !s.exitCodeOnly);
+  if (measured.length === 0) return null;
+  const counts = measured.reduce((acc, s) => addCounts(acc, s.counts), {
+    ...EMPTY_COUNTS,
+  });
+  if (counts.total > 0) {
+    return {
+      unit: "tests",
+      passed: counts.passed,
+      total: counts.total - counts.skipped,
+    };
+  }
+  const findings = measured.flatMap((s) => [
+    ...(s.security ?? []),
+    ...(s.accessibility ?? []),
+  ]);
+  if (findings.length) return { unit: "findings", total: findings.length };
+  const checks = measured.flatMap((s) => s.checks ?? []);
+  if (checks.length) {
+    return {
+      unit: "checks",
+      passed: checks.filter((c) => c.status === "pass").length,
+      total: checks.length,
+    };
+  }
+  const perf = measured.flatMap((s) => s.perf ?? []);
+  if (perf.length) return { unit: "scenarios", total: perf.length };
+  const mutation = measured.map((s) => s.mutation).find(Boolean);
+  return mutation
+    ? { unit: "mutants", passed: mutation.killed, total: mutation.total }
+    : null;
 }
 
 export function computeTrend(
@@ -324,8 +364,11 @@ export function reportMarkdown(
   lines.push("| Kind | Suite | Status | Tests | Failed | Duration |");
   lines.push("|---|---|---|---|---|---|");
   for (const s of report.suites) {
+    const verdict = suiteVerdict(report, s);
+    const gateNote =
+      s.status === "passed" && verdict !== "passed" ? ` (gate ${verdict})` : "";
     lines.push(
-      `| ${KIND_LABELS[s.kind]} | ${s.name} | ${s.status}${s.exitCodeOnly ? " (exit code only)" : ""} | ${s.counts.total} | ${s.counts.failed + s.counts.error} | ${s.durationMs !== undefined ? `${Math.round(s.durationMs / 1000)} s` : "—"} |`,
+      `| ${KIND_LABELS[s.kind]} | ${s.name} | ${s.status}${gateNote}${s.exitCodeOnly ? " (exit code only)" : ""} | ${s.counts.total} | ${s.counts.failed + s.counts.error} | ${s.durationMs !== undefined ? `${Math.round(s.durationMs / 1000)} s` : "—"} |`,
     );
   }
   if (report.kindsNotRun.length) {

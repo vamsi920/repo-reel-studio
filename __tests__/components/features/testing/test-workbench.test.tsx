@@ -308,6 +308,37 @@ describe("TestWorkbench", () => {
     );
   });
 
+  it("is ready to type once Something else is picked, and dims that tile when another answer won", () => {
+    useTestStudioStore.getState().askQuestion(projectId, {
+      id: "flows",
+      title: "Which flows?",
+      kind: "single",
+      options: [{ id: "checkout", label: "Checkout" }],
+      allowOther: true,
+      status: "open",
+      selected: [],
+      at: "t",
+    });
+    renderWithProviders(
+      <TestWorkbench
+        projectId={projectId}
+        postResult={vi.fn()}
+        onRun={vi.fn()}
+        busy={false}
+        canRun
+      />,
+    );
+
+    fireEvent.click(screen.getByTestId("testing-option-flows-other"));
+    expect(screen.getByTestId("testing-other-flows")).toHaveFocus();
+
+    fireEvent.click(screen.getByTestId("testing-option-flows-checkout"));
+    fireEvent.click(screen.getByTestId("testing-confirm-flows"));
+    expect(
+      screen.getByTestId("testing-option-flows-other").parentElement,
+    ).toHaveClass("opacity-50");
+  });
+
   it("shows findings and lets the user mark one fixed", () => {
     useTestStudioStore.getState().upsertFindings(projectId, [
       {
@@ -388,6 +419,112 @@ describe("TestWorkbench", () => {
     // Export controls and a fix button on the failed suite.
     expect(screen.getByTestId("testing-export-md")).toBeInTheDocument();
     expect(screen.getByTestId("testing-fix-suite-unit")).toBeInTheDocument();
+  });
+
+  describe("kinds judged by findings instead of tests", () => {
+    const AUDIT: SuitePlan = {
+      id: "audit",
+      kind: "security",
+      name: "Dependency audit",
+      command: "npm audit --json",
+      results: [{ path: "audit.json", format: "npm_audit" }],
+      origin: "agent",
+    };
+
+    function showAudit(severities: ("critical" | "low")[]) {
+      const store = useTestStudioStore.getState();
+      store.upsertSuites(projectId, [AUDIT]);
+      const report = buildReport({
+        runId: "run-audit",
+        projectId,
+        plan: [AUDIT],
+        executed: ["audit"],
+        status: {
+          version: 1,
+          runId: "r",
+          startedAt: "a",
+          finishedAt: "b",
+          suites: [
+            { id: "audit", status: "passed", exitCode: 0, artifacts: [] },
+          ],
+        },
+        artifactsBySuite: {
+          audit: [
+            {
+              path: "audit.json",
+              format: "npm_audit",
+              warnings: [],
+              security: severities.map((severity, i) => ({
+                id: `v${i}`,
+                title: `Vulnerability ${i}`,
+                severity,
+                tool: "npm audit",
+              })),
+            },
+          ],
+        },
+        gates: DEFAULT_GATES,
+        trigger: "agent",
+        startedAt: "2026-10-30T10:00:00Z",
+        finishedAt: "2026-10-30T10:05:00Z",
+      });
+      store.addRun(projectId, {
+        id: "run-audit",
+        startedAt: "a",
+        status: "done",
+        suiteIds: ["audit"],
+        triggeredBy: "agent",
+        progress: {},
+        report,
+      });
+      render();
+    }
+
+    it("does not call security passed when its gate failed, and counts findings, not tests", () => {
+      showAudit(["critical", "low"]);
+
+      const cell = screen.getByTestId("testing-matrix-security");
+      expect(cell).toHaveAttribute("data-state", "failed");
+      expect(cell).toHaveTextContent("TESTING$FINDINGS_COUNT");
+      const row = screen.getByTestId("testing-result-audit");
+      expect(row).toHaveAttribute("data-status", "failed");
+      expect(row).toHaveTextContent("TESTING$FINDINGS_COUNT");
+      expect(row).not.toHaveTextContent("TESTING$SUITE_COUNTS");
+    });
+
+    it("keeps security passed when every finding is below the gate", () => {
+      showAudit(["low"]);
+
+      expect(screen.getByTestId("testing-matrix-security")).toHaveAttribute(
+        "data-state",
+        "passed",
+      );
+      expect(screen.getByTestId("testing-result-audit")).toHaveAttribute(
+        "data-status",
+        "passed",
+      );
+    });
+  });
+
+  it("shows mutation as planned through prove, even when the plan says no suite applies", () => {
+    const store = useTestStudioStore.getState();
+    store.upsertSuites(projectId, [
+      PLAN[0],
+      {
+        id: "mut",
+        kind: "mutation",
+        name: "Mutation",
+        command: "",
+        results: [],
+        origin: "agent",
+        notApplicable: "proven with prove",
+      },
+    ]);
+    render();
+
+    const cell = screen.getByTestId("testing-matrix-mutation");
+    expect(cell).toHaveAttribute("data-state", "planned");
+    expect(cell).toHaveTextContent("prove");
   });
 
   it("names the real runner in the matrix, not the setup before it", () => {

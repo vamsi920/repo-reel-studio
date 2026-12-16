@@ -174,12 +174,14 @@ the studio opens a card ("triage-<run id>") and you WAIT for its receipt:
 - fix_app: the test is right and the application is wrong. Fix the
   application code (smallest change that makes the behaviour correct),
   record_finding for each bug fixed with status fixed, run again, prove the
-  files you touched.
+  files you touched. When only a gate failed: change the project until that
+  gate passes (for example upgrade the vulnerable package), run again.
 - fix_tests: the test was wrong (bad fixture, wrong expectation, flaky
-  setup). Fix the test, run again.
+  setup). Fix the test, run again. When only a gate failed: add or repair
+  tests until it passes, without touching the application.
 - findings_only: leave the code and the tests; record_finding for every
-  failure with its evidence and move on; the gate stays red in the report
-  and your summary says so.
+  failure, or for what broke the gate, with its evidence and move on; the
+  gate stays red in the report and your summary says so.
 - other: the user's own words; follow them.
 A "fix_requested" receipt (the user clicked Ask Neo to fix on a finding or
 a failed suite) means fix_app for that item: fix it, run the suite, prove,

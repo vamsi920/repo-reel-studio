@@ -20,12 +20,13 @@ import {
   type TestCase,
   type TestReport,
 } from "#/lib/testing/model";
-import { METRIC_LABELS } from "#/lib/testing/gates";
-import { reportMarkdown } from "#/lib/testing/report";
+import { METRIC_LABELS, suiteVerdict } from "#/lib/testing/gates";
+import { reportMarkdown, tallyOf } from "#/lib/testing/report";
 import { receipt, type PostResultFn } from "#/services/test-control";
 import type { TestRun } from "#/stores/test-studio-store";
 import { downloadFile } from "#/components/features/synth/studio/download";
 import { SEVERITY_BADGE, Stat, formatMs, formatPct } from "./cards";
+import { useTallyLabel } from "./tally";
 
 const VERDICT_KEY: Record<GateVerdict, I18nKey> = {
   passed: I18nKey.TESTING$VERDICT_PASSED,
@@ -172,14 +173,21 @@ function CaseRow({ c }: { c: TestCase }) {
 }
 
 function SuiteResultRow({
+  report,
   suite,
   onFix,
 }: {
+  report: TestReport;
   suite: SuiteResult;
   onFix?: (suite: SuiteResult) => void;
 }) {
   const { t } = useTranslation("openhands");
+  const tallyLabel = useTallyLabel();
   const [open, setOpen] = React.useState(suite.status !== "passed");
+  const tally = tallyOf([suite]);
+  // The command's own status, unless what it measured breaks a gate.
+  const status =
+    suite.status === "passed" ? suiteVerdict(report, suite) : suite.status;
   const failures = suite.cases.filter(
     (c) =>
       c.status === "failed" || c.status === "error" || c.status === "flaky",
@@ -187,7 +195,7 @@ function SuiteResultRow({
   return (
     <li
       data-testid={`testing-result-${suite.id}`}
-      data-status={suite.status}
+      data-status={status}
       className="flex flex-col gap-1 rounded-[var(--radius-sm)] border border-[var(--border-color)] p-2"
     >
       <button
@@ -206,22 +214,18 @@ function SuiteResultRow({
         <span
           className={cn(
             "ame-badge",
-            suite.status === "passed"
+            status === "passed"
               ? "ame-badge-success"
-              : suite.status === "timeout"
+              : status === "timeout" || status === "warned"
                 ? "ame-badge-warning"
                 : "ame-badge-danger",
           )}
         >
-          {suite.status}
+          {status}
         </span>
         <span className="text-xs text-[var(--text-tertiary)]">
-          {suite.exitCodeOnly
-            ? t(I18nKey.TESTING$EXIT_CODE_ONLY)
-            : t(I18nKey.TESTING$SUITE_COUNTS, {
-                passed: suite.counts.passed,
-                total: suite.counts.total - suite.counts.skipped,
-              })}
+          {suite.exitCodeOnly ? t(I18nKey.TESTING$EXIT_CODE_ONLY) : null}
+          {tally ? tallyLabel(tally) : null}
           {suite.durationMs !== undefined
             ? ` · ${Math.round(suite.durationMs / 1000)}s`
             : ""}
@@ -424,7 +428,7 @@ export function ResultsCard({
       ) : null}
       <ul className="flex flex-col gap-1">
         {report.suites.map((s) => (
-          <SuiteResultRow key={s.id} suite={s} onFix={onFix} />
+          <SuiteResultRow key={s.id} report={report} suite={s} onFix={onFix} />
         ))}
       </ul>
       {report.perf.length ? (
