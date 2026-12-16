@@ -7,7 +7,13 @@ import { useEnvironmentProfile } from "#/hooks/query/use-environment-profile";
 import { useEnvironmentReadiness } from "#/hooks/query/use-environment-readiness";
 import { useConnections } from "#/hooks/query/use-connections";
 import { isSupabaseConfigured } from "#/lib/data-platform/client";
-import { DEFAULT_PROVIDER_BY_CAPABILITY } from "#/lib/environment/registry";
+import { useLlmProfiles } from "#/hooks/query/use-llm-profiles";
+import { useSettings } from "#/hooks/query/use-settings";
+import {
+  DEFAULT_PROVIDER_BY_CAPABILITY,
+  llmProviderOf,
+} from "#/lib/environment/registry";
+import { RunChecksButton } from "#/components/features/environment/shared/run-checks-button";
 import type { ReadinessItem } from "#/lib/environment/types/requirements";
 import { ReadinessRing } from "#/components/features/environment/overview/readiness-ring";
 import { CapabilityTile } from "#/components/features/environment/overview/capability-tile";
@@ -25,6 +31,11 @@ function EnvironmentOverviewScreen() {
   const { data: profile } = useEnvironmentProfile();
   const { data: connections } = useConnections();
   const readiness = useEnvironmentReadiness(profile ?? null);
+  const { data: llmProfiles } = useLlmProfiles();
+  const { data: settings } = useSettings();
+  const modelInUse =
+    llmProfiles?.profiles.find((p) => p.name === llmProfiles.active_profile)
+      ?.model ?? settings?.llm_model;
   const openCopilot = useOnboardingCopilotStore((state) => state.openWithSeed);
   const labelFor = useRequirementLabel();
   const connectionContextFor = useFixSeedConnectionContext();
@@ -49,11 +60,13 @@ function EnvironmentOverviewScreen() {
           connection.instanceKey === "default",
       )?.providerId;
       const fallback = DEFAULT_PROVIDER_BY_CAPABILITY[capability];
-      const resolved = chosen ?? connected ?? fallback;
+      // The model that actually runs outranks what setup once recorded.
+      const inUse = capability === "llm" ? llmProviderOf(modelInUse) : null;
+      const resolved = inUse ?? chosen ?? connected ?? fallback;
       if (resolved) map.set(capability, resolved);
     }
     return map;
-  }, [profile, connections]);
+  }, [profile, connections, modelInUse]);
 
   const handleFix = React.useCallback(
     (item: ReadinessItem) => {
@@ -86,7 +99,10 @@ function EnvironmentOverviewScreen() {
           score={readiness.score}
           blockingCount={readiness.blocking.length}
         />
-        <DeploymentModeCard profile={profile ?? null} />
+        <div className="flex flex-col gap-3">
+          <DeploymentModeCard profile={profile ?? null} />
+          <RunChecksButton />
+        </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-3">

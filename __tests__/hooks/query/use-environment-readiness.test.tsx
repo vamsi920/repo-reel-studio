@@ -41,6 +41,10 @@ vi.mock("#/hooks/query/use-connections", () => ({
   useConnections: () => state.connections,
 }));
 
+vi.mock("#/hooks/query/use-environment-checks", () => ({
+  useEnvironmentChecks: () => ({ data: [] }),
+}));
+
 function githubConnectionRecord(
   overrides: Partial<ConnectionRecord> = {},
 ): ConnectionRecord {

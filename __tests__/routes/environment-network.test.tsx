@@ -28,6 +28,10 @@ vi.mock("#/hooks/query/use-environment-checks", () => ({
   useEnvironmentChecks: () => ({ data: state.checks }),
 }));
 
+vi.mock("#/components/features/environment/shared/run-checks-button", () => ({
+  RunChecksButton: () => null,
+}));
+
 const GITHUB_API_ROW = "egress-row-api.github.com";
 
 describe("Environment network egress matrix", () => {

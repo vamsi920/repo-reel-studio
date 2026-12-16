@@ -9,6 +9,7 @@ import { PLATFORM_EGRESS } from "#/lib/environment/requirements/feature-requirem
 import { resolveEgressUnion } from "#/lib/environment/registry";
 import { useEnvironmentProfile } from "#/hooks/query/use-environment-profile";
 import { useConnections } from "#/hooks/query/use-connections";
+import { RunChecksButton } from "#/components/features/environment/shared/run-checks-button";
 import { useEnvironmentChecks } from "#/hooks/query/use-environment-checks";
 import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import { csvEscape } from "#/utils/csv";
@@ -158,15 +159,18 @@ function EnvironmentNetworkScreen() {
           <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             {t(I18nKey.ENVIRONMENT$EGRESS_TITLE)}
           </h2>
-          <button
-            type="button"
-            data-testid="export-allowlist"
-            onClick={handleExport}
-            className="ame-btn-secondary ame-btn-sm inline-flex items-center gap-1.5"
-          >
-            <Download size={12} aria-hidden />
-            {t(I18nKey.ENVIRONMENT$EXPORT_ALLOWLIST)}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <RunChecksButton />
+            <button
+              type="button"
+              data-testid="export-allowlist"
+              onClick={handleExport}
+              className="ame-btn-secondary ame-btn-sm inline-flex items-center gap-1.5"
+            >
+              <Download size={12} aria-hidden />
+              {t(I18nKey.ENVIRONMENT$EXPORT_ALLOWLIST)}
+            </button>
+          </div>
         </div>
         <p className="text-xs text-[var(--text-tertiary)]">
           {t(I18nKey.ENVIRONMENT$VANTAGE_HELP)}

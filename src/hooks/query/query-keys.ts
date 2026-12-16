@@ -28,6 +28,8 @@ export const ENVIRONMENT_QUERY_KEYS = {
   connectionEvents: (orgId?: string) =>
     ["environment", "connection-events", orgId ?? null] as const,
   readiness: () => ["environment", "readiness"] as const,
+  /** Prefix of every `checks` key. */
+  allChecks: ["environment", "checks"] as const,
   checks: (orgId?: string, limit?: number) =>
     ["environment", "checks", orgId ?? null, limit ?? null] as const,
   tasks: (orgId?: string) => ["environment", "tasks", orgId ?? null] as const,

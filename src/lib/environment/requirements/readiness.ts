@@ -27,6 +27,73 @@ export interface ReadinessEvidence {
   capabilities: Partial<Record<Capability, CapabilityStatus>>;
 }
 
+/** The parts of a recorded check (`environment_checks`) readiness reads. */
+export interface RecordedCheck {
+  kind: string;
+  vantage: ProbeResult["vantage"];
+  latencyMs: number | null;
+  checks: ProbeResult["checks"];
+  remediation: ProbeResult["remediation"] | null;
+  createdAt: string;
+}
+
+/** Nodes each kind of recorded check speaks for. */
+const NODES_BY_CHECK_KIND: Record<string, (id: string) => RequirementNode> = {
+  "pg-extensions": (name) => ({ kind: "pg-extension", name }),
+  "deployment-defects": (id) => ({ kind: "deployment-defect", id }),
+  egress: (host) => ({ kind: "egress", host, port: 443 }),
+};
+
+/** Evidence from the check ledger. Expects the newest record first. */
+export function probesFromChecks(
+  records: RecordedCheck[],
+): ReadinessEvidence["probes"] {
+  const probes: ReadinessEvidence["probes"] = {};
+  for (const record of records) {
+    const nodeOf = NODES_BY_CHECK_KIND[record.kind];
+    // The requirement is that the agent's host reaches it; the platform
+    // reaching it from its own network proves nothing about that.
+    const wrongVantage =
+      record.kind === "egress" && record.vantage !== "runtime";
+    if (nodeOf && !wrongVantage) {
+      for (const check of record.checks) {
+        const id = requirementNodeId(nodeOf(check.id));
+        // An extension lookup that itself failed says nothing about the
+        // extension; only "missing" does.
+        const inconclusive =
+          record.kind === "pg-extensions" &&
+          !check.ok &&
+          check.detail !== "missing";
+        if (!(id in probes) && !inconclusive) {
+          probes[id] = {
+            ok: check.ok,
+            vantage: record.vantage,
+            latencyMs: record.latencyMs ?? 0,
+            checks: [check],
+            remediation: record.remediation ?? undefined,
+            probedAt: record.createdAt,
+          };
+        }
+      }
+    }
+  }
+  return probes;
+}
+
+/**
+ * Whether anything in the app can settle this requirement. Deployment
+ * variables, host binaries, the agent host's own network and inbound webhooks
+ * are only visible on those machines (`npm run preflight`), so an unanswered
+ * one is listed as unchecked but is not held against the score.
+ */
+function isCheckableInApp(node: RequirementNode): boolean {
+  return (
+    node.kind === "capability" ||
+    node.kind === "pg-extension" ||
+    node.kind === "deployment-defect"
+  );
+}
+
 export const EMPTY_EVIDENCE: ReadinessEvidence = {
   probes: {},
   capabilities: {},
@@ -132,6 +199,7 @@ export function computeReadiness(
   let possible = 0;
   for (const item of items) {
     if (item.status === "not-applicable") continue;
+    if (item.status === "unknown" && !isCheckableInApp(item.node)) continue;
     const weight = REQUIREMENT_WEIGHT[item.severity];
     if (weight === 0) continue;
     possible += weight;

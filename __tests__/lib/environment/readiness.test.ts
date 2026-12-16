@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeReadiness,
   EMPTY_EVIDENCE,
+  probesFromChecks,
   type ReadinessEvidence,
 } from "#/lib/environment/requirements/readiness";
 import { FEATURE_REQUIREMENTS } from "#/lib/environment/requirements/feature-requirements";
@@ -53,6 +54,71 @@ describe("readiness", () => {
     const report = computeReadiness(evidence, null, NOW);
     expect(report.blocking).toEqual([]);
     expect(report.score).toBe(100);
+  });
+
+  it("does not lower the score for what the app has no way to check", () => {
+    // Deployment variables, host binaries and the like are only visible on
+    // the machine itself; counting them made a healthy install score 28.
+    const report = computeReadiness(
+      {
+        probes: Object.fromEntries(
+          [
+            "pg-extension:vector",
+            "pg-extension:pg_cron",
+            "pg-extension:pg_net",
+            "deployment-defect:signup-domain-hardcoded",
+          ].map((id) => [id, probe(true)]),
+        ),
+        capabilities: {
+          "source-control": "ok",
+          "issue-tracker": "ok",
+          llm: "ok",
+          "vector-store": "ok",
+        },
+      },
+      null,
+      NOW,
+    );
+
+    expect(report.score).toBe(100);
+    expect(report.unknown.map((item) => item.node.kind)).toContain("env");
+  });
+
+  it("uses the newest recorded check, and never a platform egress check as proof about the agent host", () => {
+    const row = (
+      kind: string,
+      id: string,
+      ok: boolean,
+      vantage: "edge" | "runtime" = "edge",
+      detail?: string,
+    ) => ({
+      id: `${kind}-${id}`,
+      kind,
+      target: id,
+      vantage,
+      ok,
+      latencyMs: 1,
+      checks: [{ id, ok, labelKey: "x", detail }],
+      remediation: null,
+      createdAt: NOW,
+    });
+
+    const probes = probesFromChecks([
+      row("pg-extensions", "vector", true),
+      row("pg-extensions", "vector", false, "edge", "missing"),
+      row("pg-extensions", "pg_net", false, "edge", "permission denied"),
+      row("deployment-defects", "signup-domain-hardcoded", true),
+      row("egress", "pypi.org", true),
+      row("egress", "registry.npmjs.org", true, "runtime"),
+    ]);
+
+    expect(
+      Object.fromEntries(Object.entries(probes).map(([k, v]) => [k, v.ok])),
+    ).toEqual({
+      "pg-extension:vector": true,
+      "deployment-defect:signup-domain-hardcoded": true,
+      "egress:registry.npmjs.org:443": true,
+    });
   });
 
   it("weighs a blocking failure more heavily than a degrading one", () => {

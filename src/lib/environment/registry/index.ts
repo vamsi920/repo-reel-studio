@@ -1,3 +1,4 @@
+import { extractModelAndProvider } from "#/utils/extract-model-and-provider";
 import type {
   Capability,
   ConnectorManifest,
@@ -49,19 +50,42 @@ export function getConnectorsForCapability(
  * The provider each capability falls back to when the environment profile has
  * not chosen one. Keeping today's behaviour as the default is what makes the
  * adapter refactor safe: an install that never opens this module keeps
- * working exactly as before.
+ * working exactly as before. No entry for `llm`: the model in use names its
+ * own provider (`llmProviderOf`), and a guess here was shown as a fact.
  */
 export const DEFAULT_PROVIDER_BY_CAPABILITY: Partial<
   Record<Capability, string>
 > = {
   "source-control": "github",
   "issue-tracker": "jira-cloud",
-  llm: "google-gemini",
   "vector-store": "supabase-pgvector",
   "object-storage": "supabase-storage",
   "relational-db": "supabase-postgres",
   observability: "posthog",
 };
+
+/** LiteLLM model prefix -> connector id. */
+const LLM_CONNECTOR_BY_PREFIX: Record<string, string> = {
+  anthropic: "anthropic",
+  gemini: "google-gemini",
+  openai: "openai",
+  azure: "azure-openai",
+  bedrock: "aws-bedrock",
+  ollama: "ollama",
+  ollama_chat: "ollama",
+  litellm_proxy: "litellm",
+};
+
+/**
+ * The provider a model id such as `anthropic/claude-sonnet-5-5` runs on: a
+ * connector id when the catalog has one, else the prefix as written. Null for
+ * an id that does not name its provider.
+ */
+export function llmProviderOf(model: string | null | undefined): string | null {
+  const { provider } = extractModelAndProvider(model?.trim() ?? "");
+  if (!provider) return null;
+  return LLM_CONNECTOR_BY_PREFIX[provider.toLowerCase()] ?? provider;
+}
 
 /**
  * Filters the catalog by a residency requirement. A provider that cannot

@@ -71,7 +71,7 @@ export function CapabilityTile({
           <span className="text-sm font-medium text-[var(--text-primary)]">
             {manifest
               ? t(manifest.nameKey)
-              : t(I18nKey.ENVIRONMENT$STATUS_MISSING)}
+              : (providerId ?? t(I18nKey.ENVIRONMENT$STATUS_MISSING))}
           </span>
         </div>
 

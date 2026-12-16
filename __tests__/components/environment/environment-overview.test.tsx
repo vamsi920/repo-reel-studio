@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,6 +30,16 @@ vi.mock("#/hooks/query/use-environment-profile", () => ({
 
 vi.mock("#/hooks/query/use-connections", () => ({
   useConnections: () => ({ data: state.connections }),
+}));
+
+const listProfiles = vi.hoisted(() => vi.fn());
+vi.mock("#/api/profiles-service/profiles-service.api", () => ({
+  default: { listProfiles },
+}));
+
+const probe = vi.hoisted(() => vi.fn());
+vi.mock("#/api/environment-service/environment-service.api", () => ({
+  EnvironmentService: { probe },
 }));
 
 vi.mock("#/hooks/query/use-environment-readiness", () => ({
@@ -91,6 +101,9 @@ beforeEach(() => {
   state.supabaseConfigured = true;
   state.readiness = baseReport();
   state.connections = [];
+  listProfiles.mockResolvedValue({ profiles: [], active_profile: null });
+  probe.mockReset();
+  probe.mockResolvedValue({ ok: true, checks: [] });
   useOnboardingCopilotStore.setState({ open: false, seedPrompt: null });
 });
 
@@ -101,10 +114,9 @@ describe("Environment overview", () => {
     // One per capability, so an unconfigured capability is visibly absent
     // rather than simply not mentioned.
     expect(within(grid).getAllByRole("link")).toHaveLength(11);
-    expect(screen.getByTestId("capability-tile-source-control")).toHaveAttribute(
-      "data-status",
-      "ok",
-    );
+    expect(
+      screen.getByTestId("capability-tile-source-control"),
+    ).toHaveAttribute("data-status", "ok");
     expect(screen.getByTestId("capability-tile-llm")).toHaveAttribute(
       "data-status",
       "missing",
@@ -262,5 +274,44 @@ describe("Environment overview", () => {
     expect(seed).toContain("CONNECTOR$GITHUB_NAME");
     expect(seed).toContain("vamsi920");
     expect(seed).toContain("read:user, repo");
+  });
+
+  it.each([
+    ["anthropic/claude-sonnet-5-5", "CONNECTOR$ANTHROPIC_NAME"],
+    ["gemini/gemini-4-argon", "CONNECTOR$GEMINI_NAME"],
+    ["groq/some-model", "groq"],
+  ])(
+    "names the provider of the active model %s as %s",
+    async (model, expected) => {
+      listProfiles.mockResolvedValue({
+        profiles: [
+          { name: "other", model: "openai/gpt-5.5" },
+          { name: "main", model },
+        ],
+        active_profile: "main",
+      });
+
+      renderScreen();
+
+      const tile = screen.getByTestId("capability-tile-llm");
+      expect(await within(tile).findByText(expected)).toBeInTheDocument();
+    },
+  );
+
+  it("runs every check the platform can do from one button", async () => {
+    renderScreen();
+
+    await userEvent.click(screen.getByTestId("run-environment-checks"));
+
+    await waitFor(() => expect(probe).toHaveBeenCalledTimes(3));
+    expect(probe).toHaveBeenCalledWith(
+      "pg-extensions",
+      expect.arrayContaining(["vector", "pg_cron", "pg_net"]),
+    );
+    expect(probe).toHaveBeenCalledWith("deployment-defects");
+    expect(probe).toHaveBeenCalledWith(
+      "egress",
+      expect.arrayContaining(["api.github.com"]),
+    );
   });
 });

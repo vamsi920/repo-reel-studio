@@ -73,7 +73,8 @@ export type CapabilityStatus =
 export interface ReadinessReport {
   /**
    * 0-100. Blocking items weigh 3x a degrading one; optional items do not
-   * count. `unknown` counts as unsatisfied for the score but is reported
+   * count. `unknown` counts as unsatisfied for the score when the app could
+   * check it and is left out when it cannot; either way it is reported
    * separately so the UI never presents "we did not check" as "broken".
    */
   score: number;

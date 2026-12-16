@@ -3,12 +3,14 @@ import { useGithubConnection } from "./use-github-connection";
 import { useJiraConnection } from "./use-jira-connection";
 import { useSettings } from "./use-settings";
 import { useConnections } from "./use-connections";
+import { useEnvironmentChecks } from "./use-environment-checks";
 import { isSupabaseConfigured } from "#/lib/data-platform/client";
 import type { Capability } from "#/lib/environment/types/capability";
 import type { CapabilityStatus } from "#/lib/environment/types/requirements";
 import type { EnvironmentProfile } from "#/lib/environment/types/profile";
 import {
   computeReadiness,
+  probesFromChecks,
   type ReadinessEvidence,
 } from "#/lib/environment/requirements/readiness";
 
@@ -47,6 +49,7 @@ export function useEnvironmentReadiness(profile: EnvironmentProfile | null) {
   const jira = useJiraConnection();
   const settings = useSettings();
   const connections = useConnections();
+  const { data: checks } = useEnvironmentChecks(200);
 
   return useMemo(() => {
     const capabilities: Partial<Record<Capability, CapabilityStatus>> = {};
@@ -124,7 +127,10 @@ export function useEnvironmentReadiness(profile: EnvironmentProfile | null) {
       ? "unknown"
       : supabaseBacked;
 
-    const evidence: ReadinessEvidence = { probes: {}, capabilities };
+    const evidence: ReadinessEvidence = {
+      probes: probesFromChecks(checks ?? []),
+      capabilities,
+    };
     return computeReadiness(evidence, profile, new Date().toISOString());
   }, [
     github.isPending,
@@ -135,6 +141,7 @@ export function useEnvironmentReadiness(profile: EnvironmentProfile | null) {
     settings.data?.llm_model,
     connections.isPending,
     connections.data,
+    checks,
     profile,
   ]);
 }
