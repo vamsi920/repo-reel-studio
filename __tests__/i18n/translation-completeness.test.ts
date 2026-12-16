@@ -164,6 +164,7 @@ describe("translation.json", () => {
     const sameIn: Record<string, string[]> = {
       Name: ["de"],
       Dashboard: ["de"],
+      Tokens: ["ca", "de", "es", "fr", "pt"],
       Prompt: ["de", "it", "pt"],
       Cost: ["ca"],
       Configuration: ["fr"],

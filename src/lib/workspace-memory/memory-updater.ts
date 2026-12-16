@@ -13,7 +13,11 @@ import {
 import { enqueueMirror } from "#/api/workspace-memory/workspace-memory-mirror";
 
 import { applyTemporalSupersede } from "./supersede";
-import type { MemoryCandidate, WorkspaceActivityEvent } from "./types";
+import type {
+  MemoryCandidate,
+  WorkspaceActivityEvent,
+  WorkspaceActivityMessage,
+} from "./types";
 import { evaluateWrite, type WriteGateReason } from "./write-gate";
 import WorkspaceContextService from "./workspace-context-service";
 
@@ -42,6 +46,7 @@ function publish(
   workspaceId: string,
   kind: WorkspaceActivityEvent["kind"],
   summary: string,
+  message: WorkspaceActivityMessage,
 ): void {
   activitySink?.({
     id: `act-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -49,6 +54,7 @@ function publish(
     at: new Date().toISOString(),
     kind,
     summary,
+    message,
   });
 }
 
@@ -127,6 +133,13 @@ export function drain(): DrainResult {
         workspaceId,
         "superseded",
         `Memory updater: ${candidate.kind} "${candidate.subject}" superseded ${folded.supersededIds.length} earlier record(s)`,
+        {
+          id: "superseded",
+          values: {
+            subject: candidate.subject,
+            count: folded.supersededIds.length,
+          },
+        },
       );
     }
     if (folded.conflictedIds.length > 0) {
@@ -134,6 +147,7 @@ export function drain(): DrainResult {
         workspaceId,
         "conflicted",
         `Memory updater: conflicting sources recorded for "${candidate.subject}"`,
+        { id: "conflicted", values: { subject: candidate.subject } },
       );
     }
   });
@@ -144,6 +158,7 @@ export function drain(): DrainResult {
       workspaceId,
       "cache-refreshed",
       "Memory updater: context cache refreshed",
+      { id: "cache-refreshed" },
     );
   });
 
@@ -153,6 +168,7 @@ export function drain(): DrainResult {
       workspaceId,
       "learned",
       `Memory updater: ${result.accepted} validated fact(s) added`,
+      { id: "facts-added", values: { count: result.accepted } },
     );
   }
 

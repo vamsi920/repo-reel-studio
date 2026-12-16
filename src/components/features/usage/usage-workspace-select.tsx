@@ -23,8 +23,8 @@ export interface UsageWorkspaceOption {
  * from another, for data that outlived the workspace it came from (removed
  * from the picker, or from a different browser profile).
  */
-function fallbackLabel(workspaceId: string): string {
-  return `Unknown workspace (${workspaceId.slice(0, 10)})`;
+function shortWorkspaceId(workspaceId: string): string {
+  return workspaceId.slice(0, 10);
 }
 
 /**
@@ -37,6 +37,7 @@ export function useUsageWorkspaceOptions(): {
   labelByWorkspaceId: Record<string, string>;
   isLoading: boolean;
 } {
+  const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
   const { workspaces, isLoading } = useResolvedWorkspaces();
 
@@ -54,13 +55,15 @@ export function useUsageWorkspaceOptions(): {
     listKnownWorkspaceIds()
       .filter((id) => !labelByWorkspaceId[id])
       .forEach((id) => {
-        const label = fallbackLabel(id);
+        const label = t(I18nKey.USAGE$UNKNOWN_WORKSPACE, {
+          id: shortWorkspaceId(id),
+        });
         labelByWorkspaceId[id] = label;
         options.push({ value: id, label });
       });
 
     return { options, labelByWorkspaceId, isLoading };
-  }, [workspaces, backend?.id, isLoading]);
+  }, [workspaces, backend?.id, isLoading, t]);
 }
 
 export function selectionFromValue(value: string): UsageSelection {

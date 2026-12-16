@@ -74,4 +74,6 @@ export type {
   MemoryStatus,
   ProvenanceSource,
   WorkspaceActivityEvent,
+  WorkspaceActivityMessage,
+  WorkspaceActivityMessageId,
 } from "./types";

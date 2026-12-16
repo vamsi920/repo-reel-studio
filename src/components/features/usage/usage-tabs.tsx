@@ -2,16 +2,15 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 
 import { I18nKey } from "#/i18n/declaration";
+import type {
+  WorkspaceActivityEvent,
+  WorkspaceActivityMessageId,
+} from "#/lib/workspace-memory";
+import { formatRelativeTime } from "#/utils/format-relative-time";
 import { formatCompactTokenCount } from "#/utils/format-token-count";
 
 import type { UsageData } from "./use-usage-data";
-import {
-  formatCount,
-  formatPercent,
-  formatRelativeTime,
-  formatUsd,
-  UNKNOWN,
-} from "./usage-format";
+import { formatCount, formatPercent, formatUsd, UNKNOWN } from "./usage-format";
 import {
   UsageEmptyState,
   UsageSection,
@@ -19,8 +18,18 @@ import {
   UsageStatGrid,
 } from "./usage-stat";
 
-const NO_DATA =
-  "Nothing measured yet. Numbers appear once memory has been used to build context for a message.";
+const ACTIVITY_MESSAGE_KEYS: Record<WorkspaceActivityMessageId, I18nKey> = {
+  superseded: I18nKey.USAGE$ACTIVITY_SUPERSEDED,
+  conflicted: I18nKey.USAGE$ACTIVITY_CONFLICTED,
+  "cache-refreshed": I18nKey.USAGE$ACTIVITY_CACHE_REFRESHED,
+  "facts-added": I18nKey.USAGE$ACTIVITY_FACTS_ADDED,
+  "brain-heard-again": I18nKey.USAGE$ACTIVITY_HEARD_AGAIN,
+  "brain-waiting-review": I18nKey.USAGE$ACTIVITY_WAITING_REVIEW,
+  "brain-learned": I18nKey.USAGE$ACTIVITY_LEARNED,
+  "brain-approved": I18nKey.USAGE$ACTIVITY_APPROVED,
+  "brain-dismissed": I18nKey.USAGE$ACTIVITY_DISMISSED,
+  "brain-consolidated": I18nKey.USAGE$ACTIVITY_CONSOLIDATED,
+};
 
 /** Shown wherever a cost column is blank because a model has no known price. */
 function UnpricedNote({ show }: { show: boolean }) {
@@ -36,24 +45,25 @@ function UnpricedNote({ show }: { show: boolean }) {
 export function UsageOverviewTab({ data }: { data: UsageData }) {
   const { t } = useTranslation("openhands");
   const { thisMonth, health } = data;
-  if (thisMonth.samples === 0) return <UsageEmptyState message={NO_DATA} />;
+  if (thisMonth.samples === 0)
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_DATA)} />;
 
   return (
     <div className="flex flex-col gap-6">
       <UsageSection
         title={t(I18nKey.USAGE$THIS_MONTH_TITLE)}
-        description="Measured across every context this workspace built."
+        description={t(I18nKey.USAGE$THIS_MONTH_DESCRIPTION)}
       >
         <UsageStatGrid>
           <UsageStat
             label={t(I18nKey.USAGE$TOKENS_USED_LABEL)}
             value={formatCompactTokenCount(thisMonth.tokensUsed)}
-            hint="Context actually sent"
+            hint={t(I18nKey.USAGE$TOKENS_USED_HINT)}
           />
           <UsageStat
             label={t(I18nKey.USAGE$TOKENS_AVOIDED_LABEL)}
             value={formatCompactTokenCount(thisMonth.tokensAvoided)}
-            hint="Dropped by selection and compression"
+            hint={t(I18nKey.USAGE$TOKENS_AVOIDED_HINT)}
           />
           <UsageStat
             label={t(I18nKey.USAGE$ESTIMATED_COST_LABEL)}
@@ -94,13 +104,14 @@ export function UsageOverviewTab({ data }: { data: UsageData }) {
 export function UsageTokensTab({ data }: { data: UsageData }) {
   const { t } = useTranslation("openhands");
   const { allTime, thisMonth } = data;
-  if (allTime.samples === 0) return <UsageEmptyState message={NO_DATA} />;
+  if (allTime.samples === 0)
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_DATA)} />;
 
   return (
     <div className="flex flex-col gap-6">
       <UsageSection
         title={t(I18nKey.USAGE$CONTEXT_TOKENS_TITLE)}
-        description="Every context build records what it considered, what it selected, and what it sent."
+        description={t(I18nKey.USAGE$CONTEXT_TOKENS_DESCRIPTION)}
       >
         <UsageStatGrid>
           <UsageStat
@@ -118,7 +129,7 @@ export function UsageTokensTab({ data }: { data: UsageData }) {
           <UsageStat
             label={t(I18nKey.USAGE$REUSED_FROM_CACHE_LABEL)}
             value={formatCompactTokenCount(allTime.cachedTokensReused)}
-            hint="Context rebuilt for free"
+            hint={t(I18nKey.USAGE$REUSED_FROM_CACHE_HINT)}
           />
         </UsageStatGrid>
       </UsageSection>
@@ -129,17 +140,18 @@ export function UsageTokensTab({ data }: { data: UsageData }) {
 export function UsageCostsTab({ data }: { data: UsageData }) {
   const { t } = useTranslation("openhands");
   const { allTime, thisMonth } = data;
-  if (allTime.samples === 0) return <UsageEmptyState message={NO_DATA} />;
+  if (allTime.samples === 0)
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_DATA)} />;
 
   const rows: Array<{ label: string; summary: typeof allTime }> = [
-    { label: "This month", summary: thisMonth },
-    { label: "All time", summary: allTime },
+    { label: t(I18nKey.USAGE$THIS_MONTH_TITLE), summary: thisMonth },
+    { label: t(I18nKey.USAGE$ALL_TIME_ROW), summary: allTime },
   ];
 
   return (
     <UsageSection
       title={t(I18nKey.USAGE$ESTIMATED_COST_LABEL)}
-      description="Derived from measured input tokens and published per-model pricing. Output tokens are billed by the agent-server and are not attributed here."
+      description={t(I18nKey.USAGE$ESTIMATED_COST_DESCRIPTION)}
     >
       <div className="overflow-x-auto">
         <table className="w-full min-w-[32rem] text-sm">
@@ -185,19 +197,20 @@ export function UsageCostsTab({ data }: { data: UsageData }) {
 export function UsageSavingsTab({ data }: { data: UsageData }) {
   const { t } = useTranslation("openhands");
   const { allTime } = data;
-  if (allTime.samples === 0) return <UsageEmptyState message={NO_DATA} />;
+  if (allTime.samples === 0)
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_DATA)} />;
 
   return (
     <div className="flex flex-col gap-6">
       <UsageSection
         title={t(I18nKey.USAGE$SAVINGS_SOURCE_TITLE)}
-        description="Selection drops what the task does not need; compression shortens the prose that survives, never the code, paths, URLs or commands."
+        description={t(I18nKey.USAGE$SAVINGS_SOURCE_DESCRIPTION)}
       >
         <UsageStatGrid>
           <UsageStat
             label={t(I18nKey.USAGE$AVERAGE_COMPRESSION_LABEL)}
             value={formatPercent(allTime.averageCompressionRatio, 1)}
-            hint="Of the rendered block"
+            hint={t(I18nKey.USAGE$AVERAGE_COMPRESSION_HINT)}
           />
           <UsageStat
             label={t(I18nKey.USAGE$CACHE_HIT_RATE_LABEL)}
@@ -226,14 +239,12 @@ export function MemoryHealthTab({
   /** Display names for the `byWorkspace` breakdown, keyed by workspace id. */
   workspaceLabels?: Record<string, string>;
 }) {
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const { health, workspaceId } = data;
   const isAllWorkspaces = workspaceId === null;
 
   if (!isAllWorkspaces && health.total === 0) {
-    return (
-      <UsageEmptyState message="No memory recorded in this workspace yet. It fills in as agents work here." />
-    );
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_WORKSPACE_MEMORY)} />;
   }
 
   return (
@@ -247,7 +258,7 @@ export function MemoryHealthTab({
           <UsageStat
             label={t(I18nKey.USAGE$VALIDATED_LABEL)}
             value={formatCount(health.validated)}
-            hint="Grounded in a checkable source"
+            hint={t(I18nKey.USAGE$VALIDATED_HINT)}
           />
           <UsageStat
             label={t(I18nKey.USAGE$CONFLICTS_LABEL)}
@@ -256,14 +267,14 @@ export function MemoryHealthTab({
           <UsageStat
             label={t(I18nKey.USAGE$STALE_REPOSITORY_MEMORIES_LABEL)}
             value={formatCount(health.staleRepositoryMemories)}
-            hint="Recorded at an older commit"
+            hint={t(I18nKey.USAGE$STALE_REPOSITORY_MEMORIES_HINT)}
           />
         </UsageStatGrid>
       </UsageSection>
 
       <UsageSection
         title={t(I18nKey.USAGE$DURABLE_COPY_TITLE)}
-        description="Memory is written to the workspace itself, which needs a running conversation. Anything not yet written is listed here rather than assumed saved."
+        description={t(I18nKey.USAGE$DURABLE_COPY_DESCRIPTION)}
       >
         <UsageStatGrid>
           <UsageStat
@@ -275,15 +286,19 @@ export function MemoryHealthTab({
               label={t(I18nKey.USAGE$LAST_WRITE_LABEL)}
               value={
                 health.lastMirror
-                  ? formatRelativeTime(health.lastMirror.at)
+                  ? formatRelativeTime(health.lastMirror.at, i18n.language, t)
                   : UNKNOWN
               }
               hint={
                 health.lastMirror?.error
-                  ? `Failed: ${health.lastMirror.error}`
+                  ? t(I18nKey.USAGE$LAST_WRITE_FAILED, {
+                      error: health.lastMirror.error,
+                    })
                   : health.lastMirror
-                    ? `${health.lastMirror.flushed} record(s)`
-                    : "No write attempted yet"
+                    ? t(I18nKey.USAGE$LAST_WRITE_RECORDS, {
+                        count: health.lastMirror.flushed,
+                      })
+                    : t(I18nKey.USAGE$NO_WRITE_YET)
               }
             />
           )}
@@ -293,7 +308,7 @@ export function MemoryHealthTab({
       {isAllWorkspaces && health.byWorkspace.length > 0 ? (
         <UsageSection
           title={t(I18nKey.USAGE$BY_WORKSPACE_TITLE)}
-          description="Counts only — open a specific workspace to see conflicting record text."
+          description={t(I18nKey.USAGE$BY_WORKSPACE_DESCRIPTION)}
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[32rem] text-sm">
@@ -342,7 +357,7 @@ export function MemoryHealthTab({
       {!isAllWorkspaces && health.conflicts.length > 0 ? (
         <UsageSection
           title={t(I18nKey.USAGE$CONFLICTING_RECORDS_TITLE)}
-          description="Sources disagree and none could be preferred. Both sides are shown to the agent; resolve them by stating the answer explicitly."
+          description={t(I18nKey.USAGE$CONFLICTING_RECORDS_DESCRIPTION)}
         >
           <ul className="flex flex-col gap-3">
             {health.conflicts.map(({ record, peers }) => (
@@ -376,10 +391,13 @@ export function MemoryHealthTab({
 export function WorkspaceActivityFeed({
   events,
 }: {
-  events: Array<{ id: string; at: string; summary: string }>;
+  events: Array<
+    Pick<WorkspaceActivityEvent, "id" | "at" | "summary" | "message">
+  >;
 }) {
+  const { t, i18n } = useTranslation("openhands");
   if (events.length === 0) {
-    return <UsageEmptyState message="No memory activity recorded yet." />;
+    return <UsageEmptyState message={t(I18nKey.USAGE$NO_ACTIVITY)} />;
   }
   return (
     <ul className="flex flex-col gap-2 text-sm">
@@ -388,9 +406,13 @@ export function WorkspaceActivityFeed({
           key={event.id}
           className="flex items-baseline justify-between gap-4 border-b border-[var(--border-color)] pb-2 last:border-0"
         >
-          <span className="text-[var(--text-secondary)]">{event.summary}</span>
+          <span className="text-[var(--text-secondary)]">
+            {event.message
+              ? t(ACTIVITY_MESSAGE_KEYS[event.message.id], event.message.values)
+              : event.summary}
+          </span>
           <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-            {formatRelativeTime(event.at)}
+            {formatRelativeTime(event.at, i18n.language, t)}
           </span>
         </li>
       ))}

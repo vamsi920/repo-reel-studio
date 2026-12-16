@@ -116,7 +116,7 @@ describe("Usage route", () => {
     ).toBe("__all__");
     expect(screen.getByText("Workspace A")).toBeInTheDocument();
     expect(screen.getByText("Workspace B")).toBeInTheDocument();
-    expect(screen.getByText(/Nothing measured yet/i)).toBeInTheDocument();
+    expect(screen.getByText(I18nKey.USAGE$NO_DATA)).toBeInTheDocument();
   });
 
   it("shows real usage immediately from ordinary use, with no memory ever triggering", () => {
@@ -130,7 +130,7 @@ describe("Usage route", () => {
     // 1.6k + 1.6k tokens (1000 prompt + 600 completion each), formatted by
     // formatCompactTokenCount.
     expect(screen.getByText("3.2k")).toBeInTheDocument();
-    expect(screen.queryByText(/Nothing measured yet/i)).toBeNull();
+    expect(screen.queryByText(I18nKey.USAGE$NO_DATA)).toBeNull();
   });
 
   it("renders a dash instead of a cost for an unpriced model", async () => {
@@ -261,6 +261,54 @@ describe("Usage route", () => {
       screen.getByText("Memory updater: 2 validated facts added"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/workspace B/)).toBeNull();
+  });
+
+  it("renders tabs and Memory Health copy through translations", async () => {
+    // The test `t` returns keys, so English on screen is untranslated copy.
+    const record = makeRecord({
+      subject: "payments:transport",
+      statement: "Payments moved to gRPC.",
+    });
+    writeRecords(WORKSPACE, [{ ...record, workspaceId: WORKSPACE }]);
+    render(<UsageRoute />);
+    selectWorkspace(WORKSPACE);
+
+    const tab = screen.getByTestId("usage-tab-memory-health");
+    expect(tab).toHaveTextContent(I18nKey.USAGE$MEMORY_HEALTH_TITLE);
+    await userEvent.click(tab);
+
+    for (const key of [
+      I18nKey.USAGE$TAB_OVERVIEW,
+      I18nKey.USAGE$TAB_BRAIN,
+      I18nKey.USAGE$VALIDATED_HINT,
+      I18nKey.USAGE$STALE_REPOSITORY_MEMORIES_HINT,
+      I18nKey.USAGE$DURABLE_COPY_DESCRIPTION,
+      I18nKey.USAGE$NO_WRITE_YET,
+      I18nKey.USAGE$RECENT_MEMORY_UPDATES_DESCRIPTION,
+      I18nKey.USAGE$NO_ACTIVITY,
+    ]) {
+      expect(screen.getByText(key)).toBeInTheDocument();
+    }
+  });
+
+  it("translates the updater's own activity entries", () => {
+    useWorkspaceMemoryStore.getState().pushActivity({
+      id: "a1",
+      workspaceId: WORKSPACE,
+      at: new Date().toISOString(),
+      kind: "cache-refreshed",
+      summary: "Memory updater: context cache refreshed",
+      message: { id: "cache-refreshed" },
+    });
+
+    render(<UsageRoute />);
+
+    expect(
+      screen.getByText(I18nKey.USAGE$ACTIVITY_CACHE_REFRESHED),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(I18nKey.AUTOMATIONS$DETAIL$TIME_JUST_NOW),
+    ).toBeInTheDocument();
   });
 
   it("does not offer a Memory nav surface of its own", () => {

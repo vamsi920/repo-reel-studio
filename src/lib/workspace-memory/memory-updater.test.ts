@@ -138,6 +138,11 @@ describe("memory updater", () => {
       expect(event.workspaceId).toBe(WORKSPACE);
       expect(event.summary).toMatch(/^Memory updater: /);
     });
+    // The Usage page translates entries from these, not from the summary.
+    expect(events.map((event) => event.message)).toEqual([
+      { id: "cache-refreshed" },
+      { id: "facts-added", values: { count: 1 } },
+    ]);
   });
 
   it("ignores a candidate with no workspace", () => {

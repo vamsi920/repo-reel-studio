@@ -97,6 +97,24 @@ export interface MemoryCandidate {
   provenance: Omit<MemoryProvenance, "grounded">;
 }
 
+/** Activity entries the Usage page can show in the user's language. */
+export type WorkspaceActivityMessageId =
+  | "superseded"
+  | "conflicted"
+  | "cache-refreshed"
+  | "facts-added"
+  | "brain-heard-again"
+  | "brain-waiting-review"
+  | "brain-learned"
+  | "brain-approved"
+  | "brain-dismissed"
+  | "brain-consolidated";
+
+export interface WorkspaceActivityMessage {
+  id: WorkspaceActivityMessageId;
+  values?: Record<string, string | number>;
+}
+
 export interface WorkspaceActivityEvent {
   id: string;
   workspaceId: string;
@@ -109,5 +127,7 @@ export interface WorkspaceActivityEvent {
     | "mirrored"
     | "mirror-failed"
     | "cache-refreshed";
+  /** English text, shown when there is no `message` to translate. */
   summary: string;
+  message?: WorkspaceActivityMessage;
 }

@@ -33,7 +33,10 @@ import {
   submitMemoryCandidate,
   WorkspaceContextService,
 } from "#/lib/workspace-memory";
-import type { WorkspaceActivityEvent } from "#/lib/workspace-memory";
+import type {
+  WorkspaceActivityEvent,
+  WorkspaceActivityMessage,
+} from "#/lib/workspace-memory";
 import { useNeoBrainStore } from "#/stores/neo-brain-store";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
 
@@ -51,6 +54,7 @@ function publish(
   workspaceId: string,
   kind: WorkspaceActivityEvent["kind"],
   summary: string,
+  message: WorkspaceActivityMessage,
 ): void {
   useWorkspaceMemoryStore.getState().pushActivity({
     id: `brain-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -58,6 +62,7 @@ function publish(
     at: new Date().toISOString(),
     kind,
     summary,
+    message,
   });
 }
 
@@ -111,6 +116,13 @@ export function learn(
         workspaceId,
         "learned",
         `Neo Brain: heard "${quote(learning.candidate.statement)}" again (${sighting.conversations.length} conversation(s))`,
+        {
+          id: "brain-heard-again",
+          values: {
+            statement: quote(learning.candidate.statement),
+            count: sighting.conversations.length,
+          },
+        },
       );
       return;
     }
@@ -122,6 +134,10 @@ export function learn(
           workspaceId,
           "learned",
           `Neo Brain: "${quote(learning.candidate.statement)}" is waiting for review`,
+          {
+            id: "brain-waiting-review",
+            values: { statement: quote(learning.candidate.statement) },
+          },
         );
       } else {
         result.skipped.push(learning);
@@ -136,6 +152,10 @@ export function learn(
       workspaceId,
       "learned",
       `Neo Brain: learned a ${learning.layer}: "${quote(learning.candidate.statement)}"`,
+      {
+        id: "brain-learned",
+        values: { statement: quote(learning.candidate.statement) },
+      },
     );
   });
 
@@ -216,6 +236,10 @@ export function approvePending(workspaceId: string, id: string): boolean {
     workspaceId,
     "learned",
     `Neo Brain: approved "${quote(learning.candidate.statement)}"`,
+    {
+      id: "brain-approved",
+      values: { statement: quote(learning.candidate.statement) },
+    },
   );
   return true;
 }
@@ -230,6 +254,10 @@ export function dismissPending(workspaceId: string, id: string): boolean {
     workspaceId,
     "rejected",
     `Neo Brain: dismissed "${quote(learning.candidate.statement)}"`,
+    {
+      id: "brain-dismissed",
+      values: { statement: quote(learning.candidate.statement) },
+    },
   );
   return true;
 }
@@ -270,6 +298,14 @@ export function consolidateWorkspace(
       workspaceId,
       "cache-refreshed",
       `Neo Brain: consolidated (${report.reinforced.length} reinforced, ${report.pinned.length} pinned, ${report.decayed.length} marked stale)`,
+      {
+        id: "brain-consolidated",
+        values: {
+          reinforced: report.reinforced.length,
+          pinned: report.pinned.length,
+          stale: report.decayed.length,
+        },
+      },
     );
   }
   return {

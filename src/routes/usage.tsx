@@ -24,15 +24,15 @@ import { useRealUsageRealtime } from "#/hooks/use-real-usage-realtime";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
 
 const TABS = [
-  "Overview",
-  "Tokens",
-  "Costs",
-  "Savings",
-  "Memory Health",
-  "Brain",
+  { id: "overview", labelKey: I18nKey.USAGE$TAB_OVERVIEW },
+  { id: "tokens", labelKey: I18nKey.USAGE$TAB_TOKENS },
+  { id: "costs", labelKey: I18nKey.USAGE$TAB_COSTS },
+  { id: "savings", labelKey: I18nKey.USAGE$TAB_SAVINGS },
+  { id: "memory-health", labelKey: I18nKey.USAGE$MEMORY_HEALTH_TITLE },
+  { id: "brain", labelKey: I18nKey.USAGE$TAB_BRAIN },
 ] as const;
 
-type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number]["id"];
 
 const SELECTED_WORKSPACE_KEY = "oh:usage-selected-workspace-id";
 
@@ -75,7 +75,7 @@ function storeSelection(selection: UsageSelection): void {
  */
 export default function UsageRoute() {
   const { t } = useTranslation("openhands");
-  const [tab, setTab] = React.useState<Tab>("Overview");
+  const [tab, setTab] = React.useState<Tab>("overview");
   const [selection, setSelection] = React.useState<UsageSelection>(() =>
     getStoredSelection(),
   );
@@ -120,37 +120,37 @@ export default function UsageRoute() {
       </header>
 
       <nav className="flex gap-1 border-b border-[var(--border-color)]">
-        {TABS.map((name) => (
+        {TABS.map(({ id, labelKey }) => (
           <button
-            key={name}
+            key={id}
             type="button"
-            data-testid={`usage-tab-${name.toLowerCase().replace(/\s+/g, "-")}`}
-            onClick={() => setTab(name)}
+            data-testid={`usage-tab-${id}`}
+            onClick={() => setTab(id)}
             className={
-              tab === name
+              tab === id
                 ? "border-b-2 border-[var(--primary-500)] px-3 py-2 text-sm font-medium text-[var(--text-primary)]"
                 : "border-b-2 border-transparent px-3 py-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             }
           >
-            {name}
+            {t(labelKey)}
           </button>
         ))}
       </nav>
 
-      {tab === "Overview" ? <UsageOverviewTab data={data} /> : null}
-      {tab === "Tokens" ? <UsageTokensTab data={data} /> : null}
-      {tab === "Costs" ? <UsageCostsTab data={data} /> : null}
-      {tab === "Savings" ? <UsageSavingsTab data={data} /> : null}
-      {tab === "Memory Health" ? (
+      {tab === "overview" ? <UsageOverviewTab data={data} /> : null}
+      {tab === "tokens" ? <UsageTokensTab data={data} /> : null}
+      {tab === "costs" ? <UsageCostsTab data={data} /> : null}
+      {tab === "savings" ? <UsageSavingsTab data={data} /> : null}
+      {tab === "memory-health" ? (
         <MemoryHealthTab data={data} workspaceLabels={labelByWorkspaceId} />
       ) : null}
-      {tab === "Brain" ? (
+      {tab === "brain" ? (
         <NeoBrainPanel workspaceId={data.workspaceId} />
       ) : null}
 
       <UsageSection
         title={t(I18nKey.USAGE$RECENT_MEMORY_UPDATES_TITLE)}
-        description="What the memory updater has been doing in the background."
+        description={t(I18nKey.USAGE$RECENT_MEMORY_UPDATES_DESCRIPTION)}
       >
         <WorkspaceActivityFeed events={workspaceActivity} />
       </UsageSection>
