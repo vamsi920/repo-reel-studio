@@ -263,6 +263,9 @@ export async function resolveOrgIdWithStatus(): Promise<{
   }
 }
 
+/** Owner recorded for a plain folder that has no hosted repository. */
+const LOCAL_OWNER = "local";
+
 /**
  * Read-only lookup -- does not create a `repositories` row. Used for cold
  * rehydration, where fabricating a row for a repo that was never actually
@@ -293,7 +296,11 @@ export async function findRepositoryUuid(
       .eq("org_id", orgId)
       .eq("owner", owner)
       .eq("name", name);
-    if (localPath) {
+    // Same rule as the write in `resolvePersistenceIds`: only local folders
+    // carry a path, a hosted repository is stored with an empty one. Filtering
+    // those by their checkout folder never matched, so every saved code graph
+    // of a GitHub repository looked as if it had never been built.
+    if (localPath && owner === LOCAL_OWNER) {
       query = query.eq("local_path", normalizeWorkspacePath(localPath));
     }
     const { data, error } = await query
@@ -597,7 +604,9 @@ export async function resolvePersistenceIds(
       input.owner,
       input.repo,
       input.branch,
-      input.owner === "local" ? normalizeWorkspacePath(input.localPath) : "",
+      input.owner === LOCAL_OWNER
+        ? normalizeWorkspacePath(input.localPath)
+        : "",
     );
     if (!repositoryUuid) return null;
 

@@ -47,6 +47,17 @@ type ViewMode = "read" | "watch";
 const PLAYER_TEXT = "text-[#cbd5e1]";
 const PLAYER_WARNING_TEXT = "text-[#fbbf24]";
 
+/** Generated pages open with their own title, which the header already shows. */
+function withoutRepeatedTitle(markdown: string, title: string): string {
+  const match =
+    /^(?:\s*<details>[\s\S]*?<\/details>)?\s*# +(.+?)\s*(?:\n|$)/.exec(
+      markdown,
+    );
+  if (match?.[1].trim() !== title.trim()) return markdown;
+  const headingStart = match[0].lastIndexOf(`# ${match[1]}`);
+  return markdown.slice(0, headingStart) + markdown.slice(match[0].length);
+}
+
 function KtPage() {
   const { t } = useTranslation("openhands");
   const { repositoryId, pageId } = useParams<{
@@ -448,6 +459,8 @@ function KtPage() {
               [--tw-prose-quotes:var(--oh-foreground)]
               [--tw-prose-quote-borders:var(--oh-border)]
               [--tw-prose-captions:var(--oh-muted)]
+              [--tw-prose-pre-bg:transparent]
+              [--tw-prose-pre-code:var(--oh-foreground)]
               [--tw-prose-th-borders:var(--oh-border)]
               [--tw-prose-td-borders:var(--oh-border-subtle)]
               prose-a:no-underline hover:prose-a:underline
@@ -455,7 +468,7 @@ function KtPage() {
             `}
           >
             <MarkdownRenderer
-              content={page.contentMarkdown}
+              content={withoutRepeatedTitle(page.contentMarkdown, page.title)}
               includeStandard
               includeHeadings
               components={{ code: mermaidAwareCode }}

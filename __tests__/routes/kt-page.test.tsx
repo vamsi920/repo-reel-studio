@@ -168,7 +168,7 @@ function page(id: string, title: string) {
     id,
     title,
     description: "",
-    contentMarkdown: `# ${title}`,
+    contentMarkdown: `# ${title}\n\nAbout ${title}`,
     importance: "medium" as const,
     relevantFiles: [],
     diagrams: [],
@@ -237,6 +237,17 @@ describe("KtPage", () => {
     useKnowledgeStore.setState({ byRepositoryId: {} });
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("shows the page title once when the text opens with the same title", () => {
+    mockUseParams.mockReturnValue(paramsFor("page-a"));
+
+    render(<KtPage />);
+
+    expect(screen.getByRole("heading", { name: "Page A" })).toBeInTheDocument();
+    expect(screen.getByTestId("kt-page-markdown").textContent?.trim()).toBe(
+      "About Page A",
+    );
   });
 
   it("takes the video out of the address when the reader goes back to the text", async () => {
@@ -679,7 +690,7 @@ describe("KtPage deep link on a cold store", () => {
     ).not.toBeInTheDocument();
 
     expect(await screen.findByTestId("kt-page-markdown")).toHaveTextContent(
-      "# Page B",
+      "About Page B",
     );
     expect(
       screen.queryByText(I18nKey.KT$PAGE_NOT_FOUND),

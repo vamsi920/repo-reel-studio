@@ -155,6 +155,7 @@ vi.mock("#/lib/data-platform/client", () => ({
 
 import {
   ensureWorkspaceAccess,
+  findRepositoryUuid,
   resetPersonalOrgBootstrap,
   resolveActiveTeam,
   resolveOrgId,
@@ -502,5 +503,42 @@ describe("team resolution", () => {
     expect(await ensureWorkspaceAccess(INPUT)).toBe(false);
 
     consoleError.mockRestore();
+  });
+});
+
+describe("findRepositoryUuid", () => {
+  // Rows as `resolvePersistenceIds` writes them: only a local folder keeps
+  // its path, a GitHub repository is stored without one.
+  const rows = [
+    { id: "github-repo", owner: "acme", name: "shop", local_path: "" },
+    { id: "folder-a", owner: "local", name: "shop", local_path: "/a/shop" },
+    { id: "folder-b", owner: "local", name: "shop", local_path: "/b/shop" },
+  ];
+
+  beforeEach(() => {
+    const queryOver = (matches: Record<string, string>[]) => ({
+      eq: (column: string, value: string) =>
+        queryOver(
+          column === "org_id"
+            ? matches
+            : matches.filter((row) => row[column] === value),
+        ),
+      order: () => ({ limit: async () => ok(matches) }),
+    });
+    clientState.client = {
+      from: () => ({ select: () => queryOver(rows) }),
+    };
+  });
+
+  it("finds a GitHub repository that is checked out in a folder", async () => {
+    const id = await findRepositoryUuid("org", "acme", "shop", "/work/shop");
+
+    expect(id).toBe("github-repo");
+  });
+
+  it("tells two local folders of the same name apart by their path", async () => {
+    const id = await findRepositoryUuid("org", "local", "shop", "/b/shop/");
+
+    expect(id).toBe("folder-b");
   });
 });
