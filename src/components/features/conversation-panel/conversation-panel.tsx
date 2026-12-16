@@ -48,6 +48,8 @@ import {
   sortConversationsByField,
   type ConversationGroupLaunch,
 } from "./conversation-panel-list-helpers";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useEventStore } from "#/stores/use-event-store";
 import { useArchivedConversationsStore } from "#/stores/archived-conversations-store";
 import { usePinnedConversationsStore } from "#/stores/pinned-conversations-store";
 import { isPerConversationWorkingDir } from "#/api/agent-server-config";
@@ -299,6 +301,15 @@ export function ConversationPanel({
   // Deduped, archive-unaware collection of every conversation currently loaded
   // from the backend. Bulk actions like "Delete all" must use this list so
   // hiding archived rows from the UI never shrinks what gets deleted.
+  // The server cannot answer the list while a command runs, so the open
+  // conversation's status comes from its own socket. The event store names the
+  // conversation the live status belongs to.
+  const liveConversationId = useEventStore(
+    (state) => state.loadedConversationId,
+  );
+  const liveStatus = useConversationStateStore(
+    (state) => state.execution_status,
+  );
   const allLoadedConversations = React.useMemo(() => {
     const all = data?.pages.flatMap((page) => page.items) ?? [];
     // The 10s background refetch re-fetches every loaded page with the
@@ -307,14 +318,22 @@ export function ConversationPanel({
     // same conversation twice. Dedupe by id (keeping the first/freshest copy)
     // so the rendered count reflects real growth and React keys stay unique.
     const seen = new Set<string>();
-    return all.filter((conversation) => {
-      if (seen.has(conversation.id)) {
-        return false;
-      }
-      seen.add(conversation.id);
-      return true;
-    });
-  }, [data]);
+    return all
+      .filter((conversation) => {
+        if (seen.has(conversation.id)) {
+          return false;
+        }
+        seen.add(conversation.id);
+        return true;
+      })
+      .map((conversation) =>
+        liveStatus &&
+        conversation.id === currentConversationId &&
+        conversation.id === liveConversationId
+          ? { ...conversation, execution_status: liveStatus }
+          : conversation,
+      );
+  }, [data, liveStatus, liveConversationId, currentConversationId]);
 
   // Grouped pagination is folder-oriented. Record the first backend page for
   // every conversation so later pages can introduce new folders without

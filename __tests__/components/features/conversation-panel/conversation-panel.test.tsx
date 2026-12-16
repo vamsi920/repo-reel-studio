@@ -26,6 +26,8 @@ import { renderWithProviders } from "test-utils";
 import { ConversationPanel } from "#/components/features/conversation-panel/conversation-panel";
 import { I18nKey } from "#/i18n/declaration";
 import { useConversationPanelPreferencesStore } from "#/stores/conversation-panel-preferences-store";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useEventStore } from "#/stores/use-event-store";
 import { useArchivedConversationsStore } from "#/stores/archived-conversations-store";
 import { usePinnedConversationsStore } from "#/stores/pinned-conversations-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -207,6 +209,28 @@ describe("ConversationPanel", () => {
     });
     expect(await screen.findByText("Fresh chat")).toBeInTheDocument();
     expect(screen.queryByText("Known chat")).not.toBeInTheDocument();
+  });
+
+  it("shows the open conversation as running while the list still says finished", async () => {
+    useEventStore.setState({ loadedConversationId: "2" });
+    useConversationStateStore
+      .getState()
+      .setExecutionStatus(ExecutionStatus.RUNNING);
+
+    renderConversationPanel({ navigation: { conversationId: "2" } });
+
+    const cards = await screen.findAllByTestId("conversation-card");
+    expect(
+      within(cards[1]).getByTestId("conversation-status-working"),
+    ).toBeInTheDocument();
+    expect(
+      within(cards[0]).getByTestId("conversation-status-check"),
+    ).toBeInTheDocument();
+
+    act(() => {
+      useConversationStateStore.getState().reset();
+      useEventStore.setState({ loadedConversationId: null });
+    });
   });
 
   it("should display an empty state when there are no conversations", async () => {
