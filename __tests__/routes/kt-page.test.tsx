@@ -89,7 +89,7 @@ vi.mock("#/lib/model-routing/app-side", () => ({
   withAppRoute: (
     _task: string,
     run: (route: { provider: string; model: string }) => unknown,
-  ) => run({ provider: "google", model: "gemini-2.5-pro" }),
+  ) => run({ provider: "anthropic", model: "claude-sonnet-5-5" }),
 }));
 
 vi.mock("#/lib/knowledge/deepwiki-repo-target", () => ({

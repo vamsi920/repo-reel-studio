@@ -7,6 +7,7 @@ from adalflow.components.data_process import TextSplitter, ToEmbeddings
 from adalflow.core.db import LocalDB
 from adalflow.core.types import Document, List
 
+from api import providers
 from api.config import (
     configs,
     get_embedder,
@@ -208,6 +209,43 @@ class LineTrackingTextSplitter(TextSplitter):
         return split_docs
 
 
+def _vector_length(doc: Document) -> int:
+    vector = getattr(doc, "vector", None)
+    if vector is None:
+        return 0
+    try:
+        if hasattr(vector, "shape"):
+            return int(vector.shape[-1]) if len(vector.shape) else 0
+        return len(vector)
+    except Exception:
+        return 0
+
+
+def embedder_refusal_key(embedder_type: str) -> str:
+    return f"{embedder_type} embedder"
+
+
+def embedder_answers(embedder_type: str) -> bool:
+    """Whether the embedder really embeds, asked with one word.
+
+    A refusal is remembered (see ``api.providers``), so a dead key costs one
+    call per period rather than one per batch, page and question.
+    """
+    if embedder_type == "none":
+        return False
+    key = embedder_refusal_key(embedder_type)
+    if providers.is_refused(key):
+        return False
+    try:
+        output = get_embedder(embedder_type=embedder_type)("ping")
+        if output.data and output.data[0].embedding:
+            return True
+    except Exception as error:  # noqa: BLE001 - every SDK has its own types
+        logger.warning("The %s is not available: %s", key, type(error).__name__)
+    providers.mark_refused(key)
+    return False
+
+
 def prepare_data_pipeline(embedder_type: str = None, is_ollama_embedder: bool = None):
     """
     Creates and returns the data transformation pipeline.
@@ -232,6 +270,8 @@ def prepare_data_pipeline(embedder_type: str = None, is_ollama_embedder: bool = 
         embedder_type = get_embedder_type()
 
     splitter = LineTrackingTextSplitter(**configs["text_splitter"])
+    if embedder_type == "none":
+        return adal.Sequential(splitter)
     embedder_config = get_embedder_config()
 
     embedder = get_embedder(embedder_type=embedder_type)
@@ -262,14 +302,37 @@ def transform_documents_and_save_to_db(
         is_ollama_embedder (bool, optional): DEPRECATED. Use embedder_type instead.
                                            If None, will be determined from configuration.
     """
-    # Get the data transformer
-    data_transformer = prepare_data_pipeline(embedder_type, is_ollama_embedder)
+    from api.config import get_embedder_type
 
-    # Save the documents to a local database
-    db = LocalDB()
-    db.register_transformer(transformer=data_transformer, key="split_and_embed")
-    db.load(documents)
-    db.transform(key="split_and_embed")
+    if embedder_type is None:
+        embedder_type = "ollama" if is_ollama_embedder else get_embedder_type()
+
+    def transform(kind: str) -> LocalDB:
+        db = LocalDB()
+        db.register_transformer(
+            transformer=prepare_data_pipeline(kind), key="split_and_embed"
+        )
+        db.load(documents)
+        db.transform(key="split_and_embed")
+        return db
+
+    db = None
+    if embedder_answers(embedder_type):
+        try:
+            db = transform(embedder_type)
+            if not all(map(_vector_length, db.get_transformed_data(key="split_and_embed"))):
+                db = None
+        except Exception as error:  # noqa: BLE001 - every SDK has its own types
+            logger.warning("Embedding failed: %s", type(error).__name__)
+            db = None
+        if db is None:
+            # Half an index hides the other half of the repository for good.
+            providers.mark_refused(embedder_refusal_key(embedder_type))
+    if db is None:
+        # Chunks without vectors: searched by keywords, and embedded later if
+        # an embedder starts to work (see prepare_db_index).
+        logger.info("Indexing without embeddings")
+        db = transform("none")
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     db.save_state(filepath=db_path)
     return db
@@ -409,25 +472,13 @@ class DatabaseManager:
         Returns:
             List[Document]: List of Document objects
         """
-
-        def _embedding_vector_length(doc: Document) -> int:
-            vector = getattr(doc, "vector", None)
-            if vector is None:
-                return 0
-            try:
-                if hasattr(vector, "shape"):
-                    if len(vector.shape) == 0:
-                        return 0
-                    return int(vector.shape[-1])
-                if hasattr(vector, "__len__"):
-                    return int(len(vector))
-            except Exception:
-                return 0
-            return 0
+        from api.config import get_embedder_type
 
         # Handle backward compatibility
         if embedder_type is None and is_ollama_embedder is not None:
             embedder_type = "ollama" if is_ollama_embedder else None
+        if embedder_type is None:
+            embedder_type = get_embedder_type()
         # check the database
         if self.repo_paths and os.path.exists(self.repo_paths["save_db_file"]):
             logger.info("Loading existing database...")
@@ -435,7 +486,7 @@ class DatabaseManager:
                 self.db = LocalDB.load_state(self.repo_paths["save_db_file"])
                 documents = self.db.get_transformed_data(key="split_and_embed")
                 if documents:
-                    lengths = [_embedding_vector_length(doc) for doc in documents]
+                    lengths = [_vector_length(doc) for doc in documents]
                     non_empty = sum(1 for n in lengths if n > 0)
                     empty = len(lengths) - non_empty
                     sample_sizes = sorted({n for n in lengths if n > 0})[:3]
@@ -447,9 +498,9 @@ class DatabaseManager:
                         sample_sizes,
                     )
 
-                    if non_empty == 0:
-                        logger.warning(
-                            "Existing database contains no usable embeddings. Rebuilding embeddings..."
+                    if non_empty == 0 and embedder_answers(embedder_type):
+                        logger.info(
+                            "Existing database has no embeddings and the embedder works. Rebuilding..."
                         )
                     else:
                         return documents

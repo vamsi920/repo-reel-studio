@@ -119,6 +119,15 @@ def _clone_from_bitbucket(
     return GitRepo.clone_from(url=remote_url, to_path=local_path, **kwargs)
 
 
+def local_folders_allowed() -> bool:
+    """Whether a caller may name a folder of this machine as a repository.
+
+    Off unless asked for: on a server it hands out every file the process can
+    read, its own environment included.
+    """
+    return os.environ.get("DEEPWIKI_ALLOW_LOCAL_REPOS") == "1"
+
+
 def _path_is_url(path: str) -> bool:
     """Check if the given path is a URL, or local path string.
 
@@ -158,6 +167,11 @@ class Repo:
         """
         self.repo_url = repo_url
         self.repo_type = repo_type
+        if self.is_local and not local_folders_allowed():
+            raise ValueError("Folders on this server cannot be opened as a repository")
+        if not self.is_local and self.name in {"", ".", ".."}:
+            # The name becomes the clone's folder; these would leave the root.
+            raise ValueError("That address does not name a repository")
 
         os.makedirs(root_path, exist_ok=True)
         self.root_path = root_path

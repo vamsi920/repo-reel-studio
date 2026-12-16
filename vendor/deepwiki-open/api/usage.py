@@ -33,7 +33,12 @@ LONG_CONTEXT_THRESHOLD = 200_000
 def price_call(model: str, prompt_tokens: int, output_tokens: int) -> float | None:
     prices = MODEL_PRICES.get(model)
     if prices is None:
-        return None
+        # Claude's prices live with the gateway that bills by them.
+        from api.routers.llm_gateway import cost_of, price_key
+
+        if price_key(model) is None:
+            return None
+        return cost_of(model, {"input_tokens": prompt_tokens, "output_tokens": output_tokens})
     long_ctx = prompt_tokens > LONG_CONTEXT_THRESHOLD and "input_long" in prices
     p_in = prices["input_long"] if long_ctx else prices["input"]
     p_out = prices.get("output_long", prices["output"]) if long_ctx else prices["output"]

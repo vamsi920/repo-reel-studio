@@ -1,7 +1,9 @@
 from typing import Literal
 from urllib.parse import unquote
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from api.providers import resolve_provider
 
 RepoType = Literal["local", "github", "gitlab", "bitbucket"]
 
@@ -10,7 +12,11 @@ class RepoRequestBase(BaseModel):
     repo_url: str = Field(..., description="URL or local path of the repository")
     type: RepoType = Field("github", description="Repository type")
     token: str | None = Field(None, description="PAT for private repositories")
-    provider: str = Field("google", description="Model provider")
+    provider: str = Field(
+        "",
+        description="Model provider. Empty, unknown, or without a working key: "
+        "the service default (Claude).",
+    )
     model: str | None = Field(None, description="Model name for the provider")
     language: str = Field("en", description="Language for content generation")
     excluded_dirs: list[str] = Field(
@@ -29,6 +35,11 @@ class RepoRequestBase(BaseModel):
         default_factory=list,
         description="List or newline-separated string of file patterns to include exclusively",
     )
+
+    @model_validator(mode="after")
+    def _use_a_provider_that_works(self):
+        self.provider, self.model = resolve_provider(self.provider, self.model)
+        return self
 
     @field_validator(
         "excluded_dirs",

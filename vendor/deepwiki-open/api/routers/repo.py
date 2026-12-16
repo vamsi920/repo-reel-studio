@@ -1,13 +1,14 @@
 import asyncio
 import json
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 
 from api.logger import get_logger
 from api.rag import repo_index_exist
 from api.repository import Repo
 from api.schemas import RepoPrepareRequest
+from api.sign_in import require_person
 from api.services.research import prepare_repo_index as prepare_index
 
 logger = get_logger(__name__)
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/repo", tags=["repo"])
 _HEARTBEAT_INTERVAL_SEC = 10
 
 
-@router.post("/prepare")
+@router.post("/prepare", dependencies=[Depends(require_person)])
 async def prepare_repo_index(request: RepoPrepareRequest):
     async def event_stream():
         # Fast path: cache already warm -> return immediately.

@@ -6,6 +6,7 @@ from collections.abc import Coroutine
 import time
 from pydantic import BaseModel, Field, computed_field, ConfigDict
 
+from api.chat import ChatAccountError
 from api.utils import deepwiki_root
 from api.schemas import (
     ChatMessage,
@@ -320,6 +321,10 @@ async def _generate_page_with_retry(task: WikiTask, page: WikiPage) -> WikiPage:
     for attempt in range(WIKI_PAGE_RETRIES + 1):
         try:
             return await _generate_page(task, page)
+        except ChatAccountError:
+            # Every remaining page would fail too, and a wiki full of error
+            # pages would be cached as this commit's documentation.
+            raise
         except Exception as e:  # noqa: BLE001 - transient vs permanent handled by retry budget
             last_error = e
             logger.warning(
@@ -442,7 +447,7 @@ def _strip_markdown_fences(content: str) -> str:
     return content
 
 
-# Generous budget: gemini-2.5-pro has a ~1M-token window, but the inlined
+# Generous budget: the models have a ~1M-token window, but the inlined
 # file content still needs a ceiling so one page with many/large declared
 # files can't balloon the prompt unboundedly.
 MAX_PAGE_FILE_CONTEXT_TOKENS = 60_000

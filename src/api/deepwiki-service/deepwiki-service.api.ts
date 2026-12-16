@@ -1,3 +1,4 @@
+import { getAccessToken } from "#/api/hosted-session";
 import type {
   DeepWikiChatCompletionRequest,
   DeepWikiWikiCacheData,
@@ -31,13 +32,20 @@ class DeepWikiServiceError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * Every call carries the signed-in person's Supabase token: the service costs
+ * money and holds private repositories (`vendor/deepwiki-open/api/sign_in.py`).
+ * It is not the `token` in a request body, which opens the repository. With
+ * nobody signed in the call goes out bare, for a local service that allows it.
+ */
+async function send(path: string, init?: RequestInit): Promise<Response> {
+  const headers = new Headers(init?.headers);
+  headers.set("content-type", "application/json");
+  const token = await getAccessToken().catch(() => null);
+  if (token) headers.set("authorization", `Bearer ${token}`);
   const response = await fetch(`${DEEPWIKI_SERVICE_URL}${path}`, {
     ...init,
-    headers: {
-      "content-type": "application/json",
-      ...init?.headers,
-    },
+    headers,
   });
   if (!response.ok) {
     const text = await response.text().catch(() => "");
@@ -46,7 +54,36 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       response.status,
     );
   }
-  return response.json() as Promise<T>;
+  return response;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await send(path, init)).json() as Promise<T>;
+}
+
+/** Reads `event:` / `data:` blocks as they arrive. */
+async function* readServerEvents(
+  body: ReadableStream<Uint8Array>,
+): AsyncGenerator<{ event: string; data: string }> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const blocks = buffer.split("\n\n");
+    buffer = blocks.pop() ?? "";
+    for (const block of blocks) {
+      const field = (name: string) =>
+        block
+          .split("\n")
+          .filter((line) => line.startsWith(`${name}:`))
+          .map((line) => line.slice(name.length + 1).trimStart())
+          .join("\n");
+      yield { event: field("event"), data: field("data") };
+    }
+  }
 }
 
 /** `/chat/completions/stream` responds with `text/event-stream` but its body
@@ -55,21 +92,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
  * `.text()` correctly collects the whole response for a one-off,
  * non-incremental call like the narrative pass or a repair retry. */
 async function requestText(path: string, init?: RequestInit): Promise<string> {
-  const response = await fetch(`${DEEPWIKI_SERVICE_URL}${path}`, {
-    ...init,
-    headers: {
-      "content-type": "application/json",
-      ...init?.headers,
-    },
-  });
-  if (!response.ok) {
-    const text = await response.text().catch(() => "");
-    throw new DeepWikiServiceError(
-      `DeepWiki request to ${path} failed: ${response.status} ${text}`,
-      response.status,
-    );
-  }
-  return response.text();
+  return (await send(path, init)).text();
 }
 
 class DeepWikiService {
@@ -100,7 +123,8 @@ class DeepWikiService {
 
   /**
    * Streams task progress via Server-Sent Events until a terminal
-   * `completed`/`failed` status. Returns an unsubscribe function.
+   * `completed`/`failed` status. Returns an unsubscribe function. Read with
+   * `fetch` because an `EventSource` cannot carry the sign-in.
    */
   static streamWikiTask(
     taskId: string,
@@ -110,28 +134,37 @@ class DeepWikiService {
       onError: (status: DeepWikiWikiTaskStatus | Error) => void;
     },
   ): () => void {
-    const source = new EventSource(
-      `${DEEPWIKI_SERVICE_URL}/wiki/tasks/${encodeURIComponent(taskId)}/stream`,
-    );
+    const controller = new AbortController();
+    const disconnected = () =>
+      handlers.onError(new Error("DeepWiki progress stream disconnected"));
 
-    source.addEventListener("progress", (event) => {
-      handlers.onProgress(JSON.parse((event as MessageEvent).data));
-    });
-    source.addEventListener("done", (event) => {
-      handlers.onDone(JSON.parse((event as MessageEvent).data));
-      source.close();
-    });
-    source.addEventListener("error", (event) => {
-      const messageEvent = event as MessageEvent;
-      if (messageEvent.data) {
-        handlers.onError(JSON.parse(messageEvent.data));
-      } else {
-        handlers.onError(new Error("DeepWiki progress stream disconnected"));
+    const read = async () => {
+      const { body } = await send(
+        `/wiki/tasks/${encodeURIComponent(taskId)}/stream`,
+        { signal: controller.signal },
+      );
+      if (!body) throw new Error("no stream");
+      for await (const { event, data } of readServerEvents(body)) {
+        if (controller.signal.aborted) return;
+        if (event === "progress") handlers.onProgress(JSON.parse(data));
+        else if (event === "done") {
+          handlers.onDone(JSON.parse(data));
+          return;
+        } else if (event === "error") {
+          handlers.onError(JSON.parse(data));
+          return;
+        }
       }
-      source.close();
-    });
+      if (!controller.signal.aborted) disconnected();
+    };
+    read()
+      .catch(() => {
+        if (!controller.signal.aborted) disconnected();
+      })
+      // Ends the request when the last event has been read.
+      .finally(() => controller.abort());
 
-    return () => source.close();
+    return () => controller.abort();
   }
 
   static async getWikiCache(
@@ -152,7 +185,7 @@ class DeepWikiService {
   }
 
   /** One-off, non-streamed chat completion against an already-indexed repo —
-   * reuses the same DeepWiki/Gemini config Knowledge generation already
+   * reuses the same DeepWiki/Claude config Knowledge generation already
    * uses, no new API-key handling. Requires the repo to already be indexed
    * (real for any repo Knowledge has been generated for); throws
    * `DeepWikiServiceError` with status 425 otherwise. */

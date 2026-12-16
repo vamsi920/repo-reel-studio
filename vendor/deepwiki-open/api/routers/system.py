@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from api.config import configs
 from api.logger import get_logger
+from api.providers import default_provider as resolve_default_provider
 from api.schemas import Model, ModelConfig, Provider
 
 logger = get_logger(__name__)
@@ -42,7 +43,7 @@ async def get_model_config():
 
         # Create providers from the config file
         providers = []
-        default_provider = configs.get("default_provider", "google")
+        default_provider = resolve_default_provider()
 
         # Add provider configuration based on config.py
         for provider_id, provider_config in configs["providers"].items():
@@ -74,11 +75,11 @@ async def get_model_config():
         return ModelConfig(
             providers=[
                 Provider(
-                    id="google",
-                    name="Google",
-                    supportsCustomModel=True,
-                    models=[Model(id="gemini-2.5-flash", name="Gemini 2.5 Flash")],
+                    id="anthropic",
+                    name="Anthropic",
+                    supportsCustomModel=False,
+                    models=[Model(id="claude-sonnet-5-5", name="Claude Sonnet 5.5")],
                 )
             ],
-            defaultProvider="google",
+            defaultProvider="anthropic",
         )

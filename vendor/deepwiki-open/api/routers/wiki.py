@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 from typing import Optional, Literal
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 from api.config import WIKI_AUTH_CODE, WIKI_AUTH_MODE, configs
@@ -18,6 +18,8 @@ from api.schemas import (
     WikiTaskStatus,
     TaskStatus,
 )
+from api.repository import local_folders_allowed
+from api.sign_in import require_person
 from api.services.wiki import (
     delete_wiki_cache,
     export_wiki,
@@ -32,6 +34,9 @@ from api.services.wiki import (
 logger = get_logger(__name__)
 
 router = APIRouter(tags=["wiki"])
+
+# Generation costs money, and the stored wikis include private repositories.
+SIGNED_IN = [Depends(require_person)]
 
 
 @router.post("/export/wiki")
@@ -78,7 +83,7 @@ async def post_export_wiki(request: WikiExportRequest):
     )
 
 
-@router.get("/local_repo/structure")
+@router.get("/local_repo/structure", dependencies=SIGNED_IN)
 async def get_local_repo_structure(
     path: str = Query(None, description="Path to local repository"),
 ):
@@ -91,7 +96,7 @@ async def get_local_repo_structure(
             },
         )
 
-    if not os.path.isdir(path):
+    if not local_folders_allowed() or not os.path.isdir(path):
         return JSONResponse(
             status_code=404, content={"error": f"Directory not found: {path}"}
         )
@@ -136,7 +141,7 @@ async def get_local_repo_structure(
         )
 
 
-@router.get("/api/wiki_cache", response_model=Optional[WikiCacheData])
+@router.get("/api/wiki_cache", response_model=Optional[WikiCacheData], dependencies=SIGNED_IN)
 async def read_wiki(
     owner: str = Query(..., description="Repository owner"),
     repo: str = Query(..., description="Repository name"),
@@ -164,7 +169,7 @@ async def read_wiki(
     return None
 
 
-@router.delete("/api/wiki_cache")
+@router.delete("/api/wiki_cache", dependencies=SIGNED_IN)
 async def delete_wiki(
     owner: str = Query(..., description="Repository owner"),
     repo: str = Query(..., description="Repository name"),
@@ -206,7 +211,7 @@ async def delete_wiki(
     raise HTTPException(status_code=404, detail="Wiki cache not found")
 
 
-@router.get("/api/processed_projects", response_model=list[ProcessedProjectEntry])
+@router.get("/api/processed_projects", response_model=list[ProcessedProjectEntry], dependencies=SIGNED_IN)
 async def get_processed_projects():
     """
     Lists all processed projects found in the wiki cache directory.
@@ -221,7 +226,7 @@ async def get_processed_projects():
         )
 
 
-@router.post("/wiki/tasks", response_model=WikiTaskSubmitResult)
+@router.post("/wiki/tasks", response_model=WikiTaskSubmitResult, dependencies=SIGNED_IN)
 async def submit_wiki_task(request: WikiTaskRequest):
     """Submit a repo for index + wiki generation (get-or-create; SPEC.md §6).
 
@@ -237,6 +242,7 @@ async def submit_wiki_task(request: WikiTaskRequest):
 @router.get(
     "/wiki/tasks",
     response_model=list[WikiTaskSummary],
+    dependencies=SIGNED_IN,
 )
 async def list_wiki_tasks(
     status: Literal["active", "completed", None] = Query(
@@ -264,7 +270,7 @@ async def list_wiki_tasks(
     return completed + active
 
 
-@router.get("/wiki/tasks/{task_id}", response_model=WikiTaskStatus)
+@router.get("/wiki/tasks/{task_id}", response_model=WikiTaskStatus, dependencies=SIGNED_IN)
 async def get_wiki_task(task_id: str):
     """Single task status + progress (SPEC.md §9). 404 once the task is gone —
     the frontend then falls back to the wiki cache."""
@@ -274,7 +280,7 @@ async def get_wiki_task(task_id: str):
     return task.to_status()
 
 
-@router.get("/wiki/tasks/{task_id}/stream")
+@router.get("/wiki/tasks/{task_id}/stream", dependencies=SIGNED_IN)
 async def stream_wiki_task(task_id: str):
     """SSE progress stream: `progress` events until a terminal `done`/`error`."""
     if registry.get(task_id) is None:

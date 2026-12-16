@@ -4,7 +4,7 @@ This is the backend API for DeepWiki, providing smart code analysis and AI-power
 
 ## ✨ Features
 
-- **Streaming AI Responses**: Real-time responses using Google's Generative AI (Gemini)
+- **Streaming AI Responses**: Real-time responses from Claude (default) or another configured provider
 - **Smart Code Analysis**: Automatically analyzes GitHub repositories
 - **RAG Implementation**: Retrieval Augmented Generation for context-aware responses
 - **Local Storage**: All data stored locally - no cloud dependencies
@@ -25,7 +25,8 @@ Create a `.env` file in the project root:
 
 ```
 # Required API Keys
-GOOGLE_API_KEY=your_google_api_key        # Required for Google Gemini models
+ANTHROPIC_API_KEY=your_anthropic_api_key  # Default provider (Claude)
+GOOGLE_API_KEY=your_google_api_key        # Only for requests that ask for Google Gemini
 OPENAI_API_KEY=your_openai_api_key        # Required for embeddings and OpenAI models
 
 # Optional API Keys
@@ -47,7 +48,7 @@ OLLAMA_HOST=https://your_ollama_host"  # Optional: Add Ollama host if not local.
 PORT=8001  # Optional, defaults to 8001
 ```
 
-If you're not using Ollama mode, you need to configure an OpenAI API key for embeddings. Other API keys are only required when configuring and using models from the corresponding providers.
+Embeddings are optional: without `DEEPWIKI_EMBEDDER_TYPE`, code is found by keyword ranking (`rag/lexical.py`). Other API keys are only required when configuring and using models from the corresponding providers.
 
 > 💡 **Where to get these keys:**
 > - Get a Google API key from [Google AI Studio](https://makersuite.google.com/app/apikey)
@@ -60,6 +61,7 @@ If you're not using Ollama mode, you need to configure an OpenAI API key for emb
 ##### Provider-Based Model Selection
 DeepWiki supports multiple LLM providers. The environment variables above are required depending on which providers you want to use:
 
+- **Anthropic Claude** (default): Requires `ANTHROPIC_API_KEY`
 - **Google Gemini**: Requires `GOOGLE_API_KEY`
 - **OpenAI**: Requires `OPENAI_API_KEY`
 - **OpenRouter**: Requires `OPENROUTER_API_KEY`
@@ -83,7 +85,7 @@ DeepWiki now uses JSON configuration files to manage various system components i
 
 1. **`generator.json`**: Configuration for text generation models
    - Located in `api/config/` by default
-   - Defines available model providers (Google, OpenAI, OpenRouter, AWS Bedrock, Ollama)
+   - Defines available model providers (Anthropic, Google, OpenAI, OpenRouter, AWS Bedrock, Ollama)
    - Specifies default and available models for each provider
    - Contains model-specific parameters like temperature and top_p
 

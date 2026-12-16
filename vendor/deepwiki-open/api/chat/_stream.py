@@ -1,9 +1,12 @@
+import os
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
+import anthropic
 from adalflow.core.types import ModelType
 
+from api import providers
 from api.config import (
     AWS_ACCESS_KEY_ID,
     AWS_SECRET_ACCESS_KEY,
@@ -11,8 +14,10 @@ from api.config import (
     LITELLM_API_KEY,
     OPENAI_API_KEY,
     OPENROUTER_API_KEY,
+    get_model_config,
 )
 from api.logger import get_logger
+from api.routers import llm_gateway
 from api.usage import record_usage
 
 if TYPE_CHECKING:
@@ -25,6 +30,27 @@ if TYPE_CHECKING:
 MODEL_CFG = dict[str, str | int | float]
 
 logger = get_logger("chat")
+
+# Knowledge has its own daily stop (NEO_KT_DAILY_LIMIT_USD), kept apart from
+# the gateway's: a flood of questions must not silence everybody's agents.
+DEFAULT_CLAUDE_DAILY_LIMIT_USD = 10.0
+claude_ledger = llm_gateway.Ledger()
+
+
+class ChatProviderError(RuntimeError):
+    """A provider failure in words a person can read. ``permanent``: asking
+    again cannot change the answer."""
+
+    def __init__(self, message: str, permanent: bool = False):
+        super().__init__(message)
+        self.permanent = permanent
+
+
+class ChatAccountError(ChatProviderError):
+    """The account cannot pay or sign in, so every other call fails as well."""
+
+    def __init__(self, message: str):
+        super().__init__(message, permanent=True)
 
 
 class ChatStreamer(ABC):
@@ -45,7 +71,16 @@ class ChatStreamer(ABC):
         logger.info("Using %s with model: %s", provider, model)
         registered = ChatStreamer._registry.get(provider, None)
         if registered:
-            return registered(model=model, model_config=model_config)
+            streamer = registered(model=model, model_config=model_config)
+            if (
+                provider in providers.PROVIDER_KEYS
+                and provider != providers.CLAUDE
+                and providers.is_usable(providers.CLAUDE)
+            ):
+                return _ClaudeFallbackStreamer(
+                    streamer, provider, providers.claude_model(model)
+                )
+            return streamer
         raise RuntimeError(f"Provider {provider} not registered")
 
     @abstractmethod
@@ -365,8 +400,149 @@ class GoogleGenerativeChatStreamer(ChatStreamer):
             )
 
 
+def claude_daily_limit() -> float:
+    try:
+        return float(os.environ.get("NEO_KT_DAILY_LIMIT_USD") or DEFAULT_CLAUDE_DAILY_LIMIT_USD)
+    except ValueError:
+        return DEFAULT_CLAUDE_DAILY_LIMIT_USD
+
+
 class AnthropicChatStreamer(ChatStreamer):
+    """Claude through the Messages API, with the key the LLM gateway holds."""
+
     provider = "anthropic"
+
+    def __init__(self, *, model: str, model_config: MODEL_CFG):
+        # No temperature, top_p, top_k or thinking budget: these models answer
+        # 400 to all of them. ``effort`` is the one control, and max_tokens
+        # includes the thinking.
+        self.model = model
+        self.max_tokens = int(model_config["max_tokens"])
+        self.effort = str(model_config.get("effort", "low"))
+
+    async def respond_stream(self, prompt: str) -> AsyncIterator[str]:
+        key = os.environ.get("ANTHROPIC_API_KEY")
+        if not key:
+            raise ChatAccountError("ANTHROPIC_API_KEY is not set.")
+        limit = claude_daily_limit()
+        if claude_ledger.spent() >= limit:
+            raise ChatAccountError(
+                f"Knowledge reached its daily Claude spending limit (${limit:g}). "
+                "It resets at midnight UTC."
+            )
+
+        # The gateway's own rule: another Claude takes over a declined request.
+        extra = {"model": self.model}
+        headers: dict[str, str] = {}
+        llm_gateway.fall_back_when_declined(extra, headers)
+        del extra["model"]
+
+        served, stop_reason, used = self.model, None, {}
+        try:
+            async with anthropic.AsyncAnthropic(
+                api_key=key, base_url=llm_gateway.UPSTREAM, timeout=600
+            ) as client:
+                events = await client.messages.create(
+                    model=self.model,
+                    max_tokens=self.max_tokens,
+                    messages=[{"role": "user", "content": prompt}],
+                    output_config={"effort": self.effort},
+                    stream=True,
+                    extra_headers=headers,
+                    extra_body=extra,
+                )
+                async for event in events:
+                    if event.type == "message_start":
+                        served = event.message.model or served
+                        used.update(event.message.usage.model_dump(exclude_none=True))
+                    elif event.type == "message_delta":
+                        stop_reason = event.delta.stop_reason
+                        used.update(event.usage.model_dump(exclude_none=True))
+                    elif (
+                        event.type == "content_block_delta"
+                        and event.delta.type == "text_delta"
+                    ):
+                        yield event.delta.text
+        except anthropic.APIStatusError as error:
+            message = _claude_error_text(error)
+            if error.status_code in (401, 403) or "credit balance" in message:
+                raise ChatAccountError(message) from None
+            raise ChatProviderError(
+                message, permanent=error.status_code in (400, 404, 413)
+            ) from None
+        except anthropic.APIConnectionError:
+            raise ChatProviderError("Claude could not be reached.") from None
+        finally:
+            # Also when the reader hangs up: those tokens are billed.
+            if used:
+                self._record(served, used)
+
+        if stop_reason == "refusal":
+            raise ChatProviderError(
+                "Claude's safety filter declined this request.", permanent=True
+            )
+        if stop_reason == "max_tokens":
+            logger.warning("%s stopped at its %d token limit", served, self.max_tokens)
+
+    @staticmethod
+    def _record(model: str, used: dict) -> None:
+        claude_ledger.add(model, used)
+        prompt_tokens = sum(
+            used.get(name) or 0
+            for name in (
+                "input_tokens",
+                "cache_read_input_tokens",
+                "cache_creation_input_tokens",
+            )
+        )
+        # Claude counts its thinking inside output_tokens.
+        record_usage(
+            model, prompt_tokens=prompt_tokens, output_tokens=used.get("output_tokens") or 0
+        )
+
+
+def _claude_error_text(error: anthropic.APIStatusError) -> str:
+    """Anthropic's own sentence, which names neither the key nor the prompt."""
+    body = error.body if isinstance(error.body, dict) else {}
+    detail = body.get("error")
+    message = detail.get("message") if isinstance(detail, dict) else None
+    return f"{error.status_code} {message or 'Claude refused the request.'}"
+
+
+class _ClaudeFallbackStreamer(ChatStreamer):
+    """Another provider, with Claude standing in when it fails before answering."""
+
+    def __init__(self, first: ChatStreamer, name: str, model: str):
+        self.first = first
+        self.provider = name
+        self.error_hint = first.error_hint
+        self.claude_model = model
+
+    async def respond_stream(self, prompt: str) -> AsyncIterator[str]:
+        sent = False
+        if not providers.is_refused(self.provider):
+            try:
+                async for chunk in self.first.respond_stream(prompt):
+                    sent = True
+                    yield chunk
+                return
+            except Exception as error:  # noqa: BLE001 - every SDK has its own types
+                if sent:
+                    raise
+                logger.warning(
+                    "%s failed (%s), answering with Claude", self.provider, type(error).__name__
+                )
+                providers.mark_refused(self.provider)
+        self.provider = providers.CLAUDE
+        self.error_hint = None
+        model_config = get_model_config(providers.CLAUDE, self.claude_model)["model_kwargs"]
+        claude = AnthropicChatStreamer(model=self.claude_model, model_config=model_config)
+        async for chunk in claude.respond_stream(prompt):
+            yield chunk
+
+
+class AnthropicBedrockChatStreamer(ChatStreamer):
+    provider = "anthropic_bedrock"
 
     def __init__(self, *, model: str, model_config: MODEL_CFG):
         from api.config import (

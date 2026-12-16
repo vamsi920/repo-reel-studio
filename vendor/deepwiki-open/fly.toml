@@ -10,7 +10,11 @@ primary_region = "iad"
 [env]
   PORT = "8001"
   NODE_ENV = "production"
-  DEEPWIKI_EMBEDDER_TYPE = "google"
+  # Claude has no embedding model: code is found by keywords (api/rag/lexical.py).
+  DEEPWIKI_EMBEDDER_TYPE = "none"
+  # Who may use it (api/sign_in.py). Both public, as in fly.agent-server.toml.
+  SUPABASE_URL = "https://hyirnyyqwyvplwvuekda.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY = "sb_publishable_y_ovob1YXyV7g8rCaV0dLw_K-WB3TjB"
 
 [http_service]
   internal_port = 8001

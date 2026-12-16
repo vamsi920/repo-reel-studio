@@ -24,9 +24,9 @@ const SIGN_IN_REQUIRED = "Sign in to use Neo.";
 let currentToken: string | null = null;
 const openSockets = new Set<WebSocket>();
 
-async function getAccessToken(): Promise<string | null> {
+/** The signed-in person's token, renewed first when it has run out. */
+export async function getAccessToken(): Promise<string | null> {
   if (!supabase) return null;
-  // Refreshes an expired token first.
   const { data } = await supabase.auth.getSession();
   const { session } = data;
   currentToken =

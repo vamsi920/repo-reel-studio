@@ -7,6 +7,7 @@ import type {
   DeepWikiWikiStructure,
   DeepWikiWikiTaskStatus,
 } from "#/api/deepwiki-service/deepwiki-service.types";
+import { KT_LLM_PROVIDER } from "#/lib/knowledge/kt-model";
 import { extractCitedRanges } from "./citation-parser";
 import type { EvidenceSubsystemEntry } from "./code-evidence";
 import { resolveDeepWikiRepoTarget } from "./deepwiki-repo-target";
@@ -300,7 +301,7 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
       token: target.token,
       owner: snapshot.owner,
       repo: snapshot.repo,
-      provider: this.options.provider ?? "google",
+      provider: this.options.provider ?? KT_LLM_PROVIDER,
       model: this.options.model,
       commit_sha: snapshot.commitSha,
       force: options.force,

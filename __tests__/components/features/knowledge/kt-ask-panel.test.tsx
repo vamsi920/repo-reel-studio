@@ -52,7 +52,7 @@ describe("KtAskPanel", () => {
       expect.objectContaining({
         repo_url: "/workspace/app",
         type: "local",
-        model: "gemini-2.5-pro",
+        model: "claude-sonnet-5-5",
         messages: [{ role: "user", content: "Which status codes retry?" }],
       }),
     );

@@ -1,10 +1,11 @@
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.websockets import WebSocketState
 
 import json
 
 from api.logger import get_logger
+from api.sign_in import require_person
 from api.usage import start_usage_meter
 from api.schemas import ChatCompletionRequest
 from api.services.research import RepoNotIndexedError, research_chat
@@ -12,7 +13,7 @@ from api.services.research import RepoNotIndexedError, research_chat
 logger = get_logger(__name__)
 
 
-router = APIRouter(tags=["chat"])
+router = APIRouter(tags=["chat"], dependencies=[Depends(require_person)])
 
 
 async def _send_if_connect(websocket: WebSocket, msg: str):
@@ -71,7 +72,7 @@ async def handle_websocket_chat(websocket: WebSocket):
 
 @router.post("/chat/completions/stream")
 async def chat_completions_stream(request: ChatCompletionRequest):
-    """Stream a chat completion response directly using Google Generative AI"""  # Validate request
+    """Stream a chat completion response from the resolved model provider"""  # Validate request
     if not request.messages or len(request.messages) == 0:
         raise HTTPException(status_code=400, detail="No messages provided")
 

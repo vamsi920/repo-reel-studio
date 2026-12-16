@@ -16,7 +16,9 @@ from adalflow.core.types import (
 
 from api.config import configs, get_embedder
 from api.logger import get_logger
-from api.rag.pipeline import DatabaseManager
+from api.providers import is_refused
+from api.rag import lexical
+from api.rag.pipeline import DatabaseManager, embedder_answers, embedder_refusal_key
 
 logger = get_logger(__name__)
 
@@ -135,12 +137,12 @@ class RAG(adal.Component):
     """RAG with one repo.
     If you want to load a new repos, call prepare_retriever(repo_url_or_path) first."""
 
-    def __init__(self, provider="google", model=None, use_s3: bool = False):  # noqa: F841 - use_s3 is kept for compatibility
+    def __init__(self, provider="anthropic", model=None, use_s3: bool = False):  # noqa: F841 - use_s3 is kept for compatibility
         """
         Initialize the RAG component.
 
         Args:
-            provider: Model provider to use (google, openai, openrouter, ollama)
+            provider: Model provider to use (anthropic, google, openai, openrouter, ollama)
             model: Model name to use with the provider
             use_s3: Whether to use S3 for database storage (default: False)
         """
@@ -154,26 +156,35 @@ class RAG(adal.Component):
 
         # Determine embedder type based on current configuration
         self.embedder_type = get_embedder_type()
-        self.is_ollama_embedder = (
-            self.embedder_type == "ollama"
-        )  # Backward compatibility
-
-        # Check if Ollama model exists before proceeding
-        if self.is_ollama_embedder:
-            from api.config import get_embedder_config
-
-            embedder_config = get_embedder_config()
-            if embedder_config and embedder_config.get("model_kwargs", {}).get("model"):
-                model_name = embedder_config["model_kwargs"]["model"]
-                if not check_ollama_model_exists(model_name):
-                    raise ValueError(
-                        f"Ollama model '{model_name}' not found. Please run 'ollama pull {model_name}' to install it."
-                    )
 
         # Initialize components
         self.memory = Memory()
-        self.embedder = get_embedder(embedder_type=self.embedder_type)
+        self.embedder = self._working_embedder()
+        self.retriever = None
         self.initialize_db_manager()
+
+    def _working_embedder(self):
+        """The configured embedder, or None to search by keywords instead."""
+        if self.embedder_type == "none" or is_refused(
+            embedder_refusal_key(self.embedder_type)
+        ):
+            return None
+        if self.embedder_type == "ollama":
+            from api.config import get_embedder_config
+
+            model_name = get_embedder_config().get("model_kwargs", {}).get("model")
+            if model_name and not check_ollama_model_exists(model_name):
+                logger.warning("Ollama model '%s' not found, searching by keywords", model_name)
+                return None
+        try:
+            return get_embedder(embedder_type=self.embedder_type)
+        except Exception as error:  # noqa: BLE001 - every SDK has its own types
+            logger.warning(
+                "No %s embedder (%s), searching by keywords",
+                self.embedder_type,
+                type(error).__name__,
+            )
+            return None
 
     def initialize_db_manager(self):
         """Initialize the database manager with local storage"""
@@ -271,49 +282,26 @@ class RAG(adal.Component):
         )
         logger.info(f"Loaded {len(self.transformed_docs)} documents for retrieval")
 
-        # Validate and filter embeddings to ensure consistent sizes
-        self.transformed_docs = self._validate_and_filter_embeddings(
-            self.transformed_docs
-        )
-
         if not self.transformed_docs:
-            raise ValueError(
-                "No valid documents with embeddings found. Cannot create retriever."
-            )
+            raise ValueError("No readable source or documentation files found.")
 
-        logger.info(
-            f"Using {len(self.transformed_docs)} documents with valid embeddings for retrieval"
-        )
-
+        self.retriever = None
+        if self.embedder is None or is_refused(embedder_refusal_key(self.embedder_type)):
+            return
+        embedded = self._validate_and_filter_embeddings(self.transformed_docs)
+        if not embedded:
+            return
         try:
-            # Use the appropriate embedder for retrieval
             self.retriever = FAISSRetriever(
                 **configs["retriever"],
                 embedder=self.embedder,
-                documents=self.transformed_docs,
+                documents=embedded,
                 document_map_func=lambda doc: doc.vector,
             )
-            logger.info("FAISS retriever created successfully")
+            self.transformed_docs = embedded
+            logger.info("FAISS retriever created over %d documents", len(embedded))
         except Exception as e:
-            logger.error(f"Error creating FAISS retriever: {str(e)}")
-            # Try to provide more specific error information
-            if "All embeddings should be of the same size" in str(e):
-                logger.error(
-                    "Embedding size validation failed. This suggests there are still inconsistent embedding sizes."
-                )
-                # Log embedding sizes for debugging
-                sizes = []
-                for i, doc in enumerate(
-                    self.transformed_docs[:10]
-                ):  # Check first 10 docs
-                    if hasattr(doc, "vector") and doc.vector is not None:
-                        try:
-                            size = _get_document_vector_size(doc) or "unknown"
-                            sizes.append(f"doc_{i}: {size}")
-                        except Exception:
-                            sizes.append(f"doc_{i}: error")
-                logger.error(f"Sample embedding sizes: {', '.join(sizes)}")
-            raise
+            logger.error("Error creating FAISS retriever, searching by keywords: %s", e)
 
     async def aprepare_retriever(
         self,
@@ -366,19 +354,41 @@ class RAG(adal.Component):
             list of RetrieverOutput.
         """
         try:
-            retrieved_documents = self.retriever(query)
-
-            # Fill in the documents
-            retrieved_documents[0].documents = [
-                self.transformed_docs[doc_index]
-                for doc_index in retrieved_documents[0].doc_indices
+            retrieved = self._nearest(query) or self._by_keywords(query)
+            retrieved[0].documents = [
+                self.transformed_docs[index] for index in retrieved[0].doc_indices
             ]
-
-            return retrieved_documents
+            return retrieved
 
         except Exception:
             logger.exception("Error in RAG call, returning empty list")
             return []
+
+    def _nearest(self, query: str | list[str]) -> list[RetrieverOutput] | None:
+        """Embedding search, or None when there is none or it fails."""
+        if self.retriever is None:
+            return None
+        try:
+            return self.retriever(query)
+        except Exception as error:  # noqa: BLE001 - every SDK has its own types
+            logger.warning(
+                "Embedding search failed (%s), searching by keywords", type(error).__name__
+            )
+            self.retriever = None
+            # Remembers the embedder as refused unless it was only this query.
+            embedder_answers(self.embedder_type)
+            return None
+
+    def _by_keywords(self, query: str | list[str]) -> list[RetrieverOutput]:
+        text = query if isinstance(query, str) else "\n".join(query)
+        found = lexical.rank(text, self.transformed_docs, configs["retriever"]["top_k"])
+        return [
+            RetrieverOutput(
+                doc_indices=[index for index, _ in found],
+                doc_scores=[score for _, score in found],
+                query=text,
+            )
+        ]
 
     async def acall(self, query: str, language: str = "en") -> list[RetrieverOutput]:
         """Async version of the original `call` method."""

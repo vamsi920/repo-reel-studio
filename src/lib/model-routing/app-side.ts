@@ -1,6 +1,11 @@
 import type { ProfileInfo } from "@openhands/typescript-client";
 import { DeepWikiServiceError } from "#/api/deepwiki-service/deepwiki-service.api";
-import { KT_LLM_MODEL, KT_LLM_PROVIDER } from "#/lib/knowledge/kt-model";
+import {
+  KT_CLAUDE_MODELS,
+  KT_LLM_LIGHT_MODEL,
+  KT_LLM_MODEL,
+  KT_LLM_PROVIDER,
+} from "#/lib/knowledge/kt-model";
 import { useModelRoutingStore } from "#/stores/model-routing-store";
 import { buildCandidates } from "./catalog";
 import { routeSync } from "./router";
@@ -23,11 +28,11 @@ export type AppRouteTask = Extract<
   "kt_generate" | "kt_ask" | "mermaid_repair" | "narration"
 >;
 
-const DEFAULT_DEEPWIKI_PROVIDERS = [KT_LLM_PROVIDER];
-
 /**
- * Providers DeepWiki has keys for, from `VITE_DEEPWIKI_PROVIDERS` (e.g.
- * `google,openai`). Always name a variable directly: `import.meta.env[name]`
+ * Providers DeepWiki has keys for: Claude, plus any named in
+ * `VITE_DEEPWIKI_PROVIDERS` (e.g. `openai`). Google is skipped even when an
+ * older setting still names it: Neo moved to Claude, and a saved Gemini
+ * profile would otherwise outrank it here. Always name a variable directly: `import.meta.env[name]`
  * makes the bundler ship every VITE_ variable.
  */
 export function getDeepWikiProviderAllowlist(
@@ -38,14 +43,14 @@ export function getDeepWikiProviderAllowlist(
   const parsed = (raw ?? "")
     .split(",")
     .map((p) => p.trim().toLowerCase())
-    .filter(Boolean);
-  return parsed.length > 0 ? parsed : DEFAULT_DEEPWIKI_PROVIDERS;
+    .filter((p) => p && p !== "google");
+  return [...new Set([KT_LLM_PROVIDER, ...parsed])];
 }
 
-/** Models DeepWiki can always serve with its default Google key. */
+/** Models DeepWiki can always serve with its own Claude key. */
 const BUILTIN_APP_MODELS: AppRoute[] = [
   { provider: KT_LLM_PROVIDER, model: KT_LLM_MODEL },
-  { provider: KT_LLM_PROVIDER, model: "gemini-2.5-flash" },
+  { provider: KT_LLM_PROVIDER, model: KT_LLM_LIGHT_MODEL },
 ];
 
 /** LiteLLM-style model id → DeepWiki provider/model, or null. */
@@ -53,6 +58,11 @@ export function mapModelToDeepWiki(model: string): AppRoute | null {
   const id = model.trim();
   const lower = id.toLowerCase();
   const strip = (prefix: string) => id.slice(prefix.length);
+  const claude = lower.replace(/^anthropic\//, "");
+  if (claude.startsWith("claude-"))
+    return KT_CLAUDE_MODELS.includes(claude)
+      ? { provider: KT_LLM_PROVIDER, model: claude }
+      : null;
   if (/^(gemini|google|vertex_ai)\//.test(lower))
     return { provider: "google", model: id.split("/").slice(1).join("/") };
   if (lower.startsWith("gemini-")) return { provider: "google", model: id };
@@ -86,7 +96,11 @@ export function buildAppCandidates(
 ): RouteCandidate[] {
   const routes = new Map<string, AppRoute>();
   const add = (route: AppRoute | null) => {
-    if (route && allowlist.includes(route.provider))
+    if (
+      route &&
+      allowlist.includes(route.provider) &&
+      !/opus/i.test(route.model)
+    )
       routes.set(appRouteKey(route), route);
   };
   BUILTIN_APP_MODELS.forEach(add);

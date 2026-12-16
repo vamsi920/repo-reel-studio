@@ -1,14 +1,15 @@
-from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import StreamingResponse
 from fastapi.websockets import WebSocketState
 
 from api.logger import get_logger
 from api.schemas import CodeMapRequest
+from api.sign_in import require_person
 from api.services.codemap import generate_codemap, read_repo_file
 
 logger = get_logger(__name__)
 
-router = APIRouter(tags=["codemap"])
+router = APIRouter(tags=["codemap"], dependencies=[Depends(require_person)])
 
 
 @router.websocket("/ws/codemap")

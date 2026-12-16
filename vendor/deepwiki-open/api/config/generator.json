@@ -1,6 +1,24 @@
 {
-  "default_provider": "google",
+  "default_provider": "anthropic",
   "providers": {
+    "anthropic": {
+      "default_model": "claude-sonnet-5-5",
+      "supportsCustomModel": false,
+      "models": {
+        "claude-sonnet-5-5": {
+          "max_tokens": 32000,
+          "effort": "low"
+        },
+        "claude-haiku-5-5": {
+          "max_tokens": 16000,
+          "effort": "low"
+        },
+        "claude-opus-5-5": {
+          "max_tokens": 32000,
+          "effort": "low"
+        }
+      }
+    },
     "dashscope": {
       "default_model": "qwen-plus",
       "supportsCustomModel": true,

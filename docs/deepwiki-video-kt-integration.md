@@ -207,7 +207,7 @@ src/lib/knowledge/knowledge-engine.ts
 ```
 
 `DeepWikiKnowledgeEngine.generate(snapshot)`:
-1. `POST /wiki/tasks` with `{ repo_url: snapshot.localPath, type: "local", owner, repo, provider: "google", model }` — reuses NeoDevX's existing Gemini profile, no second LLM credential.
+1. `POST /wiki/tasks` with `{ repo_url: snapshot.localPath, type: "local", owner, repo, provider: "anthropic", model }` — Claude, with the key the DeepWiki service already holds for the LLM gateway.
 2. Streams `GET /wiki/tasks/{id}/stream` until `completed`/`failed`.
 3. Normalizes the resulting `WikiStructureModel`/`WikiPage[]`/`WikiSection[]` into `KnowledgeRepository`/`KnowledgePage`/`KnowledgeSection`:
    - Mermaid diagrams are extracted from DeepWiki's inline ` ```mermaid ` fences (it doesn't emit a separate diagrams field) into `KnowledgeDiagram[]`, classified by a cheap keyword heuristic over the *real* diagram source — never regenerated.
@@ -298,20 +298,27 @@ than spec'd out further.
 ```bash
 cd vendor/deepwiki-open
 poetry install
-DEEPWIKI_EMBEDDER_TYPE=google GOOGLE_API_KEY=<your Gemini key> \
+DEEPWIKI_ALLOW_ANONYMOUS=1 DEEPWIKI_ALLOW_LOCAL_REPOS=1 ANTHROPIC_API_KEY=<your key> \
   poetry run uvicorn api.main:app --port 8001
 ```
 
 Set `VITE_DEEPWIKI_SERVICE_URL` if not using the default `http://localhost:8001`.
-DeepWiki needs LLM credentials of its own for the `provider`/`model` it's
-called with — this integration passes `provider: "google"` for chat/generation,
-reusing whichever Gemini credentials are already configured for NeoDevX, per
-the same environment variable convention DeepWiki's own README documents for
-its Google provider. The **embedder** is selected separately and defaults to
-OpenAI (`DEEPWIKI_EMBEDDER_TYPE` unset), so it must be set to `google`
-explicitly — otherwise the "Writing knowledge" step fails with
-`Environment variable OPENAI_API_KEY must be set`. `GOOGLE_API_KEY` is the
-variable name DeepWiki's own config reads (not `VITE_GEMINI_API_KEY`); reuse
-the same key value as `VITE_GEMINI_API_KEY` in `.env`. Production (Fly) sets
-both `DEEPWIKI_EMBEDDER_TYPE=google` and the `GOOGLE_API_KEY` secret already —
-see `vendor/deepwiki-open/fly.toml`.
+DeepWiki needs an LLM credential of its own. `ANTHROPIC_API_KEY` is the one the
+LLM gateway in the same service uses, and Claude answers whenever it is set
+(`vendor/deepwiki-open/api/providers.py`). Google and the other providers answer
+only when a request names them and their key is set; a provider that refuses a
+call is replaced by Claude and left alone for `DEEPWIKI_PROVIDER_RETRY_SECONDS`
+(default 1800). Claude spend here stops at `NEO_KT_DAILY_LIMIT_USD` per UTC day
+(default 10), separately from the gateway's own limit.
+
+Callers sign in with their Supabase access token (`api/sign_in.py`, same rules as
+the agent server's gateway). `DEEPWIKI_ALLOW_ANONYMOUS=1` turns that off for local
+runs only. `DEEPWIKI_ALLOW_LOCAL_REPOS=1` lets a caller open folders of the
+machine (`type: "local"`); a public server must never set it, because it hands out
+every file the process can read. To keep sign-in on locally, set `SUPABASE_URL` and
+`SUPABASE_PUBLISHABLE_KEY` instead.
+
+No embedder is needed. `DEEPWIKI_EMBEDDER_TYPE` defaults to `none` and code is
+then found by keyword ranking (`api/rag/lexical.py`). Set it to `google`,
+`openai`, `ollama` or `bedrock` to search by embeddings; if that embedder
+refuses, keyword ranking takes over.

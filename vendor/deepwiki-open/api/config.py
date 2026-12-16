@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Union
 
+from anthropic import AsyncAnthropic
+
 from api.clients import (
     AnthropicBedrockClient,
     AzureAIClient,
@@ -28,9 +30,8 @@ logger = get_logger(__name__)
 # Get API keys from environment variables
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
 LITELLM_API_KEY = os.environ.get("LITELLM_API_KEY")
-# NeoDevX is Gemini-only end-to-end; the rest of the app reads the key as
-# VITE_GEMINI_API_KEY (see .env.example). Reuse it here so DeepWiki works
-# out of the box without a separate GOOGLE_API_KEY export.
+# Claude is the default (see api/providers.py). Google answers only when a
+# request asks for it; the app's own variable name for the key works too.
 GOOGLE_API_KEY = (
     os.environ.get("GOOGLE_API_KEY")
     or os.environ.get("GEMINI_API_KEY")
@@ -69,11 +70,10 @@ WIKI_AUTH_MODE = raw_auth_mode.lower() in ["true", "1", "t"]
 WIKI_AUTH_CODE = os.environ.get("DEEPWIKI_AUTH_CODE", "")
 
 # Embedder settings
-# NeoDevX runs DeepWiki as a Gemini-only integration (see
-# docs/deepwiki-video-kt-integration.md); default here matches that instead
-# of upstream DeepWiki-Open's OpenAI default, so local runs work without
-# manually setting DEEPWIKI_EMBEDDER_TYPE.
-EMBEDDER_TYPE = os.environ.get("DEEPWIKI_EMBEDDER_TYPE", "google").lower()
+# Claude has no embedding model, so the default is none: retrieval then ranks
+# chunks by keywords (api/rag/lexical.py). Set google, openai, ollama or
+# bedrock to search by embeddings with that provider's credentials.
+EMBEDDER_TYPE = (os.environ.get("DEEPWIKI_EMBEDDER_TYPE") or "none").lower()
 
 # Get configuration directory from environment variable, or use default if not set
 CONFIG_DIR = os.environ.get("DEEPWIKI_CONFIG_DIR", None)
@@ -102,7 +102,8 @@ _DEFAULT_PROVIDER_MAP = {
     "bedrock": BedrockClient,
     "azure": AzureAIClient,
     "dashscope": DashscopeClient,
-    "anthropic": AnthropicBedrockClient,
+    "anthropic": AsyncAnthropic,
+    "anthropic_bedrock": AnthropicBedrockClient,
 }
 
 
@@ -207,6 +208,8 @@ def get_embedder_config():
         dict: The embedder configuration with model_client resolved
     """
     embedder_type = EMBEDDER_TYPE
+    if embedder_type == "none":
+        return {}
     if embedder_type == "bedrock" and "embedder_bedrock" in configs:
         return configs.get("embedder_bedrock", {})
     elif embedder_type == "google" and "embedder_google" in configs:
@@ -283,8 +286,10 @@ def get_embedder_type():
     Get the current embedder type based on configuration.
 
     Returns:
-        str: 'bedrock', 'ollama', 'google', or 'openai' (default)
+        str: 'none', 'bedrock', 'ollama', 'google', or 'openai'
     """
+    if EMBEDDER_TYPE == "none":
+        return "none"
     if is_bedrock_embedder():
         return "bedrock"
     elif is_ollama_embedder():
@@ -345,7 +350,7 @@ lang_config = load_lang_config()
 
 # Update configuration
 if generator_config:
-    configs["default_provider"] = generator_config.get("default_provider", "google")
+    configs["default_provider"] = generator_config.get("default_provider", "anthropic")
     configs["providers"] = generator_config.get("providers", {})
 
 # Update embedder configuration
@@ -372,12 +377,12 @@ if lang_config:
     configs["lang_config"] = lang_config
 
 
-def get_model_config(provider="google", model=None):
+def get_model_config(provider="anthropic", model=None):
     """
     Get configuration for the specified provider and model
 
     Parameters:
-        provider (str): Model provider ('google', 'openai', 'openrouter', 'ollama', 'bedrock')
+        provider (str): Model provider ('anthropic', 'google', 'openai', 'openrouter', 'ollama', 'bedrock')
         model (str): Model name, or None to use default model
 
     Returns:
@@ -605,6 +610,9 @@ def get_embedder(
     """
     # Determine which embedder config to use
     from adalflow import Embedder
+
+    if (embedder_type or get_embedder_type()) == "none":
+        raise ValueError("No embedder is configured")
 
     if embedder_type:
         if embedder_type == "ollama":

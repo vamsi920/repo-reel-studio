@@ -6,6 +6,7 @@ from functools import partial
 from api.chat import ChatStreamer, is_token_limit_error, prompt_builder
 from api.config import configs, get_model_config
 from api.logger import get_logger
+from api.providers import CLAUDE, CLAUDE_LIGHT_MODEL
 from api.prompts import (
     DEEP_RESEARCH_FINAL_ITERATION_PROMPT,
     DEEP_RESEARCH_FIRST_ITERATION_PROMPT,
@@ -79,10 +80,14 @@ async def _plan_files(request, query: str, retrieved: list[str]) -> list[str]:
             tree=tree,
             max_files=ASK_PLANNER_MAX_FILES,
         )
+        planner_model = {
+            CLAUDE: CLAUDE_LIGHT_MODEL,
+            "google": ASK_PLANNER_MODEL,
+        }.get(request.provider, request.model)
         streamer = ChatStreamer.create(
             provider=request.provider,
-            model=ASK_PLANNER_MODEL if request.provider == "google" else request.model,
-            model_config=get_model_config(request.provider, request.model)["model_kwargs"],
+            model=planner_model,
+            model_config=get_model_config(request.provider, planner_model)["model_kwargs"],
         )
         text = "".join([t async for t in streamer.respond_stream(prompt)])
         start, end = text.find("["), text.rfind("]")
@@ -191,13 +196,6 @@ async def research_chat(
         rag = await prepare_repo_index(request=request)
         logger.info("Retriever prepared for %s", request.repo_url)
 
-    except ValueError as e:
-        if "No valid documents with embeddings found" in str(e):
-            logger.error(f"No valid embeddings found: {str(e)}")
-            raise e
-        else:
-            logger.error("ValueError preparing retriever: %s", str(e))
-            raise e
     except Exception as e:
         logger.error("Error preparing retriever: %s", str(e))
         raise e
@@ -407,7 +405,12 @@ async def research_chat(
                     # A transient provider failure before any text arrived
                     # (dropped stream, 503) is retried; once text has been
                     # sent the caller already holds a partial answer.
-                    if sent or attempt == STREAM_RETRIES or is_token_limit_error(retry_error):
+                    if (
+                        sent
+                        or attempt == STREAM_RETRIES
+                        or is_token_limit_error(retry_error)
+                        or getattr(retry_error, "permanent", False)
+                    ):
                         raise
                     logger.warning("Model stream failed before output, retrying: %s", retry_error)
                     await asyncio.sleep(2 * (attempt + 1))
@@ -435,6 +438,10 @@ async def research_chat(
                 yield "\n" + error_str
 
     model_config = get_model_config(request.provider, request.model)["model_kwargs"]
+    if raise_errors and "effort" in model_config:
+        # Writing documentation, in the background: worth more thinking than
+        # an answer somebody is waiting for.
+        model_config = {**model_config, "effort": "medium"}
     chat_streamer = ChatStreamer.create(
         provider=request.provider,
         model=request.model,
