@@ -20,6 +20,7 @@ import {
 } from "#/utils/automation-schedule";
 import {
   buildGitHubEventTrigger,
+  isRepositoryReference,
   repoSlug,
   type GitHubTriggerEvent,
 } from "#/utils/automation-event-trigger";
@@ -275,12 +276,21 @@ export function CreateAutomationForm({
         : t(I18nKey.AUTOMATIONS$CREATE_INSTRUCTIONS_REQUIRED),
     );
     const slug = repoSlug(trimmedRepository);
-    const repoInvalid = runWhen === "github" && !slug;
-    setRepositoryError(
-      repoInvalid
-        ? t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_REQUIRED_FOR_GITHUB)
-        : null,
-    );
+    const repoMissing = runWhen === "github" && !slug;
+    const repoMalformed =
+      !repoMissing &&
+      trimmedRepository !== "" &&
+      !isRepositoryReference(trimmedRepository);
+    const repoInvalid = repoMissing || repoMalformed;
+    if (repoMissing) {
+      setRepositoryError(
+        t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_REQUIRED_FOR_GITHUB),
+      );
+    } else {
+      setRepositoryError(
+        repoMalformed ? t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_INVALID) : null,
+      );
+    }
     const cronInvalid =
       runWhen === "schedule" &&
       frequency === "custom" &&

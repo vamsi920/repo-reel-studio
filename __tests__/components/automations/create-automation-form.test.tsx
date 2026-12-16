@@ -174,6 +174,25 @@ describe("CreateAutomationForm GitHub triggers", () => {
     ).toBeInTheDocument();
   });
 
+  it("refuses text that is not a repository on a scheduled automation", async () => {
+    const create = vi.spyOn(AutomationService, "createAutomationDraft");
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByTestId("create-automation-name"), "Nightly");
+    await user.type(screen.getByTestId("create-automation-prompt"), "Run it");
+    await user.type(
+      screen.getByTestId("create-automation-repository"),
+      "not a repo!!",
+    );
+
+    await user.click(screen.getByTestId("create-automation-submit"));
+
+    expect(
+      await screen.findByText(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_INVALID),
+    ).toBeInTheDocument();
+    expect(create).not.toHaveBeenCalled();
+  });
+
   // Benchmark A8: an automation for a repository that does not exist was
   // saved and only failed on its first run.
   it("refuses a repository GitHub says does not exist", async () => {

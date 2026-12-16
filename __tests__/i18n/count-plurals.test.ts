@@ -35,6 +35,11 @@ describe("count plurals", () => {
       "{{count}} requirement",
       "{{count}} requirements",
     ],
+    [
+      "RECOMMENDED_AUTOMATIONS$MISSING_CONNECT",
+      "{{count}} MCP to connect before launch",
+      "{{count}} MCPs to connect before launch",
+    ],
   ])("%s has singular and plural English forms", (key, one, other) => {
     expect(translation[`${key}_one`]?.en).toBe(one);
     expect(translation[`${key}_other`]?.en).toBe(other);
@@ -52,6 +57,7 @@ describe("count plurals", () => {
       "SYNTH$FIELD_COUNT",
       "SYNTH$RULE_COUNT",
       "SYNTH$REQUIREMENT_COUNT",
+      "RECOMMENDED_AUTOMATIONS$MISSING_CONNECT",
     ]) {
       const locales = Object.keys(translation[key]);
       expect(Object.keys(translation[`${key}_one`])).toEqual(locales);
