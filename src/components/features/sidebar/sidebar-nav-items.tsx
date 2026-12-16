@@ -21,6 +21,7 @@ import {
   automationListPath,
   getInterfaceCopy,
 } from "#/manifests/automation-interface";
+import { interfaceText } from "#/manifests/automation-interface-copy";
 import {
   hiddenSections,
   orderedSections,
@@ -70,7 +71,11 @@ export function useSidebarSections(): Record<
     },
     automations: {
       path: automationListPath(),
-      label: getInterfaceCopy().sidebarLabel ?? t(I18nKey.SIDEBAR$AUTOMATIONS),
+      label: interfaceText(
+        t,
+        getInterfaceCopy().sidebarLabel,
+        I18nKey.SIDEBAR$AUTOMATIONS,
+      ),
       testId: "sidebar-automations-link",
       icon: icon(AutomationsIcon),
     },

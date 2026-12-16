@@ -7,6 +7,10 @@ import {
   getInterfaceCopy,
   getSubPagesSpec,
 } from "#/manifests/automation-interface";
+import {
+  interfaceText,
+  translateManifestCopy,
+} from "#/manifests/automation-interface-copy";
 
 export interface AutomationSubPageNav {
   heading: string;
@@ -27,12 +31,16 @@ export function useAutomationSubPageNav(): AutomationSubPageNav | null {
 
   const isCloudBackend = active.backend.kind === "cloud";
   return {
-    heading: getInterfaceCopy().sidebarLabel ?? t(I18nKey.SIDEBAR$AUTOMATIONS),
+    heading: interfaceText(
+      t,
+      getInterfaceCopy().sidebarLabel,
+      I18nKey.SIDEBAR$AUTOMATIONS,
+    ),
     items: spec
       .filter((item) => !(item.page === "templates" && isCloudBackend))
       .map((item) => ({
         to: item.to,
-        label: item.label,
+        label: translateManifestCopy(t, item.label),
         Icon: MANIFEST_ICON_BY_SLUG[item.icon],
         testId: `automations-navigation-${item.page}`,
       })),

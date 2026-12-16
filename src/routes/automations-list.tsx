@@ -61,11 +61,15 @@ import {
   getInterfaceCopy,
 } from "#/manifests/automation-interface";
 import {
+  interfaceText,
+  translateDashboardSpec,
+  translateManifestCopy,
+} from "#/manifests/automation-interface-copy";
+import {
   applyDashboardView,
   computeOverviewTile,
   matchesAutomationSearch,
 } from "#/manifests/automation-insights";
-import { interpolateValues } from "#/manifests/manifest-template";
 import type {
   DashboardSortValue,
   DashboardStatusValue,
@@ -88,8 +92,21 @@ export default function AutomationsList() {
   const { t } = useTranslation("openhands");
   const { navigate } = useNavigation();
   const interfaceCopy = getInterfaceCopy();
-  // Admission is stable for the session; memo just keeps one identity.
-  const dashboardSpec = useMemo(() => getDashboardSpec(), []);
+  const listTitle = interfaceText(
+    t,
+    interfaceCopy.listTitle,
+    I18nKey.AUTOMATIONS$TITLE,
+  );
+  const listSubtitle = interfaceText(
+    t,
+    interfaceCopy.listSubtitle,
+    I18nKey.AUTOMATIONS$SUBTITLE,
+  );
+  // Admission is stable for the session; only the language changes the copy.
+  const dashboardSpec = useMemo(() => {
+    const spec = getDashboardSpec();
+    return spec && translateDashboardSpec(spec, t);
+  }, [t]);
   const subPageNav = useAutomationSubPageNav();
   // The manifest's dashboard surface is all-or-nothing, so either both are
   // present (dashboard mode) or neither is (today's plain list).
@@ -411,7 +428,7 @@ export default function AutomationsList() {
         key: tile.metric,
         label: tile.label,
         value: value.display,
-        detail: interpolateValues(template, value.placeholderValues),
+        detail: translateManifestCopy(t, template, value.placeholderValues),
         Icon: MANIFEST_ICON_BY_SLUG[tile.icon],
       };
     });
@@ -422,6 +439,7 @@ export default function AutomationsList() {
     data?.automations,
     data?.total,
     runSummaries,
+    t,
   ]);
 
   const groupInsights = dashboard
@@ -453,12 +471,8 @@ export default function AutomationsList() {
   if (isHealthLoading) {
     return renderShell(
       <div>
-        <h1 className="text-xl font-medium text-content">
-          {interfaceCopy.listTitle ?? t(I18nKey.AUTOMATIONS$TITLE)}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {interfaceCopy.listSubtitle ?? t(I18nKey.AUTOMATIONS$SUBTITLE)}
-        </p>
+        <h1 className="text-xl font-medium text-content">{listTitle}</h1>
+        <p className="mt-1 text-sm text-muted">{listSubtitle}</p>
         <div className="mt-6 flex flex-col gap-3">
           {Array.from({ length: 3 }).map((_, i) => (
             <AutomationCardSkeleton key={`skeleton-${String(i)}`} />
@@ -472,12 +486,8 @@ export default function AutomationsList() {
   if (!isBackendHealthy) {
     return renderShell(
       <div>
-        <h1 className="text-xl font-medium text-content">
-          {interfaceCopy.listTitle ?? t(I18nKey.AUTOMATIONS$TITLE)}
-        </h1>
-        <p className="mt-1 text-sm text-muted">
-          {interfaceCopy.listSubtitle ?? t(I18nKey.AUTOMATIONS$SUBTITLE)}
-        </p>
+        <h1 className="text-xl font-medium text-content">{listTitle}</h1>
+        <p className="mt-1 text-sm text-muted">{listSubtitle}</p>
         <BackendNotConfigured onRetry={refetchHealth} />
       </div>,
     );
@@ -488,12 +498,8 @@ export default function AutomationsList() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-[220px]">
-          <h1 className="text-xl font-semibold text-content">
-            {interfaceCopy.listTitle ?? t(I18nKey.AUTOMATIONS$TITLE)}
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {interfaceCopy.listSubtitle ?? t(I18nKey.AUTOMATIONS$SUBTITLE)}
-          </p>
+          <h1 className="text-xl font-semibold text-content">{listTitle}</h1>
+          <p className="mt-1 text-sm text-muted">{listSubtitle}</p>
         </div>
         <div className="flex flex-wrap gap-2 sm:justify-end">
           {active.backend.kind === "local" && (

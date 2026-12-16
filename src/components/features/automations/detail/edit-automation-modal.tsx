@@ -41,6 +41,7 @@ import {
   getAttributeSpec,
   getInterfaceCopy,
 } from "#/manifests/automation-interface";
+import { interfaceText } from "#/manifests/automation-interface-copy";
 import { cn } from "#/utils/utils";
 import {
   formControlMultilineFieldClassName,
@@ -156,8 +157,11 @@ export function EditAutomationModal({
   const updateMutation = useUpdateAutomation();
   // Which attributes the dialog offers, and their copy, come from the
   // interface manifest; absent one, the host defaults reproduce today's form.
-  const editTitle =
-    getInterfaceCopy().editTitle ?? t(I18nKey.AUTOMATIONS$EDIT_TITLE);
+  const editTitle = interfaceText(
+    t,
+    getInterfaceCopy().editTitle,
+    I18nKey.AUTOMATIONS$EDIT_TITLE,
+  );
   const nameSpec = getAttributeSpec("name");
   const promptSpec = getAttributeSpec("prompt");
   const modelSpec = getAttributeSpec("model");
@@ -371,7 +375,7 @@ export function EditAutomationModal({
               testId="edit-automation-name"
               name="name"
               type="text"
-              label={nameSpec.label ?? t(I18nKey.AUTOMATIONS$NAME)}
+              label={interfaceText(t, nameSpec.label, I18nKey.AUTOMATIONS$NAME)}
               value={form.name}
               onChange={(value) => setForm((f) => ({ ...f, name: value }))}
               error={nameError ?? undefined}
@@ -382,7 +386,7 @@ export function EditAutomationModal({
           {promptSpec.present && (
             <label className="flex flex-col gap-2.5 w-full min-w-0">
               <span className="text-sm">
-                {promptSpec.label ?? t(I18nKey.AUTOMATIONS$PROMPT)}
+                {interfaceText(t, promptSpec.label, I18nKey.AUTOMATIONS$PROMPT)}
               </span>
               <textarea
                 data-testid="edit-automation-prompt"
@@ -398,7 +402,11 @@ export function EditAutomationModal({
                 )}
               />
               <span className="text-xs text-muted">
-                {promptSpec.help ?? t(I18nKey.AUTOMATIONS$EDIT_PROMPT_HINT)}
+                {interfaceText(
+                  t,
+                  promptSpec.help,
+                  I18nKey.AUTOMATIONS$EDIT_PROMPT_HINT,
+                )}
               </span>
             </label>
           )}
@@ -407,7 +415,11 @@ export function EditAutomationModal({
             <SettingsDropdownInput
               testId="edit-automation-model"
               name="model"
-              label={modelSpec.label ?? t(I18nKey.AUTOMATIONS$DETAIL$MODEL)}
+              label={interfaceText(
+                t,
+                modelSpec.label,
+                I18nKey.AUTOMATIONS$DETAIL$MODEL,
+              )}
               items={modelItems}
               selectedKey={form.model || ACTIVE_PROFILE_KEY}
               isLoading={isLoadingProfiles}
@@ -437,7 +449,11 @@ export function EditAutomationModal({
                 testId="edit-automation-timeout"
                 name="timeout"
                 type="number"
-                label={timeoutSpec.label ?? t(I18nKey.AUTOMATIONS$TIMEOUT)}
+                label={interfaceText(
+                  t,
+                  timeoutSpec.label,
+                  I18nKey.AUTOMATIONS$TIMEOUT,
+                )}
                 value={form.timeout}
                 onChange={(value) => setForm((f) => ({ ...f, timeout: value }))}
                 error={timeoutError ?? undefined}
@@ -451,7 +467,11 @@ export function EditAutomationModal({
                 data-testid="edit-automation-timeout-hint"
                 className="text-xs text-muted"
               >
-                {timeoutSpec.help ?? t(I18nKey.AUTOMATIONS$TIMEOUT_HINT)}
+                {interfaceText(
+                  t,
+                  timeoutSpec.help,
+                  I18nKey.AUTOMATIONS$TIMEOUT_HINT,
+                )}
               </span>
             </div>
           )}
@@ -514,7 +534,11 @@ export function EditAutomationModal({
               <SettingsDropdownInput
                 testId="edit-automation-frequency"
                 name="frequency"
-                label={scheduleSpec.label ?? t(I18nKey.AUTOMATIONS$FREQUENCY)}
+                label={interfaceText(
+                  t,
+                  scheduleSpec.label,
+                  I18nKey.AUTOMATIONS$FREQUENCY,
+                )}
                 items={frequencyItems}
                 selectedKey={form.frequency}
                 isDisabled={form.isCustomSchedule}

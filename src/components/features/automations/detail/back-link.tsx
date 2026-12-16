@@ -5,14 +5,18 @@ import {
   automationListPath,
   getInterfaceCopy,
 } from "#/manifests/automation-interface";
+import { interfaceText } from "#/manifests/automation-interface-copy";
 
 export function BackLink() {
   const { t } = useTranslation("openhands");
 
   return (
     <BackNavButton to={automationListPath()}>
-      {getInterfaceCopy().detailBackLabel ??
-        t(I18nKey.AUTOMATIONS$DETAIL$BACK_TO_LIST)}
+      {interfaceText(
+        t,
+        getInterfaceCopy().detailBackLabel,
+        I18nKey.AUTOMATIONS$DETAIL$BACK_TO_LIST,
+      )}
     </BackNavButton>
   );
 }
