@@ -249,7 +249,7 @@ export function RagAskTab({ collection }: { collection: RagCollection }) {
                 aria-checked={mode === m}
                 data-testid={`rag-mode-${m}`}
                 onClick={() => setMode(m)}
-                className={`px-3 py-1 text-xs ${mode === m ? "bg-[var(--primary-500)] text-white" : "text-[var(--text-secondary)]"}`}
+                className={`px-3 py-1 text-xs ${mode === m ? "bg-[var(--primary-500)] text-[#ffffff]" : "text-[var(--text-secondary)]"}`}
               >
                 {m === "answer"
                   ? t(I18nKey.RAG$MODE_ANSWER)

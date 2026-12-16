@@ -93,7 +93,7 @@ export function KtAskPanel({ snapshot }: { snapshot: RepositorySnapshot }) {
         <button
           type="submit"
           disabled={isAsking || !question.trim()}
-          className="rounded-md bg-[var(--primary-500)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-md bg-[var(--primary-500)] px-3 py-2 text-sm font-semibold text-[#ffffff] disabled:opacity-50"
         >
           {t(I18nKey.KT$ASK_SUBMIT)}
         </button>

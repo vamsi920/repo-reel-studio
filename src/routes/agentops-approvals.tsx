@@ -35,7 +35,7 @@ function AgentOpsApprovals() {
               className={cn(
                 "rounded-full px-3 py-1 text-xs transition-colors",
                 state === filter.value
-                  ? "bg-[var(--primary-500)] text-white"
+                  ? "bg-[var(--primary-500)] text-[#ffffff]"
                   : "border border-[var(--border-color)] text-[var(--text-secondary)]",
               )}
             >

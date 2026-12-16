@@ -32,9 +32,9 @@ export const ragMutedClassName = "text-sm text-[var(--text-secondary)]";
 export const ragInputClassName =
   "w-full rounded-md border border-[var(--oh-border)] bg-[var(--background-primary)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-tertiary,var(--text-secondary))] focus:outline-none focus:ring-1 focus:ring-[var(--primary-500)]";
 export const ragPrimaryButtonClassName =
-  "rounded-md bg-[var(--primary-500)] px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50";
+  "rounded-md bg-[var(--primary-500)] px-3 py-1.5 text-sm font-medium text-[#ffffff] disabled:opacity-50";
 export const ragSecondaryButtonClassName =
-  "rounded-md border border-[var(--border-color)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--oh-interactive-hover)] disabled:opacity-50";
+  "rounded-md border border-[var(--oh-border)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--oh-interactive-hover)] disabled:opacity-50";
 
 export const SOURCE_KINDS: RagSourceKind[] = [
   "upload",

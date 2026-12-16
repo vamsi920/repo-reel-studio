@@ -441,7 +441,7 @@ export function BudgetsPanel({ budgets, policies }: BudgetsPanelProps) {
           data-testid="agentops-save-policies"
           disabled={!canSave}
           onClick={save}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary-500)] px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] bg-[var(--primary-500)] px-4 py-2 text-sm font-medium text-[#ffffff] disabled:opacity-50"
         >
           <Save size={14} />
           {t(I18nKey.AGENTOPS$BUDGET_SAVE)}

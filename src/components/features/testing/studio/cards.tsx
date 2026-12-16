@@ -434,7 +434,7 @@ export function ChoiceCard({
                 className={cn(
                   "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
                   active
-                    ? "border-[var(--primary-500)] bg-[var(--primary-500)] text-white"
+                    ? "border-[var(--primary-500)] bg-[var(--primary-500)] text-[#ffffff]"
                     : "border-[var(--border-color)]",
                 )}
               >
