@@ -3,11 +3,12 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 
 /**
- * Warns that the Control Tower is serving data from the ephemeral local-disk
- * JSONL store rather than the durable Supabase-backed one — every runtime
- * restart discards it with no other signal that this happened. Renders
- * nothing once the collector is configured with `SUPABASE_URL` and
- * `SUPABASE_SERVICE_ROLE_KEY`, which switches it to the persistent store.
+ * Says that the Control Tower is serving data from the local JSONL store
+ * rather than the Supabase-backed one. Those files live on the server's own
+ * disk: they survive a restart, and are gone only when that disk is (a
+ * container without a mounted volume, a replaced machine). Not rendered once
+ * the collector is configured with `SUPABASE_URL` and
+ * `SUPABASE_SERVICE_ROLE_KEY`, which switches it to the database.
  */
 export function LocalStoreBanner() {
   const { t } = useTranslation("openhands");

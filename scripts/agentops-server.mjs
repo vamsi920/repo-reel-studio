@@ -293,9 +293,9 @@ export function createRouter({ store, client, collector, storeKind }) {
           parseSince(url.searchParams.get("since")),
         ),
         collector: collector.health(),
-        // Which store is actually serving this data — the UI warns the user
-        // when it's the ephemeral JSONL fallback, since that data is lost on
-        // every container restart with no other signal that it happened.
+        // Which store is actually serving this data — the UI tells the user
+        // when it's the JSONL fallback: that history lasts only as long as
+        // this server's own disk does.
         store: storeKind,
       });
       return true;
