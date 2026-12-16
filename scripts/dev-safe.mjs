@@ -57,8 +57,9 @@ const AGENT_CLIENT_PROTOCOL_CONSTRAINT =
 // FastAPI removed the deprecated `lte=` Query alias in 0.153+ (2026-10-20);
 // agent-server 1.42.1 still uses it and fails to import. See config/defaults.json.
 const FASTAPI_CONSTRAINT = SHARED_DEFAULTS.constraints?.fastapi;
-// fastmcp 4.1.3 reads an MCP server's `timeout` as milliseconds; OpenHands
-// settings store seconds, so tool listing timed out. See config/defaults.json.
+// fastmcp 4 breaks agent-server 1.42.1's OAuth sign-in to tools, and from 4.1.3
+// it reads an MCP server's `timeout` as milliseconds while OpenHands
+// settings store seconds. See config/defaults.json.
 const FASTMCP_CONSTRAINT = SHARED_DEFAULTS.constraints?.fastmcp;
 // cryptography 51 rejects the encryption key openhands-sdk derives for most
 // secret keys, so no LLM key or secret can be saved.

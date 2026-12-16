@@ -5041,5 +5041,21 @@
   "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "سيُزال المشروع وخطته وعمليات تشغيله من هذا المتصفح. تبقى المحادثة نفسها.",
   "SETTINGS$FIELD_MIN_VALUE": "يجب أن تكون قيمة {{field}} على الأقل {{min}}",
   "SETTINGS$FIELD_MAX_VALUE": "يجب ألا تتجاوز قيمة {{field}} {{max}}",
-  "SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE": "قيمة Keep first كبيرة جدًا بالنسبة لهذا الحجم الأقصى ولا تترك مجالًا للتكثيف. استخدم {{max}} كحد أقصى، أو ارفع الحجم الأقصى."
+  "SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE": "قيمة Keep first كبيرة جدًا بالنسبة لهذا الحجم الأقصى ولا تترك مجالًا للتكثيف. استخدم {{max}} كحد أقصى، أو ارفع الحجم الأقصى.",
+  "BOTS$TOOLS_SET_ASIDE": "تم الإيقاف لعدم الاستجابة: {{names}}. تستمر المحادثة بدونه.",
+  "BOTS$ACCESS_PASTE": "الصقه هنا",
+  "BOTS$ACCESS_REMEMBER": "تذكّره للمحادثات اللاحقة",
+  "BOTS$ACCESS_SAVE": "حفظ بأمان",
+  "BOTS$ACCESS_PRIVATE": "ما تدخله هنا يُحفظ مشفّرًا ولا يظهر أبدًا في المحادثة.",
+  "BOTS$ACCESS_SIGN_IN": "تسجيل الدخول إلى {{name}}",
+  "BOTS$ACCESS_ADD_PLUGIN": "إضافة الإضافة",
+  "BOTS$ACCESS_FAILED": "لم ينجح ذلك. حاول مرة أخرى.",
+  "BOTS$ACCESS_NOT_ACCEPTED": "لم تقبل الخدمة هذه البيانات. تحقق منها وحاول مرة أخرى.",
+  "BOTS$ACCESS_UNLISTED_URL": "هذه الأداة ليست في كتالوج Neo. ستتلقى ما يرسله البوت إلى {{host}}. اتصل بها فقط إن كنت تثق بهذا العنوان.",
+  "BOTS$ACCESS_UNLISTED_COMMAND": "هذه الأداة ليست في كتالوج Neo. توصيلها يشغّل الأمر أدناه على جهاز الوكيل. وصّلها فقط إن كنت تثق بمصدرها.",
+  "MCP$SIGN_IN_WAITING": "أكمل تسجيل الدخول في الصفحة التي فُتحت.",
+  "MCP$SIGN_IN_OPEN_AGAIN": "افتحها مجددًا",
+  "MCP$SIGN_IN_PASTE": "هل انتهى الأمر بصفحة لا تُحمّل؟ انسخ عنوانها والصقه هنا.",
+  "MCP$SIGN_IN_FINISH": "إنهاء",
+  "MCP$SIGN_IN_FAILED": "لم يُكمل هذا العنوان تسجيل الدخول. افتح الصفحة مجددًا وأعد المحاولة."
 }

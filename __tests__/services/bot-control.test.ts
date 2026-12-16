@@ -1003,4 +1003,31 @@ describe("bot_control regressions", () => {
       expect(found).toBe(expected);
     },
   );
+
+  it.each([
+    ["nothing, when it looked something up", '{"status":"ok"}', null],
+    [
+      "the answer to another card",
+      '{"status":"connected","decision_id":"d"}',
+      "r",
+    ],
+  ])(
+    "leaves the user their turn while a card waits, except for %s",
+    (_name, receipt, expected) => {
+      const at = (seconds: number) => new Date(NOW + seconds * 1000);
+      const said = (id: string, source: string, text: string, when: Date) => ({
+        id,
+        source,
+        timestamp: when.toISOString(),
+        llm_message: { role: source, content: [{ type: "text", text }] },
+      });
+      const events = [
+        said("r", "user", `${BOT_RESULT_PREFIX}${receipt}`, at(0)),
+        said("a", "agent", "Please sign in on the card.", at(1)),
+      ];
+      expect(unansweredReceiptId(events as never, NOW + 5000, true)).toBe(
+        expected,
+      );
+    },
+  );
 });

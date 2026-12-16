@@ -4,7 +4,11 @@ import BotCheckInService, {
   type BotCheckInPolicy,
 } from "#/api/bot-check-in-service";
 import { CHECK_IN_MINUTES } from "#/lib/bots/model";
-import { useBotsStore, type BotRecord } from "#/stores/bots-store";
+import {
+  openDecisions,
+  useBotsStore,
+  type BotRecord,
+} from "#/stores/bots-store";
 import { useBotsLiveStore } from "#/stores/bots-live-store";
 import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
@@ -129,7 +133,12 @@ export async function tendBot(
   if (status !== ExecutionStatus.FINISHED && status !== ExecutionStatus.IDLE)
     return;
   // A receipt that landed while the bot was ending its turn starts no run.
-  const receiptId = unansweredReceiptId(events, now);
+  const current = useBotsStore.getState().bots[botId] ?? bot;
+  const receiptId = unansweredReceiptId(
+    events,
+    now,
+    openDecisions(current).length > 0,
+  );
   if (!receiptId || nudged.has(receiptId)) return;
   nudged.add(receiptId);
   await AgentServerConversationService.sendMessage(conversationId, {

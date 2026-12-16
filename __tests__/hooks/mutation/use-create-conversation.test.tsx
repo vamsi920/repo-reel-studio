@@ -961,4 +961,36 @@ describe("useCreateConversation", () => {
       ).toBe("claude"),
     );
   });
+
+  it("labels a conversation with the model chosen for it, not the account's", async () => {
+    useLlmProfilesMock.mockReturnValue({
+      data: { active_profile: "account-default" },
+    });
+    vi.spyOn(
+      AgentServerConversationService,
+      "createConversation",
+    ).mockResolvedValue({
+      id: "task-own-model",
+      app_conversation_id: "conv-own-model",
+      agent_server_url: "http://agent-server.local",
+    } as never);
+    const { result } = renderHook(() => useCreateConversation(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient()}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await result.current.mutateAsync({
+      query: "hello",
+      model: { mode: "manual", profile: "claude-haiku" },
+    });
+
+    await waitFor(() =>
+      expect(
+        getStoredConversationMetadata("conv-own-model")?.active_profile,
+      ).toBe("claude-haiku"),
+    );
+  });
 });

@@ -18,6 +18,7 @@ import { useErrorMessageStore } from "#/stores/error-message-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { commandFromEvent, useCommandStore } from "#/stores/command-store";
+import { findBotForConversation } from "#/stores/bots-store";
 import { useBrowserStore } from "#/stores/browser-store";
 import { useGoalStore } from "#/stores/goal-store";
 import {
@@ -1348,6 +1349,24 @@ export function ConversationWebSocketProvider({
       const currentMode = useConversationStore.getState().conversationMode;
       const currentSocket =
         currentMode === "plan" ? planningAgentSocket : mainSocket;
+
+      // @spec NB-022 — A broken tool never blocks a chat
+      // The server drops a socket message without a word when a tool keeps the
+      // chat from starting. A request says so, and gets the tool set aside.
+      if (conversationId && findBotForConversation(conversationId)) {
+        try {
+          await AgentServerConversationService.sendMessage(conversationId, {
+            role: "user",
+            content: message.content,
+          });
+          return { queued: false };
+        } catch (error) {
+          setErrorMessage(
+            error instanceof Error ? error.message : "Failed to send message",
+          );
+          throw error;
+        }
+      }
 
       if (currentSocket?.readyState !== WebSocket.OPEN) {
         // WebSocket not connected - queue message via REST API

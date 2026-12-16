@@ -57,7 +57,8 @@ import { type BotRecord, activeMission, listBots } from "#/stores/bots-store";
  * @spec NB-004 — Module actions
  */
 
-export type ActionEffect = "read" | "change" | "risky";
+/** "always_ask" waits for the user's click at every autonomy level. */
+export type ActionEffect = "read" | "change" | "risky" | "always_ask";
 
 export interface ModuleContext {
   bot: BotRecord;
@@ -79,6 +80,10 @@ export interface ModuleAction {
   /** Argument shape, as shown to the agent by `help`. */
   args: string;
   effect: ActionEffect;
+  /** When what is asked for decides the effect; `effect` is the strictest. */
+  effectOf?: (args: Record<string, unknown>, bot: BotRecord) => ActionEffect;
+  /** What an approval card says instead of the raw arguments. */
+  explain?: (args: Record<string, unknown>, bot: BotRecord) => string;
   run: (
     args: Record<string, unknown>,
     context: ModuleContext,
@@ -1720,7 +1725,10 @@ export const BOT_MODULE_SPECS: Record<BotModule, ModuleSpec> = {
 
 /** What `help` returns for one module. */
 export function describeModule(module: BotModule) {
-  const spec = BOT_MODULE_SPECS[module];
+  return describeSpec(module, BOT_MODULE_SPECS[module]);
+}
+
+export function describeSpec(module: string, spec: ModuleSpec) {
   return {
     module,
     title: spec.title,

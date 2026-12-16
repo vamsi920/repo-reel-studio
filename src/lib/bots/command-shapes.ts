@@ -9,7 +9,7 @@ import { BOT_MOODS } from "./model";
 export const COMMAND_SHAPES: Record<BotControlCommand, string> = {
   describe: "{}",
   help: "{ module: string }",
-  act: "{ module: string, action: string, args?: object } — see help for each module's actions",
+  act: '{ module: string ("access" and "self" always work), action: string, args?: object } — see help for each module\'s actions',
   open: "{ path: string (an in-app path such as /testing/<id>), label?: string, go?: boolean (navigate now; only when the user asked to be taken there) }",
   delegate:
     '{ role: string, task: string (self-contained brief), title?: string, isolation?: "worktree" | "shared", model?: "fast" | "balanced" | "strongest" (only when this job clearly needs another model than your team default) }',

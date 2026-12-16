@@ -380,7 +380,7 @@ function BotChat({
           <div
             data-testid="bot-chat-decisions"
             // Room for the status pill that floats above the composer.
-            className="mx-1 mb-9 flex max-h-[40vh] flex-col gap-2 overflow-y-auto"
+            className="mx-1 mb-9 flex max-h-[50vh] flex-col gap-2 overflow-y-auto"
           >
             {decisions.map((decision) => (
               <BotDecisionCard
@@ -481,10 +481,16 @@ function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
   const agentIdle =
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
+  const cardOpen = openDecisions(bot).length > 0;
+  const findReceiptId = React.useCallback(
+    (events: Parameters<typeof unansweredReceiptId>[0], now: number) =>
+      unansweredReceiptId(events, now, cardOpen),
+    [cardOpen],
+  );
   useContinueAfterReceipt({
     conversationId,
     agentIdle,
-    findReceiptId: unansweredReceiptId,
+    findReceiptId,
     message: BOT_CONTINUE_MESSAGE,
   });
 

@@ -153,3 +153,55 @@ refused. The deck charts readings against the target.
 Bots are the first section of the sidebar, with a roster that shows what each
 is doing and how many decisions wait. Every section can be moved or hidden,
 the choice follows the account, and hidden sections stay in the command menu.
+
+## NB-020 Access through chat
+
+A bot that lacks something asks for it in the chat and carries on by itself
+once it has it. Every bot has the `access` abilities, whatever modules it was
+given: `search {need}` (plain words), `request`, `list`, `check`, `remove`.
+
+A request is one of: a service Neo signs in to, a tool from the catalog, any
+other tool server by address or command, one named key, or a plugin. It puts a
+card in the chat, the deck and the inbox with the reason, where to get the key
+and the form itself. Raising a card changes nothing and needs no approval; only
+the user completing it does.
+
+- What the user types goes to the encrypted stores. It never enters the chat,
+  the bots store or a receipt; the bot is told names only.
+- A key is remembered for later chats unless the user unticks that.
+- A tool is tested before it is saved. A failed test keeps the card open.
+- One open card per thing, four access cards at most. After "Not now" the same
+  request is refused unless the user brings it up (`again: true`).
+- Something already given is used at once, without a card.
+- Payment, bank and identity details and one-time codes can never be requested,
+  nor names that change how programs run (`PATH`, `LD_*`, ...).
+- A tool outside the catalog shows its address or command and says so.
+- `remove` waits for a click at every autonomy level.
+
+## NB-021 Tools in a running chat
+
+A tool or plugin added from a card works in the chat that asked for it, without
+a restart, and in later chats. A chat started before this existed cannot load
+one; the receipt says so and names the alternatives.
+
+## NB-022 A broken tool never blocks a chat
+
+The agent-server answers 500 to every message, and to every new conversation,
+while one connected tool does not respond. Sending and starting find the tool at
+fault, switch it off and try once more. In a bot's chat the user also gets a
+card to reconnect it. Any conversation can start; a running one that is not a
+bot's has no way to switch a tool off.
+
+What the user types in a bot's chat is sent as a request, because a socket
+message to a blocked chat is lost without an error.
+
+## NB-023 Setup through chat
+
+Every bot has the `self` abilities: `get`, `update`, `change_limits`.
+
+- Name, look, personality, voice, model and fewer check-ins change at once
+  (after a click under `ask_first`).
+- Mission, standing instructions and more frequent check-ins count as risky.
+- Autonomy, budget, modules and home: tightening counts as a change; loosening
+  waits for the user's click at every autonomy level, so text the bot read can
+  never widen what it may do. Changing limits works with the budget spent.

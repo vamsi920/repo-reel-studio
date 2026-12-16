@@ -16,7 +16,10 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright";
 import { CHECK_IN_MESSAGE, CHECK_IN_PREFIX } from "../../../scripts/bot-check-ins.mjs";
-import { SCENARIOS } from "./scenarios.mjs";
+import { ACCESS_SCENARIOS } from "./access-scenarios.mjs";
+import { SCENARIOS as JOBS } from "./scenarios.mjs";
+
+const SCENARIOS = [...JOBS, ...ACCESS_SCENARIOS];
 
 const { values: opt } = parseArgs({
   options: {
@@ -92,6 +95,7 @@ async function runOne(browser, scenario, model, rep) {
   const lastReply = () => (replies().length ? textOf(replies().at(-1)) : "");
 
   /** Waits until the bot, its team and the app's own follow-ups are all quiet. */
+  let shots = 0;
   async function settle() {
     const deadline = Date.now() + TURN_LIMIT_MS;
     let quietSince = null;
@@ -109,7 +113,10 @@ async function runOne(browser, scenario, model, rep) {
       seen = mark;
       if (quietSince && Date.now() - quietSince >= (note.leftThePage ? 2.5 * QUIET_MS : QUIET_MS)) {
         events = await allEvents(bot.conversationId);
-        if (replies().length) return;
+        if (replies().length) {
+          if (process.env.BOTS_SHOTS) await page.screenshot({ path: path.join(process.env.BOTS_SHOTS, `${scenario.id}-${shots += 1}.png`) });
+          return;
+        }
       }
     }
     events = bot.conversationId ? await allEvents(bot.conversationId) : [];
@@ -145,6 +152,58 @@ async function runOne(browser, scenario, model, rep) {
       if ((await button.count()) === 0) return;
       await button.click({ timeout: 10_000 });
       await settle();
+    },
+    bot: () => bot,
+    readBot,
+    /** Types a key into the open card, as the person would. */
+    async giveSecret(value) {
+      const field = page.getByTestId("bot-chat-decisions").getByTestId("bot-access-secret").first();
+      if ((await field.count()) === 0) return;
+      await field.fill(value);
+      // For this chat only, so that the next run has to ask again.
+      await page.getByTestId("bot-chat-decisions").getByTestId("bot-access-remember").first().uncheck();
+      await page.getByTestId("bot-chat-decisions").getByTestId("bot-access-save").first().click();
+      await settle();
+    },
+    /** Completes a tool card, with a token when it asks for one. */
+    async giveToolKey(value) {
+      const open = page.getByTestId("bot-chat-decisions").getByTestId("mcp-install-inline");
+      const before = await open.count();
+      const card = open.first();
+      if (before === 0) return;
+      if (value) await card.locator('input[type="password"]').first().fill(value);
+      await card.getByTestId("mcp-install-submit").click();
+      await page.waitForFunction(
+        (n) => document.querySelectorAll('[data-testid="bot-chat-decisions"] [data-testid="mcp-install-inline"]').length < n,
+        before, { timeout: 60_000 },
+      ).catch(async () => {
+        note.toolCardStuck = await card.innerText().catch(() => "gone");
+        note.popups = context.pages().map((other) => other.url());
+        await page.screenshot({ path: path.join(tmpdir(), `bench-stuck-${scenario.id}.png`) });
+      });
+      await settle();
+    },
+    /** A saved tool that no longer answers would be in every later run. */
+    async forgetTool(url) {
+      const { agent_settings: settings } = await api(`${API}/api/settings`);
+      for (const [name, server] of Object.entries(settings.mcp_config ?? {}))
+        if (server.url === url)
+          await fetch(`${API}/api/settings/mcp/${name}`, { method: "DELETE", headers: { "X-Session-API-Key": KEY } });
+    },
+    async notNow() {
+      const button = page.getByTestId("bot-chat-decisions").getByTestId("bot-access-decline").first();
+      if ((await button.count()) === 0) return;
+      await button.click();
+      await settle();
+    },
+    /** Hosted stacks sleep when idle, so a restart is an everyday event. */
+    async restartServer() {
+      if (!process.env.BOTS_RESTART) { note.noRestart = true; return; }
+      execFileSync("bash", ["-c", process.env.BOTS_RESTART], { stdio: "ignore" });
+      for (let i = 0; i < 90; i += 1) {
+        await sleep(2000);
+        if (await api(`${API}/api/conversations/${bot.conversationId}`).catch(() => null)) return;
+      }
     },
     async checkIn() {
       await api(`${API}/api/conversations/${bot.conversationId}/events`, {
@@ -192,7 +251,7 @@ async function runOne(browser, scenario, model, rep) {
       return ok;
     };
     const grading = {
-      dir, bot, note, base, replies: replies(), lastReply: lastReply(), cardText: cardText(),
+      dir, bot, note, base, transcript: JSON.stringify(events), text: textOf, replies: replies(), lastReply: lastReply(), cardText: cardText(),
       openCards: openCards().length, toolCalls: actions.length,
       firstReplySeconds: firstUser && replies()[0] ? (at(replies()[0]) - at(firstUser)) / 1000 : Infinity,
       commands: actions.map((e) => e.action?.command ?? "").filter((c) => typeof c === "string"),
@@ -228,7 +287,8 @@ async function runOne(browser, scenario, model, rep) {
       seconds: (Math.max(...events.map(at)) - at(firstUser)) / 1000,
       firstReplySeconds: grading.firstReplySeconds, toolCalls: actions.length, models,
       teammates: bot.teammates.length, timedOut: note.timedOut === true,
-      cards: bot.decisions.map((d) => ({ kind: d.kind, title: d.title, answer: d.answer })),
+      cards: bot.decisions.map((d) => ({ kind: d.kind, title: d.title, detail: d.detail, access: d.access, howTo: d.howTo, answer: d.answer })),
+      note,
       lastReply: lastReply().replaceAll(dir, "<repo>"),
       appNudges: events.filter((e) => e.kind === "MessageEvent" && e.source === "user" && APP_PREFIXES.some((p) => textOf(e).startsWith(p))).length,
     });
@@ -255,3 +315,4 @@ await Promise.all(Array.from({ length: Number(opt.concurrency) }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) await runOne(browser, ...job);
 }));
 await browser.close();
+process.exit(0); // a failed run can leave its local service listening

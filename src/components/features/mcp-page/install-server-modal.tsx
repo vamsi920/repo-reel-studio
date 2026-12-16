@@ -12,7 +12,11 @@ import type {
   MarketplaceField,
 } from "@openhands/extensions/integrations";
 import { McpLogoBadge } from "#/components/features/mcp-logo-badge";
-import { MCPServerConfig } from "#/types/mcp-server";
+import type {
+  ExtendedMCPTestSuccess,
+  MCPServerConfig,
+} from "#/types/mcp-server";
+import { McpSignInHelp } from "./mcp-sign-in-help";
 import type { MCPAuthCredential } from "#/types/mcp-auth";
 import { seedMcpServerHealth } from "#/api/mcp-health/probe-mcp-server-health";
 import { useActiveBackend } from "#/contexts/active-backend-context";
@@ -30,6 +34,7 @@ import { makeMcpTestErrorMessage } from "#/utils/mcp-test-error-message";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import McpService from "#/api/mcp-service/mcp-service.api";
 import { toMcpServerName } from "#/utils/mcp-server-name";
+import { cn } from "#/utils/utils";
 
 /**
  * Renders a helperText string as React nodes, converting any `[text](url)`
@@ -70,6 +75,19 @@ interface InstallServerModalProps {
   existingServers: MCPServerConfig[];
   onClose: () => void;
   onSuccess?: (entry: MarketplaceEntry) => void;
+  /**
+   * Called with what was saved and under which name, before `onSuccess`.
+   * `server` holds the values the user just typed: use it, never keep it.
+   */
+  onInstalled?: (
+    server: MCPServerConfig,
+    savedAs: string,
+    tools: readonly string[],
+  ) => Promise<void> | void;
+  /** Only the form, for a card that has its own frame and title. */
+  inline?: boolean;
+  /** Whether to show an address or command that cannot be edited here. */
+  showTransport?: boolean;
 }
 
 interface FieldState {
@@ -151,6 +169,9 @@ export function InstallServerModal({
   existingServers,
   onClose,
   onSuccess,
+  onInstalled,
+  inline = false,
+  showTransport = !inline,
 }: InstallServerModalProps) {
   const { t } = useTranslation("openhands");
   const { mutate: addMcpServer, isPending: isAdding } = useAddMcpServer();
@@ -172,6 +193,10 @@ export function InstallServerModal({
   const [globalError, setGlobalError] = React.useState<string | null>(null);
   const [isFinalizingInstall, setIsFinalizingInstall] = React.useState(false);
   const [isAuthorizingOAuth, setIsAuthorizingOAuth] = React.useState(false);
+  const [signIn, setSignIn] = React.useState<{
+    jobId: string;
+    url: string;
+  } | null>(null);
   const option = getInstallableMcpConnectionOption(entry);
   const template = option?.transport;
 
@@ -235,10 +260,30 @@ export function InstallServerModal({
     return Promise.resolve();
   };
 
+  const finishInstall = (
+    server: MCPServerConfig,
+    savedAs: string,
+    result: ExtendedMCPTestSuccess,
+  ) => {
+    if (!isCloudBackend) seedMcpServerHealth(server, result, existingServers);
+    displaySuccessToast(t(I18nKey.MCP$INSTALL_SUCCESS));
+    setIsFinalizingInstall(true);
+    void (async () => {
+      try {
+        await saveSelectedSecrets();
+        await onInstalled?.(server, savedAs, result.tools);
+      } finally {
+        onSuccess?.(entry);
+        // An inline form's frame closes itself; its onClose means "no".
+        if (!inline) onClose();
+      }
+    })();
+  };
+
   const submitServer = (payload: MCPServerConfig) => {
     if (payload.auth?.strategy === "oauth2") {
       setIsAuthorizingOAuth(true);
-      void McpService.authorizeOAuth(payload)
+      void McpService.authorizeOAuth(payload, setSignIn)
         .then((result) => {
           if (!result.ok) {
             setGlobalError(
@@ -253,21 +298,8 @@ export function InstallServerModal({
               }
             : payload;
           addMcpServer(serverToSave, {
-            onSuccess: () => {
-              if (!isCloudBackend) {
-                seedMcpServerHealth(serverToSave, result, existingServers);
-              }
-              displaySuccessToast(t(I18nKey.MCP$INSTALL_SUCCESS));
-              setIsFinalizingInstall(true);
-              void (async () => {
-                try {
-                  await saveSelectedSecrets();
-                } finally {
-                  onSuccess?.(entry);
-                  onClose();
-                }
-              })();
-            },
+            onSuccess: (savedAs) =>
+              finishInstall(serverToSave, savedAs, result),
             onError: (err: unknown) => {
               const message = retrieveAxiosErrorMessage(err as AxiosError);
               setGlobalError(message || t(I18nKey.ERROR$GENERIC));
@@ -278,7 +310,10 @@ export function InstallServerModal({
           const message = retrieveAxiosErrorMessage(err as AxiosError);
           setGlobalError(message || t(I18nKey.ERROR$GENERIC));
         })
-        .finally(() => setIsAuthorizingOAuth(false));
+        .finally(() => {
+          setIsAuthorizingOAuth(false);
+          setSignIn(null);
+        });
       return;
     }
     testMcpServer(payload, {
@@ -298,21 +333,7 @@ export function InstallServerModal({
               }
             : payload;
         addMcpServer(serverToSave, {
-          onSuccess: () => {
-            if (!isCloudBackend) {
-              seedMcpServerHealth(serverToSave, result, existingServers);
-            }
-            displaySuccessToast(t(I18nKey.MCP$INSTALL_SUCCESS));
-            setIsFinalizingInstall(true);
-            void (async () => {
-              try {
-                await saveSelectedSecrets();
-              } finally {
-                onSuccess?.(entry);
-                onClose();
-              }
-            })();
-          },
+          onSuccess: (savedAs) => finishInstall(serverToSave, savedAs, result),
           onError: (err: unknown) => {
             const message = retrieveAxiosErrorMessage(err as AxiosError);
             setGlobalError(message || t(I18nKey.ERROR$GENERIC));
@@ -485,16 +506,18 @@ export function InstallServerModal({
       const headerFields = getRemoteHeaderFields(option);
       return (
         <>
-          <SettingsInput
-            testId="mcp-install-field-url"
-            name="url"
-            type="url"
-            label={t(I18nKey.SETTINGS$MCP_URL)}
-            value={state.values.url ?? template.url}
-            onChange={(value) => setValue("url", value)}
-            isDisabled={!template.urlEditable}
-            className="w-full"
-          />
+          {(showTransport || template.urlEditable) && (
+            <SettingsInput
+              testId="mcp-install-field-url"
+              name="url"
+              type="url"
+              label={t(I18nKey.SETTINGS$MCP_URL)}
+              value={state.values.url ?? template.url}
+              onChange={(value) => setValue("url", value)}
+              isDisabled={!template.urlEditable}
+              className="w-full"
+            />
+          )}
           {state.errors.url && (
             <p className="text-xs text-red-500">{state.errors.url}</p>
           )}
@@ -534,7 +557,11 @@ export function InstallServerModal({
           {oauthMode ? (
             <div
               data-testid="mcp-install-oauth-info"
-              className="flex flex-col gap-2 p-3 rounded-lg border border-[var(--oh-border)] bg-base-tertiary"
+              className={cn(
+                "flex flex-col gap-2 p-3 rounded-lg border border-[var(--oh-border)] bg-base-tertiary",
+                // The button of an inline card already says it is a sign-in.
+                inline && "hidden",
+              )}
             >
               <p className="text-sm text-secondary-light">
                 {t(I18nKey.MCP$OAUTH_CONNECT_INFO)}
@@ -588,16 +615,18 @@ export function InstallServerModal({
     const stdio = template;
     return (
       <>
-        <SettingsInput
-          testId="mcp-install-field-command-readonly"
-          name="command-readonly"
-          type="text"
-          label={t(I18nKey.MCP$COMMAND_LABEL)}
-          value={`${stdio.command} ${stdio.args.join(" ")}`.trim()}
-          onChange={() => {}}
-          isDisabled
-          className="w-full"
-        />
+        {showTransport && (
+          <SettingsInput
+            testId="mcp-install-field-command-readonly"
+            name="command-readonly"
+            type="text"
+            label={t(I18nKey.MCP$COMMAND_LABEL)}
+            value={`${stdio.command} ${stdio.args.join(" ")}`.trim()}
+            onChange={() => {}}
+            isDisabled
+            className="w-full"
+          />
+        )}
         {(stdio.envFields ?? []).map((field) => (
           <div key={field.key} className="flex flex-col gap-1">
             <SettingsInput
@@ -659,6 +688,85 @@ export function InstallServerModal({
     );
   };
 
+  const inlineLabel = isOAuthOption(option)
+    ? t(I18nKey.BOTS$ACCESS_SIGN_IN, { name: entry.name })
+    : t(I18nKey.ENVIRONMENT$CONNECT);
+  const submitLabel = inline ? inlineLabel : t(I18nKey.MCP$INSTALL_BUTTON);
+
+  const body = (
+    <>
+      {entry.installHint && (
+        <p className="text-xs text-tertiary-light">{entry.installHint}</p>
+      )}
+
+      {entry.docsUrl && (
+        <a
+          href={entry.docsUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs text-[var(--oh-muted)] hover:text-white hover:underline self-start transition-colors"
+        >
+          {t(I18nKey.MCP$VIEW_DOCS)}
+        </a>
+      )}
+
+      <div className="flex flex-col gap-3">{renderFields()}</div>
+
+      {signIn && <McpSignInHelp jobId={signIn.jobId} url={signIn.url} />}
+
+      {globalError && (
+        <p
+          data-testid="mcp-install-modal-error"
+          className="text-sm text-red-500 whitespace-pre-wrap"
+        >
+          {globalError}
+        </p>
+      )}
+
+      <div
+        className={cn(
+          "flex gap-2 mt-2",
+          inline ? "flex-row-reverse justify-end" : "justify-end",
+        )}
+      >
+        <BrandButton
+          type="button"
+          variant="secondary"
+          onClick={onClose}
+          testId="mcp-install-cancel"
+          isDisabled={isPending}
+        >
+          {inline ? t(I18nKey.BOTS$DENY) : t(I18nKey.BUTTON$CANCEL)}
+        </BrandButton>
+        <BrandButton
+          type="submit"
+          variant="primary"
+          isDisabled={isPending}
+          testId="mcp-install-submit"
+        >
+          {isTesting || isAuthorizingOAuth
+            ? t(I18nKey.MCP$VERIFYING)
+            : isAdding || isFinalizingInstall
+              ? t(I18nKey.SETTINGS$SAVING)
+              : submitLabel}
+        </BrandButton>
+      </div>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <form
+        data-testid="mcp-install-inline"
+        data-marketplace-id={entry.id}
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-3"
+      >
+        {body}
+      </form>
+    );
+  }
+
   return (
     <ModalBackdrop onClose={onClose} aria-label={entry.name}>
       <form
@@ -680,55 +788,7 @@ export function InstallServerModal({
           </div>
         </div>
 
-        {entry.installHint && (
-          <p className="text-xs text-tertiary-light">{entry.installHint}</p>
-        )}
-
-        {entry.docsUrl && (
-          <a
-            href={entry.docsUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="text-xs text-[var(--oh-muted)] hover:text-white hover:underline self-start transition-colors"
-          >
-            {t(I18nKey.MCP$VIEW_DOCS)}
-          </a>
-        )}
-
-        <div className="flex flex-col gap-3">{renderFields()}</div>
-
-        {globalError && (
-          <p
-            data-testid="mcp-install-modal-error"
-            className="text-sm text-red-500 whitespace-pre-wrap"
-          >
-            {globalError}
-          </p>
-        )}
-
-        <div className="flex justify-end gap-2 mt-2">
-          <BrandButton
-            type="button"
-            variant="secondary"
-            onClick={onClose}
-            testId="mcp-install-cancel"
-            isDisabled={isPending}
-          >
-            {t(I18nKey.BUTTON$CANCEL)}
-          </BrandButton>
-          <BrandButton
-            type="submit"
-            variant="primary"
-            isDisabled={isPending}
-            testId="mcp-install-submit"
-          >
-            {isTesting || isAuthorizingOAuth
-              ? t(I18nKey.MCP$VERIFYING)
-              : isAdding || isFinalizingInstall
-                ? t(I18nKey.SETTINGS$SAVING)
-                : t(I18nKey.MCP$INSTALL_BUTTON)}
-          </BrandButton>
-        </div>
+        {body}
       </form>
     </ModalBackdrop>
   );

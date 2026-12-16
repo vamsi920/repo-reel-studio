@@ -5041,5 +5041,21 @@
   "STUDIO_PROJECT$DELETE_CONFIRM_BODY": "Das Projekt, sein Plan und seine Läufe werden aus diesem Browser entfernt. Die Unterhaltung selbst bleibt erhalten.",
   "SETTINGS$FIELD_MIN_VALUE": "{{field}} muss mindestens {{min}} sein",
   "SETTINGS$FIELD_MAX_VALUE": "{{field}} darf höchstens {{max}} sein",
-  "SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE": "Keep first ist für diese maximale Größe zu groß und lässt keinen Platz für die Verdichtung. Verwenden Sie höchstens {{max}} oder erhöhen Sie die maximale Größe."
+  "SETTINGS$CONDENSER_KEEP_FIRST_TOO_LARGE": "Keep first ist für diese maximale Größe zu groß und lässt keinen Platz für die Verdichtung. Verwenden Sie höchstens {{max}} oder erhöhen Sie die maximale Größe.",
+  "BOTS$TOOLS_SET_ASIDE": "Ausgeschaltet, weil keine Antwort kommt: {{names}}. Der Chat geht ohne weiter.",
+  "BOTS$ACCESS_PASTE": "Hier einfügen",
+  "BOTS$ACCESS_REMEMBER": "Für spätere Chats merken",
+  "BOTS$ACCESS_SAVE": "Sicher speichern",
+  "BOTS$ACCESS_PRIVATE": "Was du hier eingibst, wird verschlüsselt gespeichert und erscheint nie im Chat.",
+  "BOTS$ACCESS_SIGN_IN": "Bei {{name}} anmelden",
+  "BOTS$ACCESS_ADD_PLUGIN": "Plugin hinzufügen",
+  "BOTS$ACCESS_FAILED": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
+  "BOTS$ACCESS_NOT_ACCEPTED": "Der Dienst hat diese Angaben nicht akzeptiert. Prüfe sie und versuche es erneut.",
+  "BOTS$ACCESS_UNLISTED_URL": "Dieses Tool steht nicht in Neos Katalog. Es erhält, was der Bot an {{host}} sendet. Verbinde es nur, wenn du der Adresse vertraust.",
+  "BOTS$ACCESS_UNLISTED_COMMAND": "Dieses Tool steht nicht in Neos Katalog. Beim Verbinden läuft der Befehl unten auf dem Rechner des Agenten. Verbinde es nur, wenn du der Quelle vertraust.",
+  "MCP$SIGN_IN_WAITING": "Schließe die Anmeldung auf der geöffneten Seite ab.",
+  "MCP$SIGN_IN_OPEN_AGAIN": "Noch einmal öffnen",
+  "MCP$SIGN_IN_PASTE": "Endet es auf einer Seite, die nicht lädt? Kopiere ihre Adresse und füge sie hier ein.",
+  "MCP$SIGN_IN_FINISH": "Abschließen",
+  "MCP$SIGN_IN_FAILED": "Diese Adresse hat die Anmeldung nicht abgeschlossen. Öffne die Seite erneut und versuche es noch einmal."
 }

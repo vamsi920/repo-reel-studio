@@ -1,6 +1,7 @@
 import { ACP_SETTINGS_KEYS } from "@openhands/typescript-client";
 import { ServerClient } from "@openhands/typescript-client/clients";
 import { DEFAULT_SETTINGS } from "#/services/settings";
+import { BOT_TOOLS_MARKETPLACE, botToolsFolder } from "#/lib/bots/access";
 import { ExecutionStatus } from "#/types/agent-server/core";
 import { AgentKind, Settings, SettingsValue } from "#/types/settings";
 import { SUPPORTED_SKILLS_CATALOG } from "#/utils/skills-catalog";
@@ -1209,6 +1210,25 @@ interface LookupSecret {
   description?: string;
 }
 
+/** How a conversation is given saved secrets: by reference, never by value. */
+export function savedSecretRefs(
+  saved: ReadonlyArray<{ name: string; description?: string }>,
+): Record<string, LookupSecret> {
+  const backend = getEffectiveLocalBackend();
+  const headers = backend ? buildAuthHeaders(backend) : {};
+  return Object.fromEntries(
+    saved.map((secret) => [
+      secret.name,
+      {
+        kind: "LookupSecret" as const,
+        url: `/api/settings/secrets/${encodeURIComponent(secret.name)}`,
+        description: secret.description,
+        ...(Object.keys(headers).length > 0 ? { headers } : {}),
+      },
+    ]),
+  );
+}
+
 type StartConversationPayload = Record<string, unknown> & {
   // Omitted when launching via ``agent_profile_id`` — the two are mutually
   // exclusive agent sources; the server resolves the profile server-side.
@@ -1330,6 +1350,23 @@ export function buildStartConversationRequest(
       null,
     isBot ? BOT_SCHEDULE_ROUTE : null,
   );
+  // @spec NB-021 — Tools in a running chat
+  if (isBot && options.conversationId && launchAgentKind === "openhands") {
+    const context = toRecord(agentSettings.agent_context);
+    agentSettings.agent_context = {
+      ...context,
+      registered_marketplaces: [
+        ...(Array.isArray(context.registered_marketplaces)
+          ? context.registered_marketplaces
+          : []),
+        {
+          name: BOT_TOOLS_MARKETPLACE,
+          source: botToolsFolder(options.conversationId),
+          auto_load: true,
+        },
+      ],
+    } as SettingsRecord;
+  }
   const acpServerTag = acpMode
     ? getAcpServerTag(sourceAgentSettings)
     : undefined;
@@ -1476,25 +1513,7 @@ export function buildStartConversationRequest(
   // runs off the event loop (software-agent-sdk#3510, >=1.25.0), so the loopback
   // fetch can't deadlock.
   if (options.customSecrets && options.customSecrets.length > 0) {
-    const backend = getEffectiveLocalBackend();
-    const headers = backend ? buildAuthHeaders(backend) : {};
-
-    const secrets: Record<string, LookupSecret> = {};
-    for (const secret of options.customSecrets) {
-      const lookupSecret: LookupSecret = {
-        kind: "LookupSecret",
-        url: `/api/settings/secrets/${encodeURIComponent(secret.name)}`,
-        description: secret.description,
-      };
-
-      if (Object.keys(headers).length > 0) {
-        lookupSecret.headers = headers;
-      }
-
-      secrets[secret.name] = lookupSecret;
-    }
-
-    payload.secrets = secrets;
+    payload.secrets = savedSecretRefs(options.customSecrets);
   }
 
   return payload;

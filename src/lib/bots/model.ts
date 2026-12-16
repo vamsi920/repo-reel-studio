@@ -1,3 +1,5 @@
+import type { BotAccess } from "./access";
+
 /**
  * Neo Bots: persistent, customizable agents that own an outcome and operate
  * the rest of Neo (Test, Synth, ME, Knowledge, RAG, Automations, AgentOps,
@@ -295,8 +297,11 @@ export interface DecisionOption {
 export interface BotDecision {
   id: string;
   botId: string;
-  /** "question" came from the bot; "approval" is the studio gating an action. */
-  kind: "question" | "approval";
+  /**
+   * "question" came from the bot; "approval" is the studio gating an action;
+   * "access" is something the bot needs and only the user can give.
+   */
+  kind: "question" | "approval" | "access";
   title: string;
   detail: string;
   options: DecisionOption[];
@@ -307,6 +312,13 @@ export interface BotDecision {
     command: "act" | "delegate" | "schedule";
     payload: Record<string, unknown>;
   };
+  /** For access: what is asked for. Names and addresses, never a secret. */
+  access?: BotAccess;
+  /** For access: where to get the key, and a page that helps. */
+  howTo?: string;
+  helpUrl?: string;
+  /** For access: the saved tool this replaces, when one stopped working. */
+  replaces?: string;
   askedAt: string;
   answeredAt: string | null;
 }

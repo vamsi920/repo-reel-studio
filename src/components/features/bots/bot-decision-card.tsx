@@ -4,9 +4,27 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { APPROVE_OPTION_ID, DENY_OPTION_ID } from "#/services/bot-control";
 import type { BotDecision } from "#/lib/bots/model";
+import { BotAccessCard } from "./bot-access-card";
 
 /** One thing waiting on the user: a question, or an action held for approval. */
 export function BotDecisionCard({
+  decision,
+  onAnswer,
+}: {
+  decision: BotDecision;
+  onAnswer: (optionId: string) => void;
+}) {
+  return decision.kind === "access" ? (
+    <BotAccessCard
+      decision={decision}
+      onDecline={() => onAnswer(DENY_OPTION_ID)}
+    />
+  ) : (
+    <ChoiceCard decision={decision} onAnswer={onAnswer} />
+  );
+}
+
+function ChoiceCard({
   decision,
   onAnswer,
 }: {

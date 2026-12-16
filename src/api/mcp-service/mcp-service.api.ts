@@ -245,8 +245,15 @@ class McpService {
     }
   }
 
+  /**
+   * Signs in through a pop-up. `onWaiting` gets the sign-in's job id and
+   * address once the user has to act: when the provider sends them back to an
+   * address this browser cannot open (the agent runs on another machine), the
+   * page can finish it with `submitOAuthCallback`.
+   */
   static async authorizeOAuth(
     server: MCPServerConfig,
+    onWaiting?: (job: { jobId: string; url: string }) => void,
   ): Promise<ExtendedMCPTestResponse> {
     const validation = getCredentialValidationForServer(server);
     const finalize = (result: ExtendedMCPTestResponse) =>
@@ -284,6 +291,7 @@ class McpService {
       if (popup) {
         popup.location.href = start.authorization_url;
       }
+      onWaiting?.({ jobId: start.job_id, url: start.authorization_url });
 
       for (
         let attempt = 0;

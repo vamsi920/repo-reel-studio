@@ -521,11 +521,12 @@ export const useCreateConversation = () => {
       // runs the active LLM, so it keeps `active_profile`. ACP profiles carry
       // no LLM profile, so they fall through to the active-profile stamp
       // (unused by the ACP model chip).
+      const chosenProfile = model?.mode === "manual" ? model.profile : null;
       const activeProfile =
         effectiveAgentProfileId &&
         resolvedAgentProfile?.agent_kind === "openhands"
           ? resolvedAgentProfile.llm_profile_ref
-          : (llmProfiles?.active_profile ?? null);
+          : (chosenProfile ?? llmProfiles?.active_profile ?? null);
       if (localConversationId && (activeProfile || attachedPlugins.length)) {
         const prev = getStoredConversationMetadata(localConversationId);
         setStoredConversationMetadata(localConversationId, {

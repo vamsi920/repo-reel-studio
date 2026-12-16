@@ -15,7 +15,8 @@ export function useAddMcpServer() {
   const { data: settings } = useSettings();
 
   return useMutation({
-    mutationFn: async (server: MCPServerConfig): Promise<void> => {
+    /** Resolves to the name the server was saved under. */
+    mutationFn: async (server: MCPServerConfig): Promise<string> => {
       if (!settings) {
         throw new Error("MCP settings are still loading. Please try again.");
       }
@@ -32,6 +33,7 @@ export function useAddMcpServer() {
         settingsKey,
         toCanonicalMcpServer(server),
       );
+      return settingsKey;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({

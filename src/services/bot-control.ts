@@ -58,12 +58,17 @@ import {
   conversationStatus,
   createBotAutomation,
   describeModule,
+  describeSpec,
   findAction,
   isAppPath,
   latestAgentMessage,
   type ActionEffect,
+  type ModuleAction,
   type ModuleContext,
+  type ModuleSpec,
 } from "./bot-modules";
+import { ACCESS_MODULE, accessLabel } from "./bot-access";
+import { SELF_MODULE, selfReadout } from "./bot-self";
 
 /**
  * Neo Bots dispatcher.
@@ -132,6 +137,7 @@ export function needsApproval(
   effect: ActionEffect,
 ): boolean {
   if (effect === "read") return false;
+  if (effect === "always_ask") return true;
   if (autonomy === "autonomous") return false;
   if (autonomy === "balanced") return effect === "risky";
   // "ask_first", and anything unrecognised, waits for the user.
@@ -166,6 +172,40 @@ function isCommand(value: unknown): value is BotControlCommand {
 function isModule(value: unknown): value is BotModule {
   return BOT_MODULES.includes(value as BotModule);
 }
+
+/**
+ * Every bot has these, whatever modules it was given: without them it could
+ * not ask for what it lacks or be changed by talking to it.
+ */
+const CORE_MODULES: Readonly<Record<string, ModuleSpec>> = {
+  access: ACCESS_MODULE,
+  self: SELF_MODULE,
+};
+
+function coreModule(value: unknown): ModuleSpec | null {
+  return typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(CORE_MODULES, value)
+    ? CORE_MODULES[value]
+    : null;
+}
+
+const specFor = (module: unknown): ModuleSpec | null =>
+  coreModule(module) ?? (isModule(module) ? BOT_MODULE_SPECS[module] : null);
+
+function actionFor(module: unknown, name: string): ModuleAction | null {
+  const core = coreModule(module);
+  if (core) {
+    return Object.prototype.hasOwnProperty.call(core.actions, name)
+      ? core.actions[name]
+      : null;
+  }
+  return isModule(module) ? findAction(module, name) : null;
+}
+
+const argsOf = (payload: Record<string, unknown>): Record<string, unknown> =>
+  payload.args && typeof payload.args === "object"
+    ? (payload.args as Record<string, unknown>)
+    : {};
 
 function iso(context: Pick<BotDispatchContext, "now">): string {
   return new Date((context.now ?? Date.now)()).toISOString();
@@ -500,14 +540,12 @@ async function runAct(
   payload: Record<string, unknown>,
   context: BotDispatchContext,
 ): Promise<Record<string, unknown>> {
-  const module = payload.module as BotModule;
+  const { module } = payload;
   const actionName = text(payload.action);
-  const action = findAction(module, actionName);
+  const action = actionFor(module, actionName);
   if (!action) return { status: "rejected", reason: "unknown_action" };
-  const args =
-    payload.args && typeof payload.args === "object"
-      ? (payload.args as Record<string, unknown>)
-      : {};
+  const args = argsOf(payload);
+  const activityModule = isModule(module) ? { module } : {};
   let outcome;
   try {
     outcome = await action.run(args, {
@@ -519,8 +557,8 @@ async function runAct(
       error instanceof Error ? clip(error.message, 240) : "unknown";
     note(bot.id, context, {
       kind: "error",
-      module,
-      text: `${BOT_MODULE_SPECS[module].title}: ${actionName} failed (${detail})`,
+      ...activityModule,
+      text: `${specFor(module)?.title}: ${actionName} failed (${detail})`,
     });
     return {
       status: "error",
@@ -544,7 +582,7 @@ async function runAct(
   store.bumpStat(bot.id, "actions");
   note(bot.id, context, {
     kind: "module",
-    module,
+    ...activityModule,
     text: outcome.summary,
     link: outcome.link,
   });
@@ -574,7 +612,7 @@ function describeHeld(
   bot: BotRecord,
   command: HeldCommand,
   payload: Record<string, unknown>,
-): { title: string; detail: string } {
+): { title: string; detail: string; factsFirst?: boolean } {
   if (command === "delegate") {
     return {
       title: `${bot.name} wants to bring in a ${text(payload.role) || "teammate"}`,
@@ -592,12 +630,21 @@ function describeHeld(
       detail: clip(`${when}\n${text(payload.prompt)}`.trim(), 400),
     };
   }
-  const module = payload.module as BotModule;
-  const spec = BOT_MODULE_SPECS[module];
-  const action = spec?.actions[text(payload.action)];
+  const spec = specFor(payload.module);
+  const action = actionFor(payload.module, text(payload.action));
+  if (action?.explain) {
+    return {
+      title:
+        payload.module === "self"
+          ? `${bot.name} wants to change its own setup`
+          : `${bot.name} asks you to confirm`,
+      detail: clip(action.explain(argsOf(payload), bot), 1200),
+      factsFirst: true,
+    };
+  }
   const args = payload.args ? JSON.stringify(payload.args) : "";
   return {
-    title: `${bot.name} wants to use ${spec?.title ?? module}: ${text(payload.action)}`,
+    title: `${bot.name} wants to use ${spec?.title}: ${text(payload.action)}`,
     detail: clip(
       [action?.description ?? "", args].filter(Boolean).join("\n"),
       400,
@@ -614,7 +661,9 @@ async function gate(
   rationale: string,
   context: BotDispatchContext,
 ): Promise<Record<string, unknown>> {
-  if (effect !== "read" && budgetSpent(bot, currentCost(context))) {
+  // Its own setup costs nothing, and raising the budget is how it goes on.
+  const spends = effect !== "read" && payload.module !== "self";
+  if (spends && budgetSpent(bot, currentCost(context))) {
     note(bot.id, context, {
       kind: "refused",
       text: `Budget of $${bot.budgetUsd} is spent; held back "${command}"`,
@@ -631,13 +680,16 @@ async function gate(
   if (!needsApproval(bot.autonomy, effect)) {
     return runHeld(bot, command, payload, context);
   }
-  const { title, detail } = describeHeld(bot, command, payload);
+  const { title, detail, factsFirst } = describeHeld(bot, command, payload);
   const decision: BotDecision = {
     id: newBotId("dec"),
     botId: bot.id,
     kind: "approval",
     title,
-    detail: [rationale, detail].filter(Boolean).join("\n"),
+    // What will really happen comes before what the bot says about it.
+    detail: (factsFirst ? [detail, rationale] : [rationale, detail])
+      .filter(Boolean)
+      .join("\n"),
     options: [
       { id: APPROVE_OPTION_ID, label: "Approve" },
       { id: DENY_OPTION_ID, label: "Not now" },
@@ -693,6 +745,11 @@ async function describeBot(
       spent_usd: cost,
       exhausted: budgetSpent(bot, cost),
     },
+    always_available: Object.entries(CORE_MODULES).map(([module, spec]) => ({
+      module,
+      does: spec.description,
+      actions: Object.keys(spec.actions),
+    })),
     modules: bot.modules.map((module) => ({
       module,
       title: BOT_MODULE_SPECS[module].title,
@@ -712,7 +769,9 @@ async function describeBot(
       id: decision.id,
       kind: decision.kind,
       title: decision.title,
+      ...(decision.access ? { access: accessLabel(decision.access) } : {}),
     })),
+    you: selfReadout(bot),
     teammates: teammates.map(teammateReadout),
     model: bot.model,
     team_model: bot.teamModel,
@@ -1082,6 +1141,11 @@ export async function handleBotControlAction(
 
     case "help": {
       const module = payload.module;
+      const core = coreModule(module);
+      if (core) {
+        post({ status: "ok", ...describeSpec(String(module), core) });
+        return;
+      }
       if (!isModule(module)) {
         post({
           status: "rejected",
@@ -1104,15 +1168,15 @@ export async function handleBotControlAction(
 
     case "act": {
       const module = payload.module;
-      if (!isModule(module)) {
+      if (!specFor(module)) {
         post({
           status: "rejected",
           reason: "unknown_module",
-          modules: bot.modules,
+          modules: [...Object.keys(CORE_MODULES), ...bot.modules],
         });
         return;
       }
-      if (!bot.modules.includes(module)) {
+      if (isModule(module) && !bot.modules.includes(module)) {
         refused(
           bot,
           context,
@@ -1124,21 +1188,29 @@ export async function handleBotControlAction(
           module,
           modules: bot.modules,
           guidance:
-            "The user has not given you this module. Say so; they can switch it on in your settings.",
+            'The user has not given you this module. If the job needs it, ask for it: act on "self", change_limits { modules_on: [...] }.',
         });
         return;
       }
-      const spec = findAction(module, text(payload.action));
+      const spec = actionFor(module, text(payload.action));
       if (!spec) {
         post({
           status: "rejected",
           reason: "unknown_action",
           module,
-          actions: Object.keys(BOT_MODULE_SPECS[module].actions),
+          actions: Object.keys(specFor(module)!.actions),
         });
         return;
       }
-      post(await gate(bot, "act", spec.effect, payload, rationale, context));
+      // The reason is as often given beside the arguments as in them.
+      if (module === "access" && !text(argsOf(payload).why)) {
+        payload.args = {
+          ...argsOf(payload),
+          why: text(payload.why) || rationale,
+        };
+      }
+      const effect = spec.effectOf?.(argsOf(payload), bot) ?? spec.effect;
+      post(await gate(bot, "act", effect, payload, rationale, context));
       return;
     }
 
@@ -1367,6 +1439,21 @@ export async function answerBotDecision(
   const post = (payload: Record<string, unknown>) =>
     context.postResult(receipt(payload));
 
+  if (decision.kind === "access") {
+    // Granting goes through the card's own form; the only answer is no.
+    note(botId, context, {
+      kind: "refused",
+      text: `You said not now: ${decision.title}`,
+    });
+    post({
+      status: "declined",
+      decision_id: decisionId,
+      access: decision.access ? accessLabel(decision.access) : undefined,
+      guidance:
+        "The user said not now. Take it well: say in one line what you will do instead, and find another way to the goal. Do not ask for this again unless they bring it up.",
+    });
+    return;
+  }
   if (decision.kind === "question" || !decision.pending) {
     post({
       status: "answered",
@@ -1425,10 +1512,14 @@ const SAVED_PLAN_RECEIPT = `${BOT_RESULT_PREFIX}{"status":"ok","mission":`;
 export function unansweredReceiptId(
   events: readonly OpenHandsEvent[],
   now: number,
+  cardOpen = false,
 ): string | null {
   return findUnansweredReceipt(events, now, {
     prefix: BOT_RESULT_PREFIX,
     isSettled: (text, replied) =>
+      // It is the user's turn: the bot has answered and a card is waiting.
+      // Only the answer to another card still needs the bot.
+      (cardOpen && replied && !text.includes('"decision_id"')) ||
       // A held command or a question waits for the user, not for the bot.
       text.includes('"status":"pending_user"') ||
       // Saving the plan changes nothing the bot has to react to: once it has
@@ -1471,11 +1562,9 @@ export async function replayMissedBotCommands(
       store.markActionHandled(bot.id, id);
       continue;
     }
-    const module = payloadOf(event.action).module;
+    const { module, action } = payloadOf(event.action);
     const effect =
-      command === "act" && isModule(module)
-        ? findAction(module, text(payloadOf(event.action).action))?.effect
-        : undefined;
+      command === "act" ? actionFor(module, text(action))?.effect : undefined;
     if (HELD_COMMANDS.has(command) && effect !== "read") {
       if (store.markActionHandled(bot.id, id)) {
         context.postResult(

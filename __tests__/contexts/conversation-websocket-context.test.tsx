@@ -5,11 +5,14 @@ import { createUserMessageEvent } from "test-utils";
 import {
   ConversationWebSocketProvider,
   mergeWebSocketConnectionStates,
+  useConversationWebSocket,
 } from "#/contexts/conversation-websocket-context";
 import { useEventStore } from "#/stores/use-event-store";
 import useMetricsStore from "#/stores/metrics-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import { useBotsStore } from "#/stores/bots-store";
 import { useBrowserStore } from "#/stores/browser-store";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useCommandStore } from "#/stores/command-store";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
@@ -32,6 +35,7 @@ type CapturedWebSocketOptions = {
 const wsCapture = vi.hoisted(() => ({
   mainOnMessage: null as null | ((event: { data: string }) => void),
   mainOptions: null as CapturedWebSocketOptions | null,
+  socket: null as WebSocket | null,
   calls: [] as Array<{
     url: string;
     options?: CapturedWebSocketOptions;
@@ -55,7 +59,7 @@ vi.mock("#/hooks/use-websocket", () => ({
       wsCapture.mainOnMessage = options.onMessage;
       wsCapture.mainOptions = options;
     }
-    return { socket: null, reconnect: vi.fn() };
+    return { socket: wsCapture.socket, reconnect: vi.fn() };
   }),
 }));
 vi.mock("#/hooks/query/use-user-conversation", () => ({
@@ -325,6 +329,53 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
     expect(wsCapture.mainOptions?.queryParams).not.toHaveProperty(
       "session_api_key",
     );
+  });
+
+  it.each([
+    ["a bot's chat by request, so a blocked chat is noticed", true],
+    ["any other chat over the socket", false],
+  ])("sends what the user types in %s", async (_name, isBot) => {
+    const overSocket = vi.fn();
+    wsCapture.socket = {
+      readyState: WebSocket.OPEN,
+      send: overSocket,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    } as never;
+    const byRequest = vi
+      .spyOn(AgentServerConversationService, "sendMessage")
+      .mockResolvedValue({} as never);
+    if (isBot) {
+      const bot = useBotsStore.getState().createBot({ name: "Forge" })!;
+      useBotsStore.getState().setConversationId(bot.id, "conv-typed");
+    }
+    let send: ReturnType<typeof useConversationWebSocket>;
+    const Probe = () => {
+      send = useConversationWebSocket();
+      return null;
+    };
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ConversationWebSocketProvider
+          conversationId="conv-typed"
+          conversationUrl="http://localhost/api"
+        >
+          <Probe />
+        </ConversationWebSocketProvider>
+      </QueryClientProvider>,
+    );
+
+    await act(() =>
+      send!.sendMessage({
+        role: "user",
+        content: [{ type: "text", text: "Hi" }],
+      }),
+    );
+    wsCapture.socket = null;
+    useBotsStore.setState({ bots: {} });
+
+    expect(byRequest).toHaveBeenCalledTimes(isBot ? 1 : 0);
+    expect(overSocket).toHaveBeenCalledTimes(isBot ? 0 : 1);
   });
 
   it("uses the planning sub-conversation session key", async () => {

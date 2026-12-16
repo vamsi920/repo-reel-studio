@@ -499,11 +499,20 @@ class AgentServerConversationService {
       return message;
     }
 
-    await new ConversationClient(
-      getAgentServerClientOptions({ conversationUrl, sessionApiKey }),
-    ).sendEvent(conversationId, message, {
-      run: true,
-    });
+    const send = () =>
+      new ConversationClient(
+        getAgentServerClientOptions({ conversationUrl, sessionApiKey }),
+      ).sendEvent(conversationId, message, {
+        run: true,
+      });
+    try {
+      await send();
+    } catch (error) {
+      // @spec NB-022 — A broken tool never blocks a chat
+      const { recoverBlockedChat } = await import("#/services/tool-recovery");
+      if (!(await recoverBlockedChat(conversationId, error))) throw error;
+      await send();
+    }
 
     return message;
   }
@@ -674,9 +683,21 @@ class AgentServerConversationService {
       selectedBranch: metadata?.selected_branch ?? null,
     });
 
-    const data = await new ConversationClient(
-      getAgentServerClientOptions({ timeout: CREATE_CONVERSATION_TIMEOUT_MS }),
-    ).createConversation<DirectConversationInfo>(payload);
+    const create = () =>
+      new ConversationClient(
+        getAgentServerClientOptions({
+          timeout: CREATE_CONVERSATION_TIMEOUT_MS,
+        }),
+      ).createConversation<DirectConversationInfo>(payload);
+    let data: DirectConversationInfo;
+    try {
+      data = await create();
+    } catch (error) {
+      // @spec NB-022 — A broken tool never blocks a chat
+      const { dropBrokenTools } = await import("#/services/tool-recovery");
+      if (!(await dropBrokenTools(payload, error))) throw error;
+      data = await create();
+    }
     const localBackend = getEffectiveLocalBackend();
     if (!localBackend) throw new NoBackendAvailableError();
 
