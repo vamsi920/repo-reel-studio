@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renderHook } from "@testing-library/react";
@@ -36,7 +42,7 @@ vi.mock("#/api/git-service/mint-local-github-clone-credential", () => ({
 const REPO = "acme/app";
 
 /** The instruction the agent receives for a conversation on this branch. */
-async function cloneInstructionFor(branch: string): Promise<string> {
+async function cloneInstructionFor(branch?: string): Promise<string> {
   const create = vi
     .spyOn(AgentServerConversationService, "createConversation")
     .mockResolvedValue({
@@ -144,6 +150,38 @@ describe("the clone command sent with a GitHub repository", () => {
     expect(git(checkout, "rev-parse", "--abbrev-ref", "HEAD")).toBe(
       "feature/login-2",
     );
+  });
+
+  it.each(["main", "feature/login-2", undefined])(
+    "fetches the code into a folder the agent server already ran `git init` in (branch %s)",
+    async (branch) => {
+      // The agent server turns every working folder into a git repository
+      // with its own empty commit before the agent's first turn.
+      addBranch("feature/login-2");
+      git(checkout, "init", "-q", "-b", "master");
+      git(checkout, "commit", "-q", "--allow-empty", "-m", "baseline");
+      const command = commandOf(await cloneInstructionFor(branch));
+
+      run(command);
+
+      expect(git(checkout, "log", "--format=%s")).toBe("first");
+      expect(
+        git(checkout, "rev-parse", "--abbrev-ref", "HEAD@{upstream}"),
+      ).toBe(`origin/${branch ?? "main"}`);
+    },
+  );
+
+  it("gets the code on the next chat when the first attempt could not reach the repository", async () => {
+    git(checkout, "init", "-q", "-b", "main");
+    git(checkout, "commit", "-q", "--allow-empty", "-m", "baseline");
+    const command = commandOf(await cloneInstructionFor("main"));
+    renameSync(join(root, "remotes"), join(root, "offline"));
+    run(command);
+    renameSync(join(root, "offline"), join(root, "remotes"));
+
+    run(command);
+
+    expect(git(checkout, "log", "--format=%s")).toBe("first");
   });
 
   it.each([

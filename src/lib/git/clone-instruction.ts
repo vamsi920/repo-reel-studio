@@ -27,6 +27,19 @@ export function gitCheckoutCommand(branch: string): string {
 }
 
 /**
+ * Checks out the fetched code in a folder that has no checkout yet. `-B`
+ * points the local branch at the remote one even when the agent server's own
+ * first commit already sits on a branch of that name.
+ */
+export function gitFirstCheckoutCommand(branch?: string): string {
+  if (!branch) {
+    return `git remote set-head origin --auto >/dev/null && git checkout -B "$(git rev-parse --abbrev-ref origin/HEAD | cut -d/ -f2-)" --track origin/HEAD --`;
+  }
+  if (branch.startsWith("-")) return gitCheckoutCommand(branch);
+  return `git checkout -B ${shellQuote(branch)} --track ${shellQuote(`origin/${branch}`)} --`;
+}
+
+/**
  * Who the agent commits as when Settings > Application has no git
  * identity. The agent-server's own fallback is "openhands
  * <openhands@all-hands.dev>", which showed up on every pull request.
@@ -76,7 +89,7 @@ export function gitIdentityCommands(identity: {
  * and the note; older conversations have none).
  */
 const CLONE_INSTRUCTION_PATTERN =
-  /\s*Before doing anything else, run: if \[ -d \.git \];[\s\S]*?; fi(?:; git config user\.(?:name|email) '[^']*')*(?:\n\(Automatic setup, not written by the user:[^)]*\))?/g;
+  /\s*Before doing anything else, run: if \[ -d \.git \][\s\S]*?; fi(?:; git config user\.(?:name|email) '[^']*')*(?:\n\(Automatic setup, not written by the user:[^)]*\))?/g;
 
 export function stripCloneInstruction(text: string): string {
   return text.includes(CLONE_INSTRUCTION_PREFIX)

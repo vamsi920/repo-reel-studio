@@ -43,6 +43,7 @@ import {
   CLONE_INSTRUCTION_NOTE,
   CLONE_INSTRUCTION_PREFIX,
   gitCheckoutCommand,
+  gitFirstCheckoutCommand,
   gitIdentityCommands,
   resolveGitIdentity,
 } from "#/lib/git/clone-instruction";
@@ -72,8 +73,11 @@ async function buildLocalGithubCloneInstructions(repository: {
     ? ` && ${gitCheckoutCommand(repository.branch)}`
     : "";
   // The working dir is a stable per-repo folder (`buildRepoWorkingDir`), so a
-  // second conversation on the same repo finds the checkout already there --
-  // update it instead of failing `git clone` into a non-empty directory.
+  // second conversation on the same repo finds the checkout already there and
+  // only updates it. A `.git` folder alone is not that checkout: the agent
+  // server runs `git init` (plus a commit of its own) in every new working dir
+  // before the first turn. Until something was fetched from `origin`, also
+  // after a first attempt that failed, the code is fetched into the folder.
   // Commits made in this checkout carry the user's git identity (Settings >
   // Application), not the agent-server's "openhands" fallback.
   const identity = await SettingsService.getSettings()
@@ -89,8 +93,8 @@ async function buildLocalGithubCloneInstructions(repository: {
   const helper = `'!f() { echo username=x-access-token; echo "password=$${GITHUB_CLONE_SECRET_NAME}"; }; f'`;
   return (
     CLONE_INSTRUCTION_PREFIX +
-    `if [ -d .git ]; then git remote set-url origin ${remote} && git config credential.helper ${helper} && git fetch origin${checkout} && git pull --ff-only || true; ` +
-    `else git -c credential.helper=${helper} clone ${remote} .${checkout} && git config credential.helper ${helper}; fi` +
+    `if [ -d .git ] && [ -n "$(git for-each-ref --count=1 refs/remotes/origin)" ]; then git remote set-url origin ${remote} && git config credential.helper ${helper} && git fetch origin${checkout} && git pull --ff-only || true; ` +
+    `else git init -q && git config credential.helper ${helper} && { git remote add origin ${remote} 2>/dev/null || git remote set-url origin ${remote}; } && git fetch origin && ${gitFirstCheckoutCommand(repository.branch)}; fi` +
     gitIdentityCommands(identity) +
     CLONE_INSTRUCTION_NOTE
   );
