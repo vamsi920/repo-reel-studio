@@ -47,7 +47,7 @@ function KtPageRow({
   return (
     <div
       role="group"
-      className="flex items-center gap-1 rounded-md border border-[var(--oh-border)] hover:bg-[var(--oh-interactive-hover)]"
+      className="flex items-center gap-1 rounded-md border border-[var(--oh-border)] hover:bg-[var(--oh-interactive-hover-low)]"
     >
       <button
         type="button"

@@ -251,7 +251,8 @@ export function ChoiceCard({
               disabled={answered}
               data-testid={`neome-option-${question.id}-other`}
               onClick={() => toggle(OTHER)}
-              className="text-left text-sm font-medium text-[var(--text-primary)]"
+              // Covers the tile: only the words used to react to a click.
+              className="-m-3 flex-1 p-3 text-left text-sm font-medium text-[var(--text-primary)]"
             >
               {t(I18nKey.NEOME$CHOICE_OTHER)}
             </button>

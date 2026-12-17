@@ -6,6 +6,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { Activity, ChevronDown, ChevronUp } from "lucide-react";
 import { isCloneCommand } from "#/lib/git/clone-instruction";
+import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-control";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { formatCompactTokenCount } from "#/utils/format-token-count";
@@ -56,6 +57,9 @@ function describeAction(
       return typeof a.path === "string"
         ? `${typeof a.command === "string" ? a.command : "edit"} ${a.path}`
         : null;
+    // Its own lines (log, plan, checkpoint) already tell what it did.
+    case MODERNIZATION_CONTROL_TOOL_NAME:
+      return null;
     case "browser_tool_set":
     case "browser":
       return "browser action";

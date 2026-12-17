@@ -18,7 +18,9 @@ export const TUTORIAL_LAUNCHER_TEST_ID = "tutorial-launcher";
  * on phones the launcher is left out of chats. On desktop it is a small tab,
  * vertically centered and attached to the sidebar's right edge (60px
  * collapsed, 300px expanded; see sidebar.tsx) rather than the screen edge,
- * where it covered a nav item's icon and swallowed its clicks. It hides
+ * where it covered a nav item's icon and swallowed its clicks. It is 20px
+ * wide there because pages start their content 24px from that edge; a wider
+ * tab covered the first letters of their headings. It hides
  * itself while the mobile nav drawer is open so it doesn't peek out from
  * behind it.
  */
@@ -49,12 +51,15 @@ export function TutorialLauncher({
         tabIndex={inert ? -1 : undefined}
         className={cn(
           "fixed right-2.5 top-2.5 z-[45] rounded-md p-1.5 text-[var(--oh-muted)] hover:text-white focus-visible:text-white",
-          "md:right-auto md:top-1/2 md:-translate-y-1/2 md:rounded-l-none md:rounded-r-lg md:border md:border-l-0 md:border-[var(--oh-border)] md:bg-base-secondary md:py-2 md:shadow-md md:transition-[left] md:duration-200",
+          "md:right-auto md:top-1/2 md:-translate-y-1/2 md:rounded-l-none md:rounded-r-lg md:border md:border-l-0 md:border-[var(--oh-border)] md:bg-base-secondary md:w-5 md:px-0 md:py-2 md:shadow-md md:transition-[left] md:duration-200",
           sidebarCollapsed ? "md:left-[60px]" : "md:left-[300px]",
           isConversationPagePath(currentPath) && "max-md:hidden",
         )}
       >
-        <GraduationCap width={16} height={16} aria-hidden="true" />
+        <GraduationCap
+          className="mx-auto size-4 md:size-3.5"
+          aria-hidden="true"
+        />
       </button>
     </StyledTooltip>
   );
