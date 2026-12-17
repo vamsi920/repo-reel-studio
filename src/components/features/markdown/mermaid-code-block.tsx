@@ -2,6 +2,7 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import mermaid from "mermaid";
 import type { ExtraProps } from "react-markdown";
 import { code as defaultCode } from "./code";
+import { loadsAFile } from "#/utils/mermaid-safety";
 import { currentAppearance, subscribeAppearance } from "#/themes/appearance";
 
 /* eslint-disable i18next/no-literal-string -- mermaid status chrome */
@@ -44,6 +45,10 @@ function MermaidDiagram({ source }: { source: string }) {
     if (cached) {
       setSvg(cached);
       setFailed(false);
+      return undefined;
+    }
+    if (loadsAFile(source)) {
+      setFailed(true);
       return undefined;
     }
     ensureMermaidInitialized(theme);

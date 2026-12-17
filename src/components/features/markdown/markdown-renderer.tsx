@@ -16,6 +16,7 @@ import { h1, h2, h3, h4, h5, h6 } from "./headings";
 import { table, th, td } from "./table";
 import { blockquote } from "./blockquote";
 import { hr } from "./horizontal-rule";
+import { img } from "./image";
 import { remarkGithubAlerts } from "./remark-github-alerts";
 
 // `remark-math` parses `$inline$` / `$$block$$` into code/pre elements
@@ -93,6 +94,12 @@ const MATHML_TAG_NAMES = [
 // would round-trip an HTML document with no schema validation. Inline
 // base64 images are a thin convenience we don't actually need in our
 // preview, and the cost of allowing them is too high.
+//
+// `<picture>` and `<source>` (allowed by the defaults) are left out: the
+// browser fetches a `srcset` by itself, around the click that `./image` asks
+// for before it loads another site's image. Every other tag that loads
+// something (`video`, `audio`, `svg`, `iframe`, `link`, `style`, ...) is not in
+// the defaults; do not add one without the same click.
 // Exported for direct schema tests. End-to-end MarkdownRenderer tests
 // can't reach every sanitize concern because our custom `anchor`
 // component always hard-codes `target="_blank" rel="noopener noreferrer"`
@@ -155,7 +162,9 @@ export const MARKDOWN_SANITIZE_SCHEMA: Schema = {
     mtext: ["mathvariant"],
   },
   tagNames: [
-    ...(defaultSchema.tagNames ?? []),
+    ...(defaultSchema.tagNames ?? []).filter(
+      (tagName) => !["picture", "source"].includes(tagName),
+    ),
     ...MATHML_TAG_NAMES,
     "img",
     "details",
@@ -222,6 +231,7 @@ interface MarkdownRendererProps {
  *
  * By default, includes:
  * - code, ul, ol components
+ * - images; one from another site loads only after a click (see `./image`)
  * - remarkGfm and remarkBreaks plugins
  *
  * Can be extended with:
@@ -249,6 +259,7 @@ export function MarkdownRenderer({
     th,
     td,
     blockquote,
+    img,
     ...(includeStandard && {
       a: anchor,
       p: paragraph,

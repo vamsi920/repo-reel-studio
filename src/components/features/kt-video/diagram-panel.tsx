@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import mermaid from "mermaid";
 import { Easing, interpolate } from "remotion";
+import { loadsAFile } from "#/utils/mermaid-safety";
 import type { KtScene } from "#/lib/kt-video/build-manifest";
 
 /* eslint-disable i18next/no-literal-string -- Remotion frame chrome */
@@ -55,6 +56,13 @@ function useMermaidSvg(source: string | undefined): MermaidResult | undefined {
     }
     if (svgCache.has(source)) {
       setSvg(svgCache.get(source));
+      return undefined;
+    }
+
+    // Model-written, so a diagram that fetches a file is refused.
+    if (loadsAFile(source)) {
+      cacheSvg(source, null);
+      setSvg(null);
       return undefined;
     }
 
