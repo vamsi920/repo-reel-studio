@@ -152,7 +152,9 @@ describe("ProactivationSetupWizard repositories step", () => {
 
     const dropdown = await screen.findByTestId("git-repo-dropdown");
     let ancestor: HTMLElement | null = dropdown.parentElement;
-    while (ancestor) {
+    // The dialog root itself may scroll: it fills the window, so a popover
+    // makes it longer instead of being cut off.
+    while (ancestor && ancestor.getAttribute("role") !== "dialog") {
       expect(ancestor.className).not.toContain("overflow-y-auto");
       ancestor = ancestor.parentElement;
     }

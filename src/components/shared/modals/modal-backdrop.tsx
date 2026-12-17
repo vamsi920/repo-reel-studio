@@ -178,7 +178,7 @@ export function ModalBackdrop({
       aria-modal="true"
       aria-label={ariaLabel}
       tabIndex={-1}
-      className={`fixed inset-0 flex items-center justify-center outline-none ${
+      className={`fixed inset-0 overflow-y-auto outline-none ${
         elevated ? "z-[70]" : "z-60"
       }`}
     >
@@ -186,7 +186,14 @@ export function ModalBackdrop({
         onClick={handleClick}
         className="fixed inset-0 bg-black opacity-60"
       />
-      <div className="relative">{children}</div>
+      {/* At least as tall as the window, so a short dialog is centred and one
+          taller than the window scrolls instead of losing its top and bottom. */}
+      <div
+        onClick={handleClick}
+        className="flex min-h-full items-center justify-center"
+      >
+        <div className="relative">{children}</div>
+      </div>
     </div>,
     document.body,
   );

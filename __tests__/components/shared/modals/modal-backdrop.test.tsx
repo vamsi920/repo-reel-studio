@@ -282,4 +282,21 @@ describe("ModalBackdrop", () => {
     // mount order, so the consent banner is never covered by the onboarding modal.
     expect(layerOf("elevated-modal")).toBeGreaterThan(layerOf("default-modal"));
   });
+
+  it("closes on a click beside the dialog, but not inside it", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <ModalBackdrop onClose={onClose} aria-label="dialog">
+        <p>content</p>
+      </ModalBackdrop>,
+    );
+
+    await user.click(screen.getByText("content"));
+    expect(onClose).not.toHaveBeenCalled();
+
+    // What a pointer beside the content hits is the layer that centres it.
+    await user.click(screen.getByText("content").parentElement!.parentElement!);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
 });
