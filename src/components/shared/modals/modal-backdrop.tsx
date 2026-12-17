@@ -1,5 +1,6 @@
 import React from "react";
 import { createPortal } from "react-dom";
+import { modalLayerClassName } from "#/utils/modal-classes";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -179,7 +180,7 @@ export function ModalBackdrop({
       aria-label={ariaLabel}
       tabIndex={-1}
       className={`fixed inset-0 overflow-y-auto outline-none ${
-        elevated ? "z-[70]" : "z-60"
+        elevated ? "z-[70]" : modalLayerClassName
       }`}
     >
       <div

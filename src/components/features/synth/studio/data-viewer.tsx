@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
+import { modalLayerClassName } from "#/utils/modal-classes";
 import type { Row } from "#/lib/synth/model";
 
 /**
@@ -96,7 +97,10 @@ export function DataViewer({
         aria-modal="true"
         aria-label={title}
         data-testid="synth-data-viewer"
-        className="fixed inset-0 z-50 flex flex-col bg-[var(--background-primary)]"
+        className={cn(
+          "fixed inset-0 flex flex-col bg-[var(--background-primary)]",
+          modalLayerClassName,
+        )}
       >
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-color)] px-6 py-3">
           <div className="flex min-w-0 flex-col">

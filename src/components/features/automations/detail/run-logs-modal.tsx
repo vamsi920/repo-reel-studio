@@ -8,7 +8,10 @@ import {
 } from "#/hooks/query/use-bash-command-logs";
 import type { BashOutput } from "@openhands/typescript-client";
 import { cn } from "#/utils/utils";
-import { modalTitleLgMediumClassName } from "#/utils/modal-classes";
+import {
+  modalLayerClassName,
+  modalTitleLgMediumClassName,
+} from "#/utils/modal-classes";
 import {
   AutomationRunStatus,
   type Automation,
@@ -121,7 +124,10 @@ export function RunLogsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className={cn(
+        "fixed inset-0 flex items-center justify-center p-4",
+        modalLayerClassName,
+      )}
       role="dialog"
       aria-modal="true"
       aria-label={t(I18nKey.AUTOMATIONS$DETAIL$LOGS_TITLE)}

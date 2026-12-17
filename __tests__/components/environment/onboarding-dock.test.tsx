@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OnboardingDock } from "#/components/features/environment/copilot/onboarding-dock";
+import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { useOnboardingCopilotStore } from "#/stores/onboarding-copilot-store";
 
 let mockSessionData: { conversationId: string } | null = {
@@ -180,6 +181,31 @@ describe("OnboardingDock", () => {
 
     expect(screen.getByTestId("onboarding-dock-trigger")).toHaveClass("z-[65]");
     expect(screen.getByTestId("onboarding-dock")).toHaveClass("z-[65]");
+  });
+
+  it("stays behind an open dialog even while a credential request is pending", () => {
+    // It sat above the backdrop: bright and clickable next to the dialog.
+    const layerOf = (element: HTMLElement) =>
+      Number(element.className.match(/z-\[?(\d+)\]?/)?.[1] ?? 0);
+    act(() => {
+      useOnboardingCopilotStore.getState().requestCredentials({
+        requestId: "linear:default",
+        capability: "issue-tracker",
+        providerId: "linear",
+        instanceKey: "default",
+        fields: ["apiKey"],
+      });
+    });
+    renderDock();
+    render(
+      <ModalBackdrop>
+        <span />
+      </ModalBackdrop>,
+    );
+
+    expect(layerOf(screen.getByRole("dialog"))).toBeGreaterThan(
+      layerOf(screen.getByTestId("onboarding-dock-trigger")),
+    );
   });
 
   it("does not render the credential sheet before the onboarding session has resolved a conversation id", () => {
