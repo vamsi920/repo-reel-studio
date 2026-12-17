@@ -43,11 +43,15 @@ export function botLockName(botId: string): string {
   return `neo-bot-${botId}`;
 }
 
-async function withBotLock(botId: string, work: () => Promise<void>) {
+async function withBotLock(
+  botId: string,
+  work: () => Promise<unknown>,
+  heldElsewhere: () => Promise<unknown>,
+) {
   const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
   if (!locks) return work();
   return locks.request(botLockName(botId), { ifAvailable: true }, (lock) =>
-    lock ? work() : undefined,
+    lock ? work() : heldElsewhere(),
   );
 }
 
@@ -154,7 +158,13 @@ export async function runBots(openConversationId: string | null) {
   );
   for (const bot of bots) {
     // One unreachable conversation must not stop the others.
-    await withBotLock(bot.id, () => tendBot(bot.id)).catch(() => undefined);
+    await withBotLock(
+      bot.id,
+      () => tendBot(bot.id),
+      // Another tab answers this bot. This one still shows how it is doing,
+      // or it would read "Checking…" for as long as that tab stays open.
+      () => readBotLive(bot.id, bot.conversationId!),
+    ).catch(() => undefined);
   }
 }
 

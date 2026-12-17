@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { syncCheckIns, tendBot } from "#/services/bot-background";
+import { runBots, syncCheckIns, tendBot } from "#/services/bot-background";
 import { BOT_CONTROL_ACTION_KIND } from "#/constants/bot-control";
 import { useBotsStore } from "#/stores/bots-store";
 import { presenceOf, useBotsLiveStore } from "#/stores/bots-live-store";
@@ -172,4 +172,27 @@ describe("syncCheckIns", () => {
     await syncCheckIns("local");
     expect(checkInApi.save).toHaveBeenLastCalledWith({ [id]: null });
   });
+});
+
+it("shows the status of a bot that is open in another tab, without answering for it", async () => {
+  const botId = startedBot();
+  runtime("error");
+  vi.stubGlobal("navigator", {
+    locks: {
+      request: (
+        _name: string,
+        _options: object,
+        run: (lock: null) => unknown,
+      ) => Promise.resolve(run(null)),
+    },
+  });
+
+  await runBots(null);
+  vi.unstubAllGlobals();
+
+  const bot = useBotsStore.getState().bots[botId];
+  expect(presenceOf(bot, useBotsLiveStore.getState().byBot[botId])).toBe(
+    "failed",
+  );
+  expect(eventApi.searchEvents).not.toHaveBeenCalled();
 });
