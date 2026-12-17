@@ -26,6 +26,7 @@ export const PRESENCE_DOT: Record<BotPresence, string> = {
   working: "bg-[var(--primary-500,#2563eb)] animate-pulse",
   failed: "bg-[var(--danger-500,#ef4444)]",
   ready: "bg-[var(--success-500,#10b981)]",
+  checking: "bg-[var(--oh-border)]",
   new: "bg-[var(--oh-border)]",
 };
 

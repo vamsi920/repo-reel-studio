@@ -26,7 +26,13 @@ export const useBotsLiveStore = create<BotsLiveState>()((set, get) => ({
   },
 }));
 
-export type BotPresence = "needs_you" | "working" | "failed" | "ready" | "new";
+export type BotPresence =
+  | "needs_you"
+  | "working"
+  | "failed"
+  | "ready"
+  | "checking"
+  | "new";
 
 /** The one word the sidebar and the gallery show for a bot. */
 export function presenceOf(
@@ -44,5 +50,8 @@ export function presenceOf(
     bot.teammates.some((mate) => mate.status === "working")
   )
     return "working";
-  return bot.conversationId ? "ready" : "new";
+  if (!bot.conversationId) return "new";
+  // Not heard from the server yet: a bot whose last run failed must not show
+  // as ready until the answer arrives.
+  return live ? "ready" : "checking";
 }

@@ -64,6 +64,17 @@ beforeEach(() => {
   conversationApi.sendMessage.mockResolvedValue({});
 });
 
+describe("presenceOf", () => {
+  it("does not call a bot ready before the server has said how it is", () => {
+    const id = startedBot();
+    const bot = useBotsStore.getState().bots[id];
+
+    expect(presenceOf(bot, undefined)).toBe("checking");
+    expect(presenceOf(bot, { status: "idle", costUsd: null })).toBe("ready");
+    expect(presenceOf(bot, { status: "error", costUsd: null })).toBe("failed");
+  });
+});
+
 // @spec NB-016 — Background work
 describe("tendBot", () => {
   it("answers a command that arrives while the user is on another page", async () => {

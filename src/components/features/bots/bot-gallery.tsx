@@ -72,6 +72,7 @@ const PRESENCE_BADGE: Record<BotPresence, string> = {
   working: "ame-badge-primary",
   failed: "ame-badge-danger",
   ready: "ame-badge-success",
+  checking: "ame-badge-neutral",
   new: "ame-badge-neutral",
 };
 

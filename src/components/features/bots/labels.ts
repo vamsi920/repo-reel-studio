@@ -226,6 +226,7 @@ export const PRESENCE_LABEL: Record<BotPresence, I18nKey> = {
   working: I18nKey.BOTS$PRESENCE_WORKING,
   failed: I18nKey.BOTS$RUN_FAILED,
   ready: I18nKey.BOTS$PRESENCE_READY,
+  checking: I18nKey.ONBOARDING$BACKEND_STATUS_CHECKING,
   new: I18nKey.BOTS$PRESENCE_NEW,
 };
 
