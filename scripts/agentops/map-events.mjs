@@ -731,10 +731,9 @@ export class RunAggregator {
 
   /**
    * An interrupt cut a tool call short. The span is closed as "interrupted"
-   * rather than failed and `errorCount` is left alone: `policy.summarize`
-   * counts any finished run with an error as a failure, and a run the
-   * operator paused and then let finish did not fail. The audit row is
-   * attributed to the system, since the agent did nothing here.
+   * rather than failed and `errorCount` is left alone: nothing went wrong.
+   * The audit row is attributed to the system, since the agent did nothing
+   * here.
    */
   #applyInterruptedToolCall(event) {
     const closed = this.#closeToolSpan(event.tool_call_id, {

@@ -282,6 +282,15 @@ describe("summarize", () => {
     expect(summarize(runs, [], now, localMidnight).runsToday).toBe(1);
   });
 
+  it("does not call a finished run a failure because one of its commands failed", () => {
+    const summary = summarize(
+      [run({ runId: "f", status: "finished", errorCount: 2 })],
+      [],
+      NOW,
+    );
+    expect(summary.failures).toBe(0);
+  });
+
   it("counts a stuck run as a failure and not as an active agent", () => {
     const summary = summarize(
       [run({ runId: "s", status: "stuck", agentName: "Looping Agent" })],

@@ -12,7 +12,7 @@
  * Pure module — no IO, no clock of its own (callers pass `now`).
  */
 
-import { isActiveStatus, isTerminalStatus } from "./map-events.mjs";
+import { isActiveStatus } from "./map-events.mjs";
 
 /** Start of the UTC month containing `now`. */
 export function monthStart(now) {
@@ -348,12 +348,11 @@ export function summarize(runs, approvals, now, since = dayStart(now)) {
     runsToday: today.length,
     waitingForApproval: approvals.filter((a) => a.state === "pending").length,
     // A stuck run is a failure: the runtime gave up on the task, and it will
-    // not finish without a human sending the conversation a new message.
+    // not finish without a human sending the conversation a new message. A
+    // run that finished after one of its commands failed is not: agents try
+    // things, and no run in the list would show what the tile counted.
     failures: today.filter(
-      (run) =>
-        run.status === "error" ||
-        run.status === "stuck" ||
-        (isTerminalStatus(run.status) && run.errorCount > 0),
+      (run) => run.status === "error" || run.status === "stuck",
     ).length,
     tokensToday: spendToday.tokens,
     costTodayUsd: spendToday.usedUsd,
