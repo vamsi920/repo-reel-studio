@@ -1,6 +1,13 @@
 import React from "react";
 import { sendWebSocketAuth } from "#/utils/websocket-auth";
 
+const WAKE_CHECK_INTERVAL_MS = 10_000;
+/**
+ * A gap this long between two checks means the computer slept. Browsers slow
+ * the timers of a hidden tab to one a minute, so it must stay above that.
+ */
+const WAKE_GAP_MS = 90_000;
+
 export interface WebSocketHookOptions {
   queryParams?: Record<string, string | boolean>;
   sessionApiKey?: string | null;
@@ -57,7 +64,12 @@ export const useWebSocket = <T = string>(
     // Mark this WebSocket instance as allowed to reconnect
     allowedToReconnectRef.current.add(ws);
 
+    // After reconnect() an abandoned socket can still report its close a
+    // while later; it must not mark the new connection as lost.
+    const isSuperseded = () => wsRef.current !== null && wsRef.current !== ws;
+
     ws.onopen = (event) => {
+      if (isSuperseded()) return;
       sendWebSocketAuth(ws, optionsRef.current?.sessionApiKey);
       setIsConnected(true);
       setError(null); // Clear any previous errors
@@ -67,11 +79,13 @@ export const useWebSocket = <T = string>(
     };
 
     ws.onmessage = (event) => {
+      if (isSuperseded()) return;
       setLastMessage(event.data);
       optionsRef.current?.onMessage?.(event);
     };
 
     ws.onclose = (event) => {
+      if (isSuperseded()) return;
       // Check if this specific WebSocket instance is allowed to reconnect
       const canReconnect = allowedToReconnectRef.current.has(ws);
       setIsConnected(false);
@@ -114,6 +128,7 @@ export const useWebSocket = <T = string>(
     };
 
     ws.onerror = (event) => {
+      if (isSuperseded()) return;
       setIsConnected(false);
       optionsRef.current?.onError?.(event);
     };
@@ -204,6 +219,33 @@ export const useWebSocket = <T = string>(
 
     connectWebSocket();
   }, [connectWebSocket]);
+
+  // A socket that was open when the computer slept, or when the network
+  // dropped, can keep looking open for minutes while nothing arrives. The page
+  // then shows the state from before the sleep, so connect again on wake.
+  React.useEffect(() => {
+    const refresh = () => {
+      if (
+        wsRef.current &&
+        shouldReconnectRef.current &&
+        optionsRef.current?.reconnect?.enabled
+      ) {
+        reconnect();
+      }
+    };
+    let lastCheck = Date.now();
+    const timer = setInterval(() => {
+      const now = Date.now();
+      const slept = now - lastCheck > WAKE_GAP_MS;
+      lastCheck = now;
+      if (slept) refresh();
+    }, WAKE_CHECK_INTERVAL_MS);
+    window.addEventListener("online", refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", refresh);
+    };
+  }, [reconnect]);
 
   return {
     isConnected,

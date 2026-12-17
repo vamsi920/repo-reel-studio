@@ -570,4 +570,71 @@ describe("useWebSocket", () => {
     // Verify that WebSocket.send was not called
     expect(sendSpy).not.toHaveBeenCalled();
   });
+
+  describe("after the computer slept or the network dropped", () => {
+    class SilentSocket {
+      static CONNECTING = 0;
+      static OPEN = 1;
+      static instances: SilentSocket[] = [];
+      readyState = SilentSocket.OPEN;
+      onopen: ((event: Event) => void) | null = null;
+      onclose: ((event: CloseEvent) => void) | null = null;
+      onmessage: ((event: MessageEvent) => void) | null = null;
+      onerror: ((event: Event) => void) | null = null;
+      send = vi.fn();
+      close = vi.fn();
+      constructor(public url: string) {
+        SilentSocket.instances.push(this);
+      }
+    }
+
+    const connect = () => {
+      SilentSocket.instances = [];
+      vi.useFakeTimers();
+      vi.stubGlobal("WebSocket", SilentSocket);
+      const hook = renderHook(() =>
+        useWebSocket("ws://acme.com/ws", { reconnect: { enabled: true } }),
+      );
+      act(() => SilentSocket.instances[0].onopen?.(new Event("open")));
+      return hook;
+    };
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it("replaces a socket that still looks open, and ignores its late close", () => {
+      const { result, unmount } = connect();
+
+      // Two ordinary checks, one of them as late as in a hidden tab.
+      act(() => void vi.advanceTimersByTime(10_000));
+      vi.setSystemTime(Date.now() + 60_000);
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(SilentSocket.instances).toHaveLength(1);
+
+      vi.setSystemTime(Date.now() + 30 * 60_000);
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(SilentSocket.instances).toHaveLength(2);
+
+      act(() => SilentSocket.instances[1].onopen?.(new Event("open")));
+      act(() =>
+        SilentSocket.instances[0].onclose?.(
+          new CloseEvent("close", { code: 1006 }),
+        ),
+      );
+      expect(result.current.isConnected).toBe(true);
+      expect(result.current.error).toBeNull();
+      unmount();
+    });
+
+    it("connects again when the network is back", () => {
+      const { unmount } = connect();
+
+      act(() => void window.dispatchEvent(new Event("online")));
+
+      expect(SilentSocket.instances).toHaveLength(2);
+      unmount();
+    });
+  });
 });
