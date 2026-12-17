@@ -94,6 +94,30 @@ export function isNonRetryableClientError(error: unknown): boolean {
   );
 }
 
+const HTTP_WRAPPER = /^HTTP request failed \((\d{3})[^)]*\):\s*([\s\S]*)$/;
+
+/**
+ * The server's own reason inside the typescript client's message, which reads
+ * `HTTP request failed (409 Conflict): {"detail":"..."}`. Many callers pass on
+ * `error.message`, so people saw that line as it is. Returns `undefined` for
+ * any other text and `null` when the server gave no readable reason.
+ */
+export function unwrapHttpErrorMessage(
+  message: string,
+): string | null | undefined {
+  const match = HTTP_WRAPPER.exec(message);
+  if (!match) return undefined;
+  try {
+    const body: unknown = JSON.parse(match[2]);
+    // A long string body is a proxy's HTML page, not a reason.
+    if (typeof body === "string")
+      return body && body.length <= 300 && !body.startsWith("<") ? body : null;
+    return getApiErrorBodyMessage(body);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Extract a human-readable message from a failed API call. Prefers the
  * server-provided `message`/`detail` fields, then the `Error` message,

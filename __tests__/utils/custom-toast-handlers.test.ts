@@ -107,6 +107,29 @@ describe("custom-toast-handlers", () => {
       expect(renderedMessage()).toBe(detail);
     });
 
+    // Callers across the app pass on `error.message` of the typescript client.
+    it.each([
+      [
+        "the server's reason",
+        `HTTP request failed (409 ): {"detail":"Profile 'a' already exists"}`,
+        "Profile 'a' already exists",
+      ],
+      [
+        "a reason that reads like a network error",
+        `HTTP request failed (400 Bad Request): {"detail":"Failed to fetch plugin source"}`,
+        "Failed to fetch plugin source",
+      ],
+      [
+        "a general message when there is no reason",
+        `HTTP request failed (502 Bad Gateway): "<html>nginx</html>"`,
+        I18nKey.STATUS$ERROR,
+      ],
+    ])("shows %s instead of the raw request line", (_, raw, shown) => {
+      displayErrorToast(raw);
+
+      expect(renderedMessage()).toBe(shown);
+    });
+
     it("shows an axios response body verbatim even when it reads like a network error", () => {
       const detail = "Network error while cloning the plugin repository";
       const axiosError = new AxiosError(

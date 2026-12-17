@@ -10,13 +10,17 @@ import {
   isBackendRequestTimeoutMessage,
   isCorsOrNetworkErrorMessage,
 } from "./user-facing-error";
-import { hasHttpResponseStatus } from "./api-error-message";
+import {
+  hasHttpResponseStatus,
+  unwrapHttpErrorMessage,
+} from "./api-error-message";
 
 // react-hot-toast accepts only CSSProperties via the style option — cannot use className
 const TOAST_STYLE: CSSProperties = {
   background: "var(--oh-color-tertiary)",
   border: "1px solid var(--oh-border-input)",
-  color: "#fff",
+  // Not white: the toast background is light in the light theme.
+  color: "var(--oh-foreground)",
   borderRadius: "var(--oh-radius)",
   maxWidth: "400px",
   wordBreak: "break-word",
@@ -109,10 +113,13 @@ export const displayErrorToast = (
   error: string | null | undefined,
   options: DisplayErrorToastOptions = {},
 ) => {
-  let errorMessage = error || i18n.t(I18nKey.STATUS$ERROR);
+  const httpReason = error ? unwrapHttpErrorMessage(error) : undefined;
+  let errorMessage =
+    (httpReason === undefined ? error : httpReason) ||
+    i18n.t(I18nKey.STATUS$ERROR);
   // Only a transport failure gets reclassified; a real HTTP response is the
   // backend's own wording and is shown as-is.
-  if (!hasHttpResponseStatus(options.error)) {
+  if (httpReason === undefined && !hasHttpResponseStatus(options.error)) {
     if (isCorsOrNetworkErrorMessage(errorMessage)) {
       errorMessage = i18n.t(I18nKey.ERROR$CORS_OR_NETWORK);
     } else if (isBackendRequestTimeoutMessage(errorMessage)) {
