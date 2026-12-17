@@ -12,6 +12,7 @@ import {
   FileText,
   ShieldCheck,
 } from "lucide-react";
+import { isCloneCommand } from "#/lib/git/clone-instruction";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import {
@@ -49,7 +50,7 @@ function describeAction(
     case "terminal":
     case "execute_bash":
     case "bash":
-      return typeof a.command === "string"
+      return typeof a.command === "string" && !isCloneCommand(a.command)
         ? `$ ${a.command.slice(0, 160)}`
         : null;
     case "file_editor":

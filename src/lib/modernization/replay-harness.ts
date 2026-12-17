@@ -473,10 +473,13 @@ export function createWorkspaceRunner(
 ): RunInWorkspace {
   let cwd: Promise<string> | null = null;
   return async (command) => {
-    cwd ??=
-      AgentServerConversationService.resolveConversationWorkingDir(
-        conversationId,
-      );
+    cwd ??= AgentServerConversationService.resolveConversationWorkingDir(
+      conversationId,
+    ).catch((error: unknown) => {
+      // Ask again next time; a kept failure would fail every later command.
+      cwd = null;
+      throw error;
+    });
     return AgentServerRuntimeService.executeCommand(
       conversationUrl,
       sessionApiKey,

@@ -91,6 +91,17 @@ export function gitIdentityCommands(identity: {
 const CLONE_INSTRUCTION_PATTERN =
   /\s*Before doing anything else, run: if \[ -d \.git \][\s\S]*?; fi(?:; git config user\.(?:name|email) '[^']*')*(?:\n\(Automatic setup, not written by the user:[^)]*\))?/g;
 
+/**
+ * The command that instruction asks for, as it appears in a tool call. The
+ * studios' live logs skip it: the user never asked for it.
+ */
+export function isCloneCommand(command: string): boolean {
+  return (
+    command.trimStart().startsWith("if [ -d .git ]") &&
+    command.includes("git remote set-url origin")
+  );
+}
+
 export function stripCloneInstruction(text: string): string {
   return text.includes(CLONE_INSTRUCTION_PREFIX)
     ? text.replace(CLONE_INSTRUCTION_PATTERN, "").trimEnd()

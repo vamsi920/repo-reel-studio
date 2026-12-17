@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  readArtifact,
   harnessCommand,
   installHarness,
   mutationCommand,
@@ -163,5 +164,24 @@ describe("harness glue", () => {
       ".neotest/REPORT.md",
     ]);
     expect(new Set(targets)).toEqual(new Set(written));
+  });
+
+  it("reads an artifact again when one request to the runtime is lost", async () => {
+    const run = vi
+      .fn<RunInWorkspace>()
+      .mockRejectedValueOnce(new Error("Failed to fetch"))
+      .mockResolvedValue({
+        stdout: Buffer.from("<testsuite/>").toString("base64"),
+        stderr: "",
+        exit_code: 0,
+      } as Awaited<ReturnType<RunInWorkspace>>);
+
+    await expect(
+      readArtifact(
+        run,
+        ".neotest/runs/r/artifacts/e2e/junit.xml",
+        async () => {},
+      ),
+    ).resolves.toBe("<testsuite/>");
   });
 });

@@ -272,9 +272,28 @@ export async function waitForMutation(
   return { record: last, timedOut: true };
 }
 
-/** Reads an artifact the harness copied; null when missing. */
-export function readArtifact(run: RunInWorkspace, path: string) {
-  return readWorkspaceFile(run, path, MAX_ARTIFACT_BYTES);
+const ARTIFACT_READ_DELAYS_MS = [1_000, 3_000, 10_000];
+
+/**
+ * Reads an artifact the harness copied; null when it cannot be read. The
+ * harness has already said the file exists, so a failed read is tried again:
+ * one dropped request used to cost a suite all its results.
+ */
+export async function readArtifact(
+  run: RunInWorkspace,
+  path: string,
+  sleep: (ms: number) => Promise<void> = (ms) =>
+    new Promise((resolve) => {
+      setTimeout(resolve, ms);
+    }),
+): Promise<string | null> {
+  let text = await readWorkspaceFile(run, path, MAX_ARTIFACT_BYTES);
+  for (const delay of ARTIFACT_READ_DELAYS_MS) {
+    if (text !== null) break;
+    await sleep(delay);
+    text = await readWorkspaceFile(run, path, MAX_ARTIFACT_BYTES);
+  }
+  return text;
 }
 
 /** Writes report.json for the run plus the always-current REPORT.md/latest.json. */
