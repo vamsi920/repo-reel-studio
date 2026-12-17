@@ -17,6 +17,7 @@ import {
   type SyncProgress,
   type SyncResult,
 } from "#/services/rag-sync";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
 import { parseWebUrl } from "#/lib/rag/url";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
@@ -90,6 +91,11 @@ function ProgressLine({ progress }: { progress: SyncProgress | null }) {
   );
 }
 
+/** The sync worked but the source holds nothing that can be searched. */
+function indexedNothing(result: SyncResult): boolean {
+  return result.documents === 0 && result.skipped === 0;
+}
+
 function ResultLine({ result }: { result: SyncResult | null }) {
   const { t } = useTranslation("openhands");
   if (!result) return null;
@@ -98,12 +104,18 @@ function ResultLine({ result }: { result: SyncResult | null }) {
       data-testid="rag-sync-result"
       className="flex flex-col gap-0.5 text-sm"
     >
-      <span className="text-success">
-        {t(I18nKey.RAG$SYNC_DONE, {
-          documents: result.documents,
-          chunks: result.chunks,
-        })}
-      </span>
+      {indexedNothing(result) ? (
+        <span role="alert" className="text-[var(--warning-500)]">
+          {t(I18nKey.RAG$SYNC_NOTHING)}
+        </span>
+      ) : (
+        <span className="text-success">
+          {t(I18nKey.RAG$SYNC_DONE, {
+            documents: result.documents,
+            chunks: result.chunks,
+          })}
+        </span>
+      )}
       <span className={ragMutedClassName}>
         {t(I18nKey.RAG$SYNC_DETAILS, {
           skipped: result.skipped,
@@ -111,6 +123,11 @@ function ResultLine({ result }: { result: SyncResult | null }) {
           redacted: result.redacted,
         })}
       </span>
+      {result.keywordOnly > 0 ? (
+        <span className="text-[var(--warning-500)]">
+          {t(I18nKey.RAG$KEYWORD_ONLY_INDEXED)}
+        </span>
+      ) : null}
       {result.unreadable.length ? (
         <span className="text-[var(--warning-500)]">
           {t(I18nKey.RAG$SYNC_UNREADABLE, {
@@ -166,13 +183,14 @@ function AddSourceForm({
   const { options: workspaceOptions, labelByWorkspaceId } =
     useUsageWorkspaceOptions();
 
+  const cleanTitle = stripBidiOverrides(title).trim();
   const input = (): SourceInput | null => {
     switch (kind) {
       case "upload":
         return files.length ? { kind, files } : null;
       case "text":
-        return title.trim() && text.trim()
-          ? { kind, title: title.trim(), text }
+        return cleanTitle && text.trim()
+          ? { kind, title: cleanTitle, text }
           : null;
       case "url":
         return parseWebUrl(url) ? { kind, url: url.trim() } : null;
@@ -230,15 +248,18 @@ function AddSourceForm({
           },
         },
       );
-      failed.current = null;
       setResult(done);
+      onDone();
+      // Nothing was saved, so what was typed stays; the same input tried
+      // again uses the row this attempt made.
+      if (indexedNothing(done)) return;
+      failed.current = null;
       setFiles([]);
       setTitle("");
       setText("");
       setUrl("");
       setRepository("");
       setBranch("");
-      onDone();
     } catch (e) {
       setError(e);
       onDone();
@@ -461,6 +482,8 @@ function SourceRow({
   const [error, setError] = React.useState<unknown>(null);
   const [showDocs, setShowDocs] = React.useState(false);
   const [confirming, setConfirming] = React.useState(false);
+  /** `progress` only disables the button on the next render. */
+  const inFlight = React.useRef(false);
   const fileInput = React.useRef<HTMLInputElement>(null);
   const errorMessage = useErrorMessage();
   const documents = useQuery({
@@ -470,6 +493,8 @@ function SourceRow({
   });
 
   const run = async (input: SourceInput) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setError(null);
     setResult(null);
     setProgress({ phase: "reading", done: 0, total: 1 });
@@ -478,11 +503,16 @@ function SourceRow({
     } catch (e) {
       setError(e);
     } finally {
+      inFlight.current = false;
       setProgress(null);
       onChanged();
     }
   };
   const resyncInput = inputFromSource(source);
+  const restingStatus =
+    source.status === "ready" && source.document_count === 0
+      ? "empty"
+      : source.status;
   const savedError =
     source.status === "error" && source.error && !progress
       ? errorMessage(source.error)
@@ -498,7 +528,7 @@ function SourceRow({
         <span className="min-w-0 flex-1 truncate text-sm font-medium text-[var(--text-primary)]">
           {source.name}
         </span>
-        <StatusPill status={progress ? "syncing" : source.status} />
+        <StatusPill status={progress ? "syncing" : restingStatus} />
       </div>
       <p className="text-xs text-[var(--text-secondary)]">
         {t(SOURCE_KIND_LABEL[source.kind])} ·{" "}

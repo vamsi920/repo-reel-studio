@@ -6,6 +6,7 @@ import { RagService, type RagCollection } from "#/api/rag/rag-service.api";
 import {
   computeMetrics,
   firstHitRank,
+  matchedByKeywordsOnly,
   type EvalCaseResult,
   type EvalMetrics,
 } from "#/lib/rag/evaluate";
@@ -63,6 +64,10 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
   const [results, setResults] = React.useState<EvalCaseResult[] | null>(null);
   const [error, setError] = React.useState<unknown>(null);
 
+  /** Both buttons are only disabled on the next render. */
+  const adding = React.useRef(false);
+  const testing = React.useRef(false);
+
   const cases = useQuery({
     queryKey: RAG_QUERY_KEYS.evalCases(collection.id),
     queryFn: () => RagService.listEvalCases(collection.id),
@@ -75,6 +80,8 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
   const add = async (event: React.FormEvent) => {
     event.preventDefault();
     if (question.trim().length < 3 || !expected.trim()) return;
+    if (adding.current) return;
+    adding.current = true;
     setError(null);
     try {
       await RagService.addEvalCase(
@@ -90,12 +97,15 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
       });
     } catch (e) {
       setError(e);
+    } finally {
+      adding.current = false;
     }
   };
 
   const run = async () => {
     const list = cases.data ?? [];
-    if (!list.length) return;
+    if (!list.length || testing.current) return;
+    testing.current = true;
     setError(null);
     setResults(null);
     const out: EvalCaseResult[] = [];
@@ -115,6 +125,10 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
           expected: list[i].expected,
           rank: firstHitRank(response.results, list[i].expected),
           topTitle: response.results[0]?.title ?? null,
+          keywordOnly: matchedByKeywordsOnly(
+            response.results,
+            collection.chunk_count > 0,
+          ),
         });
       }
       setResults(out);
@@ -130,6 +144,7 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
     } catch (e) {
       setError(e);
     } finally {
+      testing.current = false;
       setRunning(null);
     }
   };
@@ -191,6 +206,14 @@ export function RagQualityTab({ collection }: { collection: RagCollection }) {
           <p className="text-xs text-[var(--text-secondary)]">
             {t(I18nKey.RAG$METRICS_HINT)}
           </p>
+          {results.some((r) => r.keywordOnly) ? (
+            <p
+              data-testid="rag-keyword-only"
+              className="text-xs text-[var(--warning-500)]"
+            >
+              {t(I18nKey.RAG$KEYWORD_ONLY_EVAL)}
+            </p>
+          ) : null}
         </>
       ) : null}
       {cases.data && cases.data.length === 0 ? (

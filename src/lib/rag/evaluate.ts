@@ -22,6 +22,8 @@ export interface EvalCaseResult {
   expected: string;
   rank: number | null;
   topTitle: string | null;
+  /** The search could not compare by meaning, which lowers the score. */
+  keywordOnly?: boolean;
 }
 
 export interface EvalMetrics {
@@ -87,6 +89,20 @@ export function firstHitRank(
     ),
   );
   return index === -1 ? null : index + 1;
+}
+
+/**
+ * Whether a search matched by keywords alone. Search by meaning always ranks
+ * something in a collection with passages, so no result there says the same.
+ */
+export function matchedByKeywordsOnly(
+  hits: readonly { vector_rank: number | null }[],
+  hasPassages: boolean,
+): boolean {
+  return (
+    (hits.length > 0 || hasPassages) &&
+    hits.every((hit) => hit.vector_rank === null)
+  );
 }
 
 export function computeMetrics(

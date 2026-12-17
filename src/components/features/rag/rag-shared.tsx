@@ -63,18 +63,23 @@ export const SOURCE_KIND_HINT: Record<RagSourceKind, I18nKey> = {
   memory: I18nKey.RAG$KIND_MEMORY_HINT,
 };
 
-const STATUS_LABEL: Record<RagSourceStatus, I18nKey> = {
+/** "empty": the sync worked, but there was nothing in the source to search. */
+type SourcePillStatus = RagSourceStatus | "empty";
+
+const STATUS_LABEL: Record<SourcePillStatus, I18nKey> = {
   pending: I18nKey.RAG$STATUS_PENDING,
   syncing: I18nKey.RAG$STATUS_SYNCING,
   ready: I18nKey.RAG$STATUS_READY,
   error: I18nKey.RAG$STATUS_ERROR,
+  empty: I18nKey.RAG$STATUS_EMPTY,
 };
 
-const STATUS_CLASS: Record<RagSourceStatus, string> = {
+const STATUS_CLASS: Record<SourcePillStatus, string> = {
   pending: "bg-[var(--oh-interactive-hover)] text-[var(--text-secondary)]",
   syncing: "bg-amber-500/15 text-[var(--warning-500)]",
   ready: "bg-emerald-500/15 text-success",
   error: "bg-red-500/15 text-danger",
+  empty: "bg-amber-500/15 text-[var(--warning-500)]",
 };
 
 export function SourceKindIcon({
@@ -101,7 +106,7 @@ export function SourceKindIcon({
   }
 }
 
-export function StatusPill({ status }: { status: RagSourceStatus }) {
+export function StatusPill({ status }: { status: SourcePillStatus }) {
   const { t } = useTranslation("openhands");
   return (
     <span

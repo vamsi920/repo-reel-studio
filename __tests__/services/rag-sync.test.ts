@@ -198,6 +198,23 @@ describe("syncSource", () => {
     expect(result).toMatchObject({ documents: 2, chunks: 9, removed: 1 });
   });
 
+  it("reports how many documents were saved for keyword search only", async () => {
+    ragService.ingest.mockResolvedValue({
+      written: 1,
+      skipped: 0,
+      chunks: 1,
+      keyword_only: 1,
+    });
+
+    const result = await syncSource(SOURCE, {
+      kind: "text",
+      title: "Wifi",
+      text: "Wifi: quokka9",
+    });
+
+    expect(result.keywordOnly).toBe(1);
+  });
+
   it("records the failure on the source when indexing fails", async () => {
     ragService.githubFiles.mockRejectedValue(new Error("repository_not_found"));
 

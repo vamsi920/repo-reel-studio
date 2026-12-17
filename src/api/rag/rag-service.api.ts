@@ -14,6 +14,7 @@
  * takes longer than that.
  */
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { resolveOrgId } from "#/lib/data-platform/repositories/repository-identity";
 
 export type RagSourceKind =
@@ -242,6 +243,11 @@ function check<T>(result: {
   return result.data as T;
 }
 
+/** Names saved before they were cleaned on the way in. */
+function cleanTitles(hits: RagHit[]): RagHit[] {
+  return hits.map((hit) => ({ ...hit, title: stripBidiOverrides(hit.title) }));
+}
+
 async function requireOrgId(): Promise<string> {
   const orgId = await resolveOrgId();
   if (!orgId) throw new RagServiceError("no_team", 403);
@@ -279,6 +285,8 @@ export const RagService = {
       const s = byId.get(row.id);
       return {
         ...row,
+        name: stripBidiOverrides(row.name),
+        description: stripBidiOverrides(row.description),
         source_count: Number(s?.source_count ?? 0),
         document_count: Number(s?.document_count ?? 0),
         chunk_count: Number(s?.chunk_count ?? 0),
@@ -302,8 +310,8 @@ export const RagService = {
         .from("rag_collections")
         .insert({
           org_id: orgId,
-          name: name.trim(),
-          description: description.trim(),
+          name: stripBidiOverrides(name).trim(),
+          description: stripBidiOverrides(description).trim(),
         })
         .select("id")
         .single(),
@@ -317,7 +325,13 @@ export const RagService = {
     check(
       await client()
         .from("rag_collections")
-        .update({ ...patch, updated_at: new Date().toISOString() })
+        .update({
+          ...patch,
+          ...(patch.name !== undefined
+            ? { name: stripBidiOverrides(patch.name) }
+            : {}),
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", id),
     );
   },
@@ -327,13 +341,14 @@ export const RagService = {
   },
 
   async listSources(collectionId: string): Promise<RagSource[]> {
-    return check(
+    const rows = check(
       await client()
         .from("rag_sources")
         .select("*")
         .eq("collection_id", collectionId)
         .order("created_at", { ascending: true }),
     ) as RagSource[];
+    return rows.map((row) => ({ ...row, name: stripBidiOverrides(row.name) }));
   },
 
   async createSource(
@@ -350,7 +365,7 @@ export const RagService = {
           collection_id: collectionId,
           org_id: orgId,
           kind,
-          name: name.slice(0, 300),
+          name: stripBidiOverrides(name).slice(0, 300),
           config,
         })
         .select("*")
@@ -372,7 +387,7 @@ export const RagService = {
   },
 
   async listDocuments(sourceId: string): Promise<RagDocument[]> {
-    return check(
+    const rows = check(
       await client()
         .from("rag_documents")
         .select(
@@ -382,16 +397,23 @@ export const RagService = {
         .order("title")
         .limit(500),
     ) as RagDocument[];
+    return rows.map((row) => ({
+      ...row,
+      title: stripBidiOverrides(row.title),
+    }));
   },
 
   ingest(sourceId: string, documents: IngestDocumentPayload[]) {
-    return callRag<{ written: number; skipped: number; chunks: number }>(
-      "ingest",
-      {
-        source_id: sourceId,
-        documents,
-      },
-    );
+    return callRag<{
+      written: number;
+      skipped: number;
+      chunks: number;
+      /** Documents saved without embeddings; absent on older services. */
+      keyword_only?: number;
+    }>("ingest", {
+      source_id: sourceId,
+      documents,
+    });
   },
 
   finishSync(
@@ -409,28 +431,30 @@ export const RagService = {
     );
   },
 
-  search(
+  async search(
     collectionIds: string[],
     query: string,
     options: RagQueryOptions = {},
   ) {
-    return callRag<RagSearchResponse>("search", {
+    const response = await callRag<RagSearchResponse>("search", {
       collection_ids: collectionIds,
       query,
       ...options,
     });
+    return { ...response, results: cleanTitles(response.results) };
   },
 
-  answer(
+  async answer(
     collectionIds: string[],
     query: string,
     options: RagQueryOptions = {},
   ) {
-    return callRag<RagAnswerResponse>("answer", {
+    const response = await callRag<RagAnswerResponse>("answer", {
       collection_ids: collectionIds,
       query,
       ...options,
     });
+    return { ...response, sources: cleanTitles(response.sources) };
   },
 
   fetchUrl(url: string) {

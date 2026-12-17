@@ -27,7 +27,7 @@ import type { KnowledgeRepository } from "#/lib/knowledge/knowledge-engine";
  * Part of every document hash: bump it when chunking or redaction changes so
  * the next re-sync re-indexes documents whose source text did not change.
  */
-export const INGEST_PIPELINE_VERSION = 2;
+export const INGEST_PIPELINE_VERSION = 3;
 
 /** The service accepts 250 chunks per request; leave room for small documents. */
 const CHUNKS_PER_REQUEST = 200;
@@ -56,6 +56,8 @@ export interface SyncResult {
   redacted: number;
   truncated: string[];
   unreadable: string[];
+  /** Documents saved without embeddings: only keywords can find them. */
+  keywordOnly: number;
 }
 
 interface BuiltSource {
@@ -383,11 +385,13 @@ export async function syncSource(
     const filled = built.documents.filter((d) => d.chunks.length > 0);
     const batches = batchDocuments(filled);
     let skipped = 0;
+    let keywordOnly = 0;
     for (let i = 0; i < batches.length; i += 1) {
       onProgress?.({ phase: "embedding", done: i, total: batches.length });
 
       const result = await RagService.ingest(source.id, batches[i]);
       skipped += result.skipped;
+      keywordOnly += result.keyword_only ?? 0;
     }
     onProgress?.({
       phase: "finishing",
@@ -404,6 +408,7 @@ export async function syncSource(
       redacted: built.redacted,
       truncated: built.truncated,
       unreadable: built.unreadable,
+      keywordOnly,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

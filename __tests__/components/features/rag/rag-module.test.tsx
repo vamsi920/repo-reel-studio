@@ -12,6 +12,8 @@ import { renderWithProviders } from "test-utils";
 import { RagHome } from "#/components/features/rag/rag-home";
 import { RagAskTab } from "#/components/features/rag/rag-ask-tab";
 import { RagSourcesTab } from "#/components/features/rag/rag-sources-tab";
+import { RagConnectTab } from "#/components/features/rag/rag-connect-tab";
+import { RagQualityTab } from "#/components/features/rag/rag-quality-tab";
 import { RagCollectionPage } from "#/components/features/rag/rag-collection-page";
 import {
   RagServiceError,
@@ -26,6 +28,17 @@ const ragService = vi.hoisted(() => ({
   listSources: vi.fn(),
   deleteCollection: vi.fn(),
   createCollection: vi.fn(),
+  listEvalCases: vi.fn(),
+  listEvalRuns: vi.fn(),
+  addEvalCase: vi.fn(),
+  saveEvalRun: vi.fn(),
+  listApiKeys: vi.fn(),
+  createApiKey: vi.fn(),
+}));
+vi.mock("#/services/rag-agents", () => ({
+  isRagConnectedToAgents: async () => false,
+  connectRagToAgents: vi.fn(),
+  disconnectRagFromAgents: vi.fn(),
 }));
 const addAndSyncSource = vi.hoisted(() => vi.fn());
 
@@ -74,6 +87,17 @@ const HIT = {
 beforeEach(() => {
   vi.clearAllMocks();
 });
+
+/** Two submits in one React batch, as a double click is. */
+function submitTwice(form: HTMLElement) {
+  act(() => {
+    for (let i = 0; i < 2; i += 1) {
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    }
+  });
+}
 
 describe("RagHome", () => {
   it("lists the team's collections with their size", async () => {
@@ -173,16 +197,71 @@ describe("RagSourcesTab", () => {
       target: { value: "Deploys need two approvals." },
     });
 
-    const form = screen.getByTestId("rag-add-source-form");
-    act(() => {
-      for (let i = 0; i < 2; i += 1) {
-        form.dispatchEvent(
-          new Event("submit", { bubbles: true, cancelable: true }),
-        );
-      }
-    });
+    submitTwice(screen.getByTestId("rag-add-source-form"));
 
     expect(addAndSyncSource).toHaveBeenCalledTimes(1);
+  });
+
+  const SYNCED = {
+    documents: 1,
+    chunks: 1,
+    skipped: 0,
+    removed: 0,
+    redacted: 0,
+    truncated: [],
+    unreadable: [],
+    keywordOnly: 0,
+  };
+
+  async function indexText(result: typeof SYNCED) {
+    addAndSyncSource.mockResolvedValue({ source: {}, result });
+    await openForm("text");
+    fireEvent.change(screen.getByTestId("rag-text-title"), {
+      target: { value: "Runbook" },
+    });
+    fireEvent.change(screen.getByTestId("rag-text-body"), {
+      target: { value: "---" },
+    });
+    fireEvent.submit(screen.getByTestId("rag-add-source-form"));
+    return screen.findByTestId("rag-sync-result");
+  }
+
+  it("says nothing was indexed and keeps the text in the form", async () => {
+    const line = await indexText({ ...SYNCED, documents: 0, chunks: 0 });
+
+    expect(line).toHaveTextContent("RAG$SYNC_NOTHING");
+    expect(line).not.toHaveTextContent("RAG$SYNC_DONE");
+    expect(screen.getByTestId("rag-text-body")).toHaveValue("---");
+  });
+
+  it("says when passages were saved for keyword search only", async () => {
+    const line = await indexText({ ...SYNCED, keywordOnly: 1 });
+
+    expect(line).toHaveTextContent("RAG$SYNC_DONE");
+    expect(line).toHaveTextContent("RAG$KEYWORD_ONLY_INDEXED");
+    expect(screen.getByTestId("rag-text-body")).toHaveValue("");
+  });
+
+  it("does not call a source without documents ready", async () => {
+    ragService.listSources.mockResolvedValue([
+      {
+        id: "src-1",
+        kind: "text",
+        name: "Runbook",
+        config: {},
+        status: "ready",
+        error: null,
+        document_count: 0,
+        chunk_count: 0,
+        last_synced_at: "2026-12-15T12:00:00Z",
+      },
+    ]);
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+
+    const row = await screen.findByTestId("rag-source-row");
+
+    expect(row).toHaveTextContent("RAG$STATUS_EMPTY");
+    expect(row).not.toHaveTextContent("RAG$STATUS_READY");
   });
 
   it("offers a translated file button and names the chosen files", async () => {
@@ -261,7 +340,105 @@ describe("RagSourcesTab", () => {
   });
 });
 
+const KEYWORD_HIT = { ...HIT, vector_rank: null, vector_similarity: null };
+
+describe("RagQualityTab", () => {
+  const CASE = {
+    id: "case-1",
+    collection_id: "col-1",
+    question: "Who approves deploys?",
+    expected: "two approvals",
+    created_at: "2026-11-25T00:00:00Z",
+  };
+
+  beforeEach(() => {
+    ragService.listEvalCases.mockResolvedValue([CASE]);
+    ragService.listEvalRuns.mockResolvedValue([]);
+    ragService.saveEvalRun.mockResolvedValue(undefined);
+  });
+
+  it("adds a test once on a double click", async () => {
+    ragService.addEvalCase.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<RagQualityTab collection={COLLECTION} />);
+    const question = await screen.findByTestId("rag-eval-question");
+    fireEvent.change(question, { target: { value: "Who approves?" } });
+    fireEvent.change(screen.getByTestId("rag-eval-expected"), {
+      target: { value: "two" },
+    });
+
+    submitTwice(question.closest("form")!);
+
+    expect(ragService.addEvalCase).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["keyword matches", [KEYWORD_HIT], true],
+    ["no match at all in a filled collection", [], true],
+    ["a match by meaning", [HIT], false],
+  ])("explains the scores after %s", async (_, results, explained) => {
+    ragService.search.mockResolvedValue({ query: "", results, timings: {} });
+    renderWithProviders(<RagQualityTab collection={COLLECTION} />);
+    await screen.findByTestId("rag-eval-case");
+
+    fireEvent.click(screen.getByTestId("rag-eval-run"));
+
+    await screen.findByTestId("rag-metrics");
+    expect(Boolean(screen.queryByTestId("rag-keyword-only"))).toBe(explained);
+  });
+});
+
+describe("RagConnectTab", () => {
+  it("creates one key on a double click", async () => {
+    ragService.listApiKeys.mockResolvedValue([]);
+    ragService.createApiKey.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<RagConnectTab collection={COLLECTION} />);
+    const name = await screen.findByTestId("rag-key-name");
+
+    submitTwice(name.closest("form")!);
+
+    expect(ragService.createApiKey).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("RagAskTab", () => {
+  async function searchFor(results: object[]) {
+    ragService.search.mockResolvedValue({ query: "", results, timings: {} });
+    renderWithProviders(<RagAskTab collection={COLLECTION} />);
+    fireEvent.click(screen.getByTestId("rag-mode-search"));
+    fireEvent.change(screen.getByTestId("rag-question"), {
+      target: { value: "deploy" },
+    });
+    fireEvent.click(screen.getByTestId("rag-ask"));
+    return (await screen.findAllByTestId("rag-why"))[0];
+  }
+
+  it("leaves out the ranks a keyword-only result does not have, and says why", async () => {
+    const why = await searchFor([KEYWORD_HIT]);
+
+    expect(why.textContent).toBe("RAG$WHY_KEYWORDS");
+    expect(screen.getByTestId("rag-keyword-only")).toBeInTheDocument();
+  });
+
+  it("shows every rank of a result found both ways", async () => {
+    const why = await searchFor([HIT, { ...KEYWORD_HIT, chunk_id: "ch-2" }]);
+
+    expect(why.textContent).toBe(
+      "RAG$WHY_MEANING · RAG$WHY_KEYWORDS · RAG$WHY_SIMILARITY",
+    );
+    expect(screen.queryByTestId("rag-keyword-only")).not.toBeInTheDocument();
+  });
+
+  it("asks once on a double click", async () => {
+    ragService.answer.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<RagAskTab collection={COLLECTION} />);
+    const question = screen.getByTestId("rag-question");
+    fireEvent.change(question, { target: { value: "How do we deploy?" } });
+
+    submitTwice(question.closest("form")!);
+
+    expect(ragService.answer).toHaveBeenCalledTimes(1);
+  });
+
   it("shows a grounded answer whose citations point at the retrieved passage", async () => {
     ragService.answer.mockResolvedValue({
       query: "How do we deploy?",

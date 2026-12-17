@@ -31,10 +31,14 @@ export interface ChunkOptions {
 
 export const DEFAULT_TARGET_TOKENS = 400;
 export const DEFAULT_OVERLAP_TOKENS = 60;
-const MIN_CHUNK_CHARS = 20;
 
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / 4);
+}
+
+/** Rules, brackets and other leftovers without a letter or digit say nothing. */
+function isReadable(text: string): boolean {
+  return /[\p{L}\p{N}]/u.test(text);
 }
 
 function makeChunk(content: string, headingPath: string): Chunk {
@@ -59,7 +63,9 @@ function packParagraphs(
     // then on hard length as a last resort (minified text, long tables).
     .flatMap((p) => {
       if (p.length <= maxChars) return [p];
-      const sentences = p.match(/[^.!?\n]+[.!?]*\s*|\n/g) ?? [p];
+      const sentences = p.match(/[.!?]*[^.!?\n]+[.!?]*\s*|[.!?]+\s*|\n/g) ?? [
+        p,
+      ];
       const pieces: string[] = [];
       let current = "";
       for (const sentence of sentences) {
@@ -91,7 +97,7 @@ function packParagraphs(
     current = current ? `${current}\n\n${paragraph}` : paragraph;
   }
   if (current.trim()) chunks.push(makeChunk(current, headingPath));
-  return chunks.filter((c) => c.content.length >= MIN_CHUNK_CHARS);
+  return chunks.filter((c) => isReadable(c.content));
 }
 
 /** Markdown and markdown-like text (KT pages, READMEs, converted documents). */
@@ -103,9 +109,12 @@ export function chunkMarkdown(
   const overlap = options.overlapTokens ?? DEFAULT_OVERLAP_TOKENS;
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const trail: string[] = [];
-  const sections: { heading: string; body: string[] }[] = [
-    { heading: "", body: [] },
-  ];
+  const sections: {
+    title: string;
+    heading: string;
+    level: number;
+    body: string[];
+  }[] = [{ title: "", heading: "", level: 0, body: [] }];
   let inFence = false;
   for (const line of lines) {
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
@@ -115,7 +124,9 @@ export function chunkMarkdown(
       trail.length = level - 1;
       trail[level - 1] = match[2].trim();
       sections.push({
+        title: trail[level - 1],
         heading: trail.filter(Boolean).join(" > "),
+        level,
         body: [],
       });
     } else {
@@ -135,23 +146,24 @@ export function chunkMarkdown(
       pending = null;
     }
   };
-  for (const section of sections) {
+  sections.forEach((section, index) => {
     const body = section.body.join("\n").trim();
-    if (!body) continue;
-    const textWithTitle = section.heading
-      ? `${section.heading.split(" > ").pop()}\n\n${body}`
-      : body;
+    // Subsections carry an empty section's title in their heading trail.
+    // Without any, the title is all the text there is, so it is the passage.
+    const hasSubsections = sections[index + 1]?.level > section.level;
+    if (!body && (!section.heading || hasSubsections)) return;
+    const textWithTitle = [section.title, body].filter(Boolean).join("\n\n");
     if (
       pending &&
       estimateTokens(pending.text + textWithTitle) <= target &&
       parentOf(pending.heading) === parentOf(section.heading)
     ) {
       pending.text += `\n\n${textWithTitle}`;
-      continue;
+      return;
     }
     flush();
     pending = { heading: section.heading, text: textWithTitle };
-  }
+  });
   flush();
   return chunks;
 }
@@ -196,7 +208,7 @@ export function chunkCode(
   const chunks: Chunk[] = [];
   let pending: { start: number; end: number; text: string } | null = null;
   const emit = (start: number, end: number, body: string) => {
-    if (body.trim().length < MIN_CHUNK_CHARS) return;
+    if (!isReadable(body)) return;
     if (body.length <= maxChars) {
       chunks.push(makeChunk(body, `${path}:${start}-${end}`));
       return;
@@ -219,7 +231,7 @@ export function chunkCode(
         piece = [];
       }
     });
-    if (piece.join("\n").trim().length >= MIN_CHUNK_CHARS) {
+    if (isReadable(piece.join("\n"))) {
       chunks.push(
         makeChunk(
           piece.join("\n"),

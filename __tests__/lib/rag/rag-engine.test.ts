@@ -63,6 +63,54 @@ describe("chunkMarkdown", () => {
   });
 });
 
+// BF-228: text that chunked to nothing was reported as indexed.
+describe("text that is all heading or very short", () => {
+  it.each([
+    ["a heading with no body", "a.md", "# Refunds. Customers may ask.", 1],
+    ["a heading that contains a >", "a.md", "# Settings > Models", 1],
+    ["a short markdown note", "a.md", "Wifi: quokka9", 1],
+    ["a short config file", "a.yaml", "port: 80", 1],
+    ["a short code file", "a.py", "PORT = 80", 1],
+    ["a file with nothing readable", "a.md", "---\n\n***", 0],
+  ])("%s", (_, name, text, count) => {
+    const chunks = chunkDocument(name, text);
+
+    expect(chunks).toHaveLength(count);
+    if (count) expect(chunks[0].content).toBe(text.replace(/^# /, ""));
+  });
+
+  it("keeps a bare last heading, but adds no passage for one whose children have the text", () => {
+    const chunks = chunkMarkdown(
+      "# Guide\n\n## Setup\n\nInstall the tools first.\n\n# Rollbacks are automatic",
+    );
+
+    expect(chunks.map((c) => c.content)).toEqual([
+      "Setup\n\nInstall the tools first.",
+      "Rollbacks are automatic",
+    ]);
+  });
+
+  it("keeps a one-line declaration in front of a long one", () => {
+    const body = Array.from({ length: 30 }, (_, i) => `  step(${i});`);
+    const source = ["const A = 1;", "function run() {", ...body, "}"];
+
+    const chunks = chunkCode("a.ts", source.join("\n"), { targetTokens: 60 });
+
+    expect(chunks[0]).toMatchObject({
+      content: "const A = 1;",
+      headingPath: "a.ts:1-1",
+    });
+  });
+
+  it("keeps punctuation that starts a sentence of a long paragraph", () => {
+    const text = `${"Edit the file. ".repeat(10)}.env holds the keys.`;
+
+    const chunks = chunkMarkdown(text, { targetTokens: 20, overlapTokens: 0 });
+
+    expect(chunks.map((c) => c.content).join(" ")).toContain(".env holds");
+  });
+});
+
 describe("chunkCode", () => {
   it("cuts at top-level declarations and records the line range", () => {
     const source = [

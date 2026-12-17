@@ -54,6 +54,8 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
   const [copied, copy] = useCopy();
+  /** `busy` only disables the buttons on the next render. */
+  const inFlight = React.useRef(false);
 
   const keys = useQuery({
     queryKey: RAG_QUERY_KEYS.apiKeys,
@@ -66,6 +68,8 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
   });
 
   const act = async (fn: () => Promise<unknown>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -73,6 +77,7 @@ export function RagConnectTab({ collection }: { collection: RagCollection }) {
     } catch (e) {
       setError(e);
     } finally {
+      inFlight.current = false;
       setBusy(false);
       void queryClient.invalidateQueries({ queryKey: RAG_QUERY_KEYS.apiKeys });
       void queryClient.invalidateQueries({ queryKey: RAG_QUERY_KEYS.agents });

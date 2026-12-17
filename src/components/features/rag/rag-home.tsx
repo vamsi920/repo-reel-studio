@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Library, Plus } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { RagService, isRagAvailable } from "#/api/rag/rag-service.api";
+import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { useNavigation } from "#/context/navigation-context";
 import {
   ErrorNote,
@@ -44,9 +45,10 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
   const inFlight = React.useRef(false);
   const nameRef = React.useRef<HTMLInputElement>(null);
   React.useEffect(() => nameRef.current?.focus(), []);
+  const cleanName = stripBidiOverrides(name).trim();
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!name.trim() || inFlight.current) return;
+    if (!cleanName || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -94,7 +96,7 @@ function NewCollectionForm({ onDone }: { onDone: (id?: string) => void }) {
           type="submit"
           data-testid="rag-create-collection"
           className={ragPrimaryButtonClassName}
-          disabled={busy || !name.trim()}
+          disabled={busy || !cleanName}
         >
           {t(I18nKey.RAG$CREATE)}
         </button>

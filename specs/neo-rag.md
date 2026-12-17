@@ -153,6 +153,10 @@ document so a 5k-page Confluence space does not time out an Edge Function.
   `extractSymbols` regions, tickets as title + description + comments,
   tables row-groups with their header repeated. Target ~400 tokens, 15%
   overlap only when a section must be split.
+- **No text is dropped for its size**: a short document is one chunk, and a
+  heading with no body and no subsections becomes its own content. Only pieces
+  without a letter or digit (rules, lone brackets) are left out. A sync that
+  indexes nothing says so and is never shown as "Ready".
 - **Enrich**: prepend a one-line context header to each chunk before
   embedding ("From repo acme/api, file src/auth.ts, function verifyToken") —
   the cheap version of contextual retrieval, measurably better recall.

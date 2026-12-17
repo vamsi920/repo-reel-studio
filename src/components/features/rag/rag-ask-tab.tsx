@@ -8,6 +8,7 @@ import {
   type RagHit,
   type RagSearchResponse,
 } from "#/api/rag/rag-service.api";
+import { matchedByKeywordsOnly } from "#/lib/rag/evaluate";
 import { segmentAnswer } from "#/lib/rag/citations";
 import {
   ErrorNote,
@@ -20,6 +21,18 @@ import {
 
 type Mode = "answer" | "search";
 
+function KeywordOnlyNote() {
+  const { t } = useTranslation("openhands");
+  return (
+    <p
+      data-testid="rag-keyword-only"
+      className="text-xs text-[var(--warning-500)]"
+    >
+      {t(I18nKey.RAG$KEYWORD_ONLY_RESULTS)}
+    </p>
+  );
+}
+
 function HitCard({
   hit,
   n,
@@ -31,6 +44,20 @@ function HitCard({
 }) {
   const { t } = useTranslation("openhands");
   const [open, setOpen] = React.useState(false);
+  // Only the ways this passage was actually found.
+  const why = [
+    hit.vector_rank !== null
+      ? t(I18nKey.RAG$WHY_MEANING, { rank: hit.vector_rank })
+      : null,
+    hit.text_rank !== null
+      ? t(I18nKey.RAG$WHY_KEYWORDS, { rank: hit.text_rank })
+      : null,
+    hit.vector_similarity !== null
+      ? t(I18nKey.RAG$WHY_SIMILARITY, {
+          similarity: hit.vector_similarity.toFixed(2),
+        })
+      : null,
+  ].filter(Boolean);
   const external = hit.uri && /^https?:/.test(hit.uri);
   return (
     <li
@@ -69,13 +96,9 @@ function HitCard({
         {hit.content}
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-        <span data-testid="rag-why">
-          {t(I18nKey.RAG$WHY_RETRIEVED, {
-            vector: hit.vector_rank ?? "–",
-            text: hit.text_rank ?? "–",
-            similarity: hit.vector_similarity?.toFixed(2) ?? "–",
-          })}
-        </span>
+        {why.length ? (
+          <span data-testid="rag-why">{why.join(" · ")}</span>
+        ) : null}
         {hit.rerank_score !== null ? (
           <span>
             {t(I18nKey.RAG$RERANK_SCORE, { score: hit.rerank_score })}
@@ -156,6 +179,9 @@ function AnswerView({ result }: { result: RagAnswerResponse }) {
           <h3 className="text-sm font-medium text-[var(--text-primary)]">
             {t(I18nKey.RAG$SOURCES_USED)}
           </h3>
+          {matchedByKeywordsOnly(result.sources, false) ? (
+            <KeywordOnlyNote />
+          ) : null}
           <ol className="flex flex-col gap-2">
             {result.sources.map((hit, i) => (
               <HitCard
@@ -182,10 +208,13 @@ export function RagAskTab({ collection }: { collection: RagCollection }) {
   const [error, setError] = React.useState<unknown>(null);
   const [answer, setAnswer] = React.useState<RagAnswerResponse | null>(null);
   const [search, setSearch] = React.useState<RagSearchResponse | null>(null);
+  /** `busy` only disables the button on the next render. */
+  const inFlight = React.useRef(false);
 
   const ask = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (question.trim().length < 2) return;
+    if (question.trim().length < 2 || inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     setAnswer(null);
@@ -210,6 +239,7 @@ export function RagAskTab({ collection }: { collection: RagCollection }) {
     } catch (e) {
       setError(e);
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -292,6 +322,10 @@ export function RagAskTab({ collection }: { collection: RagCollection }) {
       ) : null}
       <ErrorNote error={error} />
       {answer ? <AnswerView result={answer} /> : null}
+      {search &&
+      matchedByKeywordsOnly(search.results, collection.chunk_count > 0) ? (
+        <KeywordOnlyNote />
+      ) : null}
       {search ? (
         search.results.length ? (
           <ol className="flex flex-col gap-2">
