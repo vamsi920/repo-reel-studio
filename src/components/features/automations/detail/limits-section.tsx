@@ -145,7 +145,10 @@ export function LimitsSection({ automationId }: LimitsSectionProps) {
               type="number"
               label={t(I18nKey.AUTOMATIONS$LIMITS$BUDGET_LABEL)}
               value={budget}
-              onChange={setBudget}
+              onChange={(value) => {
+                setBudget(value);
+                setBudgetError(null);
+              }}
               error={budgetError ?? undefined}
               showOptionalTag
               min={0}
@@ -162,7 +165,10 @@ export function LimitsSection({ automationId }: LimitsSectionProps) {
               type="number"
               label={t(I18nKey.AUTOMATIONS$LIMITS$RATE_LABEL)}
               value={perHour}
-              onChange={setPerHour}
+              onChange={(value) => {
+                setPerHour(value);
+                setPerHourError(null);
+              }}
               error={perHourError ?? undefined}
               showOptionalTag
               min={1}
@@ -196,7 +202,8 @@ export function LimitsSection({ automationId }: LimitsSectionProps) {
             type="button"
             variant="primary"
             onClick={handleSave}
-            isDisabled={saveMutation.isPending}
+            // Saving before the stored limits arrived would erase them.
+            isDisabled={!loaded || saveMutation.isPending}
           >
             {t(I18nKey.BUTTON$SAVE)}
           </BrandButton>

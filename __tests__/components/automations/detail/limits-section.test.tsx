@@ -109,6 +109,16 @@ describe("LimitsSection", () => {
     );
   });
 
+  it("cannot be saved before the stored limits arrived, which would erase them", () => {
+    vi.mocked(AutomationPolicyService.get).mockReturnValue(
+      new Promise(() => {}),
+    );
+
+    renderWithBackend(<LimitsSection automationId="a1" />);
+
+    expect(screen.getByTestId("automation-limits-save")).toBeDisabled();
+  });
+
   it("saves the limits the user sets and rejects an invalid hourly limit", async () => {
     const user = userEvent.setup();
     vi.mocked(AutomationPolicyService.get).mockResolvedValue({
@@ -127,6 +137,10 @@ describe("LimitsSection", () => {
 
     await user.clear(perHour);
     await user.type(perHour, "4");
+    // The complaint goes as soon as the value is corrected.
+    expect(
+      screen.queryByText(I18nKey.AUTOMATIONS$LIMITS$INVALID_RATE),
+    ).not.toBeInTheDocument();
     await user.type(screen.getByTestId("automation-limits-budget"), "5");
     await user.click(
       screen.getByRole("switch", {
