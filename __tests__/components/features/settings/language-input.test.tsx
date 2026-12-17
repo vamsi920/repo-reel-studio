@@ -68,9 +68,9 @@ describe("LanguageInput", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Arabic" }));
+    await user.click(screen.getByRole("button", { name: "العربية" }));
     expect(screen.getByTestId("language-input-rtl-note")).toBeInTheDocument();
-    expect(onChange).toHaveBeenLastCalledWith("Arabic");
+    expect(onChange).toHaveBeenLastCalledWith("العربية");
 
     await user.click(screen.getByRole("button", { name: "Deutsch" }));
     expect(screen.queryByTestId("language-input-rtl-note")).toBeNull();

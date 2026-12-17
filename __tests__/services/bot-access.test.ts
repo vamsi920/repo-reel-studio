@@ -334,6 +334,13 @@ describe("asking the user", () => {
     expect(openDecisions(bot(id))).toHaveLength(0);
   });
 
+  it("offers the sign-in of a tool that registers OAuth clients itself", async () => {
+    seedBot();
+    expect(await request({ id: "sentry" })).toMatchObject({
+      status: "pending_user",
+    });
+  });
+
   it("finds what a need maps to, in plain words", async () => {
     seedBot();
     const receipt = await act("access", "search", { need: "our Notion wiki" });

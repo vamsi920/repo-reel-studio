@@ -194,6 +194,26 @@ describe("CustomServerEditor", () => {
     });
   });
 
+  it("holds a prefilled new server to the unique-name rule", async () => {
+    const authorizeSpy = vi.spyOn(McpService, "authorizeOAuth");
+    renderWith(
+      <CustomServerEditor
+        server={{ ...EDIT_OAUTH_SERVER, id: "" }}
+        existingServers={[
+          { ...EDIT_OAUTH_SERVER, url: "https://other.example.com/mcp" },
+        ]}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(await screen.findByTestId("submit-button"));
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "SETTINGS$MCP_ERROR_NAME_DUPLICATE",
+    );
+    expect(authorizeSpy).not.toHaveBeenCalled();
+  });
+
   it("closes from the top-right close button", async () => {
     const onClose = vi.fn();
     renderWith(<EditorOnceSettingsLoaded onClose={onClose} />);

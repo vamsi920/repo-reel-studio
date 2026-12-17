@@ -3,6 +3,7 @@ import type {
   MCPAuthenticationConfig,
   MCPOAuthClientAuthMethod,
 } from "#/types/mcp-auth";
+import { toMcpServerName } from "#/utils/mcp-server-name";
 import type {
   IntegrationAuthConfig,
   IntegrationCatalogEntry as MarketplaceEntry,
@@ -42,6 +43,50 @@ export function getDefaultMcpConnectionOption(
   return getMcpConnectionOptions(entry)[0];
 }
 
+/**
+ * Servers whose catalog entry describes the hosted OAuth flow (provider
+ * endpoints and scopes) or no OAuth details at all, but which register OAuth
+ * clients by themselves: each one's `/.well-known/oauth-authorization-server`
+ * publishes a `registration_endpoint` (checked 2026-12-17). fastmcp can sign
+ * in to these without an app of ours. The value is the client authentication
+ * to register with, out of the `token_endpoint_auth_methods_supported` listed
+ * there. HubSpot and Salesforce publish no registration endpoint, so they
+ * must stay out: they need the user's own OAuth app.
+ */
+const SELF_REGISTERING_OAUTH_SERVERS: ReadonlyMap<
+  string,
+  NonNullable<IntegrationOAuthConfig["clientAuthentication"]>
+> = new Map([
+  ["vanta", "none"],
+  ["sentry", "none"],
+  ["miro", "body"],
+  ["webflow", "none"],
+  ["monday", "none"],
+  ["cloudflare-bindings", "none"],
+  ["cloudflare-browser-rendering", "none"],
+  ["cloudflare-builds", "none"],
+  ["cloudflare-observability", "none"],
+  ["paypal", "none"],
+]);
+
+/**
+ * Swap a self-registering server's OAuth details for the server-managed kind.
+ * The catalog's scopes are dropped on purpose: they belong to the provider's
+ * own API (Sentry's and Vanta's are not even offered by their MCP servers), and
+ * without them fastmcp requests the scopes the server advertises.
+ */
+function withServerManagedOAuth(
+  entryId: string,
+  option: McpMarketplaceConnectionOption,
+): McpMarketplaceConnectionOption {
+  const clientAuthentication = SELF_REGISTERING_OAUTH_SERVERS.get(entryId);
+  if (!clientAuthentication || option.auth.strategy !== "oauth2") return option;
+  return {
+    ...option,
+    auth: { ...option.auth, oauth: { clientAuthentication } },
+  };
+}
+
 function isLocallyInstallableMcpOption(
   option: McpMarketplaceConnectionOption,
 ): boolean {
@@ -66,7 +111,9 @@ function isLocallyInstallableMcpOption(
 export function getInstallableMcpConnectionOption(
   entry: MarketplaceEntry,
 ): McpMarketplaceConnectionOption | undefined {
-  return getMcpConnectionOptions(entry).find(isLocallyInstallableMcpOption);
+  return getMcpConnectionOptions(entry)
+    .map((option) => withServerManagedOAuth(entry.id, option))
+    .find(isLocallyInstallableMcpOption);
 }
 
 export function getDefaultMcpTransport(
@@ -105,6 +152,35 @@ export function getMcpOAuthAuthenticationConfig(
     authentication.scopes = option.auth.oauth.scopes;
   }
   return Object.keys(authentication).length > 1 ? authentication : undefined;
+}
+
+/**
+ * A new custom server filled in from a catalog entry that cannot be installed
+ * as is, ready for the user's own OAuth client ID and secret. Scopes are left
+ * to what the server advertises (the catalog's are for the hosted flow).
+ */
+export function toCustomServerDraft(entry: MarketplaceEntry): MCPServerConfig {
+  const option = getDefaultMcpConnectionOption(entry);
+  const name = toMcpServerName(entry.id);
+  if (!option || option.transport.kind === "stdio") {
+    return { id: "", type: "shttp", name };
+  }
+  const clientAuthMethod = toMcpOAuthClientAuthMethod(
+    option.auth.oauth?.clientAuthentication,
+  );
+  return {
+    id: "",
+    type: option.transport.kind,
+    name,
+    url: option.transport.url,
+    auth: {
+      strategy: "oauth2",
+      authentication: {
+        type: "oauth",
+        ...(clientAuthMethod && { client_auth_method: clientAuthMethod }),
+      },
+    },
+  };
 }
 
 export function getMcpMarketplaceCatalog(

@@ -84,6 +84,12 @@ export function MCPServerForm({
   const [error, setError] = React.useState<string | null>(null);
   const formRef = React.useRef<HTMLFormElement>(null);
 
+  // An error describes what was submitted, so it goes with the first edit.
+  const handleConfigChange = () => {
+    setError(null);
+    onConfigChange?.();
+  };
+
   const serverTypeOptions = [
     { key: "sse", label: t(I18nKey.SETTINGS$MCP_SERVER_TYPE_SSE) },
     { key: "stdio", label: t(I18nKey.SETTINGS$MCP_SERVER_TYPE_STDIO) },
@@ -489,7 +495,7 @@ export function MCPServerForm({
       ref={formRef}
       data-testid={formTestId}
       onSubmit={handleSubmit}
-      onChange={onConfigChange}
+      onChange={handleConfigChange}
       className="flex flex-col items-start gap-6"
       noValidate
     >
@@ -502,7 +508,7 @@ export function MCPServerForm({
           selectedKey={serverType}
           onSelectionChange={(key) => {
             setServerType(key as MCPServerType);
-            onConfigChange?.();
+            handleConfigChange();
           }}
           onInputChange={() => {}} // Prevent input changes
           isClearable={false}
@@ -512,7 +518,11 @@ export function MCPServerForm({
         />
       )}
 
-      {error && <p className="text-red-500 text-sm">{error}</p>}
+      {error && (
+        <p role="alert" className="text-red-500 text-sm">
+          {error}
+        </p>
+      )}
 
       {(serverType === "sse" || serverType === "shttp") && (
         <>
@@ -549,7 +559,7 @@ export function MCPServerForm({
             selectedKey={authMode}
             onSelectionChange={(key) => {
               setAuthMode(key as RemoteAuthMode);
-              onConfigChange?.();
+              handleConfigChange();
             }}
             onInputChange={() => {}}
             isClearable={false}
@@ -604,7 +614,7 @@ export function MCPServerForm({
                 selectedKey={oauthClientAuthMethod}
                 onSelectionChange={(key) => {
                   setOAuthClientAuthMethod(key as OAuthClientAuthMethodOption);
-                  onConfigChange?.();
+                  handleConfigChange();
                 }}
                 onInputChange={() => {}}
                 isClearable={false}

@@ -265,7 +265,7 @@ describe("AppSettingsScreen", () => {
       name: "SETTINGS$LANGUAGE",
     });
     await user.click(languageInput);
-    await user.click(await screen.findByText("Arabic"));
+    await user.click(await screen.findByText("العربية"));
 
     const submitButton = screen.getByTestId("submit-button");
     expect(submitButton).toBeEnabled();
@@ -283,7 +283,7 @@ describe("AppSettingsScreen", () => {
     await waitFor(() =>
       expect(screen.getByTestId("submit-button")).toBeDisabled(),
     );
-    expect(languageInput).toHaveValue("Arabic");
+    expect(languageInput).toHaveValue("العربية");
   });
 
   it("confirms a language change in the language just chosen", async () => {
@@ -308,7 +308,7 @@ describe("AppSettingsScreen", () => {
     await user.click(
       await screen.findByRole("combobox", { name: "SETTINGS$LANGUAGE" }),
     );
-    await user.click(await screen.findByText("Arabic"));
+    await user.click(await screen.findByText("العربية"));
     await user.click(screen.getByTestId("submit-button"));
 
     await waitFor(() =>

@@ -16,6 +16,7 @@ import type {
   ExtendedMCPTestSuccess,
   MCPServerConfig,
 } from "#/types/mcp-server";
+import { CustomServerEditor } from "./custom-server-editor";
 import { McpSignInHelp } from "./mcp-sign-in-help";
 import type { MCPAuthCredential } from "#/types/mcp-auth";
 import { seedMcpServerHealth } from "#/api/mcp-health/probe-mcp-server-health";
@@ -26,6 +27,8 @@ import { displaySuccessToast } from "#/utils/custom-toast-handlers";
 import {
   getMcpOAuthAuthenticationConfig,
   getInstallableMcpConnectionOption,
+  getDefaultMcpConnectionOption,
+  toCustomServerDraft,
   type McpMarketplaceConnectionOption,
 } from "#/utils/mcp-marketplace-utils";
 import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
@@ -197,6 +200,7 @@ export function InstallServerModal({
     jobId: string;
     url: string;
   } | null>(null);
+  const [isOwnAppFormOpen, setIsOwnAppFormOpen] = React.useState(false);
   const option = getInstallableMcpConnectionOption(entry);
   const template = option?.transport;
 
@@ -275,6 +279,24 @@ export function InstallServerModal({
       } finally {
         onSuccess?.(entry);
         // An inline form's frame closes itself; its onClose means "no".
+        if (!inline) onClose();
+      }
+    })();
+  };
+
+  // Saved by the custom form, which has tested it and seeded its health.
+  const handleOwnAppServerAdded = (
+    server: MCPServerConfig,
+    savedAs: string,
+    tools: readonly string[],
+  ) => {
+    displaySuccessToast(t(I18nKey.MCP$INSTALL_SUCCESS));
+    if (inline) setIsOwnAppFormOpen(false);
+    void (async () => {
+      try {
+        await onInstalled?.(server, savedAs, tools);
+      } finally {
+        onSuccess?.(entry);
         if (!inline) onClose();
       }
     })();
@@ -497,7 +519,25 @@ export function InstallServerModal({
     return handleStdioSubmit();
   };
 
+  const renderOwnAppInfo = () => {
+    const help = getDefaultMcpConnectionOption(entry)?.auth.credentialHelp;
+    return (
+      <div
+        data-testid="mcp-install-own-oauth"
+        className="flex flex-col gap-2 p-3 rounded-lg border border-[var(--oh-border)] bg-base-tertiary"
+      >
+        <p className="text-sm text-secondary-light">
+          {t(I18nKey.MCP$OWN_OAUTH_APP_INFO, { name: entry.name })}
+        </p>
+        {help && (
+          <p className="text-xs text-tertiary-alt">{renderHelperText(help)}</p>
+        )}
+      </div>
+    );
+  };
+
   const renderFields = () => {
+    if (!option) return renderOwnAppInfo();
     if (template?.kind === "shttp" || template?.kind === "sse") {
       const oauthMode = isOAuthOption(option);
       const shouldRenderCredential = optionNeedsCredentialField(option);
@@ -738,34 +778,60 @@ export function InstallServerModal({
         >
           {inline ? t(I18nKey.BOTS$DENY) : t(I18nKey.BUTTON$CANCEL)}
         </BrandButton>
-        <BrandButton
-          type="submit"
-          variant="primary"
-          isDisabled={isPending}
-          testId="mcp-install-submit"
-        >
-          {isTesting || isAuthorizingOAuth
-            ? t(I18nKey.MCP$VERIFYING)
-            : isAdding || isFinalizingInstall
-              ? t(I18nKey.SETTINGS$SAVING)
-              : submitLabel}
-        </BrandButton>
+        {option ? (
+          <BrandButton
+            type="submit"
+            variant="primary"
+            isDisabled={isPending}
+            testId="mcp-install-submit"
+          >
+            {isTesting || isAuthorizingOAuth
+              ? t(I18nKey.MCP$VERIFYING)
+              : isAdding || isFinalizingInstall
+                ? t(I18nKey.SETTINGS$SAVING)
+                : submitLabel}
+          </BrandButton>
+        ) : (
+          <BrandButton
+            type="button"
+            variant="primary"
+            onClick={() => setIsOwnAppFormOpen(true)}
+            testId="mcp-install-own-oauth-setup"
+          >
+            {t(I18nKey.MCP$OWN_OAUTH_APP_SETUP)}
+          </BrandButton>
+        )}
       </div>
     </>
   );
 
+  const ownAppForm = isOwnAppFormOpen && (
+    <CustomServerEditor
+      server={toCustomServerDraft(entry)}
+      existingServers={existingServers}
+      // Closing it takes an inline card back to its question, unanswered.
+      onClose={inline ? () => setIsOwnAppFormOpen(false) : onClose}
+      onAdded={handleOwnAppServerAdded}
+    />
+  );
+
   if (inline) {
     return (
-      <form
-        data-testid="mcp-install-inline"
-        data-marketplace-id={entry.id}
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-3"
-      >
-        {body}
-      </form>
+      <>
+        <form
+          data-testid="mcp-install-inline"
+          data-marketplace-id={entry.id}
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-3"
+        >
+          {body}
+        </form>
+        {ownAppForm}
+      </>
     );
   }
+
+  if (ownAppForm) return ownAppForm;
 
   return (
     <ModalBackdrop onClose={onClose} aria-label={entry.name}>

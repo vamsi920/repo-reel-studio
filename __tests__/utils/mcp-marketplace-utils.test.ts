@@ -5,6 +5,7 @@ import {
   getDefaultMcpTransport,
   getInstallableMcpConnectionOption,
   getMcpMarketplaceCatalog,
+  getMcpOAuthAuthenticationConfig,
   installedServerMatchesQuery,
   marketplaceEntryMatchesQuery,
 } from "#/utils/mcp-marketplace-utils";
@@ -14,7 +15,6 @@ const mcpMarketplace = getMcpMarketplaceCatalog(MCP_MARKETPLACE);
 const slackEntry = mcpMarketplace.find((e) => e.id === "slack")!;
 const tavilyEntry = mcpMarketplace.find((e) => e.id === "tavily")!;
 const linearEntry = mcpMarketplace.find((e) => e.id === "linear")!;
-const filesystemEntry = mcpMarketplace.find((e) => e.id === "filesystem")!;
 
 function optionTransport(entry: typeof slackEntry, optionId = "api") {
   const transport = entry.connectionOptions.find(
@@ -143,6 +143,37 @@ describe("getInstallableMcpConnectionOption", () => {
     expect(option?.auth.strategy).toBe("oauth2");
     expect(option?.transport.kind).toBe("shttp");
   });
+
+  it.each([
+    ["vanta", "none"],
+    ["sentry", "none"],
+    ["miro", "client_secret_post"],
+    ["webflow", "none"],
+    ["monday", "none"],
+    ["cloudflare-bindings", "none"],
+    ["cloudflare-browser-rendering", "none"],
+    ["cloudflare-builds", "none"],
+    ["cloudflare-observability", "none"],
+    ["paypal", "none"],
+  ])(
+    "lets %s sign in through its own client registration, with its own scopes",
+    (id, clientAuthMethod) => {
+      const entry = mcpMarketplace.find((e) => e.id === id)!;
+      const option = getInstallableMcpConnectionOption(entry);
+      expect(getMcpOAuthAuthenticationConfig(option!)).toEqual({
+        type: "oauth",
+        client_auth_method: clientAuthMethod,
+      });
+    },
+  );
+
+  it.each(["hubspot", "salesforce"])(
+    "returns undefined for %s, which needs the user's own OAuth app",
+    (id) => {
+      const entry = mcpMarketplace.find((e) => e.id === id)!;
+      expect(getInstallableMcpConnectionOption(entry)).toBeUndefined();
+    },
+  );
 
   it("returns undefined when the entry has no MCP connection options", () => {
     const noOptionsEntry: Parameters<

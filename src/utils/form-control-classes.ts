@@ -99,6 +99,20 @@ export const formControlMultilineFieldClassName = cn(
   "w-full min-w-0 px-3 py-2 text-sm text-white placeholder:text-tertiary-alt",
 );
 
+/**
+ * Focus ring of a search box drawn as icon + input in one frame. The global
+ * `:focus-visible` outline (neo-design-system.css) would ring the bare input,
+ * a box inside the box that runs over the icon, so the frame carries the same
+ * outline instead. Pair with {@link searchBoxInputFocusClassName}.
+ */
+export const searchBoxFocusClassName = cn(
+  "has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-1",
+  "has-[input:focus-visible]:outline-[var(--primary-500)]",
+);
+
+/** `!` because the global outline is unlayered and beats plain utilities. */
+export const searchBoxInputFocusClassName = "outline-none!";
+
 /** Combobox / search shell (icon + input), e.g. skills toolbar. */
 export const formControlShellClassName = cn(
   formControlHeightClassName,

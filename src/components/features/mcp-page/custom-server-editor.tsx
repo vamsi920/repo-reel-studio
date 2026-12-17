@@ -15,7 +15,11 @@ import { useUpdateMcpServer } from "#/hooks/mutation/use-update-mcp-server";
 import { useDeleteMcpServer } from "#/hooks/mutation/use-delete-mcp-server";
 import { useTestMcpServer } from "#/hooks/mutation/use-test-mcp-server";
 import { useActiveBackend } from "#/contexts/active-backend-context";
-import { ExtendedMCPTestResponse, MCPServerConfig } from "#/types/mcp-server";
+import {
+  ExtendedMCPTestResponse,
+  ExtendedMCPTestSuccess,
+  MCPServerConfig,
+} from "#/types/mcp-server";
 import {
   displayErrorToast,
   displaySuccessToast,
@@ -27,22 +31,30 @@ import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import McpService from "#/api/mcp-service/mcp-service.api";
 import { MCP_RENAME_CREDENTIAL_ERROR } from "#/utils/mcp-config";
+import { McpSignInHelp } from "./mcp-sign-in-help";
 
 interface CustomServerEditorProps {
   server: MCPServerConfig;
   existingServers: MCPServerConfig[];
   onClose: () => void;
+  /** Called once a new server is stored, instead of `onClose`. */
+  onAdded?: (
+    server: MCPServerConfig,
+    savedAs: string,
+    tools: readonly string[],
+  ) => void;
 }
 
 /**
  * Modal wrapper around `MCPServerForm` so users can hand-author
  * arbitrary stdio / SSE / SHTTP entries without reaching for raw JSON.
- * An empty `server.id` means "Add new".
+ * An empty `server.id` means "Add new"; its other fields prefill the form.
  */
 export function CustomServerEditor({
   server,
   existingServers,
   onClose,
+  onAdded,
 }: CustomServerEditorProps) {
   const { t } = useTranslation("openhands");
   const { mutate: addMcpServer, isPending: isAdding } = useAddMcpServer();
@@ -60,6 +72,10 @@ export function CustomServerEditor({
   const [oauthTestResult, setOauthTestResult] =
     React.useState<ExtendedMCPTestResponse | null>(null);
   const [isOauthTesting, setIsOauthTesting] = React.useState(false);
+  const [signIn, setSignIn] = React.useState<{
+    jobId: string;
+    url: string;
+  } | null>(null);
 
   // The MCP connectivity-test endpoint only exists on the local agent-server.
   // For cloud backends `McpService.testServer` short-circuits with a synthetic
@@ -104,6 +120,16 @@ export function CustomServerEditor({
     seedMcpServerHealth(serverToSave, result, otherServers);
   };
 
+  const handleAdded = (
+    added: MCPServerConfig,
+    savedAs: string,
+    result: ExtendedMCPTestSuccess,
+  ) => {
+    seedSavedServerHealth(added, result);
+    if (onAdded) onAdded(added, savedAs, result.tools);
+    else onClose();
+  };
+
   // Shared error handler so both add and update surface backend errors
   // as a toast instead of failing silently — previously these calls
   // had no `onError` and the modal closed even on a 4xx/5xx, leaving
@@ -128,7 +154,7 @@ export function CustomServerEditor({
     setOauthTestResult(null);
     if (payload.auth?.strategy === "oauth2") {
       setIsOauthTesting(true);
-      void McpService.authorizeOAuth(payload)
+      void McpService.authorizeOAuth(payload, setSignIn)
         .then((result) => {
           setOauthTestResult(result);
           if (!result.ok) return;
@@ -149,13 +175,17 @@ export function CustomServerEditor({
             );
           } else {
             addMcpServer(serverToSave, {
-              onSuccess: onSaved,
+              onSuccess: (savedAs) =>
+                handleAdded(serverToSave, savedAs, result),
               onError: handleError,
             });
           }
         })
         .catch(handleError)
-        .finally(() => setIsOauthTesting(false));
+        .finally(() => {
+          setIsOauthTesting(false);
+          setSignIn(null);
+        });
       return;
     }
     testServer(payload, {
@@ -182,7 +212,7 @@ export function CustomServerEditor({
           );
         } else {
           addMcpServer(serverToSave, {
-            onSuccess: onSaved,
+            onSuccess: (savedAs) => handleAdded(serverToSave, savedAs, result),
             onError: handleError,
           });
         }
@@ -204,10 +234,13 @@ export function CustomServerEditor({
     setOauthTestResult(null);
     if (payload.auth?.strategy === "oauth2" && !isCloudBackend) {
       setIsOauthTesting(true);
-      void McpService.authorizeOAuth(payload)
+      void McpService.authorizeOAuth(payload, setSignIn)
         .then(setOauthTestResult)
         .catch(handleError)
-        .finally(() => setIsOauthTesting(false));
+        .finally(() => {
+          setIsOauthTesting(false);
+          setSignIn(null);
+        });
       return;
     }
     testServer(payload);
@@ -257,7 +290,7 @@ export function CustomServerEditor({
           </h2>
           <MCPServerForm
             mode={isEditing ? "edit" : "add"}
-            server={isEditing ? server : undefined}
+            server={server}
             existingServers={existingServers}
             onSubmit={handleSubmit}
             onCancel={onClose}
@@ -268,6 +301,11 @@ export function CustomServerEditor({
             testMessage={isCloudBackend ? null : testMessage}
             onConfigChange={handleConfigChange}
           />
+          {signIn && (
+            <div className="mt-4">
+              <McpSignInHelp jobId={signIn.jobId} url={signIn.url} />
+            </div>
+          )}
         </div>
       </ModalBackdrop>
 

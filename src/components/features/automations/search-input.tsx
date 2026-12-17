@@ -1,6 +1,10 @@
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import {
+  searchBoxFocusClassName,
+  searchBoxInputFocusClassName,
+} from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import SearchIcon from "#/icons/search.svg?react";
 
@@ -25,7 +29,7 @@ export function SearchInput({
       className={cn(
         "relative flex min-w-0 flex-1 items-center",
         "h-9 rounded-lg border border-[var(--oh-border)] bg-base-secondary",
-        "focus-within:border-white/40 focus-within:ring-1 focus-within:ring-white/20",
+        searchBoxFocusClassName,
         "transition-colors",
         className,
       )}
@@ -41,7 +45,8 @@ export function SearchInput({
         placeholder={hint}
         aria-label={hint}
         className={cn(
-          "min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-white outline-none placeholder:text-tertiary-alt",
+          searchBoxInputFocusClassName,
+          "min-w-0 flex-1 border-0 bg-transparent px-3 text-sm text-white placeholder:text-tertiary-alt",
           value && "pr-8",
         )}
       />

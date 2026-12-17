@@ -1,6 +1,10 @@
 import { Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import {
+  searchBoxFocusClassName,
+  searchBoxInputFocusClassName,
+} from "#/utils/form-control-classes";
 import { cn } from "#/utils/utils";
 import type { PluginStatusFilter } from "./build-plugins-view-model";
 
@@ -35,7 +39,7 @@ export function PluginsToolbar({
         className={cn(
           "relative flex flex-1 min-w-0 items-center",
           "rounded-lg border border-[var(--oh-border)] bg-base-secondary",
-          "focus-within:border-white/40 focus-within:ring-1 focus-within:ring-white/20",
+          searchBoxFocusClassName,
           "transition-colors",
         )}
       >
@@ -51,7 +55,8 @@ export function PluginsToolbar({
           placeholder={t(I18nKey.SETTINGS$PLUGINS_SEARCH_PLACEHOLDER)}
           aria-label={t(I18nKey.SETTINGS$PLUGINS_SEARCH_PLACEHOLDER)}
           className={cn(
-            "flex-1 min-w-0 bg-transparent border-0 outline-none",
+            searchBoxInputFocusClassName,
+            "flex-1 min-w-0 bg-transparent border-0",
             "px-3 py-2 text-sm placeholder:text-tertiary-alt",
             "[&::-webkit-search-cancel-button]:hidden",
           )}

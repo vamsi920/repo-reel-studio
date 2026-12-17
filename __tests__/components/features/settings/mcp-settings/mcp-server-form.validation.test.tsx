@@ -38,6 +38,37 @@ vi.mock("#/components/features/settings/settings-dropdown-input", () => ({
 describe("MCPServerForm validation", () => {
   const noop = () => {};
 
+  it.each([
+    [
+      "a field",
+      () =>
+        fireEvent.change(screen.getByTestId("url-input"), {
+          target: { value: "https://example.com/mcp" },
+        }),
+    ],
+    [
+      "the authentication mode",
+      () => fireEvent.click(screen.getByText("SETTINGS$MCP_AUTH_MODE_OAUTH")),
+    ],
+  ])("announces an error and drops it once %s changes", (_name, change) => {
+    render(
+      <MCPServerForm
+        mode="add"
+        existingServers={[]}
+        onSubmit={vi.fn()}
+        onCancel={noop}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("submit-button"));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "SETTINGS$MCP_ERROR_URL_REQUIRED",
+    );
+
+    change();
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("rejects invalid env var lines and allows blank lines", () => {
     const onSubmit = vi.fn();
 
