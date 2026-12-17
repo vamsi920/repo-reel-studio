@@ -103,6 +103,8 @@ const DEFAULT_CONVERSATION_TIMESTAMP = "1970-01-01T00:00:00.000Z";
 // machine or the packaged desktop app, where uvx may still be warming caches)
 // can exceed the client's 60s default timeout.
 const CREATE_CONVERSATION_TIMEOUT_MS = 5 * 60 * 1000;
+/** How long a delete waits for the running command to be stopped. */
+const INTERRUPT_BEFORE_DELETE_MS = 5_000;
 const INVALID_CONVERSATION_RESPONSE_MESSAGE =
   "Unable to load conversations because the selected agent server returned " +
   "data this UI does not understand. Check the backend URL/session key and " +
@@ -1030,9 +1032,18 @@ class AgentServerConversationService {
     if (getActiveBackend().backend.kind === "cloud") {
       await deleteCloudConversation(conversationId);
     } else {
-      await new ConversationClient(
-        getAgentServerClientOptions(),
-      ).deleteConversation(conversationId);
+      const client = new ConversationClient(getAgentServerClientOptions());
+      // The runtime answers a delete only once the command in progress has
+      // ended. Stop it first: otherwise nothing happens for as long as the
+      // command runs, and leaving the page meanwhile drops the delete.
+      // Best effort: the chat may be idle, or already gone.
+      await Promise.race([
+        client.interruptConversation(conversationId).catch(() => undefined),
+        new Promise((resolve) => {
+          setTimeout(resolve, INTERRUPT_BEFORE_DELETE_MS);
+        }),
+      ]);
+      await client.deleteConversation(conversationId);
     }
     removeStoredConversationMetadata(conversationId);
   }

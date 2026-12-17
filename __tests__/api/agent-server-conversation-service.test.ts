@@ -145,6 +145,7 @@ describe("AgentServerConversationService", () => {
         });
         return response.data;
       },
+      interruptConversation: async () => ({ success: true }),
       deleteConversation: async (conversationId: string) => {
         const response = await mockHttpDelete(
           `/api/conversations/${conversationId}`,
@@ -685,6 +686,32 @@ describe("AgentServerConversationService", () => {
       expect(mockHttpDelete).toHaveBeenCalledWith(
         "/api/conversations/conv-abc",
       );
+    });
+
+    // The runtime holds a delete back until the running command has ended.
+    it.each([
+      ["once the running command was stopped", async () => ({})],
+      [
+        "even when there was nothing to stop",
+        async () => {
+          throw new Error("not running");
+        },
+      ],
+    ])("deletes %s", async (_, interrupt) => {
+      const calls: string[] = [];
+      mockConversationClient.mockReturnValue({
+        interruptConversation: async () => {
+          calls.push("interrupt");
+          return interrupt();
+        },
+        deleteConversation: async () => {
+          calls.push("delete");
+        },
+      });
+
+      await AgentServerConversationService.deleteConversation("conv-abc");
+
+      expect(calls).toEqual(["interrupt", "delete"]);
     });
   });
 
