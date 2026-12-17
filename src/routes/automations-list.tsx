@@ -579,7 +579,13 @@ export default function AutomationsList() {
           dashboard ? "flex-wrap" : "mt-6",
         )}
       >
-        <SearchInput value={searchQuery} onChange={setSearchQuery} />
+        {/* With a minimum width the filters wrap below; without one they
+            squeezed the field down to a few letters. */}
+        <SearchInput
+          value={searchQuery}
+          onChange={setSearchQuery}
+          className={dashboard ? "min-w-56" : undefined}
+        />
         {dashboard && (
           <AutomationsDashboardControls
             spec={dashboard.spec}

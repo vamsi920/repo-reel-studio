@@ -17,6 +17,9 @@
 
 export const CI_SOURCE = "github-ci";
 
+/** What GitHub puts before the branch name in a push event's `ref`. */
+const BRANCH_REF = "refs/heads/";
+
 /**
  * @typedef {"issue_opened" | "issue_comment" | "pr_opened" | "push" | "ci_failed"} GitHubTriggerEvent
  * @typedef {{ type: "event", source: string, on: string, filter?: string }} EventTrigger
@@ -42,7 +45,7 @@ const EVENTS = {
   push: {
     source: "github",
     on: "push",
-    match: (v) => `ref == ${literal(`refs/heads/${v}`)}`,
+    match: (v) => `ref == ${literal(`${BRANCH_REF}${v}`)}`,
   },
   ci_failed: {
     source: CI_SOURCE,
@@ -57,11 +60,16 @@ export const GITHUB_TRIGGER_EVENTS = /** @type {GitHubTriggerEvent[]} */ (
 );
 
 /**
- * A JMESPath raw string literal.
+ * A JMESPath literal that stands for exactly `value`. In a raw string
+ * ('...') only \' is an escape: a backslash cannot be doubled, and one
+ * before a quote or at the end cannot be written at all. Text with a
+ * backslash therefore goes into a JSON literal (`"..."`), its backticks
+ * written as \u0060 so that they cannot end it.
  * @param {string} value
  */
 function literal(value) {
-  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+  if (!value.includes("\\")) return `'${value.replace(/'/g, "\\'")}'`;
+  return `\`${JSON.stringify(value).replace(/`/g, "\\u0060")}\``;
 }
 
 /**
@@ -183,24 +191,38 @@ function isScopedTo(filter, slug) {
 }
 
 /**
- * @param {string} s
+ * The text a literal written by `literal` stands for; null when it is not
+ * one. Versions before JSON literals doubled a backslash inside '...', which
+ * never matched: those read as the single backslash the user typed, so that
+ * saving the trigger again repairs it.
+ * @param {string} text
+ * @returns {string | null}
  */
-function unliteral(s) {
-  return s.replace(/\\(['\\])/g, "$1");
+function unliteral(text) {
+  if (text.startsWith("'"))
+    return text.slice(1, -1).replace(/\\(['\\])/g, "$1");
+  try {
+    const value = JSON.parse(text.slice(1, -1));
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
-const LITERAL = "'((?:[^'\\\\]|\\\\.)*)'";
+const LITERAL = "('(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)";
 
 /** @type {Record<GitHubTriggerEvent, RegExp>} */
 const MATCH_PATTERNS = {
-  issue_opened: new RegExp(`^icontains\\(issue\\.title, ${LITERAL}\\)$`),
-  issue_comment: new RegExp(`^icontains\\(comment\\.body, ${LITERAL}\\)$`),
+  issue_opened: new RegExp(`^icontains\\(issue\\.title, ${LITERAL}\\)$`, "s"),
+  issue_comment: new RegExp(`^icontains\\(comment\\.body, ${LITERAL}\\)$`, "s"),
   pr_opened: new RegExp(
     `^starts_with\\(pull_request\\.head\\.ref, ${LITERAL}\\)$`,
+    "s",
   ),
-  push: new RegExp(`^ref == 'refs/heads/((?:[^'\\\\]|\\\\.)*)'$`),
+  push: new RegExp(`^ref == ${LITERAL}$`, "s"),
   ci_failed: new RegExp(
     `^starts_with\\(workflow_run\\.head_branch, ${LITERAL}\\)$`,
+    "s",
   ),
 };
 
@@ -219,10 +241,17 @@ export function parseGitHubEventTrigger(trigger) {
   if (!event || typeof trigger.filter !== "string") return null;
   const scoped = new RegExp(
     `^repository\\.full_name == ${LITERAL}(?: && \\((.*)\\))?$`,
+    "s",
   ).exec(trigger.filter.trim());
   if (!scoped) return null;
   const repo = unliteral(scoped[1]);
+  if (repo === null) return null;
   if (scoped[2] === undefined) return { event, repo, match: "" };
   const condition = MATCH_PATTERNS[event].exec(scoped[2]);
-  return condition ? { event, repo, match: unliteral(condition[1]) } : null;
+  const value = condition && unliteral(condition[1]);
+  if (value === null) return null;
+  if (event !== "push") return { event, repo, match: value };
+  return value.startsWith(BRANCH_REF)
+    ? { event, repo, match: value.slice(BRANCH_REF.length) }
+    : null;
 }

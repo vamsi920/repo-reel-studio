@@ -50,6 +50,21 @@ describe("buildGitHubEventTrigger", () => {
     );
   });
 
+  // BF-238: in JMESPath only \' is an escape inside '...', so a doubled
+  // backslash matched two backslashes and the condition never held. A JSON
+  // literal carries any text (checked against python jmespath 1.x).
+  it("writes a condition with a backslash as a JSON literal", () => {
+    const trigger = buildGitHubEventTrigger(
+      "issue_opened",
+      "acme/app",
+      String.raw`C:\temp`,
+    );
+
+    expect(trigger.filter).toBe(
+      "repository.full_name == 'acme/app' && (icontains(issue.title, `\"C:\\\\temp\"`))",
+    );
+  });
+
   it("rejects a repository that is not on GitHub", () => {
     expect(() =>
       buildGitHubEventTrigger("issue_opened", "https://gitlab.com/acme/app"),
@@ -108,14 +123,34 @@ describe("parseGitHubEventTrigger", () => {
     ["pr_opened", "release/"],
     ["push", "main"],
     ["ci_failed", "it's"],
-  ] as const)("round-trips a %s trigger built by the app", (event, match) => {
-    const trigger = buildGitHubEventTrigger(event, "acme/app", match);
+    ["issue_opened", String.raw`C:\temp`],
+    ["issue_comment", "it\\'s \\"],
+    ["issue_comment", 'a`b\\`c "d"'],
+    ["issue_comment", "two\nlines"],
+    ["push", String.raw`odd\branch`],
+  ] as const)(
+    "round-trips a %s trigger built by the app: %j",
+    (event, match) => {
+      const trigger = buildGitHubEventTrigger(event, "acme/app", match);
 
-    expect(parseGitHubEventTrigger(trigger)).toEqual({
-      event,
-      repo: "acme/app",
-      match,
-    });
+      expect(parseGitHubEventTrigger(trigger)).toEqual({
+        event,
+        repo: "acme/app",
+        match,
+      });
+    },
+  );
+
+  it("reads the doubled backslash older versions wrote as the one typed", () => {
+    expect(
+      parseGitHubEventTrigger({
+        type: "event",
+        source: "github",
+        on: "issues.opened",
+        filter:
+          "repository.full_name == 'acme/app' && (icontains(issue.title, 'C:\\\\temp'))",
+      }),
+    ).toMatchObject({ match: String.raw`C:\temp` });
   });
 
   it("returns null for a hand-written filter it cannot show as a simple condition", () => {
