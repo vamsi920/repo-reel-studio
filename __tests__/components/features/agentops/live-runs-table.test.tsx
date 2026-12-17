@@ -78,6 +78,22 @@ describe("LiveRunsTable", () => {
     },
   );
 
+  // BF-243: a run that had used tools and was then paused read "Planning".
+  it("says a paused run is paused, with the bar where it stopped", () => {
+    renderTable([{ ...RUN, status: "paused", phase: "planning" }]);
+
+    const progress = screen.getByTestId("agentops-run-progress-run-1");
+    expect(
+      within(progress).getByText(I18nKey.AGENTOPS$STATUS_PAUSED),
+    ).toBeInTheDocument();
+    expect(
+      within(progress).queryByText(I18nKey.AGENTOPS$PHASE_PLANNING),
+    ).not.toBeInTheDocument();
+    expect(
+      within(progress).getByTestId("agentops-run-progress-bar"),
+    ).toHaveStyle({ width: "13%" });
+  });
+
   it("shows a finished run as completed", () => {
     renderTable([{ ...RUN, status: "finished", phase: "completed" }]);
 

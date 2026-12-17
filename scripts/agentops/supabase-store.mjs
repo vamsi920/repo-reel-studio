@@ -54,6 +54,7 @@
  */
 
 import { createClient } from "@supabase/supabase-js";
+import { normalizeEventTimestamp } from "./map-events.mjs";
 import { DEFAULT_POLICY } from "./store.mjs";
 import { computeWorkspaceId, DEFAULT_BACKEND_ID } from "./workspace-id.mjs";
 
@@ -105,7 +106,10 @@ export function runToRow(run, workspaceDbId) {
     error_count: run.errorCount,
     kt_docs_read_count: run.ktDocsReadCount ?? 0,
     artifacts: run.artifacts,
-    last_event_timestamp: run.lastEventTimestamp ?? null,
+    // timestamptz: a naive value would be taken for UTC, not the runtime's
+    // local time. The agent-server converts the zoned cursor back itself.
+    last_event_timestamp:
+      normalizeEventTimestamp(run.lastEventTimestamp) ?? null,
     last_event_ids: run.lastEventIds ?? [],
   };
 }

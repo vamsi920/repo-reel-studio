@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   ACTIVE_RUN_STATUSES,
@@ -11,15 +11,20 @@ import {
 } from "#/components/features/agentops/agentops-formatting";
 
 describe("parseTimestamp", () => {
-  // Regression: rows recorded from agent-server events carry offset-less
-  // timestamps; `new Date()` reads those as local time, so a tool call and
-  // the "run completed" row two seconds later rendered hours apart in EDT.
-  it("reads an offset-less ISO timestamp as UTC, not local time", () => {
-    expect(parseTimestamp("2026-09-14T01:53:30.400286")).toBe(
+  const originalTz = process.env.TZ;
+  beforeEach(() => {
+    process.env.TZ = "America/Chicago";
+  });
+  afterEach(() => {
+    if (originalTz === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTz;
+  });
+
+  // BF-239: old rows hold the agent-server's offset-less event time, which is
+  // its local time. Read as UTC they were hours off next to zoned rows.
+  it("reads an offset-less ISO timestamp in the local runtime's zone", () => {
+    expect(parseTimestamp("2026-09-13T20:53:30.400286")).toBe(
       Date.UTC(2026, 8, 14, 1, 53, 30, 400),
-    );
-    expect(parseTimestamp("2026-09-14T01:53:30.400286")).toBe(
-      parseTimestamp("2026-09-14T01:53:30.400Z"),
     );
   });
 
@@ -34,7 +39,7 @@ describe("parseTimestamp", () => {
 
   it("keeps elapsed time right across a naive start and a zoned end", () => {
     expect(
-      formatElapsed("2026-09-14T01:52:55.122847", "2026-09-14T01:53:49.794Z"),
+      formatElapsed("2026-09-13T20:52:55.122847", "2026-09-14T01:53:49.794Z"),
     ).toBe("55s");
   });
 });

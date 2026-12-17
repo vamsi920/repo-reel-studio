@@ -6,6 +6,7 @@
  * test cross-checks those two surfaces against each other.
  */
 
+import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import { formatCompactTokenCount } from "#/utils/format-token-count";
 import { I18nKey } from "#/i18n/declaration";
 import type {
@@ -27,25 +28,17 @@ export function formatCostUsd(value: number | null | undefined): string {
   return `$${value.toFixed(2)}`;
 }
 
-/** An ISO-8601 string that already carries a zone: trailing "Z" or ±HH[:MM]. */
-const ZONED_ISO_PATTERN = /(Z|[+-]\d{2}(:?\d{2})?)$/i;
-const ISO_DATETIME_PREFIX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
-
 /**
- * Parse a collector timestamp as the UTC instant it is.
+ * The instant of a collector timestamp.
  *
- * The collector now stores zoned UTC for everything (see `normalizeTimestamp`
- * in scripts/agentops/map-events.mjs), but rows recorded before that fix
- * still carry the agent-server's offset-less form — and `new Date()` reads an
- * offset-less ISO string as *local* time, which put those rows hours off and
- * out of order next to the collector's own records. Treat a missing zone as
- * UTC here too, so old and new rows render on the same clock.
+ * The collector stores zoned UTC for everything (see
+ * `normalizeEventTimestamp` in scripts/agentops/map-events.mjs), but the
+ * oldest rows still carry the agent-server's offset-less event time. That is
+ * the server's local time, so they are read the way the rest of the app reads
+ * agent-server events, and old and new rows render on the same clock.
  */
 export function parseTimestamp(value: string): number {
-  if (ISO_DATETIME_PREFIX.test(value) && !ZONED_ISO_PATTERN.test(value)) {
-    return new Date(`${value}Z`).getTime();
-  }
-  return new Date(value).getTime();
+  return agentServerTimestampMs(value);
 }
 
 function formatDuration(ms: number): string {
@@ -193,6 +186,7 @@ export function phaseProgressPercent(phase: AgentOpsRunPhase): number {
  * run can still be cancelled, fail or be picked up again after that. Only a
  * finished run is shown as completed; for the others the last phase says
  * nothing about how far they got, so the status is shown with an empty bar.
+ * A paused run is not working on its last phase ("Planning") either.
  */
 export function runProgress(run: Pick<AgentOpsRun, "phase" | "status">): {
   labelKey: I18nKey | undefined;
@@ -200,6 +194,12 @@ export function runProgress(run: Pick<AgentOpsRun, "phase" | "status">): {
 } {
   if (run.phase === "completed" && run.status !== "finished")
     return { labelKey: RUN_STATUS_LABEL_KEYS[run.status], percent: 0 };
+  // Nothing is being done in any phase: the bar keeps the place it stopped at.
+  if (run.status === "paused")
+    return {
+      labelKey: RUN_STATUS_LABEL_KEYS.paused,
+      percent: phaseProgressPercent(run.phase),
+    };
   return {
     labelKey: RUN_PHASE_LABEL_KEYS[run.phase],
     percent: phaseProgressPercent(run.phase),

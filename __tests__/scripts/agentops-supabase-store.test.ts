@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   approvalToRow,
@@ -13,6 +13,17 @@ import {
   DEFAULT_ORG_ID,
   SupabaseAgentOpsStore,
 } from "../../scripts/agentops/supabase-store.mjs";
+
+// Naive runtime timestamps are read in the machine's zone: pin it, so these
+// tests say the same everywhere.
+const originalTz = process.env.TZ;
+beforeEach(() => {
+  process.env.TZ = "UTC";
+});
+afterEach(() => {
+  if (originalTz === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTz;
+});
 
 /**
  * Every write-side mapper takes the resolved `computeWorkspaceId()` hash as
@@ -158,6 +169,17 @@ describe("run row mapping", () => {
     const roundTripped = rowToRun(row)!;
     expect(roundTripped.lastEventTimestamp).toBe("2026-01-01T00:04:30.000Z");
     expect(roundTripped.lastEventIds).toEqual(["evt-41", "evt-42"]);
+  });
+
+  // BF-239: the column is timestamptz, so a naive cursor was stored as UTC
+  // and a restart on a machine elsewhere resumed hours off.
+  it("stores the runtime's naive cursor as the instant it is", () => {
+    process.env.TZ = "America/Chicago";
+    const row = runToRow(
+      { ...run, lastEventTimestamp: "2026-01-01T00:04:30.123456" },
+      FAKE_WORKSPACE_DB_ID,
+    );
+    expect(row.last_event_timestamp).toBe("2026-01-01T06:04:30.123456Z");
   });
 
   it("defaults an unset cursor to null/empty rather than throwing", () => {

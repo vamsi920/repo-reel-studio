@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   Collector,
@@ -6,6 +6,17 @@ import {
   deriveModel,
   deriveWorkspaceId,
 } from "../../scripts/agentops/collector.mjs";
+
+// Naive runtime timestamps are read in the machine's zone: pin it, so these
+// tests say the same everywhere.
+const originalTz = process.env.TZ;
+beforeEach(() => {
+  process.env.TZ = "UTC";
+});
+afterEach(() => {
+  if (originalTz === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTz;
+});
 
 /**
  * Collector talks to two injected dependencies (`client`, `store`) with the

@@ -34,6 +34,7 @@ import {
   isActiveStatus,
   isTerminalStatus,
   normalizeRunStatus,
+  normalizeEventTimestamp,
   normalizeTimestamp,
   stopActivity,
 } from "./map-events.mjs";
@@ -88,13 +89,13 @@ export function deriveModel(conversation) {
 
 /**
  * Order two runtime timestamps; `null` sorts first. Compared as instants (via
- * normalizeTimestamp) so a zoned stored cursor and a naive event agree.
+ * normalizeEventTimestamp) so a zoned stored cursor and a naive event agree.
  */
 function compareTimestamps(a, b) {
   if (!b) return a ? 1 : 0;
   if (!a) return -1;
-  const left = Date.parse(normalizeTimestamp(a));
-  const right = Date.parse(normalizeTimestamp(b));
+  const left = Date.parse(normalizeEventTimestamp(a));
+  const right = Date.parse(normalizeEventTimestamp(b));
   if (Number.isNaN(left) || Number.isNaN(right)) {
     return a === b ? 0 : a > b ? 1 : -1;
   }
@@ -543,7 +544,7 @@ export class Collector {
       audit.push(
         ...result.audit.map((entry) => ({
           ...entry,
-          at: entry.at ?? normalizeTimestamp(event.timestamp),
+          at: entry.at ?? normalizeEventTimestamp(event.timestamp),
         })),
       );
       if (result.statsApplied) statsApplied = true;
@@ -787,7 +788,7 @@ export class Collector {
         audit.push(
           ...result.audit.map((entry) => ({
             ...entry,
-            at: entry.at ?? normalizeTimestamp(event.timestamp),
+            at: entry.at ?? normalizeEventTimestamp(event.timestamp),
           })),
         );
 

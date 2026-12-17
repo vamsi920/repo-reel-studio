@@ -139,36 +139,54 @@ export function normalizeRunStatus(executionStatus) {
 /** An ISO-8601 string that already carries a zone: trailing "Z" or ±HH[:MM]. */
 const ZONED_ISO_PATTERN = /(Z|[+-]\d{2}(:?\d{2})?)$/i;
 
-/**
- * Make a runtime timestamp unambiguous.
- *
- * The agent-server serialises its datetimes naively — "2026-09-14T01:53:30.400286",
- * no "Z", no offset — while the collector's own records use
- * `new Date().toISOString()`. Both are UTC, but a browser's `new Date()`
- * parses an offset-less ISO string as *local* time, so a tool call and the
- * "run completed" row that followed it two seconds later rendered hours apart
- * and sorted out of order. Every timestamp copied out of a runtime event or
- * conversation record goes through here so the store only ever holds zoned
- * UTC. Anything that isn't an offset-less ISO string is returned untouched.
- */
-export function normalizeTimestamp(value) {
-  if (typeof value !== "string") return value;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) return value;
-  if (ZONED_ISO_PATTERN.test(value)) return value;
-  return `${value}Z`;
+const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+
+/** A date and time without a zone, which says nothing about the instant. */
+function isNaiveTimestamp(value) {
+  return (
+    typeof value === "string" &&
+    ISO_DATETIME_PATTERN.test(value) &&
+    !ZONED_ISO_PATTERN.test(value)
+  );
 }
 
 /**
- * The instant (ms) of a runtime event, or null.
+ * Make a *conversation record's* timestamp (`created_at`, `updated_at`)
+ * unambiguous. The agent-server writes those in UTC; one that arrives without
+ * a zone is marked as such, because `new Date()` would read it as local time.
+ * Anything that isn't an offset-less ISO string is returned untouched.
+ */
+export function normalizeTimestamp(value) {
+  return isNaiveTimestamp(value) ? `${value}Z` : value;
+}
+
+/**
+ * Make a runtime *event's* timestamp unambiguous.
  *
- * Events are stamped with the runtime host's local time and no zone, unlike
- * the conversation record, which is UTC. The collector runs on that same
- * host, so a zone-less value is read as local time here. That matters only
- * for the stretch still running, which is compared with the wall clock;
- * finished stretches are differences between two events.
+ * The SDK stamps events with `datetime.now().isoformat()`: the runtime host's
+ * local time and no zone ("2026-09-14T01:53:30.400286"). The collector runs on
+ * that same host, so the value is read as local time here and stored as zoned
+ * UTC, on the same clock as the collector's own records. Marking it as UTC
+ * put tool calls and their audit rows hours off wherever the host is not on
+ * UTC. The sub-second digits are kept as they are.
+ */
+export function normalizeEventTimestamp(value) {
+  if (!isNaiveTimestamp(value)) return value;
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return value;
+  const fraction = /\.\d+$/.exec(value)?.[0] ?? "";
+  return `${new Date(time).toISOString().slice(0, 19)}${fraction}Z`;
+}
+
+/**
+ * The instant (ms) of a runtime event, or null. A zone-less value is the
+ * runtime host's local time: see `normalizeEventTimestamp`.
  */
 function eventInstant(value) {
-  const time = typeof value === "string" ? Date.parse(value) : NaN;
+  const time =
+    typeof value === "string"
+      ? Date.parse(normalizeEventTimestamp(value))
+      : NaN;
   return Number.isNaN(time) ? null : time;
 }
 
@@ -502,7 +520,7 @@ export class RunAggregator {
       // judged against is current mid-tool-call, not only between calls.
       const result = this.applyStats(
         event.value,
-        normalizeTimestamp(event.timestamp) ?? new Date().toISOString(),
+        normalizeEventTimestamp(event.timestamp) ?? new Date().toISOString(),
       );
       return { ...result, statsApplied: true };
     }
@@ -519,7 +537,9 @@ export class RunAggregator {
     const at = eventInstant(event.timestamp);
     if (at === null) return;
     const activity = (this.run.activity ??= newActivity());
-    if (activity.through && event.timestamp < activity.through) return;
+    // As instants: a cursor read back from Postgres carries a zone.
+    if (activity.through && at < (eventInstant(activity.through) ?? -Infinity))
+      return;
     activity.through = event.timestamp;
     this.statusEventSeen = true;
 
@@ -557,7 +577,7 @@ export class RunAggregator {
       this.taskStarted = true;
       // createRun normally seeds startedAt from the conversation metadata;
       // the message timestamp is only a fallback when that was missing.
-      this.run.startedAt ??= normalizeTimestamp(event.timestamp);
+      this.run.startedAt ??= normalizeEventTimestamp(event.timestamp);
       this.#setPhase("planning");
     }
     return {
@@ -568,7 +588,7 @@ export class RunAggregator {
           summary: isFirst
             ? `Run started in ${this.run.workspaceId}`
             : "User sent a follow-up message",
-          at: normalizeTimestamp(event.timestamp),
+          at: normalizeEventTimestamp(event.timestamp),
           actor: "user",
         },
       ],
@@ -585,7 +605,7 @@ export class RunAggregator {
       kind: AgentOpsSpanKindValues.TOOL,
       name: event.tool_name,
       phase,
-      startTime: normalizeTimestamp(event.timestamp),
+      startTime: normalizeEventTimestamp(event.timestamp),
       endTime: null,
       status: ToolStatus.EXECUTING,
       attributes: {
@@ -628,7 +648,7 @@ export class RunAggregator {
         {
           action: "tool.called",
           summary: `${event.tool_name} (${event.action?.kind ?? "unknown"})`,
-          at: normalizeTimestamp(event.timestamp),
+          at: normalizeEventTimestamp(event.timestamp),
           actor: "agent",
           metadata: {
             toolCallId: event.tool_call_id,
@@ -673,7 +693,7 @@ export class RunAggregator {
     const isError = event.observation?.is_error === true;
     const closed = this.#closeToolSpan(event.tool_call_id, {
       status: isError ? ToolStatus.FAILED : ToolStatus.SUCCEEDED,
-      endTime: normalizeTimestamp(event.timestamp),
+      endTime: normalizeEventTimestamp(event.timestamp),
       result: summarizeObservation(event.observation),
       errorMessage: isError
         ? summarizeObservation(event.observation, 500)
@@ -687,7 +707,7 @@ export class RunAggregator {
   #applyRejection(event) {
     const closed = this.#closeToolSpan(event.tool_call_id, {
       status: ToolStatus.FAILED,
-      endTime: normalizeTimestamp(event.timestamp),
+      endTime: normalizeEventTimestamp(event.timestamp),
       result: null,
       errorMessage: `Rejected: ${event.rejection_reason}`,
     });
@@ -697,7 +717,7 @@ export class RunAggregator {
         {
           action: "approval.rejected",
           summary: `Action rejected: ${event.rejection_reason}`,
-          at: normalizeTimestamp(event.timestamp),
+          at: normalizeEventTimestamp(event.timestamp),
           actor: "user",
           metadata: { toolCallId: event.tool_call_id },
         },
@@ -712,7 +732,7 @@ export class RunAggregator {
     this.run.errorCount += 1;
     const closed = this.#closeToolSpan(event.tool_call_id, {
       status: ToolStatus.FAILED,
-      endTime: normalizeTimestamp(event.timestamp),
+      endTime: normalizeEventTimestamp(event.timestamp),
       result: null,
       errorMessage: first200(event.error),
     });
@@ -722,7 +742,7 @@ export class RunAggregator {
         {
           action: "task.error",
           summary: first200(event.error),
-          at: normalizeTimestamp(event.timestamp),
+          at: normalizeEventTimestamp(event.timestamp),
           actor: "agent",
         },
       ],
@@ -738,7 +758,7 @@ export class RunAggregator {
   #applyInterruptedToolCall(event) {
     const closed = this.#closeToolSpan(event.tool_call_id, {
       status: TOOL_STATUS_INTERRUPTED,
-      endTime: normalizeTimestamp(event.timestamp),
+      endTime: normalizeEventTimestamp(event.timestamp),
       result: null,
       errorMessage: first200(event.error),
     });
@@ -748,7 +768,7 @@ export class RunAggregator {
         {
           action: "tool.interrupted",
           summary: `Tool call interrupted: ${closed?.name ?? event.tool_name ?? "tool"}`,
-          at: normalizeTimestamp(event.timestamp),
+          at: normalizeEventTimestamp(event.timestamp),
           actor: "system",
           metadata: { toolCallId: event.tool_call_id },
         },

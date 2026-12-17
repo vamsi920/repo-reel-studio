@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   RunAggregator,
@@ -10,9 +10,21 @@ import {
   isKtDocsRead,
   isInterruptedToolCallError,
   isTerminalStatus,
+  normalizeEventTimestamp,
   normalizeTimestamp,
 } from "../../scripts/agentops/map-events.mjs";
 import { summarize } from "../../scripts/agentops/policy.mjs";
+
+// Naive runtime timestamps are read in the machine's zone: pin it, so these
+// tests say the same everywhere.
+const originalTz = process.env.TZ;
+beforeEach(() => {
+  process.env.TZ = "UTC";
+});
+afterEach(() => {
+  if (originalTz === undefined) delete process.env.TZ;
+  else process.env.TZ = originalTz;
+});
 
 const OBSERVED_AT = "2026-01-02T00:00:00.000Z";
 
@@ -105,6 +117,66 @@ describe("normalizeTimestamp", () => {
     expect(normalizeTimestamp("not a date")).toBe("not a date");
     expect(normalizeTimestamp(null)).toBeNull();
     expect(normalizeTimestamp(undefined)).toBeUndefined();
+  });
+});
+
+describe("normalizeEventTimestamp", () => {
+  const naive = "2026-09-14T01:53:30.400286";
+
+  // BF-239: the SDK stamps events with datetime.now(): the runtime's local
+  // time without a zone. The collector marked it as UTC.
+  it.each([
+    ["America/Chicago", "2026-09-14T06:53:30.400286Z"],
+    ["Asia/Kolkata", "2026-09-13T20:23:30.400286Z"],
+    ["UTC", "2026-09-14T01:53:30.400286Z"],
+  ])("reads an event's naive time as local time in %s", (zone, expected) => {
+    process.env.TZ = zone;
+    expect(normalizeEventTimestamp(naive)).toBe(expected);
+  });
+
+  it("leaves zoned timestamps and other values alone", () => {
+    process.env.TZ = "America/Chicago";
+    expect(normalizeEventTimestamp("2026-09-14T01:53:49.794Z")).toBe(
+      "2026-09-14T01:53:49.794Z",
+    );
+    expect(normalizeEventTimestamp("not a date")).toBe("not a date");
+    expect(normalizeEventTimestamp(undefined)).toBeUndefined();
+  });
+
+  it("dates tool spans and audit rows on the same clock as zoned records", () => {
+    process.env.TZ = "America/Chicago";
+    const aggregator = new RunAggregator(newRun());
+    const opened = aggregator.applyEvent(actionEvent({ timestamp: naive }));
+
+    expect(opened.spans[0].startTime).toBe("2026-09-14T06:53:30.400286Z");
+    expect(opened.audit[0].at).toBe("2026-09-14T06:53:30.400286Z");
+  });
+
+  it("keeps counting working time after a resume from a zoned cursor", () => {
+    process.env.TZ = "America/Chicago";
+    const run = {
+      ...newRun(),
+      activity: {
+        ms: 1000,
+        since: null,
+        // Postgres hands the cursor back with its zone.
+        through: "2026-09-14T06:53:00.000+00:00",
+      },
+    };
+    const aggregator = new RunAggregator(run);
+    const status = (id: string, value: string, timestamp: string) =>
+      aggregator.applyEvent({
+        id,
+        kind: "ConversationStateUpdateEvent",
+        key: "execution_status",
+        value,
+        timestamp,
+        source: "environment",
+      });
+    status("evt-a", "running", "2026-09-14T01:53:10.000000");
+    status("evt-b", "finished", "2026-09-14T01:53:14.000000");
+
+    expect(aggregator.run.activity?.ms).toBe(5000);
   });
 });
 
