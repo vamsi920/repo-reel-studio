@@ -319,6 +319,29 @@ describe("home automations composer layout", () => {
     ).toBeInTheDocument();
   });
 
+  it("names a webhook trigger instead of showing its pattern and source id", async () => {
+    vi.mocked(AutomationService.getAutomations).mockResolvedValue({
+      automations: [
+        makeAutomation({
+          id: "auto-1",
+          name: "Deploy alert",
+          trigger: { type: "event", source: "deploy-alert-b7mc3sx8", on: "*" },
+        }),
+      ],
+      total: 1,
+    });
+    vi.mocked(AutomationService.getAutomationRuns).mockResolvedValue({
+      runs: [makeRun()],
+      total: 1,
+    });
+
+    renderHomeAutomations(<RunningAutomationsList />);
+
+    const row = await screen.findByTestId("running-automation-row-auto-1");
+    expect(row).toHaveTextContent("AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK");
+    expect(row).not.toHaveTextContent(/b7mc3sx8|\*/i);
+  });
+
   it("previews 10 rows, expands with View more, then offers View All at 20", async () => {
     const automations = Array.from({ length: 20 }, (_, index) =>
       makeAutomation({

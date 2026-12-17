@@ -5,7 +5,9 @@ import {
   type Automation,
   type AutomationRun,
 } from "#/types/automation";
-import { describeSchedule, formatEventOn } from "#/utils/automation-schedule";
+import { describeSchedule } from "#/utils/automation-schedule";
+import { isCustomWebhookSource } from "#/utils/automation-webhook";
+import { describeEventTrigger } from "#/utils/github-trigger-labels";
 
 export type AutomationRunHealth =
   | "success"
@@ -66,19 +68,24 @@ export function formatTriggerSourceLabel(source: string): string {
   );
 }
 
-export function getTriggerEventLabel(automation: Automation): string | null {
+type Translate = (key: I18nKey, options?: Record<string, unknown>) => string;
+
+export function getTriggerEventLabel(
+  automation: Automation,
+  t: Translate,
+): string | null {
   const { trigger } = automation;
   if (trigger.type !== "event") return null;
-  return trigger.on ? formatEventOn(trigger.on) : null;
+  return describeEventTrigger(trigger, t) || null;
 }
 
+/** The source worth showing; a webhook's is a generated id. */
 export function getTriggerSource(automation: Automation): string | null {
   const { trigger } = automation;
   if (trigger.type !== "event") return null;
-  return trigger.source?.trim() || null;
+  const source = trigger.source?.trim();
+  return source && !isCustomWebhookSource(source) ? source : null;
 }
-
-type Translate = (key: I18nKey, options?: Record<string, unknown>) => string;
 
 export function getTriggerScheduleLabel(
   automation: Automation,
@@ -99,7 +106,7 @@ export function getTriggerSummary(
   if (trigger.type === "event") {
     const source = getTriggerSource(automation);
     return [
-      getTriggerEventLabel(automation) ?? "",
+      getTriggerEventLabel(automation, t) ?? "",
       source ? `(${formatTriggerSourceLabel(source)})` : "",
     ]
       .filter(Boolean)

@@ -8,6 +8,7 @@
  * built from several fields.
  */
 
+import { stripValidationPrefix } from "#/utils/api-error-message";
 import type { SetupRequestBody } from "./types";
 
 /** An error the service reported, addressed by payload path where it gave one. */
@@ -84,7 +85,7 @@ export function normalizeServiceErrors(
       return [
         {
           path: typeof entry.field === "string" ? entry.field : "",
-          message: entry.message,
+          message: stripValidationPrefix(entry.message),
         },
       ];
     });
@@ -92,7 +93,7 @@ export function normalizeServiceErrors(
 
   const { detail } = body;
   if (typeof detail === "string") {
-    return [{ path: "", message: detail }];
+    return [{ path: "", message: stripValidationPrefix(detail) }];
   }
   if (Array.isArray(detail)) {
     return detail.flatMap((entry) => {
@@ -100,7 +101,12 @@ export function normalizeServiceErrors(
       const loc = Array.isArray(entry.loc)
         ? (entry.loc as (string | number)[])
         : [];
-      return [{ path: locToPayloadPath(loc, payload), message: entry.msg }];
+      return [
+        {
+          path: locToPayloadPath(loc, payload),
+          message: stripValidationPrefix(entry.msg),
+        },
+      ];
     });
   }
 

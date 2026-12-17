@@ -30,6 +30,7 @@ import type {
 import type { Backend, ResolvedActiveBackend } from "../backend-registry/types";
 import {
   signWebhookBody,
+  WEBHOOK_LIST_LIMIT,
   WEBHOOK_TEST_PAYLOAD,
   webhookPath,
 } from "#/utils/automation-webhook";
@@ -831,7 +832,7 @@ class AutomationService {
   /** Custom webhook sources registered with the automation service. */
   static async listCustomWebhooks(): Promise<CustomWebhook[]> {
     const active = getActiveBackend();
-    const path = `${AUTOMATION_BASE_PATH}/v1/webhooks?limit=100`;
+    const path = `${AUTOMATION_BASE_PATH}/v1/webhooks?limit=${WEBHOOK_LIST_LIMIT}`;
     const data =
       active.backend.kind === "cloud"
         ? await callCloudProxy<{ webhooks: CustomWebhook[] }>({

@@ -79,6 +79,20 @@ describe("normalizeServiceErrors", () => {
   });
 });
 
+describe("validation wording", () => {
+  it.each([
+    { errors: [{ field: "repos[0].url", message: "Value error, Bad URL" }] },
+    {
+      detail: [
+        { loc: ["body", "repos", 0, "url"], msg: "Value error, Bad URL" },
+      ],
+    },
+    { detail: "Value error, Bad URL" },
+  ])("drops pydantic's prefix from %j", (body) => {
+    expect(normalizeServiceErrors(body, PAYLOAD)[0].message).toBe("Bad URL");
+  });
+});
+
 describe("mapServiceErrors", () => {
   it("highlights the field that produced the rejected value", () => {
     // Act

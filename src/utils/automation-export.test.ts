@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Automation } from "#/types/automation";
 import {
   AutomationFileValidationError,
+  describeAutomationFileError,
   parseAutomationFile,
   serializeAutomation,
 } from "./automation-export";
@@ -128,5 +129,31 @@ describe("automation export files", () => {
     expect(() =>
       parseAutomationFile({ version: 1, kind: "automation" }),
     ).toThrow("spec: expected an object");
+  });
+
+  it("names each broken field once, in the user's language", () => {
+    const t = vi.fn((key: string, _options?: Record<string, unknown>) => key);
+    const broken = serializeAutomation({
+      ...cronAutomation,
+      name: "",
+      trigger: { type: "event", source: "github", on: [] },
+    });
+
+    let error: unknown;
+    try {
+      parseAutomationFile(broken);
+    } catch (caught) {
+      error = caught;
+    }
+
+    expect(describeAutomationFileError(error, t)).toBe(
+      "AUTOMATIONS$IMPORT_FILE_PROBLEMS",
+    );
+    expect(t).toHaveBeenCalledWith(
+      "AUTOMATIONS$IMPORT_FILE_PROBLEMS",
+      expect.objectContaining({
+        fields: "AUTOMATIONS$NAME, AUTOMATIONS$DETAIL$EVENT_TYPE",
+      }),
+    );
   });
 });

@@ -78,6 +78,18 @@ export function ImportAutomationModal({
             label={t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER)}
             value={trigger}
           />
+          {spec.trigger.filter ? (
+            <PreviewField
+              label={t(I18nKey.AUTOMATIONS$DETAIL$EVENT_FILTER)}
+              value={spec.trigger.filter}
+            />
+          ) : null}
+          {spec.repository ? (
+            <PreviewField
+              label={t(I18nKey.AUTOMATIONS$CREATE_REPOSITORY_LABEL)}
+              value={spec.repository}
+            />
+          ) : null}
           <PreviewField
             label={t(I18nKey.AUTOMATIONS$PROMPT)}
             value={spec.prompt ?? ""}

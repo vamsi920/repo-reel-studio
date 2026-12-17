@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
@@ -22,16 +22,14 @@ vi.mock("#/contexts/active-backend-context", () => ({
 }));
 
 vi.mock("#/hooks/use-tracking", () => ({
-  useTracking: () => ({ trackAutomationCreatedButton: vi.fn() }),
+  useTracking: () => ({
+    trackAutomationCreatedButton: vi.fn(),
+    trackAutomationImported: vi.fn(),
+  }),
 }));
 
-const { importMutate, userProviders } = vi.hoisted(() => ({
-  importMutate: vi.fn(),
+const { userProviders } = vi.hoisted(() => ({
   userProviders: { providers: [] as string[] },
-}));
-
-vi.mock("#/hooks/query/use-automations", () => ({
-  useImportAutomation: () => ({ mutate: importMutate, isPending: false }),
 }));
 
 vi.mock("#/hooks/use-user-providers", () => ({
@@ -86,10 +84,13 @@ const CAPABILITIES_WITHOUT_GITHUB: DeploymentCapabilities = {
 };
 
 beforeEach(() => {
-  importMutate.mockReset();
   userProviders.providers = [];
   vi.spyOn(AutomationService, "getCapabilities").mockResolvedValue(
     CAPABILITIES_WITHOUT_GITHUB,
+  );
+  vi.spyOn(AutomationService, "createAutomation").mockReset();
+  vi.mocked(AutomationService.createAutomation).mockReturnValue(
+    new Promise(() => {}),
   );
 });
 
@@ -131,7 +132,33 @@ describe("BugFixerConnectors", () => {
     expect(
       screen.queryByTestId("bug-fixer-repository-input"),
     ).not.toBeInTheDocument();
-    expect(importMutate.mock.calls[0][0].repository).toBe("acme/app");
+    await waitFor(() =>
+      expect(AutomationService.createAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({ repository: "acme/app" }),
+      ),
+    );
+  });
+
+  it("creates one automation for a double click", async () => {
+    const user = userEvent.setup();
+    renderWithQueryClient(<BugFixerConnectors />);
+    await user.click(screen.getByTestId("bug-fixer-connect-github"));
+    await user.type(
+      await screen.findByTestId("bug-fixer-repository-input"),
+      "acme/app",
+    );
+    const confirm = screen.getByTestId("bug-fixer-repository-confirm");
+
+    // Both clicks arrive before React re-renders the disabled button.
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+
+    await waitFor(() =>
+      expect(AutomationService.createAutomation).toHaveBeenCalled(),
+    );
+    expect(AutomationService.createAutomation).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -26,6 +26,7 @@ import {
 vi.mock("#/api/automation-service/automation-service.api", () => ({
   default: {
     getAutomations: vi.fn(),
+    createAutomation: vi.fn(),
     updateAutomation: vi.fn(),
     toggleAutomation: vi.fn(),
     deleteAutomation: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("#/api/automation-service/automation-service.api", () => ({
 
 vi.mock("#/utils/custom-toast-handlers", () => ({
   displaySuccessToast: vi.fn(),
+  displaySuccessToastWithLink: vi.fn(),
   displayErrorToast: vi.fn(),
 }));
 
@@ -519,9 +521,7 @@ describe("AutomationsList — toggle and delete failures", () => {
     await user.click(
       screen.getByRole("button", { name: I18nKey.AUTOMATIONS$TURN_OFF }),
     );
-    await user.click(
-      await screen.findByTestId("turn-off-automation-confirm"),
-    );
+    await user.click(await screen.findByTestId("turn-off-automation-confirm"));
 
     // Assert — the failure is reported instead of the row silently staying
     // enabled with nothing said about why.
@@ -600,18 +600,14 @@ describe("AutomationsList — toggle and delete failures", () => {
     await user.click(
       screen.getByRole("button", { name: I18nKey.AUTOMATIONS$TURN_OFF }),
     );
-    await user.click(
-      await screen.findByTestId("turn-off-automation-confirm"),
-    );
+    await user.click(await screen.findByTestId("turn-off-automation-confirm"));
     await user.click(
       within(secondCard).getByLabelText(I18nKey.AUTOMATIONS$ACTIONS_MENU),
     );
     await user.click(
       screen.getByRole("button", { name: I18nKey.AUTOMATIONS$TURN_OFF }),
     );
-    await user.click(
-      await screen.findByTestId("turn-off-automation-confirm"),
-    );
+    await user.click(await screen.findByTestId("turn-off-automation-confirm"));
     await waitFor(() => {
       expect(AutomationService.toggleAutomation).toHaveBeenCalledWith(
         secondAutomation.id,
@@ -703,9 +699,7 @@ describe("AutomationsList — turn off confirmation", () => {
     await user.click(
       screen.getByRole("button", { name: I18nKey.AUTOMATIONS$TURN_OFF }),
     );
-    await user.click(
-      await screen.findByTestId("turn-off-automation-confirm"),
-    );
+    await user.click(await screen.findByTestId("turn-off-automation-confirm"));
 
     // Assert
     await waitFor(() => {
@@ -748,5 +742,87 @@ describe("AutomationsList — turn off confirmation", () => {
     expect(
       screen.queryByText(I18nKey.AUTOMATIONS$TURN_OFF_CONFIRM_TITLE),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("AutomationsList — import", () => {
+  const exportFile = {
+    version: 1,
+    kind: "automation",
+    spec: {
+      name: "Deploy watch",
+      prompt: "Watch the deploy",
+      trigger: { type: "cron", schedule: "0 9 * * *" },
+      enabled: true,
+    },
+  };
+
+  async function pickFile(contents: unknown) {
+    const user = userEvent.setup();
+    renderList();
+    await user.upload(
+      await screen.findByTestId("automations-import-file"),
+      new File([JSON.stringify(contents)], "automation.json", {
+        type: "application/json",
+      }),
+    );
+  }
+
+  beforeEach(async () => {
+    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
+    vi.mocked(displayErrorToast).mockClear();
+    vi.mocked(AutomationService.createAutomation).mockReset();
+  });
+
+  it("creates one automation for a double click, and lets a failed import be retried", async () => {
+    // Arrange
+    let reject!: (error: Error) => void;
+    vi.mocked(AutomationService.createAutomation).mockReturnValueOnce(
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+    );
+    vi.mocked(AutomationService.createAutomation).mockResolvedValue(automation);
+    await pickFile(exportFile);
+    const confirm = await screen.findByTestId("import-automation-confirm");
+
+    // Act: both clicks arrive before React re-renders the disabled button.
+    await act(async () => {
+      confirm.click();
+      confirm.click();
+    });
+
+    // Assert
+    await waitFor(() =>
+      expect(AutomationService.createAutomation).toHaveBeenCalledTimes(1),
+    );
+
+    // Act: the import fails, and the user tries again a moment later.
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now + 5_000);
+    await act(async () => reject(new Error("offline")));
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await act(async () => confirm.click());
+
+    // Assert
+    await waitFor(() =>
+      expect(AutomationService.createAutomation).toHaveBeenCalledTimes(2),
+    );
+    clock.mockRestore();
+  });
+
+  it.each([
+    ["a JSON list", []],
+    ["another tool's file", { name: "pkg", spec: { trigger: {} } }],
+  ])("says plainly that %s is not an automation", async (_name, contents) => {
+    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
+
+    await pickFile(contents);
+
+    await waitFor(() =>
+      expect(displayErrorToast).toHaveBeenCalledWith(
+        I18nKey.AUTOMATIONS$IMPORT_NOT_AUTOMATION,
+      ),
+    );
   });
 });

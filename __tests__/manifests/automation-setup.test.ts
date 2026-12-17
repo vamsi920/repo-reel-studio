@@ -1,3 +1,4 @@
+import { stripValidationPrefix } from "#/utils/api-error-message";
 import { describe, expect, it, vi } from "vitest";
 import incidentFixture from "@openhands/extensions/testing/automations/incident-retrospective-drafter.json";
 import prReviewerFixture from "@openhands/extensions/testing/automations/github-pr-reviewer.json";
@@ -257,7 +258,15 @@ describe("service rejections mapped back to fields", () => {
       );
 
       // Assert
-      expect(mapped).toEqual({ fieldErrors: expectedFieldErrors, formErrors: [] });
+      // The fixture records the service's raw wording; the app drops pydantic's
+      // "Value error, " prefix before showing it.
+      const fieldErrors = Object.fromEntries(
+        Object.entries(expectedFieldErrors).map(([field, message]) => [
+          field,
+          stripValidationPrefix(message),
+        ]),
+      );
+      expect(mapped).toEqual({ fieldErrors, formErrors: [] });
     },
   );
 });

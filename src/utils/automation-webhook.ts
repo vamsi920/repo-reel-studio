@@ -33,6 +33,18 @@ export function isCustomWebhookSource(source: string | undefined): boolean {
 }
 
 /**
+ * Whether the service would register this source exactly as written. It
+ * lowercases names, so "Deploy" would get an address for "deploy", which a
+ * trigger on "Deploy" never hears.
+ */
+export function canRegisterWebhookSource(source: string): boolean {
+  return /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/.test(source);
+}
+
+/** How many webhooks the service lists at most; a full page may be cut off. */
+export const WEBHOOK_LIST_LIMIT = 100;
+
+/**
  * A unique webhook source for an automation: its name as a slug plus a
  * random suffix (the service allows lowercase letters, digits and hyphens,
  * 50 characters at most).

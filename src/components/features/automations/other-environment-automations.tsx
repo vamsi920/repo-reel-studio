@@ -7,6 +7,8 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
+import { getApiErrorMessage } from "#/utils/api-error-message";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { listOtherOriginAutomations } from "#/lib/data-platform/automation-index";
 import { isLocalOrigin } from "#/lib/data-platform/conversation-archive";
@@ -19,6 +21,7 @@ export function OtherEnvironmentAutomations() {
   const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
   const importAutomation = useImportAutomation();
+  const singleFlight = useSingleFlight();
   const { data } = useQuery({
     queryKey: ["other-environment-automations", backend.id, backend.host],
     queryFn: listOtherOriginAutomations,
@@ -64,15 +67,20 @@ export function OtherEnvironmentAutomations() {
               variant="secondary"
               isDisabled={importAutomation.isPending}
               onClick={() =>
-                importAutomation.mutate(
-                  { ...automation.spec, enabled: false },
-                  {
-                    onSuccess: () =>
-                      displaySuccessToast(t(I18nKey.AUTOMATION_SYNC$COPY_HERE)),
-                    onError: (error) =>
+                singleFlight(
+                  `${automation.origin}:${automation.automation_id}`,
+                  async () => {
+                    try {
+                      await importAutomation.mutateAsync({
+                        ...automation.spec,
+                        enabled: false,
+                      });
+                      displaySuccessToast(t(I18nKey.AUTOMATION_SYNC$COPY_HERE));
+                    } catch (error) {
                       displayErrorToast(
-                        error instanceof Error ? error.message : String(error),
-                      ),
+                        getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)),
+                      );
+                    }
                   },
                 )
               }

@@ -1,5 +1,7 @@
 import { I18nKey } from "#/i18n/declaration";
 import type { AutomationTrigger } from "#/types/automation";
+import { formatEventOn } from "#/utils/automation-schedule";
+import { isCustomWebhookSource } from "#/utils/automation-webhook";
 import {
   parseGitHubEventTrigger,
   type GitHubTriggerEvent,
@@ -36,4 +38,21 @@ export function describeGitHubTrigger(
     matchKey: GITHUB_MATCH_LABELS[parsed.event],
     match: parsed.match,
   };
+}
+
+/**
+ * An event trigger in a few words, for lists. A webhook's source is a
+ * generated id and "*" means every call, so neither says anything to a reader;
+ * an event filter they typed does.
+ */
+export function describeEventTrigger(
+  trigger: AutomationTrigger,
+  t: (key: I18nKey) => string,
+): string {
+  const github = describeGitHubTrigger(trigger);
+  if (github) return t(github.eventKey);
+  const event = trigger.on ? formatEventOn(trigger.on) : "";
+  if (!isCustomWebhookSource(trigger.source)) return event;
+  const webhook = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK);
+  return event && event !== "*" ? `${webhook}: ${event}` : webhook;
 }

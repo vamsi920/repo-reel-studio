@@ -17,6 +17,14 @@ export function getApiErrorBody(error: unknown): unknown {
 }
 
 /**
+ * Pydantic puts "Value error, " in front of every message a validator raises.
+ * That is a Python class name, not part of the reason.
+ */
+export function stripValidationPrefix(message: string): string {
+  return message.replace(/(^|; )Value error, /g, "$1");
+}
+
+/**
  * Pull the server-provided reason out of a parsed error body. Reads the
  * `message` / `detail` / `error` fields (FastAPI's default validation shape
  * is `{"detail": "..."}`), so callers never surface the raw JSON blob.
@@ -28,11 +36,13 @@ export function getApiErrorBodyMessage(body: unknown): string | null {
     detail?: unknown;
     error?: unknown;
   };
-  if (typeof message === "string" && message) return message;
-  if (typeof detail === "string" && detail) return detail;
+  if (typeof message === "string" && message)
+    return stripValidationPrefix(message);
+  if (typeof detail === "string" && detail)
+    return stripValidationPrefix(detail);
   const validationMessage = getValidationDetailMessage(detail);
-  if (validationMessage) return validationMessage;
-  if (typeof error === "string" && error) return error;
+  if (validationMessage) return stripValidationPrefix(validationMessage);
+  if (typeof error === "string" && error) return stripValidationPrefix(error);
   return null;
 }
 

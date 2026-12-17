@@ -1,4 +1,5 @@
 import { getImportExportSpec } from "#/manifests/automation-interface";
+import { I18nKey } from "#/i18n/declaration";
 import type {
   Automation,
   AutomationExportFile,
@@ -18,6 +19,52 @@ export class AutomationFileValidationError extends Error {
     this.name = "AutomationFileValidationError";
     this.issues = issues;
   }
+}
+
+/** What the app calls each field of an exported automation. */
+const FIELD_LABELS: Record<string, I18nKey> = {
+  "spec.name": I18nKey.AUTOMATIONS$NAME,
+  "spec.prompt": I18nKey.AUTOMATIONS$PROMPT,
+  "spec.trigger": I18nKey.AUTOMATIONS$DETAIL$TRIGGER,
+  "spec.trigger.type": I18nKey.AUTOMATIONS$DETAIL$TRIGGER,
+  "spec.trigger.schedule": I18nKey.AUTOMATIONS$DETAIL$SCHEDULE,
+  "spec.trigger.schedule_human": I18nKey.AUTOMATIONS$DETAIL$SCHEDULE,
+  "spec.trigger.timezone": I18nKey.AUTOMATIONS$TIMEZONE,
+  "spec.trigger.source": I18nKey.AUTOMATIONS$DETAIL$EVENT_SOURCE,
+  "spec.trigger.on": I18nKey.AUTOMATIONS$DETAIL$EVENT_TYPE,
+  "spec.trigger.filter": I18nKey.AUTOMATIONS$DETAIL$EVENT_FILTER,
+  "spec.enabled": I18nKey.AUTOMATIONS$PULL_REQUESTS$COL_STATUS,
+  "spec.repository": I18nKey.AUTOMATIONS$CREATE_REPOSITORY_LABEL,
+  "spec.branch": I18nKey.AUTOMATIONS$PULL_REQUESTS$COL_BRANCH,
+  "spec.notification": I18nKey.AUTOMATIONS$DETAIL$NOTIFICATION,
+  "spec.timezone": I18nKey.AUTOMATIONS$TIMEZONE,
+  "spec.model": I18nKey.AUTOMATIONS$DETAIL$MODEL,
+  "spec.timeout": I18nKey.AUTOMATIONS$TIMEOUT,
+  "spec.plugins": I18nKey.AUTOMATIONS$DETAIL$PLUGINS,
+};
+
+/**
+ * What to tell the user about a file that could not be imported. The issues on
+ * the error are developer text (`spec.name: expected a non-empty string`); a
+ * file whose envelope is wrong is simply not an automation, and listing the
+ * fields it lacks would only confuse.
+ */
+export function describeAutomationFileError(
+  error: unknown,
+  t: (key: I18nKey, options?: Record<string, unknown>) => string,
+): string {
+  if (!(error instanceof AutomationFileValidationError))
+    return t(I18nKey.ERROR$GENERIC);
+
+  const keys = error.issues.map(
+    (issue) => FIELD_LABELS[issue.slice(0, issue.indexOf(":"))],
+  );
+  if (keys.length === 0 || keys.some((key) => !key))
+    return t(I18nKey.AUTOMATIONS$IMPORT_NOT_AUTOMATION);
+
+  return t(I18nKey.AUTOMATIONS$IMPORT_FILE_PROBLEMS, {
+    fields: [...new Set(keys.map((key) => t(key)))].join(", "),
+  });
 }
 
 function isRecord(value: unknown): value is UnknownRecord {

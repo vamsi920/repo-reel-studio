@@ -12,6 +12,8 @@ import {
   displayErrorToast,
   displaySuccessToast,
 } from "#/utils/custom-toast-handlers";
+import { getApiErrorMessage } from "#/utils/api-error-message";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { cn } from "#/utils/utils";
 import { ModalBackdrop } from "#/components/shared/modals/modal-backdrop";
 import { ModalCloseButton } from "#/components/shared/modals/modal-close-button";
@@ -154,6 +156,7 @@ function RepositoryPromptModal({
   const [repository, setRepository] = useState("");
   const [jiraProjectKey, setJiraProjectKey] = useState("");
   const importAutomation = useImportAutomation();
+  const singleFlight = useSingleFlight();
   // The repository is picked from the user's own repositories: through the
   // GitHub connection (same picker as Open Repository), else from the
   // agent-server's GITHUB_TOKEN. Free text is only the fallback when neither
@@ -176,21 +179,19 @@ function RepositoryPromptModal({
     supportedSources,
   );
 
-  const handleCreate = () => {
-    if (!isComplete || importAutomation.isPending) return;
-    const spec = buildAutomationSpec(source, repository, jiraProjectKey);
-    importAutomation.mutate(spec, {
-      onSuccess: (created) => {
+  const handleCreate = () =>
+    singleFlight("create", async () => {
+      if (!isComplete) return;
+      try {
+        const created = await importAutomation.mutateAsync(
+          buildAutomationSpec(source, repository, jiraProjectKey),
+        );
         displaySuccessToast(t(I18nKey.AUTOMATIONS$BUG_FIXER_CREATED_TOAST));
         onCreated(created.id);
-      },
-      onError: (error) => {
-        displayErrorToast(
-          error instanceof Error ? error.message : String(error),
-        );
-      },
+      } catch (error) {
+        displayErrorToast(getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)));
+      }
     });
-  };
 
   return (
     <ModalBackdrop

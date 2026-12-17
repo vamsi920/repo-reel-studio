@@ -94,6 +94,33 @@ export function getInitialFormValues(setup: SetupBlock): SetupFormValues {
   );
 }
 
+/** What a catalog declares when it cannot know where the user is. */
+const PLACEHOLDER_TIMEZONE = "UTC";
+
+/**
+ * Start time zone fields at the browser's zone, as the plain create form does.
+ * A manifest can only declare "UTC", so "9:00" ran at the wrong hour for
+ * everyone else. Only a zone the deployment accepts is filled in.
+ */
+export function getBrowserTimezoneDefaults(
+  setup: SetupBlock,
+  overrides: SetupFieldOverrides,
+): SetupFormValues {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return Object.fromEntries(
+    Object.entries(collectFields(setup))
+      .filter(
+        ([name, field]) =>
+          field.type === "timezone" &&
+          field.default === PLACEHOLDER_TIMEZONE &&
+          getFieldOptions(name, field, overrides).some(
+            (option) => option.value === timeZone,
+          ),
+      )
+      .map(([name]) => [name, timeZone]),
+  );
+}
+
 function validateField(
   name: string,
   field: SetupFormField,

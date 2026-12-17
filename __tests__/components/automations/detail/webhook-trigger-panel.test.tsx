@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -15,10 +15,14 @@ import {
   displaySuccessToast,
   displayWarningToast,
 } from "#/utils/custom-toast-handlers";
-import { rememberWebhookSecret } from "#/utils/automation-webhook";
+import {
+  rememberWebhookSecret,
+  WEBHOOK_EVENT_KEY_EXPR,
+} from "#/utils/automation-webhook";
 
 vi.mock("#/api/automation-service/automation-service.api", () => ({
   default: {
+    createCustomWebhook: vi.fn(),
     listCustomWebhooks: vi.fn(),
     rotateWebhookSecret: vi.fn(),
     sendWebhookTestEvent: vi.fn(),
@@ -50,7 +54,11 @@ function renderPanel(source: string) {
   return render(
     <QueryClientProvider client={queryClient}>
       <ActiveBackendProvider>
-        <WebhookTriggerPanel automationId="a1" source={source} />
+        <WebhookTriggerPanel
+          automationId="a1"
+          automationName="Deploy watch"
+          source={source}
+        />
       </ActiveBackendProvider>
     </QueryClientProvider>,
   );
@@ -147,13 +155,90 @@ describe("WebhookTriggerPanel", () => {
     expect(screen.queryByTestId("webhook-send-test")).toBeNull();
     await user.click(screen.getByTestId("webhook-rotate-secret"));
     expect(AutomationService.rotateWebhookSecret).not.toHaveBeenCalled();
-    await user.click(
-      screen.getByRole("button", { name: "BUTTON$CONFIRM" }),
-    );
+    await user.click(screen.getByRole("button", { name: "BUTTON$CONFIRM" }));
     await waitFor(() =>
       expect(screen.getByTestId("webhook-secret")).toHaveTextContent(
         "whsec_rotated",
       ),
     );
+  });
+
+  it("says an unregistered address can never start the automation, and registers it once", async () => {
+    // Arrange: an automation imported from another install.
+    vi.mocked(AutomationService.listCustomWebhooks).mockResolvedValue([]);
+    vi.mocked(AutomationService.createCustomWebhook).mockImplementation(
+      async () => {
+        vi.mocked(AutomationService.listCustomWebhooks).mockResolvedValue([
+          { ...HOOK, source: "imported-hook" },
+        ]);
+        return { ...HOOK, webhook_secret: "whsec_new" };
+      },
+    );
+    renderPanel("imported-hook");
+    const create = await screen.findByTestId("webhook-create-address");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "AUTOMATIONS$WEBHOOK$NOT_REGISTERED",
+    );
+
+    // Act
+    await act(async () => {
+      create.click();
+      create.click();
+    });
+
+    // Assert
+    expect(await screen.findByTestId("webhook-secret")).toHaveTextContent(
+      "whsec_new",
+    );
+    expect(vi.mocked(AutomationService.createCustomWebhook).mock.calls).toEqual(
+      [
+        [
+          {
+            name: "Deploy watch",
+            source: "imported-hook",
+            event_key_expr: WEBHOOK_EVENT_KEY_EXPR,
+          },
+        ],
+      ],
+    );
+  });
+
+  it("offers no address for a source name the service would change or refuse", async () => {
+    vi.mocked(AutomationService.listCustomWebhooks).mockResolvedValue([]);
+
+    renderPanel("Deploy Watch");
+
+    await screen.findByRole("alert");
+    expect(screen.queryByTestId("webhook-create-address")).toBeNull();
+  });
+
+  it.each([
+    ["is loading", () => new Promise<never>(() => {})],
+    ["cannot be read", () => Promise.reject(new Error("offline"))],
+    [
+      "may be cut off",
+      () =>
+        Promise.resolve(
+          Array.from({ length: 100 }, (_, i) => ({
+            ...HOOK,
+            id: `w${i}`,
+            source: `hook-${i}`,
+          })),
+        ),
+    ],
+  ])("claims nothing while the webhook list %s", async (_name, list) => {
+    vi.mocked(AutomationService.listCustomWebhooks).mockImplementation(list);
+
+    const { container } = renderPanel("imported-hook");
+
+    await waitFor(() =>
+      expect(AutomationService.listCustomWebhooks).toHaveBeenCalled(),
+    );
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+    });
+    expect(container).toBeEmptyDOMElement();
   });
 });

@@ -59,7 +59,7 @@ function RunningAutomationRow({
   const pinned = isPinned(item.id);
   const isEventTrigger = automation.trigger.type === "event";
   const TriggerIcon = isEventTrigger ? Zap : ClockIcon;
-  const triggerEventLabel = getTriggerEventLabel(automation);
+  const triggerEventLabel = getTriggerEventLabel(automation, t);
   const triggerScheduleLabel = getTriggerScheduleLabel(
     automation,
     i18n?.language,

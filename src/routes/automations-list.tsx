@@ -51,6 +51,7 @@ import { BrandButton } from "#/components/features/settings/brand-button";
 import { useTracking } from "#/hooks/use-tracking";
 import type { Automation, AutomationSpec } from "#/types/automation";
 import {
+  describeAutomationFileError,
   getAutomationExportFilename,
   parseAutomationFile,
   serializeAutomation,
@@ -351,34 +352,29 @@ export default function AutomationsList() {
       }
       setImportSpec(parseAutomationFile(parsed));
     } catch (error) {
-      displayErrorToast(
-        error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC),
-      );
+      displayErrorToast(describeAutomationFileError(error, t));
     }
   };
 
-  const handleImportConfirm = () => {
-    if (!importSpec) return;
-
-    importMutation.mutate(
-      { ...importSpec, enabled: false },
-      {
-        onSuccess: (created) => {
-          setImportSpec(null);
-          displaySuccessToastWithLink(
-            t(I18nKey.AUTOMATIONS$IMPORT_SUCCESS, { name: created.name }),
-            t(I18nKey.AUTOMATIONS$IMPORT_VIEW),
-            automationDetailPath(created.id),
-          );
-        },
-        onError: (error) => {
-          displayErrorToast(
-            getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)),
-          );
-        },
-      },
-    );
-  };
+  // Every import creates an automation, so a double click must not make two.
+  const handleImportConfirm = () =>
+    singleFlight("import", async () => {
+      if (!importSpec) return;
+      try {
+        const created = await importMutation.mutateAsync({
+          ...importSpec,
+          enabled: false,
+        });
+        setImportSpec(null);
+        displaySuccessToastWithLink(
+          t(I18nKey.AUTOMATIONS$IMPORT_SUCCESS, { name: created.name }),
+          t(I18nKey.AUTOMATIONS$IMPORT_VIEW),
+          automationDetailPath(created.id),
+        );
+      } catch (error) {
+        displayErrorToast(getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)));
+      }
+    });
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;

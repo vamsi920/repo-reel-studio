@@ -17,9 +17,13 @@ import { isPrivateNetworkHost } from "#/lib/environment/runtime-connection";
 import { getApiErrorMessage } from "#/utils/api-error-message";
 import {
   buildWebhookCurl,
+  canRegisterWebhookSource,
   recallWebhookSecret,
   rememberWebhookSecret,
+  WEBHOOK_EVENT_KEY_EXPR,
+  WEBHOOK_LIST_LIMIT,
 } from "#/utils/automation-webhook";
+import { useSingleFlight } from "#/hooks/use-single-flight";
 import { AUTOMATION_RUNS_QUERY_KEY } from "#/hooks/query/use-automation-detail";
 
 export const AUTOMATION_WEBHOOKS_QUERY_KEY = ["automation-webhooks"] as const;
@@ -80,6 +84,7 @@ function CopyRow({
 
 interface WebhookTriggerPanelProps {
   automationId: string;
+  automationName: string;
   source: string;
 }
 
@@ -87,9 +92,12 @@ interface WebhookTriggerPanelProps {
  * Where to send events for a webhook automation, how to sign them, and a
  * button that sends a signed test event. The signing secret is only known
  * right after creation or a rotation, so it is shown then and never stored.
+ * An automation imported from another install listens on a source this backend
+ * has no address for; that is said, with a button that registers it.
  */
 export function WebhookTriggerPanel({
   automationId,
+  automationName,
   source,
 }: WebhookTriggerPanelProps) {
   const { t } = useTranslation("openhands");
@@ -99,19 +107,77 @@ export function WebhookTriggerPanel({
   const [isRotating, setIsRotating] = useState(false);
   const [isConfirmingRotate, setIsConfirmingRotate] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const singleFlight = useSingleFlight();
 
-  const { data: webhook } = useQuery({
+  const {
+    data: hooks,
+    isSuccess,
+    isFetchedAfterMount,
+  } = useQuery({
     queryKey: [
       ...AUTOMATION_WEBHOOKS_QUERY_KEY,
       active.backend.id,
       active.backend.connectionRevision ?? 0,
     ],
     queryFn: () => AutomationService.listCustomWebhooks(),
-    select: (hooks) => hooks.find((hook) => hook.source === source) ?? null,
     staleTime: 60_000,
+    // A list cached before this webhook was created would read "not registered".
+    refetchOnMount: "always",
   });
+  const webhook = hooks?.find((hook) => hook.source === source);
 
-  if (!webhook) return null;
+  const handleCreateAddress = () =>
+    singleFlight("create", async () => {
+      setIsCreating(true);
+      try {
+        const created = await AutomationService.createCustomWebhook({
+          name: automationName,
+          source,
+          event_key_expr: WEBHOOK_EVENT_KEY_EXPR,
+        });
+        if (created.webhook_secret) {
+          rememberWebhookSecret(source, created.webhook_secret);
+          setSecret(created.webhook_secret);
+        }
+      } catch (error) {
+        displayErrorToast(getApiErrorMessage(error, t(I18nKey.ERROR$GENERIC)));
+      } finally {
+        // Also after a refusal: someone else may have registered it meanwhile.
+        await queryClient.invalidateQueries({
+          queryKey: AUTOMATION_WEBHOOKS_QUERY_KEY,
+        });
+        setIsCreating(false);
+      }
+    });
+
+  if (!webhook) {
+    const isKnownMissing =
+      isSuccess && isFetchedAfterMount && hooks.length < WEBHOOK_LIST_LIMIT;
+    if (!isKnownMissing) return null;
+    return (
+      <div className="mt-5 flex flex-col items-start gap-3 border-t border-[var(--oh-border)] pt-5">
+        <p
+          role="alert"
+          data-testid="webhook-not-registered"
+          className="w-full break-words rounded-md border border-[var(--oh-warning)]/40 bg-[var(--oh-warning)]/10 px-3 py-2 text-sm text-[var(--oh-warning)]"
+        >
+          {t(I18nKey.AUTOMATIONS$WEBHOOK$NOT_REGISTERED, { source })}
+        </p>
+        {canRegisterWebhookSource(source) ? (
+          <BrandButton
+            testId="webhook-create-address"
+            type="button"
+            variant="primary"
+            onClick={handleCreateAddress}
+            isDisabled={isCreating}
+          >
+            {t(I18nKey.AUTOMATIONS$WEBHOOK$CREATE_ADDRESS)}
+          </BrandButton>
+        ) : null}
+      </div>
+    );
+  }
 
   const handleRotate = async () => {
     setIsRotating(true);

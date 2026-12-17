@@ -185,6 +185,7 @@ export function ConfigurationSection({
       {isWebhook && (
         <WebhookTriggerPanel
           automationId={automation.id}
+          automationName={automation.name}
           source={automation.trigger.source!}
         />
       )}

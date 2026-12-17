@@ -7,30 +7,24 @@ import type { Automation } from "#/types/automation";
 import { cn } from "#/utils/utils";
 import { extensionModuleCardPillClassName } from "#/utils/extension-module-card-classes";
 import { I18nKey } from "#/i18n/declaration";
-import { formatEventOn } from "#/utils/automation-schedule";
-import { describeGitHubTrigger } from "#/utils/github-trigger-labels";
+import {
+  describeEventTrigger,
+  describeGitHubTrigger,
+} from "#/utils/github-trigger-labels";
 import { isCustomWebhookSource } from "#/utils/automation-webhook";
 
 type Translate = (key: I18nKey) => string;
 
-/**
- * A webhook's source is a generated id and "*" means every call, so neither
- * says anything to a reader; an event filter they typed does.
- */
 function eventTriggerLabel(
   trigger: Automation["trigger"],
   t: Translate,
 ): string {
-  const github = describeGitHubTrigger(trigger);
-  if (github) return t(github.eventKey);
-  const event = trigger.on ? formatEventOn(trigger.on) : "";
-  if (isCustomWebhookSource(trigger.source)) {
-    const webhook = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK);
-    return event && event !== "*" ? `${webhook}: ${event}` : webhook;
-  }
-  return [event, trigger.source ? `(${trigger.source})` : ""]
-    .filter(Boolean)
-    .join(" ");
+  const label = describeEventTrigger(trigger, t);
+  const isNamed =
+    describeGitHubTrigger(trigger) !== null ||
+    isCustomWebhookSource(trigger.source);
+  if (isNamed || !trigger.source) return label;
+  return [label, `(${trigger.source})`].filter(Boolean).join(" ");
 }
 
 export function buildAutomationMetadataPills(

@@ -62,6 +62,24 @@ describe("getApiErrorBodyMessage", () => {
   });
 });
 
+describe("validation wording", () => {
+  it('drops pydantic\'s "Value error, " from every reason', () => {
+    expect(
+      getApiErrorBodyMessage({
+        detail: [
+          { msg: "Value error, Invalid cron expression: 99 99 * * *" },
+          { msg: "Value error, Invalid timezone: Mars/Phobos" },
+        ],
+      }),
+    ).toBe(
+      "Invalid cron expression: 99 99 * * *; Invalid timezone: Mars/Phobos",
+    );
+    expect(
+      getApiErrorBodyMessage({ message: "Value error, Invalid timezone: X" }),
+    ).toBe("Invalid timezone: X");
+  });
+});
+
 describe("hasHttpResponseStatus", () => {
   it("is true for an HttpError and an axios error with a response", () => {
     expect(hasHttpResponseStatus(new HttpError(400, "Bad Request"))).toBe(true);

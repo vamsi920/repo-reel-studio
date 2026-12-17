@@ -28,7 +28,9 @@ const spec: AutomationSpec = {
     type: "event",
     source: "github",
     on: "pull_request.opened",
+    filter: "pull_request.base.ref == 'main'",
   },
+  repository: "acme/app",
   enabled: true,
   plugins: ["github:openhands/extensions", "github:acme/review-tools"],
 };
@@ -48,6 +50,8 @@ describe("ImportAutomationModal", () => {
     expect(markup).toContain('data-testid="import-automation-modal"');
     expect(markup).toContain(spec.name);
     expect(markup).toContain("github: pull_request.opened");
+    expect(markup).toContain("pull_request.base.ref == &#x27;main&#x27;");
+    expect(markup).toContain("acme/app");
     expect(markup).toContain(spec.prompt!);
     expect(markup).toContain(spec.plugins!.join(", "));
     expect(markup).toContain(I18nKey.AUTOMATIONS$IMPORT_DISABLED_NOTICE);

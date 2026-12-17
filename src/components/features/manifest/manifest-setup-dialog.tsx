@@ -20,6 +20,7 @@ import {
 } from "#/manifests/automation-setup";
 import {
   collectFields,
+  getBrowserTimezoneDefaults,
   getFieldOptions,
   getInitialFormValues,
   resolveFieldOverrides,
@@ -148,7 +149,27 @@ export function SetupDialog({ entry, onClose }: SetupDialogProps) {
   const currentStep: SetupStep =
     step === "prerequisites" && !showPrerequisites ? "form" : step;
 
+  // The accepted zones arrive with the capabilities, after the first render.
+  // A field the user already answered keeps that answer.
+  const answeredFieldsRef = useRef(new Set<string>());
+  useEffect(() => {
+    const defaults = Object.entries(
+      getBrowserTimezoneDefaults(entry.setup, overrides),
+    ).filter(
+      ([name, zone]) =>
+        !answeredFieldsRef.current.has(name) &&
+        valuesRef.current[name] !== zone,
+    );
+    if (defaults.length === 0) return;
+    valuesRef.current = {
+      ...valuesRef.current,
+      ...Object.fromEntries(defaults),
+    };
+    setValues(valuesRef.current);
+  }, [entry.setup, overrides]);
+
   const setFieldValue = (name: string, value: string) => {
+    answeredFieldsRef.current.add(name);
     valuesRef.current = { ...valuesRef.current, [name]: value };
     setValues(valuesRef.current);
     setLocalErrors(({ [name]: _removed, ...rest }) => rest);

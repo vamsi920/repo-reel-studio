@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { SetupDialog } from "#/components/features/manifest/manifest-setup-dialog";
 import type { SetupPrerequisitesResult } from "#/hooks/query/use-manifest-prerequisites";
@@ -211,7 +211,11 @@ describe("SetupDialog", () => {
         replace: true,
       }),
     );
-    expect(mocks.runAction).toHaveBeenCalledWith(entry, expect.anything(), null);
+    expect(mocks.runAction).toHaveBeenCalledWith(
+      entry,
+      expect.anything(),
+      null,
+    );
   });
 
   it("keeps the unsupported screen close-only when there is nothing to fall back to", () => {
@@ -260,5 +264,78 @@ describe("SetupDialog", () => {
     );
     expect(screen.queryByTestId("setup-review")).toBeNull();
     expect(mocks.navigate).not.toHaveBeenCalled();
+  });
+
+  describe("timezone default", () => {
+    const entry = createSetupEntry({
+      setup: createSetup({
+        form: {
+          args: {
+            timezone: {
+              type: "timezone",
+              label: "Timezone",
+              help: "Timezone the schedule is interpreted in.",
+              default: "UTC",
+              required: true,
+            },
+          },
+        },
+      }),
+    });
+    const withZones = (timezones: string[]) => ({
+      capabilities: {
+        triggers: { cron: { minIntervalSeconds: 60, timezones } },
+      },
+      supported: true,
+      unmet: [],
+      isLoading: false,
+    });
+
+    beforeEach(() => {
+      vi.spyOn(
+        Intl.DateTimeFormat.prototype,
+        "resolvedOptions",
+      ).mockReturnValue({
+        timeZone: "Europe/Oslo",
+      } as Intl.ResolvedDateTimeFormatOptions);
+    });
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      [
+        "the browser's zone when the deployment accepts it",
+        ["UTC", "Europe/Oslo"],
+        "Europe/Oslo",
+      ],
+      [
+        "UTC when the deployment does not know the browser's zone",
+        ["UTC", "Asia/Tokyo"],
+        "UTC",
+      ],
+    ])("starts at %s", async (_name, zones, expected) => {
+      mocks.capabilities.mockReturnValue(withZones(zones));
+
+      renderDialog(entry);
+
+      await waitFor(() =>
+        expect(screen.getByTestId("setup-field-timezone")).toHaveValue(
+          expected,
+        ),
+      );
+    });
+
+    it("keeps the zone the user picked when the zones are read again", async () => {
+      mocks.capabilities.mockImplementation(() =>
+        withZones(["UTC", "Asia/Tokyo", "Europe/Oslo"]),
+      );
+      const { user } = renderDialog(entry);
+
+      await user.click(screen.getByTestId("setup-field-timezone"));
+      await user.click(await screen.findByRole("option", { name: "UTC" }));
+
+      expect(screen.getByTestId("setup-field-timezone")).toHaveValue("UTC");
+    });
   });
 });
