@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import type { BackendKind } from "#/api/backend-registry/types";
+import { useMenuVerticalFit } from "#/hooks/use-menu-vertical-fit";
 import { cn } from "#/utils/utils";
 import {
   dropdownInstantColorClassName,
@@ -112,6 +113,7 @@ export function ConversationPanelFilterMenu({
 
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const menuContentRef = React.useRef<HTMLDivElement>(null);
+  const fit = useMenuVerticalFit(triggerRef, filterMenuOpen);
 
   // When the menu opens, move keyboard focus into it so screen-reader /
   // keyboard-only users can interact with the options immediately. When
@@ -206,8 +208,10 @@ export function ConversationPanelFilterMenu({
           tabIndex={-1}
           data-testid="older-conversations-filter-menu"
           onKeyDown={handleMenuKeyDown}
+          style={{ maxHeight: fit?.maxHeight }}
           className={cn(
-            "absolute right-0 top-full z-50 mt-0 w-64 rounded-md border border-[var(--oh-border-subtle)] bg-tertiary px-1 py-1 text-[var(--oh-foreground)] shadow-lg",
+            fit?.openUpward ? "bottom-full" : "top-full",
+            "absolute right-0 z-50 mt-0 w-64 rounded-md border border-[var(--oh-border-subtle)] bg-tertiary px-1 py-1 text-[var(--oh-foreground)] shadow-lg",
             dropdownMenuListClassName,
             dropdownMenuViewportScrollClassName,
           )}

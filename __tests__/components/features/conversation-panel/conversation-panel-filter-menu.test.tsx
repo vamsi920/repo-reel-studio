@@ -1,7 +1,7 @@
 import { createRef } from "react";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 import {
   ConversationPanelFilterMenu,
@@ -161,5 +161,60 @@ describe("ConversationPanelFilterMenu", () => {
       UNNAMED_AUTOMATION_FACET,
     );
     expect(props.setFilterMenuOpen).not.toHaveBeenCalled();
+  });
+});
+
+// BF-232: the menu hung below its trigger at up to 60vh, so in a 741 px window
+// its last entries (delete all and others) lay under the window edge, where
+// scrolling the menu could not bring them into view.
+describe("ConversationPanelFilterMenu placement", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const placeTrigger = (top: number) =>
+    vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ top, bottom: top + 28 } as DOMRect);
+
+  /** The window y-range the open menu can cover. */
+  const menuRange = (triggerTop: number): [number, number] => {
+    const menu = screen.getByTestId("older-conversations-filter-menu");
+    const height = parseFloat(menu.style.maxHeight);
+    return menu.classList.contains("bottom-full")
+      ? [triggerTop - height, triggerTop]
+      : [triggerTop + 28, triggerTop + 28 + height];
+  };
+
+  it.each([
+    ["low in a short window", 426, 741],
+    ["near the top", 60, 741],
+    ["in the middle of a very short window", 150, 320],
+  ])("stays inside the window with the trigger %s", (_where, top, height) => {
+    vi.stubGlobal("innerHeight", height);
+    placeTrigger(top);
+
+    renderFilterMenu();
+
+    const [start, end] = menuRange(top);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeLessThanOrEqual(height);
+    expect(end - start).toBeGreaterThan(100);
+  });
+
+  it("fits again when the window is resized while it is open", () => {
+    vi.stubGlobal("innerHeight", 1200);
+    placeTrigger(426);
+    renderFilterMenu();
+
+    vi.stubGlobal("innerHeight", 600);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    const [start, end] = menuRange(426);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeLessThanOrEqual(600);
   });
 });
