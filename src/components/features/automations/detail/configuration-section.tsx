@@ -18,6 +18,7 @@ import { SectionCard } from "./section-card";
 import { ConfigField } from "./config-field";
 import { BranchBadge } from "./branch-badge";
 import { WebhookTriggerPanel } from "./webhook-trigger-panel";
+import { describeGitHubTrigger } from "#/utils/github-trigger-labels";
 import { isCustomWebhookSource } from "#/utils/automation-webhook";
 
 interface ConfigurationSectionProps {
@@ -66,8 +67,12 @@ export function ConfigurationSection({
   );
 
   const isWebhook = isEvent && isCustomWebhookSource(automation.trigger.source);
+  // Source, type and filter are one sentence for a trigger made in the form.
+  const github = describeGitHubTrigger(automation.trigger);
+  const showRawEvent = isEvent && !github;
   let triggerDisplay = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_SCHEDULE);
   if (isWebhook) triggerDisplay = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK);
+  else if (github) triggerDisplay = t(github.eventKey);
   else if (isEvent)
     triggerDisplay = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_EVENT);
 
@@ -114,7 +119,16 @@ export function ConfigurationSection({
           </ConfigField>
         )}
 
-        {isEvent && automation.trigger.source && (
+        {github?.match && (
+          <ConfigField
+            icon={<CodeTagIcon className="size-3.5" />}
+            label={t(github.matchKey)}
+          >
+            <span className="break-words">{github.match}</span>
+          </ConfigField>
+        )}
+
+        {showRawEvent && automation.trigger.source && (
           <ConfigField
             icon={<Zap className="size-3.5" aria-hidden="true" />}
             label={t(I18nKey.AUTOMATIONS$DETAIL$EVENT_SOURCE)}
@@ -123,7 +137,7 @@ export function ConfigurationSection({
           </ConfigField>
         )}
 
-        {isEvent && automation.trigger.on && (
+        {showRawEvent && automation.trigger.on && (
           <ConfigField
             icon={<LinkExternalIcon className="size-3.5" />}
             label={t(I18nKey.AUTOMATIONS$DETAIL$EVENT_TYPE)}
@@ -134,7 +148,7 @@ export function ConfigurationSection({
           </ConfigField>
         )}
 
-        {isEvent && automation.trigger.filter && (
+        {showRawEvent && automation.trigger.filter && (
           <ConfigField
             icon={<CodeTagIcon className="size-3.5" />}
             label={t(I18nKey.AUTOMATIONS$DETAIL$EVENT_FILTER)}

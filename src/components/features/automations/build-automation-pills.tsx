@@ -8,6 +8,7 @@ import { cn } from "#/utils/utils";
 import { extensionModuleCardPillClassName } from "#/utils/extension-module-card-classes";
 import { I18nKey } from "#/i18n/declaration";
 import { formatEventOn } from "#/utils/automation-schedule";
+import { describeGitHubTrigger } from "#/utils/github-trigger-labels";
 import { isCustomWebhookSource } from "#/utils/automation-webhook";
 
 type Translate = (key: I18nKey) => string;
@@ -20,6 +21,8 @@ function eventTriggerLabel(
   trigger: Automation["trigger"],
   t: Translate,
 ): string {
+  const github = describeGitHubTrigger(trigger);
+  if (github) return t(github.eventKey);
   const event = trigger.on ? formatEventOn(trigger.on) : "";
   if (isCustomWebhookSource(trigger.source)) {
     const webhook = t(I18nKey.AUTOMATIONS$DETAIL$TRIGGER_WEBHOOK);

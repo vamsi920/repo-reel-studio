@@ -8,23 +8,10 @@ import {
   GITHUB_TRIGGER_EVENTS,
   type GitHubTriggerEvent,
 } from "#/utils/automation-event-trigger";
-
-const GITHUB_EVENT_LABELS: Record<GitHubTriggerEvent, I18nKey> = {
-  issue_opened: I18nKey.AUTOMATIONS$GITHUB_EVENT_ISSUE_OPENED,
-  issue_comment: I18nKey.AUTOMATIONS$GITHUB_EVENT_ISSUE_COMMENT,
-  pr_opened: I18nKey.AUTOMATIONS$GITHUB_EVENT_PR_OPENED,
-  push: I18nKey.AUTOMATIONS$GITHUB_EVENT_PUSH,
-  ci_failed: I18nKey.AUTOMATIONS$GITHUB_EVENT_CI_FAILED,
-};
-
-/** What the one optional condition means for each event. */
-const GITHUB_MATCH_LABELS: Record<GitHubTriggerEvent, I18nKey> = {
-  issue_opened: I18nKey.AUTOMATIONS$GITHUB_MATCH_TITLE,
-  issue_comment: I18nKey.AUTOMATIONS$GITHUB_MATCH_COMMENT,
-  pr_opened: I18nKey.AUTOMATIONS$GITHUB_MATCH_BRANCH_PREFIX,
-  push: I18nKey.AUTOMATIONS$GITHUB_MATCH_BRANCH,
-  ci_failed: I18nKey.AUTOMATIONS$GITHUB_MATCH_BRANCH_PREFIX,
-};
+import {
+  GITHUB_EVENT_LABELS,
+  GITHUB_MATCH_LABELS,
+} from "#/utils/github-trigger-labels";
 
 /** Example values, shown as placeholders; not user-facing copy. */
 const GITHUB_MATCH_EXAMPLES: Record<GitHubTriggerEvent, string> = {
@@ -77,7 +64,14 @@ export function GitHubTriggerFields({
         items={eventItems}
         selectedKey={event}
         onSelectionChange={(key) => {
-          if (key) onEventChange(key as GitHubTriggerEvent);
+          if (!key || key === event) return;
+          const next = key as GitHubTriggerEvent;
+          onEventChange(next);
+          // "Title contains bug" must not turn into "on branch bug", which
+          // no push would ever match.
+          if (GITHUB_MATCH_LABELS[next] !== GITHUB_MATCH_LABELS[event]) {
+            onMatchChange("");
+          }
         }}
       />
       <div className="flex flex-col gap-2.5">

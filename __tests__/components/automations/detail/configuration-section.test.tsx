@@ -96,9 +96,42 @@ describe("ConfigurationSection", () => {
     expect(screen.getByText("acme/app")).toBeInTheDocument();
   });
 
-  it("renders event trigger with source, event type, and filter", () => {
+  it("says in words what starts a trigger made in the form", () => {
     renderWithQueryClient(
-      <ConfigurationSection automation={eventAutomation} />,
+      <ConfigurationSection
+        automation={{
+          ...eventAutomation,
+          trigger: {
+            ...eventAutomation.trigger,
+            filter:
+              "repository.full_name == 'acme/frontend-app' && (starts_with(pull_request.head.ref, 'release/'))",
+          },
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText("AUTOMATIONS$GITHUB_EVENT_PR_OPENED"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("AUTOMATIONS$GITHUB_MATCH_BRANCH_PREFIX"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("release/")).toBeInTheDocument();
+    expect(screen.queryByText("pull_request.opened")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("AUTOMATIONS$DETAIL$EVENT_FILTER"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows source, event type and filter of a trigger written by hand", () => {
+    const filter = "sender.login == 'octocat'";
+    renderWithQueryClient(
+      <ConfigurationSection
+        automation={{
+          ...eventAutomation,
+          trigger: { ...eventAutomation.trigger, filter },
+        }}
+      />,
     );
 
     expect(
@@ -106,9 +139,7 @@ describe("ConfigurationSection", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("github")).toBeInTheDocument();
     expect(screen.getByText("pull_request.opened")).toBeInTheDocument();
-    expect(
-      screen.getByText("repository.full_name == 'acme/frontend-app'"),
-    ).toBeInTheDocument();
+    expect(screen.getByText(filter)).toBeInTheDocument();
   });
 
   it("does not show schedule field for event triggers", () => {

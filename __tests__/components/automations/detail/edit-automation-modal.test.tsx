@@ -724,4 +724,29 @@ describe("EditAutomationModal GitHub triggers", () => {
       );
     });
   });
+
+  it("drops the condition when the new event gives it another meaning", async () => {
+    const automation: Automation = {
+      ...dailyAutomation,
+      id: "auto-gh",
+      trigger: {
+        type: "event",
+        source: "github",
+        on: "issues.opened",
+        filter:
+          "repository.full_name == 'acme/app' && (icontains(issue.title, 'bug'))",
+      },
+    };
+    const user = userEvent.setup();
+    renderModal(automation);
+
+    await user.click(screen.getByTestId("edit-automation-github-event"));
+    await user.click(
+      await screen.findByRole("option", {
+        name: "AUTOMATIONS$GITHUB_EVENT_PUSH",
+      }),
+    );
+
+    expect(screen.getByTestId("edit-automation-github-match")).toHaveValue("");
+  });
 });
