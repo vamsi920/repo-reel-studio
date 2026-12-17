@@ -99,10 +99,10 @@ export function formatRunElapsed(
   return formatElapsed(run.startedAt, stoppedAt, now);
 }
 
-export function formatTimestamp(value: string): string {
+export function formatTimestamp(value: string, language?: string): string {
   const date = new Date(parseTimestamp(value));
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(language, {
     month: "short",
     day: "numeric",
     hour: "2-digit",

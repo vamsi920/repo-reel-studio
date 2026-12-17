@@ -10,7 +10,9 @@ import {
   XCircle,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import type { AgentOpsAuditRecord } from "#/api/agentops-service/agentops-service.types";
+import { auditSummaryText } from "./audit-summary";
 import { formatTimestamp, shortWorkspace } from "./agentops-formatting";
 
 /**
@@ -77,6 +79,7 @@ export function AuditList({
   emptyMessage,
   showWorkspace = false,
 }: AuditListProps) {
+  const { t, i18n } = useTranslation("openhands");
   if (!audit.length) {
     return (
       <div className="rounded-[var(--radius-lg)] border border-dashed border-[var(--border-color)] p-6 text-center text-sm text-[var(--text-secondary)]">
@@ -102,7 +105,7 @@ export function AuditList({
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm text-[var(--text-primary)]">
-                {record.summary}
+                {auditSummaryText(record.summary, t)}
               </span>
               <span className="text-xs text-[var(--text-tertiary)]">
                 {record.action} · {record.actor}
@@ -112,7 +115,7 @@ export function AuditList({
               </span>
             </div>
             <span className="shrink-0 whitespace-nowrap text-xs text-[var(--text-tertiary)]">
-              {formatTimestamp(record.at)}
+              {formatTimestamp(record.at, i18n?.language)}
             </span>
           </li>
         );

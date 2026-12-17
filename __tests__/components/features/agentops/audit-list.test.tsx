@@ -1,11 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AuditList } from "#/components/features/agentops/audit-list";
+import { auditSummaryText } from "#/components/features/agentops/audit-summary";
 import type { AgentOpsAuditRecord } from "#/api/agentops-service/agentops-service.types";
 
-function record(
-  overrides: Partial<AgentOpsAuditRecord>,
-): AgentOpsAuditRecord {
+function record(overrides: Partial<AgentOpsAuditRecord>): AgentOpsAuditRecord {
   return {
     id: "audit-1",
     at: "2026-01-01T00:00:00.000Z",
@@ -30,10 +29,7 @@ describe("AuditList", () => {
       <AuditList audit={[record({ action: "run.pause" })]} emptyMessage="" />,
     );
     const { container: systemPause } = render(
-      <AuditList
-        audit={[record({ action: "run.paused" })]}
-        emptyMessage=""
-      />,
+      <AuditList audit={[record({ action: "run.paused" })]} emptyMessage="" />,
     );
 
     const userIcon = userPause.querySelector("li > span")!;
@@ -46,7 +42,22 @@ describe("AuditList", () => {
 
   it("renders a record's summary and action", () => {
     render(<AuditList audit={[record({})]} emptyMessage="" />);
-    expect(screen.getByText("Run paused from the Control Tower")).toBeInTheDocument();
+    expect(screen.getByText("AGENTOPS$AUDIT_USER_PAUSED")).toBeInTheDocument();
     expect(screen.getByText(/run\.pause/)).toBeInTheDocument();
+  });
+
+  it("translates the collector's sentences and keeps anything else as recorded", () => {
+    const t = (key: string, values?: Record<string, string>) =>
+      `${key} ${JSON.stringify(values)}`;
+
+    expect(auditSummaryText("Run completed after 1 tool call", t)).toBe(
+      'AGENTOPS$AUDIT_RUN_COMPLETED {"calls":"1"}',
+    );
+    expect(auditSummaryText("Run started in /srv/app", t)).toBe(
+      'AGENTOPS$AUDIT_RUN_STARTED {"workspace":"/srv/app"}',
+    );
+    expect(auditSummaryText("litellm.RateLimitError: 429", t)).toBe(
+      "litellm.RateLimitError: 429",
+    );
   });
 });

@@ -190,4 +190,20 @@ describe("ConfigurationSection", () => {
       screen.queryByTestId("unsupported-trigger-warning"),
     ).not.toBeInTheDocument();
   });
+
+  it("shows the run timeout when the automation has one", () => {
+    const { unmount } = renderWithQueryClient(
+      <ConfigurationSection automation={{ ...cronAutomation, timeout: 300 }} />,
+    );
+    expect(
+      screen.getByText("AUTOMATIONS$CREATE_TIMEOUT_LABEL"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("300")).toBeInTheDocument();
+    unmount();
+
+    renderWithQueryClient(<ConfigurationSection automation={cronAutomation} />);
+    expect(
+      screen.queryByText("AUTOMATIONS$CREATE_TIMEOUT_LABEL"),
+    ).not.toBeInTheDocument();
+  });
 });

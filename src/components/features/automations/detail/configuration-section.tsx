@@ -7,7 +7,7 @@ import GitBranchIcon from "#/icons/git-branch.svg?react";
 import CheckCircleIcon from "#/icons/check-circle.svg?react";
 import CalendarIcon from "#/icons/calendar.svg?react";
 import SparkleIcon from "#/icons/sparkle.svg?react";
-import { Zap } from "lucide-react";
+import { Timer, Zap } from "lucide-react";
 import BellIcon from "#/icons/bell.svg?react";
 import CodeTagIcon from "#/icons/code-tag.svg?react";
 import LinkExternalIcon from "#/icons/link-external.svg?react";
@@ -149,6 +149,15 @@ export function ConfigurationSection({
         >
           {automation.model ?? t(I18nKey.COMMON$ACTIVE_PROFILE)}
         </ConfigField>
+
+        {automation.timeout != null && (
+          <ConfigField
+            icon={<Timer className="size-3.5" aria-hidden="true" />}
+            label={t(I18nKey.AUTOMATIONS$CREATE_TIMEOUT_LABEL)}
+          >
+            {automation.timeout.toLocaleString(i18n?.language)}
+          </ConfigField>
+        )}
 
         {automation.notification && (
           <ConfigField
