@@ -14,4 +14,13 @@ describe("NoFileSelectedMessage", () => {
       screen.getByText("FILES$NO_FILE_SELECTED"),
     ).toBeInTheDocument();
   });
+
+  it("does not ask to select a file when there is none", () => {
+    render(<NoFileSelectedMessage isEmpty />);
+
+    expect(screen.getByText("FILES$NO_FILES")).toBeInTheDocument();
+    expect(
+      screen.queryByText("FILES$NO_FILE_SELECTED"),
+    ).not.toBeInTheDocument();
+  });
 });

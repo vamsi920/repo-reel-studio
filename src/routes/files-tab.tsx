@@ -369,7 +369,7 @@ function FilesTab() {
                       viewMode={contentViewMode}
                     />
                   ) : (
-                    <NoFileSelectedMessage />
+                    <NoFileSelectedMessage isEmpty={paths.length === 0} />
                   )}
                 </section>
               </div>
