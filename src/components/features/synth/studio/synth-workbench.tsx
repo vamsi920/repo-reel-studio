@@ -30,8 +30,14 @@ const STATUS_LABEL_KEY: Record<SynthProject["status"], I18nKey> = {
   failed: I18nKey.SYNTH$STATUS_FAILED,
 };
 
-export function statusLabelKey(status: SynthProject["status"]): I18nKey {
-  return STATUS_LABEL_KEY[status];
+/** The project's status; "ready" only when its newest run passed its checks. */
+export function statusLabelKey(
+  project: Pick<SynthProject, "status" | "runs">,
+): I18nKey {
+  const newest = project.runs[project.runs.length - 1];
+  if (project.status === "ready" && newest && !newest.validation.ok)
+    return I18nKey.SYNTH$INVALID;
+  return STATUS_LABEL_KEY[project.status];
 }
 
 /** Key of the last open question, if any (it is scrolled into view). */

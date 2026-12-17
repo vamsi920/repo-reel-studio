@@ -17,6 +17,7 @@ import { createRng, uuidFrom, type Rng } from "./rng";
 import { inferSemantic } from "./semantics";
 import { clampScenario } from "./scenarios";
 import { applyTreatments } from "./privacy";
+import { nextUnitCode } from "./unit-code";
 import {
   edgeValueFor,
   personaFrom,
@@ -126,6 +127,8 @@ function uniquify(
       const [local, domain] = value.split("@");
       return `${local}+${attempt}@${domain ?? "example.com"}`;
     }
+    if (semanticOf(field) === "unit_code" && /\d/.test(value))
+      return nextUnitCode(value, attempt, field.maxLength);
     const suffix = `-${attempt}`;
     const max = field.maxLength;
     const base = max ? value.slice(0, Math.max(1, max - suffix.length)) : value;

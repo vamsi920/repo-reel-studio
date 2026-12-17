@@ -557,6 +557,21 @@ function sourceLabel(source: ProjectSource): string {
     : source.name;
 }
 
+/** Plan steps done and stack size; what is not known yet is left out. */
+function projectFacts(
+  project: ModernizationProject,
+  stackTitle: string,
+): string {
+  const { done, total } = planProgress(project.plan);
+  const stack = project.components.length;
+  return [
+    total > 0 ? `${done}/${total}` : null,
+    stack > 0 ? `${stackTitle}: ${stack}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function ProjectsScreen() {
   const { t } = useTranslation("openhands");
   const navigate = useNavigate();
@@ -728,8 +743,7 @@ function ProjectsScreen() {
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className="text-xs text-[var(--text-tertiary)]">
-                    {`${planProgress(project.plan).done}/${planProgress(project.plan).total} · ${project.components.length} `}
-                    {t(I18nKey.NEOME$STACK_TITLE).toLowerCase()}
+                    {projectFacts(project, t(I18nKey.NEOME$STACK_TITLE))}
                   </span>
                   <div className="flex gap-1">
                     <button

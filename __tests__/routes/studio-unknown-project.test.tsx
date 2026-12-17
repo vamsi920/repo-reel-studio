@@ -7,7 +7,10 @@ import ModernizeScreen from "#/routes/modernize";
 import SynthScreen from "#/routes/synth";
 import TestingScreen from "#/routes/testing";
 import { useModernizationStudioStore } from "#/stores/modernization-studio-store";
-import { useSynthStudioStore } from "#/stores/synth-studio-store";
+import {
+  useSynthStudioStore,
+  type SynthRun,
+} from "#/stores/synth-studio-store";
 import { useTestStudioStore } from "#/stores/test-studio-store";
 
 describe("studio route with an unknown project id", () => {
@@ -95,8 +98,82 @@ describe("studio project list delete", () => {
 
     renderList("/modernize", ModernizeScreen);
 
-    expect(await screen.findByText(/^1\/2 · /)).toBeInTheDocument();
+    expect(await screen.findByText("1/2")).toBeInTheDocument();
   });
+
+  // BF-237: a project nobody had looked into yet read "0/0 · 0 discovered
+  // stack".
+  it("counts a modernization project's stack only once one was discovered", async () => {
+    const store = useModernizationStudioStore.getState();
+    const source = { kind: "folder", name: "/work/shop" } as const;
+    const fresh = store.createProject({ name: "fresh", source });
+    const known = store.createProject({ name: "known", source });
+    store.upsertComponents(known.id, [
+      {
+        id: "web",
+        name: "Flask",
+        kind: "backend",
+        evidence: ["app.py"],
+        at: "2026-12-17T00:00:00.000Z",
+      },
+    ]);
+
+    renderList("/modernize", ModernizeScreen);
+
+    expect(
+      await screen.findByTestId(`neome-project-${known.id}`),
+    ).toHaveTextContent("NEOME$STACK_TITLE: 1");
+    const card = screen.getByTestId(`neome-project-${fresh.id}`);
+    expect(card).not.toHaveTextContent(/STACK_TITLE/i);
+    expect(card).not.toHaveTextContent("0");
+  });
+
+  // BF-241: the card said "Ready" although the newest run failed its checks.
+  it.each([
+    { ok: false, label: "SYNTH$INVALID" },
+    { ok: true, label: "SYNTH$STATUS_READY" },
+  ])(
+    "labels a synth project $label when its newest run's checks passed: $ok",
+    async ({ ok, label }) => {
+      const store = useSynthStudioStore.getState();
+      const { id } = store.createProject({
+        name: "shop",
+        source: { kind: "folder", name: "/work/shop" },
+      });
+      const run = (runId: string, passed: boolean): SynthRun => ({
+        id: runId,
+        scenarioId: "smoke",
+        scenarioName: "Smoke",
+        seed: 1,
+        modelHash: "hash",
+        formats: ["json"],
+        startedAt: "2026-12-17T00:00:00.000Z",
+        finishedAt: "2026-12-17T00:00:01.000Z",
+        rowsTotal: 5,
+        rowsPerEntity: {},
+        edgeRowsPerEntity: {},
+        validation: {
+          ok: passed,
+          checksTotal: 4,
+          checksPassed: passed ? 4 : 3,
+          failed: [],
+        },
+        warnings: [],
+        writtenFiles: [],
+        preview: {},
+        triggeredBy: "user",
+      });
+      store.addRun(id, run("older", !ok));
+      store.addRun(id, run("newest", ok));
+      store.setStatus(id, "ready");
+
+      renderList("/synth", SynthScreen);
+
+      expect(
+        await screen.findByTestId(`synth-project-${id}`),
+      ).toHaveTextContent(label);
+    },
+  );
 
   it.each(STUDIOS)(
     "$base keeps the project when the confirm step is cancelled or dismissed",

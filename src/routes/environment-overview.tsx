@@ -98,6 +98,10 @@ function EnvironmentOverviewScreen() {
         <ReadinessRing
           score={readiness.score}
           blockingCount={readiness.blocking.length}
+          uncheckedRequiredCount={
+            readiness.unknown.filter((item) => item.severity === "blocking")
+              .length
+          }
         />
         <div className="flex flex-col gap-3">
           <DeploymentModeCard profile={profile ?? null} />

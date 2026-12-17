@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateDataset } from "#/lib/synth/generate";
 import { toSql, toSqlSchema } from "#/lib/synth/exporters";
-import type { Field } from "#/lib/synth/model";
 import {
   inferSemantic,
   piiClassOf,
@@ -14,6 +13,7 @@ import {
   modelProblems,
   type DataModel,
   type Entity,
+  type Field,
 } from "#/lib/synth/model";
 
 const NOW = new Date("2026-06-01T00:00:00Z");
@@ -361,3 +361,60 @@ it.each(["member_id", "employee_id"])(
     expect(piiClassOf({ name, type: "string" })).not.toBe("none");
   },
 );
+
+// BF-242: a short varchar like room_number held fragments of words.
+describe("break-fix: room, unit and seat codes", () => {
+  const codes: Field[] = [
+    { name: "room_number", type: "string", maxLength: 10, unique: true },
+    { name: "unitNumber", type: "string", maxLength: 4 },
+    { name: "flat_no", type: "string", maxLength: 2 },
+    { name: "seat_code", type: "string", maxLength: 3, unique: true },
+    { name: "gate", type: "string", maxLength: 1 },
+    { name: "locker_no", type: "string", maxLength: 1 },
+    { name: "table_number", type: "text" },
+  ];
+  const model = one(
+    withInferredSemantics({
+      id: "booking",
+      name: "Booking",
+      evidence: [],
+      fields: [{ name: "id", type: "integer", primaryKey: true }, ...codes],
+      uniqueTogether: [["unitNumber", "flat_no"]],
+    }),
+  );
+  const generate = () =>
+    generateDataset(model, scenario({ booking: 150 }), { seed: 7, now: NOW })
+      .tables.booking;
+
+  it("look like codes, fit the column and stay unique, the same every time", () => {
+    const rows = generate();
+
+    for (const field of codes.filter((f) => f.name !== "gate")) {
+      const values = rows.map((row) => String(row[field.name]));
+      expect(values.filter((v) => !/^[A-F]?\d{1,4}[A-F]?$/.test(v))).toEqual(
+        [],
+      );
+      expect(
+        values.filter((v) => v.length > (field.maxLength ?? Infinity)),
+      ).toEqual([]);
+      if (field.unique) expect(new Set(values).size).toBe(rows.length);
+    }
+    expect(new Set(rows.map((r) => `${r.unitNumber}|${r.flat_no}`)).size).toBe(
+      rows.length,
+    );
+    expect(generate()).toEqual(rows);
+  });
+
+  it("leave personal numbers, counts and described personal data alone", () => {
+    expect(inferSemantic("house_number", "string")).toBe("street");
+    expect(inferSemantic("account_number", "string")).toBe("bank_account");
+    expect(inferSemantic("phone_number", "string")).toBe("phone");
+    expect(inferSemantic("room_count", "integer")).toBe("count");
+    expect(inferSemantic("community_number", "string")).toBe("generic");
+    expect(
+      inferSemantic("unit_number", "string", {
+        description: "Passport number of the guest",
+      }),
+    ).toBe("passport_number");
+  });
+});

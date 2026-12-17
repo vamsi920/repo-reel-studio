@@ -186,6 +186,37 @@ describe("Environment overview", () => {
     expect(screen.getByTestId("fix-with-agent-a")).toBeInTheDocument();
   });
 
+  it("says beside the score how many required checks were not done", () => {
+    const item = {
+      featureId: "conversation.start",
+      featureNameKey: "REQUIREMENT$FEATURE_CONVERSATION_START",
+      status: "unknown" as const,
+    };
+    state.readiness = baseReport({
+      score: 100,
+      unknown: [
+        {
+          ...item,
+          id: "a",
+          severity: "blocking",
+          node: { kind: "egress", host: "api.github.com", port: 443 },
+        },
+        {
+          ...item,
+          id: "b",
+          severity: "degrading",
+          node: { kind: "egress", host: "example.com", port: 443 },
+        },
+      ],
+    });
+    renderScreen();
+
+    expect(screen.getByTestId("readiness-unchecked")).toHaveAttribute(
+      "data-count",
+      "1",
+    );
+  });
+
   it("says everything has been checked when nothing is unknown, not that items are unprobed", () => {
     // Regression: the unknown panel's empty state used to reuse
     // ENVIRONMENT$UNKNOWN_HELP ("These have not been probed yet...") -- the
@@ -197,6 +228,7 @@ describe("Environment overview", () => {
     expect(
       within(panel).getByText("ENVIRONMENT$UNKNOWN_EMPTY"),
     ).toBeInTheDocument();
+    expect(screen.queryByTestId("readiness-unchecked")).not.toBeInTheDocument();
     expect(
       within(panel).queryByText("ENVIRONMENT$UNKNOWN_HELP"),
     ).not.toBeInTheDocument();

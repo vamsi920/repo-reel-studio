@@ -846,7 +846,7 @@ function ProjectsScreen() {
                     </span>
                   </div>
                   <span className="ame-badge ame-badge-neutral shrink-0">
-                    {t(statusLabelKey(project.status))}
+                    {t(statusLabelKey(project))}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1">

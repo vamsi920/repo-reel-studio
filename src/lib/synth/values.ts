@@ -1,6 +1,7 @@
 import type { Field, SemanticKind } from "./model";
 import { uuidFrom, type Rng } from "./rng";
 import { valueFromPattern } from "./pattern";
+import { unitCodeAt, unitCodePoolSize } from "./unit-code";
 
 /**
  * Value generators per semantic kind. Deterministic given the rng, so the
@@ -1080,6 +1081,12 @@ export function valueFor(
       return `${rng.int(0, 9)}.${rng.int(0, 20)}.${rng.int(0, 50)}`;
     case "hash":
       return hexString(rng, 40);
+    case "unit_code":
+      return unitCodeAt(
+        field.name,
+        field.unique ? ctx.index : rng.int(0, unitCodePoolSize(field.name) - 1),
+        field.maxLength,
+      );
     case "json":
       return { key: rng.pick(WORDS), value: rng.int(0, 100) };
     case "generic":

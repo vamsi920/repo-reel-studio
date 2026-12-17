@@ -15,6 +15,8 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 export interface ReadinessRingProps {
   score: number;
   blockingCount: number;
+  /** Required checks nobody has run yet; the score says nothing about them. */
+  uncheckedRequiredCount?: number;
 }
 
 /**
@@ -22,7 +24,11 @@ export interface ReadinessRingProps {
  * who has asked their system not to animate -- the number is the information,
  * the sweep is decoration.
  */
-export function ReadinessRing({ score, blockingCount }: ReadinessRingProps) {
+export function ReadinessRing({
+  score,
+  blockingCount,
+  uncheckedRequiredCount = 0,
+}: ReadinessRingProps) {
   const { t } = useTranslation("openhands");
   const reduceMotion = useReducedMotion();
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
@@ -90,6 +96,17 @@ export function ReadinessRing({ score, blockingCount }: ReadinessRingProps) {
         <p className="max-w-[38ch] text-sm text-[var(--text-secondary)]">
           {t(I18nKey.ENVIRONMENT$READINESS_SUBTITLE)}
         </p>
+        {uncheckedRequiredCount > 0 ? (
+          <p
+            data-testid="readiness-unchecked"
+            data-count={uncheckedRequiredCount}
+            className="max-w-[38ch] text-sm font-medium text-[var(--warning-500)]"
+          >
+            {t(I18nKey.ENVIRONMENT$READINESS_UNCHECKED, {
+              total: uncheckedRequiredCount,
+            })}
+          </p>
+        ) : null}
       </div>
     </div>
   );

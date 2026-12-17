@@ -120,6 +120,7 @@ export const SEMANTIC_KINDS = [
   "file_name",
   "version",
   "hash",
+  "unit_code",
   "json",
   "generic",
 ] as const;

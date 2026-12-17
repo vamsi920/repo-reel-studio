@@ -5,6 +5,7 @@ import {
   PII_KINDS,
   piiClassOfSemantic,
 } from "./pii-catalog";
+import { UNIT_CODE_RULE } from "./unit-code";
 
 /** Entities whose `name` is an organization, not a product or a person. */
 const ORGANIZATION_ENTITY =
@@ -17,6 +18,7 @@ const ORGANIZATION_ENTITY =
  * rules. The agent or the user can always override `semantic`.
  */
 const GENERIC_RULES: [RegExp, SemanticKind][] = [
+  [UNIT_CODE_RULE, "unit_code"],
   [/(avatar|image|photo|picture|thumbnail|logo)_?(url)?$/i, "image_url"],
   [/(url|link|href|website|homepage|endpoint)/i, "url"],
   [/(uuid|guid)/i, "uuid"],
@@ -172,13 +174,24 @@ export function inferSemantic(
     ) {
       continue;
     }
+    if (
+      kind === "unit_code" &&
+      type !== "string" &&
+      type !== "text" &&
+      type !== "unknown"
+    ) {
+      continue;
+    }
     if (kind === "boolean" && (type as FieldType) !== "unknown") {
       continue;
     }
     // A generic word meaning; a description may still reveal personal data.
     if (
       hints.description &&
-      (kind === "description" || kind === "title" || kind === "count")
+      (kind === "description" ||
+        kind === "title" ||
+        kind === "count" ||
+        kind === "unit_code")
     ) {
       const fromDescription = piiRuleFor(snake(hints.description), type);
       if (fromDescription) return fromDescription;
