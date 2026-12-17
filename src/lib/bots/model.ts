@@ -551,6 +551,26 @@ export function normalizeBotName(value: unknown): string {
     : "";
 }
 
+/**
+ * A name for a copy of a bot called `name` that no other bot has: "Forge"
+ * gives "Forge 2", then "Forge 3", and copying "Forge 2" counts on.
+ */
+export function copyBotName(name: string, taken: string[]): string {
+  const used = new Set(taken.map((other) => other.toLowerCase()));
+  const numbered = /^(.*\S)\s+(\d{1,4})$/.exec(name);
+  const base = numbered ? numbered[1] : name;
+  for (let n = numbered ? Number(numbered[2]) + 1 : 2; ; n += 1) {
+    const suffix = ` ${n}`;
+    const head = base
+      .slice(0, BOT_NAME_MAX - suffix.length)
+      // Never half an emoji at the cut.
+      .replace(/[\uD800-\uDBFF]$/, "")
+      .trimEnd();
+    const copy = `${head}${suffix}`;
+    if (!used.has(copy.toLowerCase())) return copy;
+  }
+}
+
 export function normalizeTagline(value: unknown): string {
   return typeof value === "string"
     ? stripBidiOverrides(value).trim().slice(0, 140)

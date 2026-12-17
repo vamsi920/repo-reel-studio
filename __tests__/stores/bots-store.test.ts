@@ -10,7 +10,12 @@ import {
   openDecisions,
   useBotsStore,
 } from "#/stores/bots-store";
-import { MAX_BOTS, type BotDecision, type BotMission } from "#/lib/bots/model";
+import {
+  BOT_NAME_MAX,
+  MAX_BOTS,
+  type BotDecision,
+  type BotMission,
+} from "#/lib/bots/model";
 
 const store = () => useBotsStore.getState();
 const bot = (id: string) => store().bots[id];
@@ -120,7 +125,7 @@ describe("bots store", () => {
     store().bumpStat(source.id, "actions");
     store().addDecision(source.id, decision("d1"));
 
-    const copy = store().duplicateBot(source.id, "Forge 2")!;
+    const copy = store().duplicateBot(source.id)!;
 
     expect(copy.id).not.toBe(source.id);
     expect(copy).toMatchObject({
@@ -132,7 +137,25 @@ describe("bots store", () => {
       decisions: [],
     });
     expect(copy.stats.actions).toBe(0);
-    expect(store().duplicateBot("missing", "Nobody")).toBeNull();
+    expect(store().duplicateBot("missing")).toBeNull();
+  });
+
+  // BF-240: a copy could carry exactly its source's name.
+  it("gives every copy a name of its own, also copies of copies and long names", () => {
+    const forge = store().createBot({ name: "Forge" })!;
+    const second = store().duplicateBot(forge.id)!;
+    const third = store().duplicateBot(forge.id)!;
+    const fourth = store().duplicateBot(second.id)!;
+    const long = store().createBot({ name: "x".repeat(BOT_NAME_MAX) })!;
+    const longCopy = store().duplicateBot(long.id)!;
+
+    expect([second.name, third.name, fourth.name]).toEqual([
+      "Forge 2",
+      "Forge 3",
+      "Forge 4",
+    ]);
+    expect(longCopy.name).toMatch(/^x+ 2$/);
+    expect(longCopy.name).toHaveLength(BOT_NAME_MAX);
   });
 
   it("removes a bot", () => {
@@ -151,7 +174,7 @@ describe("bots store", () => {
     }
 
     const extra = store().createBot({ name: "One too many" });
-    const copy = store().duplicateBot(first.id, "Copy");
+    const copy = store().duplicateBot(first.id);
 
     expect(extra).toBeNull();
     expect(copy).toBeNull();

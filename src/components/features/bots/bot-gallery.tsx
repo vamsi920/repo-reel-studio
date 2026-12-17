@@ -113,6 +113,15 @@ function BotCard({
   const { t, i18n } = useTranslation("openhands");
   const level = levelOf(bot.stats);
   const waiting = openDecisions(bot).length;
+  let activity = "";
+  if (bot.stats.lastActiveAt) {
+    activity = t(I18nKey.BOTS$LAST_ACTIVE, {
+      when: relativeTime(bot.stats.lastActiveAt, i18n.language),
+    });
+  } else if (!bot.conversationId) {
+    // A bot that only chatted has no recorded action, but it was started.
+    activity = t(I18nKey.BOTS$NEVER_ACTIVE);
+  }
   return (
     <li
       data-testid={`bot-card-${bot.id}`}
@@ -172,12 +181,7 @@ function BotCard({
       <div className="flex items-center justify-between gap-2 border-t border-[var(--border-color)] px-4 py-2.5">
         <span className="truncate text-xs text-[var(--text-tertiary)]">
           {t(I18nKey.BOTS$MODULE_COUNT, { count: bot.modules.length })}
-          {" · "}
-          {bot.stats.lastActiveAt
-            ? t(I18nKey.BOTS$LAST_ACTIVE, {
-                when: relativeTime(bot.stats.lastActiveAt, i18n.language),
-              })
-            : t(I18nKey.BOTS$NEVER_ACTIVE)}
+          {activity ? ` · ${activity}` : null}
         </span>
         <div className="flex shrink-0 gap-1">
           <button
@@ -495,10 +499,7 @@ export function BotGallery({ creating = false }: { creating?: boolean }) {
                   setBuilder({ mode: "edit", botId: bot.id, draft: bot })
                 }
                 onDuplicate={() => {
-                  const copy = duplicateBot(
-                    bot.id,
-                    t(I18nKey.BOTS$COPY_NAME, { name: bot.name }),
-                  );
+                  const copy = duplicateBot(bot.id);
                   if (!copy)
                     displayErrorToast(
                       t(I18nKey.BOTS$LIMIT_REACHED, { max: MAX_BOTS }),

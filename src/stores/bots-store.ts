@@ -5,6 +5,7 @@ import {
   BOT_MODULES,
   BOT_TEXT_MAX,
   MAX_BOTS,
+  copyBotName,
   createBot,
   newBotId,
   normalizeBotName,
@@ -84,7 +85,8 @@ interface BotsActions {
   /** Null when the workspace already holds `MAX_BOTS` bots. */
   createBot: (draft: BotDraft) => BotRecord | null;
   updateBot: (botId: string, edit: BotEdit) => void;
-  duplicateBot: (botId: string, name: string) => BotRecord | null;
+  /** Copies the design under a new, numbered name; none of the history. */
+  duplicateBot: (botId: string) => BotRecord | null;
   removeBot: (botId: string) => void;
   setConversationId: (botId: string, conversationId: string | null) => void;
   setMood: (botId: string, mood: BotMood, saying?: string) => void;
@@ -202,11 +204,14 @@ export const useBotsStore = create<BotsStore>()(
 
         updateBot: (botId, edit) => patch(botId, (bot) => applyEdit(bot, edit)),
 
-        duplicateBot: (botId, name) => {
+        duplicateBot: (botId) => {
           const source = get().bots[botId];
           if (!source) return null;
           return add({
-            name,
+            name: copyBotName(
+              source.name,
+              Object.values(get().bots).map((bot) => bot.name),
+            ),
             tagline: source.tagline,
             templateId: source.templateId,
             look: source.look,

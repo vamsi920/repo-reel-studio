@@ -184,6 +184,20 @@ describe("BotGallery", () => {
       "Traveller",
     );
   });
+
+  it("calls only a bot without a conversation not started", () => {
+    const unstarted = seed();
+    const started = seed({ name: "Ada" });
+    useBotsStore.getState().setConversationId(started.id, "conv-1");
+    renderWithProviders(<BotGallery />);
+
+    expect(screen.getByTestId(`bot-card-${unstarted.id}`)).toHaveTextContent(
+      "BOTS$NEVER_ACTIVE",
+    );
+    expect(screen.getByTestId(`bot-card-${started.id}`)).not.toHaveTextContent(
+      "BOTS$NEVER_ACTIVE",
+    );
+  });
 });
 
 describe("BotBuilder", () => {
