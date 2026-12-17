@@ -195,6 +195,20 @@ def test_memory_is_bounded(supabase, monkeypatch):
     assert len(sign_in._people) == 2
 
 
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("GET", "/api/processed_projects"),
+        ("GET", "/wiki/tasks"),
+        ("GET", "/wiki/tasks?status=completed"),
+        ("DELETE", "/api/wiki_cache?owner=a&repo=b&repo_type=github&language=en"),
+    ],
+)
+def test_a_signed_in_person_cannot_list_or_delete_everybodys_wikis(client, supabase, method, path):
+    headers = {"authorization": f"Bearer {token()}"}
+    assert client.request(method, path, headers=headers).status_code == 403
+
+
 def test_local_development_can_opt_out(client, supabase, monkeypatch):
     monkeypatch.setenv("DEEPWIKI_ALLOW_ANONYMOUS", "1")
     assert client.get("/wiki/tasks/x").status_code == 404

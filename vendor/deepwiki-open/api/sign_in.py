@@ -127,3 +127,17 @@ async def require_person(connection: HTTPConnection) -> None:
                 status.WS_1008_POLICY_VIOLATION, refusal.detail
             ) from None
         raise
+
+
+async def require_operator(connection: HTTPConnection) -> None:
+    """Route dependency for what covers everybody's stored wikis at once.
+
+    Listing them names other people's private repositories and deleting one
+    takes away their work. Neo uses neither, so a public server refuses both;
+    they work in local development.
+    """
+    await require_person(connection)
+    if os.environ.get("DEEPWIKI_ALLOW_ANONYMOUS") != "1":
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "Not available on this server."
+        )

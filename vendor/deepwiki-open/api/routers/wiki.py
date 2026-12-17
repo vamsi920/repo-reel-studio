@@ -19,7 +19,7 @@ from api.schemas import (
     TaskStatus,
 )
 from api.repository import local_folders_allowed
-from api.sign_in import require_person
+from api.sign_in import require_operator, require_person
 from api.services.wiki import (
     delete_wiki_cache,
     export_wiki,
@@ -37,6 +37,8 @@ router = APIRouter(tags=["wiki"])
 
 # Generation costs money, and the stored wikis include private repositories.
 SIGNED_IN = [Depends(require_person)]
+# Everybody's wikis at once: local development only.
+OPERATOR = [Depends(require_operator)]
 
 
 @router.post("/export/wiki")
@@ -169,7 +171,7 @@ async def read_wiki(
     return None
 
 
-@router.delete("/api/wiki_cache", dependencies=SIGNED_IN)
+@router.delete("/api/wiki_cache", dependencies=OPERATOR)
 async def delete_wiki(
     owner: str = Query(..., description="Repository owner"),
     repo: str = Query(..., description="Repository name"),
@@ -211,7 +213,7 @@ async def delete_wiki(
     raise HTTPException(status_code=404, detail="Wiki cache not found")
 
 
-@router.get("/api/processed_projects", response_model=list[ProcessedProjectEntry], dependencies=SIGNED_IN)
+@router.get("/api/processed_projects", response_model=list[ProcessedProjectEntry], dependencies=OPERATOR)
 async def get_processed_projects():
     """
     Lists all processed projects found in the wiki cache directory.
@@ -242,7 +244,7 @@ async def submit_wiki_task(request: WikiTaskRequest):
 @router.get(
     "/wiki/tasks",
     response_model=list[WikiTaskSummary],
-    dependencies=SIGNED_IN,
+    dependencies=OPERATOR,
 )
 async def list_wiki_tasks(
     status: Literal["active", "completed", None] = Query(

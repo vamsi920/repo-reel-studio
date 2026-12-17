@@ -5,7 +5,6 @@ import type {
   DeepWikiWikiTaskRequest,
   DeepWikiWikiTaskStatus,
   DeepWikiWikiTaskSubmitResult,
-  DeepWikiWikiTaskSummary,
 } from "./deepwiki-service.types";
 
 /**
@@ -112,13 +111,6 @@ class DeepWikiService {
     return request<DeepWikiWikiTaskStatus>(
       `/wiki/tasks/${encodeURIComponent(taskId)}`,
     );
-  }
-
-  static async listWikiTasks(
-    status?: "active" | "completed",
-  ): Promise<DeepWikiWikiTaskSummary[]> {
-    const query = status ? `?status=${status}` : "";
-    return request<DeepWikiWikiTaskSummary[]>(`/wiki/tasks${query}`);
   }
 
   /**
