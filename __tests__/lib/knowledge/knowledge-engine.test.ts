@@ -222,6 +222,7 @@ describe("DeepWikiKnowledgeEngine.generate", () => {
       "local",
       "en",
       "abc123",
+      undefined,
     );
   });
 
@@ -248,6 +249,12 @@ describe("DeepWikiKnowledgeEngine.generate", () => {
       "github",
       "en",
       "abc123",
+      "gh-token-123",
+    );
+    expect(streamWikiTask).toHaveBeenCalledWith(
+      "task-1",
+      expect.anything(),
+      "gh-token-123",
     );
   });
 
@@ -279,7 +286,7 @@ describe("DeepWikiKnowledgeEngine.generate", () => {
 
     expect(knowledge.title).toBe("Acme API");
     expect(streamWikiTask).toHaveBeenCalledTimes(2);
-    expect(getWikiTask).toHaveBeenCalledWith("task-1");
+    expect(getWikiTask).toHaveBeenCalledWith("task-1", undefined);
     // The poll result keeps the progress UI moving while re-attaching.
     expect(onProgress).toHaveBeenCalledWith(
       expect.objectContaining({ status: "generating" }),
@@ -376,8 +383,7 @@ describe("applyDiagramsToContent", () => {
   });
 
   it("matches each fenced block to the diagram at the same position", () => {
-    const content =
-      "```mermaid\nfirst\n```\n\ntext\n\n```mermaid\nsecond\n```";
+    const content = "```mermaid\nfirst\n```\n\ntext\n\n```mermaid\nsecond\n```";
 
     const result = applyDiagramsToContent(content, [
       diagram("first"),

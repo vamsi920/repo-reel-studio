@@ -1,8 +1,10 @@
 import asyncio
 import json
 import os
+import re
 from datetime import datetime
 from typing import Literal
+from urllib.parse import unquote
 
 from api.logger import get_logger
 from api.schemas import (
@@ -23,6 +25,14 @@ os.makedirs(WIKI_CACHE_DIR, exist_ok=True)
 WIKI_PREFIX = "deepwiki_cache_"
 
 
+def _plain(part: str) -> bool:
+    return part not in {"", ".", ".."} and not re.search(r"[/\\\x00-\x1f]", part)
+
+
+def _word(part: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", part) is not None
+
+
 def get_wiki_cache_path(
     owner: str,
     repo: str,
@@ -39,7 +49,18 @@ def get_wiki_cache_path(
     "__nocommit__" suffix rather than one blank component, so
     ``list_wiki_cache``'s filename parser always sees a stable component
     count.
+
+    Raises ``ValueError`` for anything that is not a plain name, so a request
+    cannot point outside the cache folder. An owner may hold "/" (GitLab
+    groups); that and "_", which separates the parts, are escaped in the name.
     """
+    if not (
+        all(map(_plain, owner.split("/")))
+        and _plain(repo)
+        and all(map(_word, (repo_type, language, commit_sha or "none")))
+    ):
+        raise ValueError("That is not the name of a repository, language or commit")
+    owner = owner.replace("%", "%25").replace("_", "%5F").replace("/", "%2F")
     suffix = commit_sha or "__nocommit__"
     filename = f"{WIKI_PREFIX}{repo_type}_{owner}_{repo}_{language}_{suffix}.json"
     return os.path.join(WIKI_CACHE_DIR, filename)
@@ -168,7 +189,7 @@ async def list_wiki_cache() -> list[WikiTaskSummary]:
             entries.append(
                 WikiTaskSummary(
                     id=filename,
-                    owner=owner,
+                    owner=unquote(owner),
                     repo="_".join(repo),
                     repo_type=repo_type,
                     language=language,

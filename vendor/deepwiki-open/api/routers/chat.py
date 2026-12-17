@@ -5,6 +5,7 @@ from fastapi.websockets import WebSocketState
 import json
 
 from api.logger import get_logger
+from api.repo_access import require_repository
 from api.sign_in import require_person
 from api.usage import start_usage_meter
 from api.schemas import ChatCompletionRequest
@@ -39,11 +40,14 @@ async def handle_websocket_chat(websocket: WebSocket):
             await websocket.send_text("Error: Last message must be from the user")
             return
 
+        await require_repository(request.repo_url, request.type, request.token)
         async for chunk in await research_chat(request):
             await websocket.send_text(chunk)
 
     except WebSocketDisconnect:
         logger.info("WebSocket disconnected")
+    except HTTPException as e:
+        await _send_if_connect(websocket, f"Error: {e.detail}")
     except RepoNotIndexedError as e:
         await _send_if_connect(websocket, str(e))
     except ValueError as e:
@@ -81,6 +85,8 @@ async def chat_completions_stream(request: ChatCompletionRequest):
         raise HTTPException(
             status_code=400, detail="Last message must be from the user"
         )
+
+    await require_repository(request.repo_url, request.type, request.token)
 
     meter = start_usage_meter()
     try:

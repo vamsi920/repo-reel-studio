@@ -21,6 +21,15 @@ const DEEPWIKI_SERVICE_URL =
   (import.meta.env.VITE_DEEPWIKI_SERVICE_URL as string | undefined) ??
   "http://localhost:8001";
 
+/**
+ * Opens what the service has stored about a repository, like the `token` in a
+ * request body (`vendor/deepwiki-open/api/repo_access.py`). A header, because
+ * an address ends up in logs.
+ */
+const REPOSITORY_TOKEN_HEADER = "x-repository-token";
+const repositoryHeaders = (repositoryToken?: string): HeadersInit =>
+  repositoryToken ? { [REPOSITORY_TOKEN_HEADER]: repositoryToken } : {};
+
 class DeepWikiServiceError extends Error {
   constructor(
     message: string,
@@ -107,9 +116,13 @@ class DeepWikiService {
     });
   }
 
-  static async getWikiTask(taskId: string): Promise<DeepWikiWikiTaskStatus> {
+  static async getWikiTask(
+    taskId: string,
+    repositoryToken?: string,
+  ): Promise<DeepWikiWikiTaskStatus> {
     return request<DeepWikiWikiTaskStatus>(
       `/wiki/tasks/${encodeURIComponent(taskId)}`,
+      { headers: repositoryHeaders(repositoryToken) },
     );
   }
 
@@ -125,6 +138,7 @@ class DeepWikiService {
       onDone: (status: DeepWikiWikiTaskStatus) => void;
       onError: (status: DeepWikiWikiTaskStatus | Error) => void;
     },
+    repositoryToken?: string,
   ): () => void {
     const controller = new AbortController();
     const disconnected = () =>
@@ -133,7 +147,10 @@ class DeepWikiService {
     const read = async () => {
       const { body } = await send(
         `/wiki/tasks/${encodeURIComponent(taskId)}/stream`,
-        { signal: controller.signal },
+        {
+          signal: controller.signal,
+          headers: repositoryHeaders(repositoryToken),
+        },
       );
       if (!body) throw new Error("no stream");
       for await (const { event, data } of readServerEvents(body)) {
@@ -165,6 +182,7 @@ class DeepWikiService {
     repoType: string,
     language = "en",
     commitSha?: string,
+    repositoryToken?: string,
   ): Promise<DeepWikiWikiCacheData | null> {
     const query = new URLSearchParams({
       owner,
@@ -173,7 +191,9 @@ class DeepWikiService {
       language,
       ...(commitSha ? { commit_sha: commitSha } : {}),
     });
-    return request<DeepWikiWikiCacheData | null>(`/api/wiki_cache?${query}`);
+    return request<DeepWikiWikiCacheData | null>(`/api/wiki_cache?${query}`, {
+      headers: repositoryHeaders(repositoryToken),
+    });
   }
 
   /** One-off, non-streamed chat completion against an already-indexed repo —

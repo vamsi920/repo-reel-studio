@@ -19,11 +19,18 @@ from api.schemas import (
     TaskStatus,
 )
 from api.repository import local_folders_allowed
+from api.repo_access import (
+    RepositoryToken,
+    require_repository,
+    require_stored_wiki,
+    require_task_repository,
+)
 from api.sign_in import require_operator, require_person
 from api.services.wiki import (
     delete_wiki_cache,
     export_wiki,
     generate_repo_wiki,
+    get_wiki_cache_path,
     list_processed_projects,
     list_wiki_cache,
     read_wiki_cache,
@@ -39,6 +46,13 @@ router = APIRouter(tags=["wiki"])
 SIGNED_IN = [Depends(require_person)]
 # Everybody's wikis at once: local development only.
 OPERATOR = [Depends(require_operator)]
+
+
+def _check_names(*names: str | None) -> None:
+    try:
+        get_wiki_cache_path(*names)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from None
 
 
 @router.post("/export/wiki")
@@ -152,11 +166,14 @@ async def read_wiki(
     commit_sha: Optional[str] = Query(
         None, description="Commit SHA the cached wiki should be scoped to"
     ),
+    repository_token: Optional[str] = RepositoryToken,
 ):
     """Retrieve cached wiki data (structure and generated pages) for a repository."""
     supported_langs = configs["lang_config"]["supported_languages"]
     if language not in supported_langs:
         language = configs["lang_config"]["default"]
+    _check_names(owner, repo, repo_type, language, commit_sha)
+    await require_stored_wiki(owner, repo, repo_type, repository_token)
 
     logger.info(
         f"Attempting to retrieve wiki cache for {owner}/{repo} ({repo_type}), lang: {language}, commit: {commit_sha}"
@@ -189,6 +206,7 @@ async def delete_wiki(
     supported_langs = configs["lang_config"]["supported_languages"]
     if language not in supported_langs:
         raise HTTPException(status_code=400, detail="Language is not supported")
+    _check_names(owner, repo, repo_type, language, commit_sha)
 
     if WIKI_AUTH_MODE:
         logger.info("check the authorization code")
@@ -235,6 +253,10 @@ async def submit_wiki_task(request: WikiTaskRequest):
     Returns one of: created (new task), joined (an active task for the repo
     already exists), or from_cache (this variant is already generated).
     """
+    _check_names(
+        request.owner, request.repo, request.type, request.language, request.commit_sha
+    )
+    await require_task_repository(request)
 
     return await registry.submit(
         WikiTask.from_wiki_request(request), async_func=generate_repo_wiki
@@ -272,21 +294,33 @@ async def list_wiki_tasks(
     return completed + active
 
 
-@router.get("/wiki/tasks/{task_id}", response_model=WikiTaskStatus, dependencies=SIGNED_IN)
-async def get_wiki_task(task_id: str):
-    """Single task status + progress (SPEC.md §9). 404 once the task is gone —
-    the frontend then falls back to the wiki cache."""
+async def _readable_task(task_id: str, repository_token: str | None) -> WikiTask:
     task = registry.get(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    return task.to_status()
+    try:
+        await require_repository(
+            task.request.repo_url, task.request.type, repository_token
+        )
+    except HTTPException as refusal:
+        if refusal.status_code == 503:
+            raise
+        # The id names the repository: do not confirm that it exists.
+        raise HTTPException(status_code=404, detail="Task not found") from None
+    return task
+
+
+@router.get("/wiki/tasks/{task_id}", response_model=WikiTaskStatus, dependencies=SIGNED_IN)
+async def get_wiki_task(task_id: str, repository_token: Optional[str] = RepositoryToken):
+    """Single task status + progress (SPEC.md §9). 404 once the task is gone —
+    the frontend then falls back to the wiki cache."""
+    return (await _readable_task(task_id, repository_token)).to_status()
 
 
 @router.get("/wiki/tasks/{task_id}/stream", dependencies=SIGNED_IN)
-async def stream_wiki_task(task_id: str):
+async def stream_wiki_task(task_id: str, repository_token: Optional[str] = RepositoryToken):
     """SSE progress stream: `progress` events until a terminal `done`/`error`."""
-    if registry.get(task_id) is None:
-        raise HTTPException(status_code=404, detail="Task not found")
+    await _readable_task(task_id, repository_token)
 
     async def event_stream():
         while True:

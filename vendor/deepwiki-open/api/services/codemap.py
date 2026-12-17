@@ -155,6 +155,9 @@ def read_repo_file(repo_url: str, repo_type: str | None, file_path: str) -> str:
     target = os.path.realpath(os.path.join(repo_dir, file_path))
     if os.path.commonpath([repo_dir, target]) != repo_dir:
         raise ValueError("Resolved path escapes the repository directory")
+    if ".git" in os.path.relpath(target, repo_dir).lower().split(os.sep):
+        # Its config holds the token the repository was cloned with.
+        raise FileNotFoundError(file_path)
     if not os.path.isfile(target):
         raise FileNotFoundError(file_path)
     with open(target, "r", encoding="utf-8", errors="replace") as f:

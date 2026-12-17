@@ -8,6 +8,7 @@ from api.logger import get_logger
 from api.rag import repo_index_exist
 from api.repository import Repo
 from api.schemas import RepoPrepareRequest
+from api.repo_access import require_repository
 from api.sign_in import require_person
 from api.services.research import prepare_repo_index as prepare_index
 
@@ -23,6 +24,8 @@ _HEARTBEAT_INTERVAL_SEC = 10
 
 @router.post("/prepare", dependencies=[Depends(require_person)])
 async def prepare_repo_index(request: RepoPrepareRequest):
+    await require_repository(request.repo_url, request.type, request.token)
+
     async def event_stream():
         # Fast path: cache already warm -> return immediately.
         if repo_index_exist(Repo(repo_url=request.repo_url, repo_type=request.type)):

@@ -316,7 +316,10 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
     // cache"). Read the cache directly instead of streaming in that case.
     let taskGone = false;
     if (!submitResult.from_cache) {
-      const finalStatus = await this.waitForCompletion(submitResult.task_id);
+      const finalStatus = await this.waitForCompletion(
+        submitResult.task_id,
+        target.token,
+      );
       taskGone = finalStatus === null;
       // `null` means the task had already left DeepWiki's registry by the
       // time we could ask about it (terminal tasks only linger for a TTL) —
@@ -349,6 +352,7 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
       repoType,
       "en",
       snapshot.commitSha,
+      target.token,
     );
     if (!cache) {
       throw new Error(
@@ -383,10 +387,11 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
    */
   private async waitForCompletion(
     taskId: string,
+    repositoryToken?: string,
   ): Promise<DeepWikiWikiTaskStatus | null> {
     let attempts = 0;
     for (;;) {
-      const outcome = await this.streamUntilSettled(taskId);
+      const outcome = await this.streamUntilSettled(taskId, repositoryToken);
       if (outcome.kind !== "disconnected") return outcome.status;
       // Progress since the last drop proves DeepWiki is reachable and
       // working — a later drop is a fresh incident, not the same one.
@@ -402,7 +407,7 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
         await delay(RECONNECT_BACKOFF_MS * attempts);
         let status: DeepWikiWikiTaskStatus;
         try {
-          status = await DeepWikiService.getWikiTask(taskId);
+          status = await DeepWikiService.getWikiTask(taskId, repositoryToken);
         } catch (error) {
           if (error instanceof DeepWikiServiceError && error.status === 404) {
             return null;
@@ -418,7 +423,10 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
     }
   }
 
-  private streamUntilSettled(taskId: string): Promise<StreamOutcome> {
+  private streamUntilSettled(
+    taskId: string,
+    repositoryToken?: string,
+  ): Promise<StreamOutcome> {
     return new Promise((resolve) => {
       let sawProgress = false;
       // Belt-and-suspenders: if the SSE connection never opens at all (e.g.
@@ -438,35 +446,39 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
         }, INACTIVITY_TIMEOUT_MS);
       };
 
-      const unsubscribe = DeepWikiService.streamWikiTask(taskId, {
-        onProgress: (status) => {
-          sawProgress = true;
-          armInactivityTimer();
-          this.options.onProgress?.(status);
+      const unsubscribe = DeepWikiService.streamWikiTask(
+        taskId,
+        {
+          onProgress: (status) => {
+            sawProgress = true;
+            armInactivityTimer();
+            this.options.onProgress?.(status);
+          },
+          onDone: (status) => {
+            window.clearTimeout(inactivityTimer);
+            this.options.onProgress?.(status);
+            resolve({ kind: "settled", status });
+          },
+          onError: (statusOrError) => {
+            window.clearTimeout(inactivityTimer);
+            if (statusOrError instanceof Error) {
+              resolve({ kind: "disconnected", sawProgress });
+              return;
+            }
+            // The stream's `error` event carries either a full failed-task
+            // status or a bare `{"error": "task no longer available"}` when
+            // the registry dropped the task mid-stream — the latter has no
+            // `status` and must not be mistaken for a terminal task status.
+            if (!isTaskStatus(statusOrError)) {
+              resolve({ kind: "settled", status: null });
+              return;
+            }
+            this.options.onProgress?.(statusOrError);
+            resolve({ kind: "settled", status: statusOrError });
+          },
         },
-        onDone: (status) => {
-          window.clearTimeout(inactivityTimer);
-          this.options.onProgress?.(status);
-          resolve({ kind: "settled", status });
-        },
-        onError: (statusOrError) => {
-          window.clearTimeout(inactivityTimer);
-          if (statusOrError instanceof Error) {
-            resolve({ kind: "disconnected", sawProgress });
-            return;
-          }
-          // The stream's `error` event carries either a full failed-task
-          // status or a bare `{"error": "task no longer available"}` when
-          // the registry dropped the task mid-stream — the latter has no
-          // `status` and must not be mistaken for a terminal task status.
-          if (!isTaskStatus(statusOrError)) {
-            resolve({ kind: "settled", status: null });
-            return;
-          }
-          this.options.onProgress?.(statusOrError);
-          resolve({ kind: "settled", status: statusOrError });
-        },
-      });
+        repositoryToken,
+      );
       armInactivityTimer();
     });
   }

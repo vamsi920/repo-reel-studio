@@ -316,7 +316,8 @@ the agent server's gateway). `DEEPWIKI_ALLOW_ANONYMOUS=1` turns that off for loc
 runs only. `DEEPWIKI_ALLOW_LOCAL_REPOS=1` lets a caller open folders of the
 machine (`type: "local"`); a public server must never set it, because it hands out
 every file the process can read. To keep sign-in on locally, set `SUPABASE_URL` and
-`SUPABASE_PUBLISHABLE_KEY` instead.
+`SUPABASE_PUBLISHABLE_KEY` instead. With sign-in on, stored content of a repository
+is shown only to callers GitHub lets read it (`api/repo_access.py`).
 
 No embedder is needed. `DEEPWIKI_EMBEDDER_TYPE` defaults to `none` and code is
 then found by keyword ranking (`api/rag/lexical.py`). Set it to `google`,

@@ -193,7 +193,8 @@ class Repo:
                 # GitHub URL format: https://github.com/owner/repo
                 # GitLab URL format: https://gitlab.com/owner/repo or https://gitlab.com/group/subgroup/repo
                 # Bitbucket URL format: https://bitbucket.org/owner/repo
-                owner = url_parts[-2]
+                # Escaped, or octo_corp/x and octo/corp_x would share a folder.
+                owner = url_parts[-2].replace("_", "%5F")
                 repo = url_parts[-1].replace(".git", "")
                 repo_name = f"{owner}_{repo}"
             else:

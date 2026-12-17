@@ -70,6 +70,38 @@ describe("DeepWikiService sign-in", () => {
     );
   });
 
+  it.each([
+    [
+      "finished docs",
+      (token?: string) =>
+        DeepWikiService.getWikiCache("a", "b", "github", "en", "c", token),
+    ],
+    [
+      "task status",
+      (token?: string) => DeepWikiService.getWikiTask("t", token),
+    ],
+    [
+      "task progress",
+      async (token?: string) => {
+        DeepWikiService.streamWikiTask("t", handlers(), token);
+        await vi.waitFor(() => expect(send).toHaveBeenCalled());
+      },
+    ],
+  ])(
+    "sends the repository's token in a header for %s, never in the address",
+    async (_name, call) => {
+      await call("repo-token");
+
+      expect(sentHeaders().get("x-repository-token")).toBe("repo-token");
+      expect(sentHeaders().get("authorization")).toBe("Bearer person-token");
+      expect(String(send.mock.calls[0][0])).not.toContain("repo-token");
+
+      send.mockClear();
+      await call();
+      expect(sentHeaders().has("x-repository-token")).toBe(false);
+    },
+  );
+
   it("asks for the session on every call, so a renewed one is used", async () => {
     await DeepWikiService.getWikiTask("t");
     auth.getSession.mockResolvedValue(person("renewed"));
