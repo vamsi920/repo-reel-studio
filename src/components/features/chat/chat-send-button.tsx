@@ -33,7 +33,9 @@ export function ChatSendButton({
     >
       <ArrowUp
         className="w-4 h-4"
-        color={disabled ? "var(--oh-muted)" : "white"}
+        // Never a fixed white: the light theme turns the button's border and
+        // text dark, and a white arrow was invisible on it.
+        color={disabled ? "var(--oh-muted)" : "currentColor"}
         aria-hidden
       />
     </button>
