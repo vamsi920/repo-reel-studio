@@ -421,6 +421,127 @@ describe("TestWorkbench", () => {
     expect(screen.getByTestId("testing-fix-suite-unit")).toBeInTheDocument();
   });
 
+  it("marks results kept from an earlier run, and shows run times in local time", () => {
+    const store = useTestStudioStore.getState();
+    store.upsertSuites(projectId, PLAN);
+    const report = reportFor(projectId, ["passed"]);
+    report.suites[1].carriedFrom = "run-before";
+    for (const id of ["r1", "r2"])
+      store.addRun(projectId, {
+        id,
+        startedAt: "a",
+        status: "done",
+        suiteIds: ["unit"],
+        triggeredBy: "agent",
+        progress: {},
+        report,
+      });
+    render();
+
+    expect(screen.getByTestId("testing-result-perf")).toHaveTextContent(
+      "TESTING$CARRIED_SUITE",
+    );
+    expect(screen.getByTestId("testing-result-unit")).not.toHaveTextContent(
+      "TESTING$CARRIED_SUITE",
+    );
+    expect(screen.getByTestId("testing-carried")).toHaveTextContent(
+      "TESTING$CARRIED_NOTE",
+    );
+    const local = new Date("2026-10-30T10:05:00Z").toLocaleString("en", {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    expect(screen.getByTestId("testing-run-select")).toHaveTextContent(local);
+    expect(screen.getByTestId("testing-run-history")).toHaveTextContent(local);
+  });
+
+  it("fills the matrix while a run is still going", () => {
+    const store = useTestStudioStore.getState();
+    const suite = (id: string, kind: SuitePlan["kind"]): SuitePlan => ({
+      ...PLAN[0],
+      id,
+      kind,
+      name: id,
+    });
+    store.upsertSuites(projectId, [
+      suite("unit", "unit"),
+      suite("api", "api"),
+      suite("e2e-a", "e2e"),
+      suite("e2e-b", "e2e"),
+      suite("data", "data"),
+      suite("audit", "security"),
+      suite("axe", "accessibility"),
+    ]);
+    store.addRun(projectId, {
+      id: "r1",
+      startedAt: "a",
+      status: "running",
+      suiteIds: ["unit", "api", "e2e-a", "e2e-b", "data", "audit", "axe"],
+      triggeredBy: "agent",
+      progress: {
+        unit: "passed",
+        api: "failed",
+        "e2e-a": "passed",
+        "e2e-b": "pending",
+        data: "pending",
+        // Exit codes: what they found is judged when the run ends.
+        audit: "passed",
+        axe: "failed",
+      },
+    });
+    render();
+
+    const states = [
+      "unit",
+      "api",
+      "e2e",
+      "data",
+      "security",
+      "accessibility",
+    ].map((kind) =>
+      screen.getByTestId(`testing-matrix-${kind}`).getAttribute("data-state"),
+    );
+    expect(states).toEqual([
+      "passed",
+      "failed",
+      "running",
+      "planned",
+      "running",
+      "failed",
+    ]);
+  });
+
+  it("names the button that folds the live log", () => {
+    render();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "BUTTON$COLLAPSE_DETAILS: TESTING$LIVE_TITLE",
+      }),
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "BUTTON$EXPAND_DETAILS: TESTING$LIVE_TITLE",
+      }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("names the button that opens a suite's details", () => {
+    useTestStudioStore.getState().upsertSuites(projectId, PLAN);
+    render();
+    const row = within(screen.getByTestId("testing-suite-unit"));
+    const button = row.getByRole("button", {
+      name: "BUTTON$EXPAND_DETAILS: Vitest",
+    });
+
+    fireEvent.click(button);
+
+    expect(
+      row.getByRole("button", { name: "BUTTON$COLLAPSE_DETAILS: Vitest" }),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
   describe("kinds judged by findings instead of tests", () => {
     const AUDIT: SuitePlan = {
       id: "audit",

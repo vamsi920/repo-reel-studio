@@ -4,12 +4,13 @@ import { Grid3x3 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { isRunnableSuite, runnerOf } from "#/lib/testing/command";
-import { kindVerdict, suiteVerdict } from "#/lib/testing/gates";
+import { isMeasuredKind, kindVerdict, suiteVerdict } from "#/lib/testing/gates";
 import { tallyOf, type SuiteTally } from "#/lib/testing/report";
 import type { TestProject } from "#/stores/test-studio-store";
 import {
   KIND_LABELS,
   TEST_KINDS,
+  hasResult,
   type TestKind,
   type TestReport,
 } from "#/lib/testing/model";
@@ -110,11 +111,33 @@ export function kindState(
       proven ?? { state: suites.length === 0 ? "missing" : "not_applicable" }
     );
   }
-  const running = project.runs.find((r) => r.status === "running");
-  if (running && applicable.some((s) => running.progress[s.id] === "running")) {
-    return { state: "running" };
-  }
+  const progress =
+    project.runs.find((r) => r.status === "running")?.progress ?? {};
+  const live = applicable.flatMap((s) => progress[s.id] ?? []);
+  if (live.includes("running")) return { state: "running" };
   const results = (report?.suites ?? []).filter((s) => s.kind === kind);
+  const done = live.filter(hasResult);
+  if (done.length) {
+    // The report follows when the whole run ends; suites of this kind that
+    // are not in it keep their last verdict.
+    const others = report
+      ? results
+          .filter((s) => !(s.id in progress))
+          .map((s) => suiteVerdict(report, s))
+      : [];
+    const failed =
+      done.some((s) => s !== "passed") || others.includes("failed");
+    return {
+      state: failed
+        ? "failed"
+        : done.length < live.length || isMeasuredKind(kind)
+          ? "running"
+          : others.includes("warned")
+            ? "warned"
+            : "passed",
+      tool: runnerOf(applicable[0].command),
+    };
+  }
   if (!report || results.length === 0)
     return { state: "planned", tool: runnerOf(applicable[0].command) };
   const verdicts = [

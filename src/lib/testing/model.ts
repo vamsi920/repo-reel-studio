@@ -270,6 +270,16 @@ export interface HarnessStatus {
   suites: HarnessSuite[];
 }
 
+/** The harness finished the suite, whatever the outcome. */
+export function hasResult(status: string | undefined): boolean {
+  return (
+    status === "passed" ||
+    status === "failed" ||
+    status === "error" ||
+    status === "timeout"
+  );
+}
+
 export interface HarnessMutant {
   file: string;
   line: number;
@@ -302,6 +312,10 @@ export interface SuiteResult {
   durationMs?: number;
   counts: CaseCounts;
   cases: TestCase[];
+  /** The run that executed the suite, when the report's own run did not. */
+  carriedFrom?: string;
+  /** Code that run saw (tree hash, else commit). */
+  carriedCode?: string;
   /** The suite produced no parseable artifact: only its exit code counts. */
   exitCodeOnly: boolean;
   coverage?: CoverageSummary;
@@ -314,6 +328,14 @@ export interface SuiteResult {
   stderrTail?: string;
   warnings: string[];
   origin: SuitePlan["origin"];
+}
+
+/** What one `prove` run measured for a file and the suite that covers it. */
+export interface MutationProof {
+  file: string;
+  suiteId: string;
+  runId: string;
+  summary: MutationSummary;
 }
 
 export type GateVerdict = "passed" | "failed" | "warned" | "not_measured";
@@ -388,6 +410,8 @@ export interface TestReport {
   security: SecurityFinding[];
   accessibility: AccessibilityViolation[];
   mutation?: MutationSummary;
+  /** Proofs of this code, newest per file and suite; `mutation` sums them. */
+  proofs?: MutationProof[];
   flaky: TestCase[];
   gates: GateReport;
   previousRunId?: string;

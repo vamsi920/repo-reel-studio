@@ -4,7 +4,9 @@ import {
   flakyAcrossRuns,
   reportHeadline,
   reportMarkdown,
+  tallyOf,
 } from "#/lib/testing/report";
+import { parseArtifact } from "#/lib/testing/parsers";
 import {
   DEFAULT_GATES,
   evaluateGates,
@@ -281,6 +283,75 @@ describe("buildReport", () => {
     const previous = { ...build({ unit: ["failed"] }), commit: "other" };
     const current = build({ unit: ["passed"] });
     expect(flakyAcrossRuns(current, previous)).toEqual([]);
+  });
+
+  describe("scans that find nothing", () => {
+    const audit: SuitePlan = {
+      ...plan[0],
+      id: "audit",
+      kind: "security",
+      name: "Audit",
+      command: "npm audit --json; true",
+    };
+    const scan = (text: string, format: ParsedArtifact["format"]) =>
+      buildReport({
+        runId: "r",
+        projectId: "p",
+        plan: [audit],
+        executed: ["audit"],
+        status: {
+          ...status(),
+          suites: [{ id: "audit", status: "passed", artifacts: [] }],
+        },
+        artifactsBySuite: { audit: [parseArtifact("r/out", text, format)] },
+        gates: DEFAULT_GATES,
+        trigger: "agent",
+        startedAt: "a",
+        finishedAt: "b",
+      });
+
+    it.each([
+      ["npm_audit", '{"vulnerabilities":{},"metadata":{}}'],
+      ["pip_audit", '{"dependencies":[{"name":"a","vulns":[]}]}'],
+      ["semgrep", '{"results":[],"errors":[]}'],
+      ["trivy", '{"SchemaVersion":2,"Results":[]}'],
+      ["axe", '{"url":"/","passes":[],"violations":[]}'],
+      ["gitleaks", "[]"],
+      ["nuclei", ""],
+      ["govulncheck", '{"config":{"scanner_name":"govulncheck"}}'],
+    ] as const)("%s: a clean result was measured", (format, text) => {
+      const [suite] = scan(text, format).suites;
+      expect(suite.exitCodeOnly).toBe(false);
+      expect(tallyOf([suite])).toEqual({ unit: "findings", total: 0 });
+    });
+
+    it.each([
+      ["npm_audit", '{"error":{"code":"ENOLOCK"}}'],
+      ["gitleaks", "fatal: not a git repository"],
+      ["nuclei", "could not reach target"],
+      ["govulncheck", "no go.mod file"],
+      ["auto", "???"],
+    ] as const)(
+      "%s: a result nobody can read was not, and passes no gate",
+      (format, text) => {
+        const report = scan(text, format);
+        expect(report.suites[0].exitCodeOnly).toBe(true);
+        expect(report.warnings).toHaveLength(1);
+        expect(
+          report.gates.results.find((r) => r.rule.id === "security")?.verdict,
+        ).toBe("not_measured");
+      },
+    );
+  });
+
+  it("names the earlier run in the Markdown of a partial run", () => {
+    const full = { ...build({ unit: ["failed"] }), runId: "run-full" };
+    const md = reportMarkdown(
+      build({ executed: ["perf"], previous: full }),
+      "shop",
+    );
+    expect(md).toContain("## Quality gate: FAILED");
+    expect(md).toContain("failed (from run-full)");
   });
 
   it("renders Markdown with the verdict, the gate list and every section that has data", () => {

@@ -15,6 +15,29 @@ interface Segment {
   background: boolean;
 }
 
+/** Index of the last character of the $(...) or `...` starting at `start`. */
+function substitutionEnd(command: string, start: number): number {
+  if (command[start] === "`") {
+    const end = command.indexOf("`", start + 1);
+    return end < 0 ? command.length - 1 : end;
+  }
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = start + 1; i < command.length; i += 1) {
+    const c = command[i];
+    if (c === "\\" && quote !== "'") i += 1;
+    else if (quote) {
+      if (c === quote) quote = null;
+    } else if (c === "'" || c === '"') quote = c;
+    else if (c === "(") depth += 1;
+    else if (c === ")") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return command.length - 1;
+}
+
 /** Splits on && || ; | & and newlines, honouring quotes; words are unquoted. */
 function segmentsOf(command: string): Segment[] {
   const segments: Segment[] = [];
@@ -35,7 +58,13 @@ function segmentsOf(command: string): Segment[] {
   for (let i = 0; i < command.length; i += 1) {
     const c = command[i];
     const next = command[i + 1];
-    if (quote) {
+    if (quote !== "'" && (c === "`" || (c === "$" && next === "("))) {
+      // Part of the word, whatever separators it holds.
+      const end = substitutionEnd(command, i);
+      word += command.slice(i, end + 1);
+      hasWord = true;
+      i = end;
+    } else if (quote) {
       if (c === quote) quote = null;
       else if (c === "\\" && quote === '"' && next !== undefined) {
         word += next;

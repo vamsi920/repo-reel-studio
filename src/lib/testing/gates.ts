@@ -120,7 +120,9 @@ function hasKind(report: TestReport, kinds: string[]): boolean {
     (s) =>
       kinds.includes(s.kind) &&
       s.status !== "pending" &&
-      s.status !== "skipped",
+      s.status !== "skipped" &&
+      // An audit nobody could read did not find zero problems.
+      !s.exitCodeOnly,
   );
 }
 
@@ -275,6 +277,9 @@ const MEASURED_KINDS: Partial<
   mutation: { metrics: ["mutation_score"] },
 };
 
+/** Its command's exit code says little: gates judge what the tool found. */
+export const isMeasuredKind = (kind: TestKind) => kind in MEASURED_KINDS;
+
 /** Metrics about the tests themselves; every other one judges the project. */
 const TEST_METRICS: readonly GateMetric[] = [
   "failed_tests",
@@ -287,6 +292,12 @@ const TEST_METRICS: readonly GateMetric[] = [
 ];
 export const isTestMetric = (metricId: GateMetric) =>
   TEST_METRICS.includes(metricId);
+
+/** Coverage is summed over suites, so each of them moves the total. */
+export const isCoverageMetric = (metricId: GateMetric) =>
+  metricId === "line_coverage" ||
+  metricId === "branch_coverage" ||
+  metricId === "coverage_delta";
 
 export type MeasuredVerdict = "passed" | "warned" | "failed";
 

@@ -55,7 +55,8 @@ JSON), security (npm audit, pip-audit, semgrep, trivy JSON), data checks
 (Neo Test's own `checks.json` and Great Expectations validation results),
 mutation (Stryker JSON and the harness's own `mutation.json`). A suite with
 no parseable artifact falls back to its exit code and is labelled
-`exit_code_only`; its tests are not counted.
+`exit_code_only`; its tests are not counted and its gate is `not_measured`. An
+artifact that parsed and lists zero findings was measured.
 
 ## NT-005 Quality gates
 
@@ -73,7 +74,10 @@ never passed.
 
 Every run writes `.neotest/runs/<id>/report.json`, and the studio rewrites
 `.neotest/REPORT.md` + `.neotest/latest.json` after each run, so the project
-always has a current test report on disk. The workbench shows the latest run,
+always has a current test report on disk. A run of some suites still reports on
+the whole project: every other runnable suite keeps its last finished result,
+marked with the run that executed it, with a warning when the code changed
+since. Mutation proofs of the same code add up, newest per file and suite. The workbench shows the latest run,
 the gate verdict, per-kind results, failures with evidence, coverage, latency
 percentiles, data checks, findings and the trend across runs. Flaky tests
 (failed then passed on retry, or alternating on the same commit) are listed

@@ -309,21 +309,24 @@ export function parseArtifact(
         result.accessibility = parsePa11y(json);
         break;
       case "gitleaks":
-        if (json === undefined || (Array.isArray(json) && json.length === 0)) {
-          result.security = [];
-          break;
-        }
         if (!looksLikeGitleaks(json)) throw new Error("not a gitleaks report");
         result.security = parseGitleaks(json);
         break;
-      case "nuclei":
-        result.security = parseNuclei(text);
+      case "nuclei": {
+        // No findings is an empty file; text without any is something else.
+        const found = parseNuclei(text);
+        if (found.length === 0 && text.trim())
+          throw new Error("not nuclei JSONL");
+        result.security = found;
         break;
+      }
       case "cargo_audit":
         if (!looksLikeCargoAudit(json)) throw new Error("not cargo-audit JSON");
         result.security = parseCargoAudit(json);
         break;
       case "govulncheck":
+        if (!/"(?:config|progress|osv|finding)"\s*:/.test(text))
+          throw new Error("not govulncheck JSON");
         result.security = parseGovulncheck(text);
         break;
       case "osv_scanner":

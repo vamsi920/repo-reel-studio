@@ -69,7 +69,20 @@ const JUNIT = `<testsuites><testsuite name="s"><testcase name="a" classname="s"/
  * A fake workspace: a Node project on disk, a harness that "runs" the
  * moment it is started (status.json appears finished), writes recorded.
  */
-function fakeWorkspace(options: { junit?: string; startFails?: boolean } = {}) {
+interface FakeOptions {
+  junit?: string;
+  startFails?: boolean;
+  /** Artifact text per suite id, format auto-detected. */
+  results?: Record<string, string>;
+  treeHash?: string;
+  /** Suites the harness never got to: the run then never finishes. */
+  unfinished?: Record<string, "pending" | "running">;
+  /** Killed or not, per mutant of the next proof. */
+  mutants?: boolean[];
+}
+
+/** Options are read when a command runs, so a test can change them later. */
+function fakeWorkspace(options: FakeOptions = {}) {
   const written: string[] = [];
   const commands: string[] = [];
   let started: { runId: string; suites: string[] } | null = null;
@@ -97,21 +110,27 @@ function fakeWorkspace(options: { junit?: string; startFails?: boolean } = {}) {
           version: 1,
           runId: started.runId,
           startedAt: "2026-10-30T10:00:00Z",
-          finishedAt: "2026-10-30T10:01:00Z",
+          finishedAt: options.unfinished ? undefined : "2026-10-30T10:01:00Z",
           commit: "abc123",
-          suites: started.suites.map((id) => ({
-            id,
-            status: "passed",
-            exitCode: 0,
-            durationMs: 1200,
-            artifacts: [
-              {
-                path: `.neotest/runs/${started!.runId}/artifacts/${id}/junit.xml`,
-                format: "junit",
-                bytes: 10,
-              },
-            ],
-          })),
+          treeHash: options.treeHash,
+          suites: started.suites.map((id) =>
+            options.unfinished?.[id]
+              ? { id, status: options.unfinished[id], artifacts: [] }
+              : {
+                  id,
+                  status: "passed",
+                  exitCode: 0,
+                  durationMs: 1200,
+                  stdoutTail: `${id} output`,
+                  artifacts: [
+                    {
+                      path: `.neotest/runs/${started!.runId}/artifacts/${id}/junit.xml`,
+                      format: options.results?.[id] ? "auto" : "junit",
+                      bytes: 10,
+                    },
+                  ],
+                },
+          ),
         };
         return { exit_code: 0, stdout: b64(JSON.stringify(status)) };
       }
@@ -126,7 +145,13 @@ function fakeWorkspace(options: { junit?: string; startFails?: boolean } = {}) {
               file: "src/a.ts",
               startedAt: "a",
               finishedAt: "b",
-              mutants: [
+              mutants: options.mutants?.map((killed, i) => ({
+                file: "src/a.ts",
+                line: i + 1,
+                from: "<",
+                to: ">=",
+                killed,
+              })) ?? [
                 {
                   file: "src/a.ts",
                   line: 2,
@@ -146,8 +171,13 @@ function fakeWorkspace(options: { junit?: string; startFails?: boolean } = {}) {
           ),
         };
       }
-      if (path.endsWith("junit.xml"))
-        return { exit_code: 0, stdout: b64(options.junit ?? JUNIT) };
+      if (path.endsWith("junit.xml")) {
+        const suiteId = path.split("/").at(-2)!;
+        return {
+          exit_code: 0,
+          stdout: b64(options.results?.[suiteId] ?? options.junit ?? JUNIT),
+        };
+      }
       return { exit_code: 0, stdout: "" };
     }
     if (command.includes("nohup node .neotest/run.mjs")) {
@@ -355,6 +385,10 @@ describe("test_control dispatcher", () => {
     expect(plan[2].notApplicable).toBe("CLI tool, no pages");
     expect(plan[1].results[0].format).toBe("auto");
     expect(receipt.kinds_without_suite).not.toContain("unit");
+    // The same number as the workbench's Suites tile.
+    expect(
+      useTestStudioStore.getState().projects[projectId].log.at(-1)?.text,
+    ).toBe("Plan: 2 suite(s) added, 1 not applicable");
     expect(useTestStudioStore.getState().projects[projectId].status).toBe(
       "ready",
     );
@@ -901,6 +935,287 @@ describe("executeRun from the workbench", () => {
     expect(
       (await executeRun(projectId, { triggeredBy: "user", poll: POLL })).ok,
     ).toBe(false);
+  });
+});
+
+describe("live log of a run", () => {
+  it("logs each suite once, when it finishes", async () => {
+    const projectId = seedProject();
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+    const options: FakeOptions = {};
+    const { run } = fakeWorkspace(options);
+    // What status.json says each time the studio polls it.
+    const polls: FakeOptions["unfinished"][] = [
+      { unit: "running", api: "pending" },
+      { api: "pending" },
+      { api: "running" },
+      undefined,
+    ];
+    const polled: RunInWorkspace = (command) => {
+      if (command.includes("status.json")) options.unfinished = polls.shift();
+      return run(command);
+    };
+
+    await dispatch("run", {}, polled);
+
+    const lines = useTestStudioStore
+      .getState()
+      .projects[projectId].log.map((l) => l.text)
+      .filter((text) => / in \d+s$/.test(text));
+    expect(lines).toEqual(["Vitest: passed in 1s", "API: passed in 1s"]);
+  });
+});
+
+describe("a run of some suites reports on the whole project", () => {
+  const GREEN = `<testsuites><testsuite name="s"><testcase name="ok" classname="s"/></testsuite></testsuites>`;
+  const CLEAN_AUDIT = JSON.stringify({ vulnerabilities: {}, metadata: {} });
+  const CRITICAL_AUDIT = JSON.stringify({
+    vulnerabilities: { lodash: { severity: "critical", via: [] } },
+    metadata: {},
+  });
+  const FULL_PLAN = {
+    suites: [
+      ...PLAN.suites,
+      {
+        id: "audit",
+        kind: "security",
+        name: "Audit",
+        command: "npm audit --json",
+        results: [{ path: ".neotest/results/audit.json" }],
+      },
+    ],
+  };
+  const ALL = ["unit", "api", "audit"];
+  let projectId: string;
+  const project = () => useTestStudioStore.getState().projects[projectId];
+  const openCards = () =>
+    project().questions.filter((q) => q.status === "open");
+  const answerTriage = () =>
+    openCards().forEach((q) =>
+      useTestStudioStore
+        .getState()
+        .answerQuestion(projectId, q.id, ["findings_only"]),
+    );
+  const runSuites = async (run: RunInWorkspace, suiteIds: string[]) => {
+    const [receipt] = await dispatch("run", { suite_ids: suiteIds }, run);
+    return { receipt, report: project().runs.at(-1)!.report! };
+  };
+  /** A run the studio stops waiting for. */
+  const runUntilTimeout = (run: RunInWorkspace, suiteIds: string[]) => {
+    let clock = 0;
+    return executeRun(projectId, {
+      suiteIds,
+      triggeredBy: "user",
+      runInWorkspace: run,
+      now: () => (clock += 1_000),
+      poll: POLL,
+    });
+  };
+
+  beforeEach(async () => {
+    projectId = seedProject();
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", FULL_PLAN);
+  });
+
+  it("keeps the last results of the suites it did not run, without asking about them again", async () => {
+    const { run } = fakeWorkspace({
+      results: { unit: JUNIT, api: GREEN, audit: CLEAN_AUDIT },
+    });
+    const first = await runSuites(run, ALL);
+    answerTriage();
+
+    await runSuites(run, ["audit"]);
+    const { receipt, report } = await runSuites(run, ["audit"]);
+
+    expect(report.gates.verdict).toBe("failed");
+    expect(report.counts).toEqual(first.report.counts);
+    expect(report.kindsNotRun).toEqual([]);
+    expect(report.flaky).toEqual([]);
+    // The run that executed them, not the partial run in between.
+    expect(report.suites.map((s) => [s.id, s.carriedFrom])).toEqual([
+      ["unit", first.report.runId],
+      ["api", first.report.runId],
+      ["audit", undefined],
+    ]);
+    expect(report.suites.map((s) => s.stdoutTail)).toEqual([
+      undefined,
+      undefined,
+      "audit output",
+    ]);
+    expect(receipt.carried_suites).toEqual([
+      { id: "unit", from_run: first.report.runId },
+      { id: "api", from_run: first.report.runId },
+    ]);
+    expect(openCards()).toEqual([]);
+  });
+
+  it("asks only about what the suites of this run broke", async () => {
+    const options: FakeOptions = {
+      results: { unit: JUNIT, api: GREEN, audit: CLEAN_AUDIT },
+    };
+    const { run } = fakeWorkspace(options);
+    await runSuites(run, ALL);
+    answerTriage();
+
+    options.results!.audit = CRITICAL_AUDIT;
+    await runSuites(run, ["audit"]);
+
+    expect(openCards().map((q) => q.title)).toEqual([
+      "Quality gate failed: Critical/high security findings",
+    ]);
+  });
+
+  it("warns that carried results are from earlier code, and does not call the fix flaky", async () => {
+    const options: FakeOptions = {
+      treeHash: "tree-a",
+      results: { unit: JUNIT, api: GREEN, audit: CLEAN_AUDIT },
+    };
+    const { run } = fakeWorkspace(options);
+    await runSuites(run, ALL);
+    const sameCode = await runSuites(run, ["audit"]);
+    options.treeHash = "tree-b";
+    const changed = await runSuites(run, ["audit"]);
+    options.results!.unit = JUNIT.replace(/<failure.*<\/failure>/, "");
+    const fixed = await runSuites(run, ["unit"]);
+
+    const about = (report: typeof changed.report) =>
+      report.warnings.filter((w) => w.includes("earlier code"));
+    expect(about(sameCode.report)).toEqual([]);
+    expect(about(changed.report)).toEqual([
+      expect.stringContaining("Vitest, API"),
+    ]);
+    expect(fixed.report.counts.failed).toBe(0);
+    expect(fixed.report.flaky).toEqual([]);
+  });
+
+  it("keeps a flaky test flaky while its suite is not run again", async () => {
+    const options: FakeOptions = {
+      treeHash: "tree-a",
+      results: { unit: JUNIT, api: GREEN, audit: CLEAN_AUDIT },
+    };
+    const { run } = fakeWorkspace(options);
+    await runSuites(run, ALL);
+    options.results!.unit = JUNIT.replace(/<failure.*<\/failure>/, "");
+    const flipped = await runSuites(run, ["unit"]);
+    const later = await runSuites(run, ["audit"]);
+
+    expect(flipped.report.counts.flaky).toBe(1);
+    expect(later.report.counts.flaky).toBe(1);
+  });
+
+  it("a run that timed out counts only the suites it finished", async () => {
+    const options: FakeOptions = {
+      results: { unit: GREEN, api: GREEN, audit: CLEAN_AUDIT },
+      unfinished: { api: "running", audit: "pending" },
+    };
+    const { run } = fakeWorkspace(options);
+
+    await runUntilTimeout(run, ALL);
+
+    expect(project().runs[0].status).toBe("timeout");
+    expect(project().runs[0].report!.kindsNotRun).toEqual(["api", "security"]);
+    expect(completionBlockers(project())).toContain(
+      "suites_never_run:api,audit",
+    );
+
+    options.unfinished = undefined;
+    const { report: partial } = await runSuites(run, ["unit"]);
+    expect(partial.suites.map((s) => s.id)).toEqual(["unit"]);
+
+    const { report: full } = await runSuites(run, ALL);
+    options.unfinished = { api: "running", audit: "pending" };
+    await runUntilTimeout(run, ALL);
+    const last = project().runs.at(-1)!.report!;
+    expect(last.suites.map((s) => s.carriedFrom)).toEqual([
+      undefined,
+      full.runId,
+      full.runId,
+    ]);
+    expect(last.counts.total).toBe(2);
+    expect(last.warnings).toContain(
+      "API: did not finish in this run; its last results are kept",
+    );
+  });
+
+  describe("mutation proofs", () => {
+    const prove = (run: RunInWorkspace, file: string) =>
+      dispatch("prove", { file, suite_id: "unit" }, run);
+    const mutation = () => {
+      const summary = project().runs.at(-1)!.report!.mutation;
+      return summary && [summary.killed, summary.total];
+    };
+
+    it("adds up the proofs of different files, newest per file, and counts each once", async () => {
+      const options: FakeOptions = { junit: GREEN, mutants: [true, false] };
+      const { run } = fakeWorkspace(options);
+      await runSuites(run, ["unit"]);
+      await prove(run, "src/a.ts");
+      options.mutants = [true, true, true];
+      await prove(run, "src/b.ts");
+      expect(mutation()).toEqual([4, 5]);
+
+      options.mutants = [true, true];
+      await prove(run, "./src/a.ts");
+      expect(mutation()).toEqual([5, 5]);
+
+      await runSuites(run, ["unit"]);
+      await runSuites(run, ["unit"]);
+      expect(mutation()).toEqual([5, 5]);
+    });
+
+    it("reads reports stored before proofs were kept, without adding them up", async () => {
+      const { run } = fakeWorkspace({ junit: GREEN, mutants: [true, false] });
+      await runSuites(run, ["unit"]);
+      await prove(run, "src/a.ts");
+      await runSuites(run, ["unit"]);
+      for (const stored of project().runs) {
+        const { proofs: _proofs, ...report } = stored.report!;
+        useTestStudioStore
+          .getState()
+          .updateRun(projectId, stored.id, { report });
+      }
+
+      await runSuites(run, ["unit"]);
+
+      expect(mutation()).toEqual([1, 2]);
+    });
+
+    it("leaves the score of a real mutation suite alone", async () => {
+      await dispatch("set_plan", {
+        suites: [
+          {
+            id: "stryker",
+            kind: "mutation",
+            name: "Stryker",
+            command: "npx stryker run",
+            results: [{ path: ".neotest/results/stryker.json" }],
+          },
+        ],
+      });
+      const { run } = fakeWorkspace({
+        junit: GREEN,
+        mutants: [false],
+        results: {
+          stryker: JSON.stringify({
+            schemaVersion: "1",
+            files: {
+              "src/a.ts": {
+                mutants: Array.from({ length: 10 }, () => ({
+                  status: "Killed",
+                })),
+              },
+            },
+          }),
+        },
+      });
+      await runSuites(run, ["unit", "stryker"]);
+      await prove(run, "src/a.ts");
+      expect(mutation()).toEqual([10, 10]);
+      await runSuites(run, ["unit"]);
+      expect(mutation()).toEqual([10, 10]);
+    });
   });
 });
 

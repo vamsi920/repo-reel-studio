@@ -25,7 +25,13 @@ import { reportMarkdown, tallyOf } from "#/lib/testing/report";
 import { receipt, type PostResultFn } from "#/services/test-control";
 import type { TestRun } from "#/stores/test-studio-store";
 import { downloadFile } from "#/components/features/synth/studio/download";
-import { SEVERITY_BADGE, Stat, formatMs, formatPct } from "./cards";
+import {
+  SEVERITY_BADGE,
+  Stat,
+  formatMs,
+  formatPct,
+  formatRunTime,
+} from "./cards";
 import { useTallyLabel } from "./tally";
 
 const VERDICT_KEY: Record<GateVerdict, I18nKey> = {
@@ -229,6 +235,7 @@ function SuiteResultRow({
           {suite.durationMs !== undefined
             ? ` · ${Math.round(suite.durationMs / 1000)}s`
             : ""}
+          {suite.carriedFrom ? ` · ${t(I18nKey.TESTING$CARRIED_SUITE)}` : null}
         </span>
       </button>
       {open ? (
@@ -283,7 +290,7 @@ export function ResultsCard({
   projectName?: string;
   postResult?: PostResultFn;
 }) {
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const [selectedRunId, setSelectedRunId] = React.useState<string | null>(null);
   const withReports = runs.filter((r) => r.report);
   const report =
@@ -324,6 +331,7 @@ export function ResultsCard({
   const p95 = report.perf.length
     ? Math.max(...report.perf.map((p) => p.p95Ms ?? 0))
     : undefined;
+  const carried = report.suites.filter((s) => s.carriedFrom);
   const failedChecks = report.checks.filter((c) => c.status !== "pass");
   const sec = report.security.filter(
     (f) => f.severity === "critical" || f.severity === "high",
@@ -351,7 +359,7 @@ export function ResultsCard({
             >
               {[...withReports].reverse().map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.report!.finishedAt.slice(0, 16).replace("T", " ")} ·{" "}
+                  {formatRunTime(r.report!.finishedAt, i18n.language)} ·{" "}
                   {r.report!.gates.verdict}
                 </option>
               ))}
@@ -425,6 +433,16 @@ export function ResultsCard({
             />
           ) : null}
         </div>
+      ) : null}
+      {carried.length ? (
+        <p
+          data-testid="testing-carried"
+          className="text-xs text-[var(--text-tertiary)]"
+        >
+          {t(I18nKey.TESTING$CARRIED_NOTE, {
+            suites: carried.map((s) => s.name).join(", "),
+          })}
+        </p>
       ) : null}
       <ul className="flex flex-col gap-1">
         {report.suites.map((s) => (

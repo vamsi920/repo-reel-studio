@@ -10,6 +10,8 @@ import type {
   CoverageSummary,
   GateRule,
   HarnessStatus,
+  MutationProof,
+  MutationSummary,
   ParsedArtifact,
   SuitePlan,
   SuiteResult,
@@ -24,10 +26,12 @@ import {
   TEST_KINDS,
   addCounts,
   countCases,
+  hasResult,
   metric,
   passRate,
   round,
 } from "./model";
+import { isRunnableSuite } from "./command";
 import { evaluateGates, suiteVerdict } from "./gates";
 
 export const REPORT_VERSION = 1;
@@ -64,6 +68,10 @@ function mergeCoverage(parts: CoverageSummary[]): CoverageSummary | undefined {
   };
 }
 
+/** The code a run saw: its working tree when hashed, else its commit. */
+const codeOf = (run: { treeHash?: string; commit?: string } | null) =>
+  run?.treeHash ?? run?.commit;
+
 /** Flaky across runs: a case that passed and failed on the same commit. */
 export function flakyAcrossRuns(
   current: TestReport,
@@ -72,18 +80,19 @@ export function flakyAcrossRuns(
   const flaky = current.suites.flatMap((s) =>
     s.cases.filter((c) => c.status === "flaky"),
   );
-  // Same code is the same working tree when the harness hashed it, else the
-  // same commit (an uncommitted fix would otherwise read as flakiness).
-  const sameCode = current.treeHash
-    ? previous?.treeHash === current.treeHash
-    : Boolean(current.commit) && previous?.commit === current.commit;
-  if (!previous || !sameCode) return flaky;
+  // An uncommitted fix must not read as flakiness, so only results of this
+  // very code count, including those the previous report carried itself.
+  const code = codeOf(current);
+  if (!previous || !code) return flaky;
   const prevById = new Map(
     previous.suites
+      .filter(
+        (s) => (s.carriedFrom ? s.carriedCode : codeOf(previous)) === code,
+      )
       .flatMap((s) => s.cases)
       .map((c) => [c.id, c.status] as const),
   );
-  for (const suite of current.suites) {
+  for (const suite of current.suites.filter((s) => !s.carriedFrom)) {
     for (const c of suite.cases) {
       const before = prevById.get(c.id);
       if (!before || c.status === "flaky" || c.status === "skipped") continue;
@@ -124,9 +133,8 @@ export function buildSuiteResult(
     cases.length > 0 ||
     !!coverage ||
     perf.length > 0 ||
-    checks.length > 0 ||
-    security.length > 0 ||
-    accessibility.length > 0 ||
+    // A scan that found nothing has an empty list; an unread one has none.
+    artifacts.some((a) => a.checks ?? a.security ?? a.accessibility) ||
     !!mutation;
   const warnings = [
     ...artifacts.flatMap((a) => a.warnings),
@@ -156,8 +164,10 @@ export function buildSuiteResult(
     coverage,
     perf: perf.length ? perf : undefined,
     checks: checks.length ? checks : undefined,
-    security: security.length ? security : undefined,
-    accessibility: accessibility.length ? accessibility : undefined,
+    security: artifacts.some((a) => a.security) ? security : undefined,
+    accessibility: artifacts.some((a) => a.accessibility)
+      ? accessibility
+      : undefined,
     mutation,
     stdoutTail: status?.stdoutTail?.slice(-MAX_TAIL),
     stderrTail: status?.stderrTail?.slice(-MAX_TAIL),
@@ -201,9 +211,125 @@ export function tallyOf(suites: readonly SuiteResult[]): SuiteTally | null {
   const perf = measured.flatMap((s) => s.perf ?? []);
   if (perf.length) return { unit: "scenarios", total: perf.length };
   const mutation = measured.map((s) => s.mutation).find(Boolean);
-  return mutation
-    ? { unit: "mutants", passed: mutation.killed, total: mutation.total }
+  if (mutation)
+    return { unit: "mutants", passed: mutation.killed, total: mutation.total };
+  return measured.some((s) => s.security ?? s.accessibility)
+    ? { unit: "findings", total: 0 }
     : null;
+}
+
+/** One proof per file and suite; a later one replaces the earlier. */
+export function mergeProofs(proofs: MutationProof[]): MutationProof[] {
+  return [
+    ...new Map(proofs.map((p) => [`${p.suiteId} ${p.file}`, p])).values(),
+  ];
+}
+
+function sumProofs(proofs: MutationProof[]): MutationSummary | undefined {
+  if (proofs.length === 0) return undefined;
+  const sum = proofs
+    .map((p) => p.summary)
+    .reduce((a, b) => ({
+      total: a.total + b.total,
+      killed: a.killed + b.killed,
+      survived: a.survived + b.survived,
+      timeout: a.timeout + b.timeout,
+      noCoverage: a.noCoverage + b.noCoverage,
+      survivors: [...a.survivors, ...b.survivors].slice(0, 50),
+      source: b.source,
+    }));
+  const detectable = sum.killed + sum.survived + sum.timeout;
+  return {
+    ...sum,
+    score:
+      detectable > 0
+        ? ((sum.killed + sum.timeout) / detectable) * 100
+        : undefined,
+  };
+}
+
+/**
+ * The report's mutation result: a mutation suite that ran on this code, else
+ * the proofs, else what a mutation suite said about earlier code.
+ */
+export function mutationOf(
+  report: Pick<TestReport, "suites" | "proofs" | "treeHash" | "commit">,
+): MutationSummary | undefined {
+  const measured = report.suites.filter((s) => s.mutation);
+  const current = measured.find(
+    (s) => !s.carriedFrom || s.carriedCode === codeOf(report),
+  );
+  return (
+    current?.mutation ?? sumProofs(report.proofs ?? []) ?? measured[0]?.mutation
+  );
+}
+
+/**
+ * The report without the results it carried: what this run itself measured.
+ * Unchanged when nothing was carried.
+ */
+export function ownResults(report: TestReport): TestReport {
+  const suites = report.suites.filter((s) => !s.carriedFrom);
+  if (suites.length === report.suites.length) return report;
+  const own: TestReport = {
+    ...report,
+    suites,
+    proofs: report.proofs?.filter((p) =>
+      suites.some((s) => s.id === p.suiteId),
+    ),
+    flaky: report.flaky.filter((f) =>
+      suites.some((s) => s.cases.some((c) => c.id === f.id)),
+    ),
+    ...combineSuites(suites),
+  };
+  own.counts.flaky = own.flaky.length;
+  own.mutation = mutationOf(own);
+  return own;
+}
+
+/** What the suites of a report add up to. */
+function combineSuites(suites: SuiteResult[]) {
+  return {
+    counts: suites.reduce((acc, s) => addCounts(acc, s.counts), {
+      ...EMPTY_COUNTS,
+    }),
+    coverage: mergeCoverage(
+      suites.map((s) => s.coverage).filter((c): c is CoverageSummary => !!c),
+    ),
+    perf: suites.flatMap((s) => s.perf ?? []),
+    checks: suites.flatMap((s) => s.checks ?? []),
+    security: suites.flatMap((s) => s.security ?? []),
+    accessibility: suites.flatMap((s) => s.accessibility ?? []),
+  };
+}
+
+/** The last finished result of a suite, marked with the run that made it. */
+function carry(
+  plan: SuitePlan,
+  earlier: TestReport[],
+): { suite: SuiteResult; flaky: TestCase[] } | undefined {
+  for (const report of [...earlier].reverse()) {
+    const found = report.suites.find(
+      (s) => s.id === plan.id && s.kind === plan.kind && hasResult(s.status),
+    );
+    if (found) {
+      return {
+        suite: {
+          ...found,
+          name: plan.name,
+          carriedFrom: found.carriedFrom ?? report.runId,
+          carriedCode: found.carriedFrom ? found.carriedCode : codeOf(report),
+          // Kept once, on the run that produced them.
+          stdoutTail: undefined,
+          stderrTail: undefined,
+        },
+        flaky: report.flaky.filter((f) =>
+          found.cases.some((c) => c.id === f.id),
+        ),
+      };
+    }
+  }
+  return undefined;
 }
 
 export function computeTrend(
@@ -235,38 +361,54 @@ export interface BuildReportInput {
   runId: string;
   projectId: string;
   plan: SuitePlan[];
-  /** Suites this run executed (ids); the rest are "not run". */
+  /** Suites this run was asked to execute (ids). */
   executed: string[];
   status: HarnessStatus | null;
   artifactsBySuite: Record<string, ParsedArtifact[]>;
   gates: GateRule[];
   previous?: TestReport;
+  /**
+   * Every earlier report, oldest first (default: `previous`). Suites this run
+   * did not finish keep their last result from here.
+   */
+  earlier?: TestReport[];
   trigger: TestReport["trigger"];
   startedAt: string;
   finishedAt: string;
-  /** Mutation results attached to a run by `prove`. */
-  mutation?: ParsedArtifact;
 }
 
 export function buildReport(input: BuildReportInput): TestReport {
-  const suites = input.plan
-    .filter((p) => !p.notApplicable && input.executed.includes(p.id))
-    .map((p) =>
-      buildSuiteResult(
-        p,
-        input.status?.suites.find((s) => s.id === p.id),
-        input.artifactsBySuite[p.id] ?? [],
-      ),
-    );
-  const counts = suites.reduce((acc, s) => addCounts(acc, s.counts), {
-    ...EMPTY_COUNTS,
-  });
-  const coverage = mergeCoverage(
-    suites.map((s) => s.coverage).filter((c): c is CoverageSummary => !!c),
+  const earlier = input.earlier ?? (input.previous ? [input.previous] : []);
+  const carriedFlaky: TestCase[] = [];
+  const unfinished: string[] = [];
+  const suites: SuiteResult[] = [];
+  for (const p of input.plan.filter(isRunnableSuite)) {
+    const asked = input.executed.includes(p.id);
+    const harness = input.status?.suites.find((s) => s.id === p.id);
+    const finished = asked && hasResult(harness?.status);
+    const carried = finished ? undefined : carry(p, earlier);
+    if (carried) {
+      suites.push(carried.suite);
+      carriedFlaky.push(...carried.flaky);
+      if (asked) {
+        unfinished.push(
+          `${p.name}: did not finish in this run; its last results are kept`,
+        );
+      }
+    } else if (asked) {
+      suites.push(
+        buildSuiteResult(p, harness, input.artifactsBySuite[p.id] ?? []),
+      );
+    }
+  }
+  const code = codeOf(input.status);
+  const outdated = suites.filter(
+    (s) => s.carriedFrom && code && s.carriedCode !== code,
   );
-  const mutation =
-    input.mutation?.mutation ?? suites.map((s) => s.mutation).find(Boolean);
-  const ranKinds = new Set(suites.map((s) => s.kind));
+  const sameCode = earlier.filter((r) => code && codeOf(r) === code);
+  const ranKinds = new Set(
+    suites.filter((s) => hasResult(s.status)).map((s) => s.kind),
+  );
   const kindsNotRun = input.plan
     .filter((p) => !p.notApplicable && !ranKinds.has(p.kind))
     .map((p) => p.kind)
@@ -282,23 +424,31 @@ export function buildReport(input: BuildReportInput): TestReport {
     treeHash: input.status?.treeHash,
     trigger: input.trigger,
     suites,
-    counts,
-    coverage,
-    perf: suites.flatMap((s) => s.perf ?? []),
-    checks: suites.flatMap((s) => s.checks ?? []),
-    security: suites.flatMap((s) => s.security ?? []),
-    accessibility: suites.flatMap((s) => s.accessibility ?? []),
-    mutation,
+    ...combineSuites(suites),
+    // A proof stays valid until the code changes.
+    proofs: mergeProofs(sameCode.flatMap((r) => r.proofs ?? [])),
     flaky: [],
     gates: { verdict: "not_measured", results: [] },
     previousRunId: input.previous?.runId,
     kindsNotRun,
     warnings: [
+      ...unfinished,
+      ...(outdated.length
+        ? [
+            `Not re-run since the code changed, so these results are from earlier code: ${outdated.map((s) => s.name).join(", ")}`,
+          ]
+        : []),
       ...suites.flatMap((s) => s.warnings.map((w) => `${s.name}: ${w}`)),
-      ...(input.mutation?.warnings ?? []),
     ],
   };
+  // Reports stored before proofs were kept only have their sum, and the
+  // newest one already includes the others.
+  report.mutation =
+    mutationOf(report) ?? sameCode.flatMap((r) => r.mutation ?? []).at(-1);
   report.flaky = flakyAcrossRuns(report, input.previous);
+  report.flaky.push(
+    ...carriedFlaky.filter((c) => !report.flaky.some((f) => f.id === c.id)),
+  );
   report.counts = { ...report.counts, flaky: report.flaky.length };
   report.trend = computeTrend(report, input.previous);
   report.gates = evaluateGates(report, input.gates);
@@ -368,7 +518,7 @@ export function reportMarkdown(
     const gateNote =
       s.status === "passed" && verdict !== "passed" ? ` (gate ${verdict})` : "";
     lines.push(
-      `| ${KIND_LABELS[s.kind]} | ${s.name} | ${s.status}${gateNote}${s.exitCodeOnly ? " (exit code only)" : ""} | ${s.counts.total} | ${s.counts.failed + s.counts.error} | ${s.durationMs !== undefined ? `${Math.round(s.durationMs / 1000)} s` : "—"} |`,
+      `| ${KIND_LABELS[s.kind]} | ${s.name} | ${s.status}${gateNote}${s.exitCodeOnly ? " (exit code only)" : ""}${s.carriedFrom ? ` (from ${s.carriedFrom})` : ""} | ${s.counts.total} | ${s.counts.failed + s.counts.error} | ${s.durationMs !== undefined ? `${Math.round(s.durationMs / 1000)} s` : "—"} |`,
     );
   }
   if (report.kindsNotRun.length) {

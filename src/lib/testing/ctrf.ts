@@ -81,6 +81,9 @@ export function toCtrf(report: TestReport, appName?: string): CtrfReport {
       extra: {
         runId: report.runId,
         gate: report.gates.verdict,
+        carriedSuites: report.suites
+          .filter((s) => s.carriedFrom)
+          .map((s) => ({ id: s.id, runId: s.carriedFrom })),
         coverageLinesPct: report.coverage?.lines.pct,
         p95Ms: report.perf.length
           ? Math.max(...report.perf.map((p) => p.p95Ms ?? 0))

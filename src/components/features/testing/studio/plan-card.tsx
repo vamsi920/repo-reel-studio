@@ -128,6 +128,7 @@ function SuiteRow({
         <button
           type="button"
           aria-expanded={open}
+          aria-label={`${t(open ? I18nKey.BUTTON$COLLAPSE_DETAILS : I18nKey.BUTTON$EXPAND_DETAILS)}: ${suite.name}`}
           onClick={() => setOpen((v) => !v)}
           className="ame-btn-icon ame-btn-icon-sm"
         >

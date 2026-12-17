@@ -26,6 +26,7 @@ import {
   type TestSummary,
 } from "#/stores/test-studio-store";
 import { receipt, type PostResultFn } from "#/services/test-control";
+import { isRunnableSuite } from "#/lib/testing/command";
 import { KIND_LABELS, passRate, round } from "#/lib/testing/model";
 import { useEventStore } from "#/stores/use-event-store";
 import { isActionEvent } from "#/types/agent-server/type-guards";
@@ -48,6 +49,17 @@ export function formatPct(value: number | undefined): string {
 
 export function formatMs(value: number | undefined): string {
   return value === undefined ? "—" : `${Math.round(value)} ms`;
+}
+
+/** When a run finished, in the viewer's time zone and the app's language. */
+export function formatRunTime(iso: string, language?: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? iso
+    : date.toLocaleString(language, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      });
 }
 
 export function Stat({
@@ -176,7 +188,7 @@ export function LiveCard({ project }: { project: TestProject }) {
   }, [lines.length]);
 
   const report = latestReport(project);
-  const applicable = project.plan.filter((s) => !s.notApplicable);
+  const applicable = project.plan.filter(isRunnableSuite);
   const rate = report ? passRate(report.counts) : undefined;
   const cost = metrics.cost != null ? `$${metrics.cost.toFixed(2)}` : "—";
   const live =
@@ -218,6 +230,7 @@ export function LiveCard({ project }: { project: TestProject }) {
         <button
           type="button"
           aria-expanded={expanded}
+          aria-label={`${t(expanded ? I18nKey.BUTTON$COLLAPSE_DETAILS : I18nKey.BUTTON$EXPAND_DETAILS)}: ${t(I18nKey.TESTING$LIVE_TITLE)}`}
           data-testid="testing-live-toggle"
           onClick={() => setExpanded((v) => !v)}
           className="ame-btn-icon ame-btn-icon-sm"

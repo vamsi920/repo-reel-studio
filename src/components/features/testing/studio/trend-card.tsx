@@ -5,7 +5,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import type { TestProject, TestRun } from "#/stores/test-studio-store";
 import { passRate, round, type GateVerdict } from "#/lib/testing/model";
-import { formatMs, formatPct } from "./cards";
+import { formatMs, formatPct, formatRunTime } from "./cards";
 
 /** Inline SVG sparkline; frame-driven, no library. */
 function Sparkline({
@@ -72,7 +72,7 @@ function delta(value: number | undefined, unit = ""): string {
 }
 
 export function TrendCard({ project }: { project: TestProject }) {
-  const { t } = useTranslation("openhands");
+  const { t, i18n } = useTranslation("openhands");
   const runs = project.runs.filter(
     (r): r is TestRun & { report: NonNullable<TestRun["report"]> } =>
       Boolean(r.report),
@@ -153,7 +153,7 @@ export function TrendCard({ project }: { project: TestProject }) {
                 )}
               />
               <span className="font-mono">
-                {r.report.finishedAt.slice(0, 16).replace("T", " ")}
+                {formatRunTime(r.report.finishedAt, i18n.language)}
               </span>
               <span className="truncate">
                 {r.report.counts.passed}/

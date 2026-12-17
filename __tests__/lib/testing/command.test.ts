@@ -25,6 +25,16 @@ describe("runnerOf", () => {
     ["node tests/api.mjs", "node"],
     ["./gradlew test", "gradlew"],
     ['node -e "a && b; mkdir"', "node"],
+    [
+      "mkdir -p .neotest/results && T=$(mktemp -d) && cp package.json $T/ && (cd $T && npm i --package-lock-only --ignore-scripts >/dev/null 2>&1; npm audit --json) > .neotest/results/npm-audit.json; rm -rf $T; true",
+      "npm audit",
+    ],
+    ["OUT=`mktemp -d; echo x` && npx vitest run", "vitest"],
+    [
+      'cd "$(git rev-parse --show-toplevel || echo ".")" && pytest -q',
+      "pytest",
+    ],
+    ["PORT=$((3000 + 1)) ID=$(echo $(date +%s; id)) k6 run load.js", "k6"],
     ["mkdir -p out", "mkdir"],
     ["", ""],
   ])("%s -> %s", (command, tool) => {

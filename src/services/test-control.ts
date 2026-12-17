@@ -29,10 +29,12 @@ import {
   KIND_LABELS,
   TEST_KINDS,
   isArtifactFormat,
+  hasResult,
   isTestKind,
   passRate,
   slugId,
   type GateRule,
+  type MutationProof,
   type ParsedArtifact,
   type Severity,
   type SuitePlan,
@@ -43,11 +45,16 @@ import {
   DEFAULT_GATES,
   METRIC_LABELS,
   evaluateGates,
+  evaluateRule,
+  isCoverageMetric,
   isTestMetric,
   normalizeGates,
 } from "#/lib/testing/gates";
 import {
   buildReport,
+  mergeProofs,
+  mutationOf,
+  ownResults,
   reportHeadline,
   reportMarkdown,
 } from "#/lib/testing/report";
@@ -558,6 +565,7 @@ export async function executeRun(
     return { ok: false, reason: "start_failed", detail: started.error };
   }
 
+  const logged = new Set<string>();
   const { status, timedOut } = await waitForStatus(run, runId, {
     timeoutMs: options.poll?.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
     intervalMs: options.poll?.intervalMs,
@@ -568,7 +576,8 @@ export async function executeRun(
         progress: Object.fromEntries(s.suites.map((x) => [x.id, x.status])),
       });
       for (const suite of s.suites) {
-        if (suite.status !== "pending" && suite.status !== "running") {
+        if (hasResult(suite.status) && !logged.has(suite.id)) {
+          logged.add(suite.id);
           const plan = project.plan.find((p) => p.id === suite.id);
           useTestStudioStore.getState().appendLog(projectId, {
             id: newTestId("log"),
@@ -602,9 +611,9 @@ export async function executeRun(
   }
   const finishedAt = new Date(nowMs()).toISOString();
   const fresh = useTestStudioStore.getState().projects[projectId] ?? project;
-  const previous = latestReport({
-    runs: fresh.runs.filter((r) => r.id !== runId),
-  });
+  const earlier = fresh.runs
+    .filter((r) => r.id !== runId)
+    .flatMap((r) => r.report ?? []);
   const report = buildReport({
     runId,
     projectId,
@@ -613,45 +622,12 @@ export async function executeRun(
     status,
     artifactsBySuite,
     gates: fresh.gates,
-    previous,
+    previous: earlier.at(-1),
+    earlier,
     trigger: options.triggeredBy,
     startedAt,
     finishedAt,
   });
-  // Mutation proofs stay valid until the code changes: merge every proof
-  // recorded on this commit into the new report so the gate keeps reading.
-  const sameCode = (r: TestReport) =>
-    report.treeHash
-      ? r.treeHash === report.treeHash
-      : Boolean(report.commit) && r.commit === report.commit;
-  if (!report.mutation && (report.treeHash || report.commit)) {
-    const proofs = fresh.runs
-      .map((r) => r.report)
-      .filter(
-        (r): r is TestReport =>
-          !!r?.mutation && sameCode(r) && r.runId !== runId,
-      )
-      .map((r) => r.mutation!);
-    if (proofs.length) {
-      const merged = proofs.reduce((acc, m) => ({
-        total: acc.total + m.total,
-        killed: acc.killed + m.killed,
-        survived: acc.survived + m.survived,
-        timeout: acc.timeout + m.timeout,
-        noCoverage: acc.noCoverage + m.noCoverage,
-        score: undefined,
-        survivors: [...acc.survivors, ...m.survivors].slice(0, 50),
-        source: m.source,
-      }));
-      const detectable = merged.killed + merged.survived + merged.timeout;
-      merged.score =
-        detectable > 0
-          ? ((merged.killed + merged.timeout) / detectable) * 100
-          : undefined;
-      report.mutation = merged;
-      report.gates = evaluateGates(report, fresh.gates);
-    }
-  }
   if (timedOut)
     report.warnings.unshift(
       `harness did not finish within ${Math.round((options.poll?.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS) / 60000)} minutes; partial results`,
@@ -712,9 +688,17 @@ export function openFailureTriage(
   report: TestReport,
   at: string,
 ): boolean {
-  const failed = report.counts.failed + report.counts.error;
+  // The user already answered for results carried from an earlier run: only
+  // what this run's own suites broke is a new question.
+  const own = ownResults(report);
+  const failed = own.counts.failed + own.counts.error;
   const gatesFailed = report.gates.results.filter(
-    (g) => g.verdict === "failed",
+    (g) =>
+      g.verdict === "failed" &&
+      (own === report ||
+        (isCoverageMetric(g.rule.metric)
+          ? Boolean(own.coverage)
+          : evaluateRule(own, g.rule).verdict === "failed")),
   );
   if (failed === 0 && gatesFailed.length === 0) return false;
   const store = useTestStudioStore.getState();
@@ -727,7 +711,7 @@ export function openFailureTriage(
   ) {
     return false;
   }
-  const failures = report.suites
+  const failures = own.suites
     .flatMap((s) =>
       s.cases
         .filter((c) => c.status === "failed" || c.status === "error")
@@ -897,7 +881,17 @@ export async function executeProof(
     ? [...fresh.runs].reverse().find((r) => r.report)
     : undefined;
   if (fresh && last?.report) {
-    const report: TestReport = { ...last.report, mutation: summary };
+    const proof: MutationProof = {
+      file: options.file.replace(/^(?:\.\/)+/, ""),
+      suiteId: options.suiteId,
+      runId,
+      summary,
+    };
+    const report: TestReport = {
+      ...last.report,
+      proofs: mergeProofs([...(last.report.proofs ?? []), proof]),
+    };
+    report.mutation = mutationOf(report);
     report.gates = evaluateGates(report, fresh.gates);
     useTestStudioStore.getState().updateRun(projectId, last.id, { report });
     await writeReportFiles(
@@ -959,7 +953,9 @@ export function completionBlockers(project: TestProject): string[] {
   else {
     const ran = new Set(
       project.runs.flatMap((r) =>
-        r.report ? r.report.suites.map((s) => s.id) : [],
+        r.report
+          ? r.report.suites.filter((s) => hasResult(s.status)).map((s) => s.id)
+          : [],
       ),
     );
     const never = applicable.filter((s) => !ran.has(s.id));
@@ -1235,6 +1231,7 @@ export async function startKtGeneration(
 /* ── describe ──────────────────────────────────────────────────────────── */
 
 function summarizeReport(report: TestReport) {
+  const carried = report.suites.filter((s) => s.carriedFrom);
   return {
     run_id: report.runId,
     at: report.finishedAt,
@@ -1284,6 +1281,10 @@ function summarizeReport(report: TestReport) {
           })),
       )
       .slice(0, 30),
+    // Counted above, but executed by an earlier run.
+    carried_suites: carried.length
+      ? carried.map((s) => ({ id: s.id, from_run: s.carriedFrom }))
+      : undefined,
     kinds_not_run: report.kindsNotRun,
     trend: report.trend,
   };
@@ -1659,9 +1660,10 @@ export async function handleTestControlAction(
       const fresh = useTestStudioStore.getState().projects[projectId];
       if (fresh && fresh.status !== "running" && fresh.status !== "done")
         store.setStatus(projectId, "ready");
+      const runnable = suites.filter(isRunnableSuite).length;
       log(
         "success",
-        `Plan: ${suites.length} suite(s) ${payload.replace === true ? "set" : "added"}`,
+        `Plan: ${runnable} suite(s) ${payload.replace === true ? "set" : "added"}${runnable < suites.length ? `, ${suites.length - runnable} not applicable` : ""}`,
       );
       postReceipt(context, {
         status: "ok",
