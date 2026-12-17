@@ -5,11 +5,6 @@ import { CopyableContentWrapper } from "#/components/shared/buttons/copyable-con
 import { cn } from "#/utils/utils";
 import { SyntaxHighlighter } from "./syntax-highlighter";
 
-// Mermaid is a large library: loaded with the first diagram, not with the chat.
-const MermaidDiagram = React.lazy(() =>
-  import("./mermaid-code-block").then((m) => ({ default: m.MermaidDiagram })),
-);
-
 // See https://github.com/remarkjs/react-markdown?tab=readme-ov-file#use-custom-components-syntax-highlight
 
 /**
@@ -49,7 +44,7 @@ export function code({
     );
   }
 
-  const block = (
+  return (
     <CopyableContentWrapper text={codeString}>
       <SyntaxHighlighter
         className="rounded-lg"
@@ -61,14 +56,4 @@ export function code({
       </SyntaxHighlighter>
     </CopyableContentWrapper>
   );
-
-  if (match[1] === "mermaid" && codeString.trim()) {
-    return (
-      <React.Suspense fallback={block}>
-        <MermaidDiagram source={codeString.trim()} fallback={block} />
-      </React.Suspense>
-    );
-  }
-
-  return block;
 }

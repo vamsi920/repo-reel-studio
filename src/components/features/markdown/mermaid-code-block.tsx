@@ -33,14 +33,7 @@ function useMermaidTheme(): MermaidTheme {
 const svgCache = new Map<string, string>();
 let renderCounter = 0;
 
-/** `fallback` stands in while the diagram is drawn and when it cannot be. */
-export function MermaidDiagram({
-  source,
-  fallback,
-}: {
-  source: string;
-  fallback?: React.ReactNode;
-}) {
+function MermaidDiagram({ source }: { source: string }) {
   const theme = useMermaidTheme();
   const cacheKey = `${theme}:${source}`;
   const [svg, setSvg] = useState<string | null>(svgCache.get(cacheKey) ?? null);
@@ -53,8 +46,6 @@ export function MermaidDiagram({
       setFailed(false);
       return undefined;
     }
-    // A message that is still being written gets a new source every moment.
-    setFailed(false);
     ensureMermaidInitialized(theme);
     let cancelled = false;
     renderCounter += 1;
@@ -79,8 +70,6 @@ export function MermaidDiagram({
       cancelled = true;
     };
   }, [source, theme, cacheKey]);
-
-  if (fallback && (failed || !svg)) return fallback;
 
   if (failed) {
     return (

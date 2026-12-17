@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import mermaid from "mermaid";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { code as Code } from "#/components/features/markdown/code";
 
 describe("code (markdown)", () => {
@@ -34,27 +33,5 @@ describe("code (markdown)", () => {
     await waitFor(() =>
       expect(navigator.clipboard.readText()).resolves.toBe("line1\nline2"),
     );
-  });
-
-  it("draws a mermaid block as a diagram", async () => {
-    vi.spyOn(mermaid, "render").mockResolvedValue({
-      svg: '<svg data-testid="drawn"></svg>',
-      diagramType: "flowchart",
-    });
-
-    render(<Code className="language-mermaid">{"flowchart LR\nA-->B"}</Code>);
-
-    expect(await screen.findByTestId("drawn")).toBeInTheDocument();
-  });
-
-  it("keeps the source of a diagram that cannot be drawn", async () => {
-    const drawn = vi
-      .spyOn(mermaid, "render")
-      .mockRejectedValue(new Error("Parse error"));
-
-    render(<Code className="language-mermaid">not-a-diagram</Code>);
-
-    await waitFor(() => expect(drawn).toHaveBeenCalled());
-    expect(screen.getByText("not-a-diagram")).toBeInTheDocument();
   });
 });

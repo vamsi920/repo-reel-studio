@@ -75,6 +75,12 @@ jobs:
       - name: Build app
         run: npm run build
 
+      # The daily release waits for this job, and nothing else here would
+      # notice a bundle that compiles but cannot start.
+      - name: Check that the built app starts
+        if: matrix.full_checks
+        run: node scripts/check-build-boots.mjs
+
       - name: Build library
         if: matrix.full_checks
         run: npm run build:lib
