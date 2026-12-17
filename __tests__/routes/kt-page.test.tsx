@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router";
 import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -242,7 +243,7 @@ describe("KtPage", () => {
   it("shows the page title once when the text opens with the same title", () => {
     mockUseParams.mockReturnValue(paramsFor("page-a"));
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     expect(screen.getByRole("heading", { name: "Page A" })).toBeInTheDocument();
     expect(screen.getByTestId("kt-page-markdown").textContent?.trim()).toBe(
@@ -257,7 +258,7 @@ describe("KtPage", () => {
       new URLSearchParams("view=watch&t=1"),
       setSearchParams,
     ]);
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     await userEvent.click(screen.getByTestId("kt-page-read-button"));
 
@@ -269,7 +270,7 @@ describe("KtPage", () => {
   it("rebuilds the video for the new page instead of keeping the previous page's stale video", async () => {
     const user = userEvent.setup();
     mockUseParams.mockReturnValue(paramsFor("page-a"));
-    const { rerender } = render(<KtPage />);
+    const { rerender } = render(<KtPage />, { wrapper: MemoryRouter });
 
     await user.click(screen.getByTestId("kt-page-watch-button"));
     await waitFor(() =>
@@ -348,7 +349,7 @@ describe("KtPage", () => {
 
     const user = userEvent.setup();
     mockUseParams.mockReturnValue(paramsFor("page-a"));
-    const { rerender } = render(<KtPage />);
+    const { rerender } = render(<KtPage />, { wrapper: MemoryRouter });
 
     await user.click(screen.getByTestId("kt-page-watch-button"));
     await waitFor(() =>
@@ -384,7 +385,7 @@ describe("KtPage", () => {
           releaseRead = () => resolve({ contents: {}, failedPaths: [] });
         }),
     );
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     const watchButton = screen.getByTestId("kt-page-watch-button");
     await user.click(watchButton);
@@ -417,7 +418,7 @@ describe("KtPage", () => {
       )
       .mockImplementationOnce(async () => ({ contents: {}, failedPaths: [] }));
 
-    const { rerender } = render(<KtPage />);
+    const { rerender } = render(<KtPage />, { wrapper: MemoryRouter });
     await user.click(screen.getByTestId("kt-page-watch-button"));
     await waitFor(() => expect(readSnapshotFiles).toHaveBeenCalledTimes(1));
 
@@ -472,7 +473,7 @@ describe("KtPage", () => {
     });
     mockUseParams.mockReturnValue(paramsFor("page-a"));
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByTestId("kt-page-quality-flags"),
@@ -502,7 +503,7 @@ describe("KtPage", () => {
     });
     mockUseParams.mockReturnValue(paramsFor("page-a"));
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     expect(
       await screen.findByTestId("kt-page-regeneration-error"),
@@ -535,7 +536,7 @@ describe("KtPage", () => {
     mockUseParams.mockReturnValue(paramsFor("page-a"));
     const user = userEvent.setup();
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
     expect(
       await screen.findByTestId("kt-page-quality-flags"),
     ).toHaveTextContent("Page A cites no source files.");
@@ -553,7 +554,7 @@ describe("KtPage", () => {
   it("does not show the banner for a page with no quality flags", async () => {
     mockUseParams.mockReturnValue(paramsFor("page-b"));
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     await screen.findByTestId("kt-page-markdown");
     expect(
@@ -573,7 +574,7 @@ describe("KtPage", () => {
     // every real repositoryId.
     mockUseParams.mockReturnValue(paramsFor("page-a"));
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     await waitFor(() =>
       expect(ktBreadcrumbPropsSpy).toHaveBeenCalledWith(
@@ -602,7 +603,7 @@ describe("KtPage", () => {
     mockUseParams.mockReturnValue(paramsFor("page-a"));
     const user = userEvent.setup();
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
     await user.click(screen.getByTestId("kt-page-watch-button"));
 
     await waitFor(() =>
@@ -644,7 +645,7 @@ describe("KtPage", () => {
     });
     const user = userEvent.setup();
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
     await user.click(screen.getByTestId("kt-page-watch-button"));
 
     await waitFor(() =>
@@ -682,19 +683,15 @@ describe("KtPage deep link on a cold store", () => {
       knowledgePersistenceRepository.getLatestGenerationForRepository,
     ).mockResolvedValue(KNOWLEDGE);
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     expect(screen.getByText(I18nKey.KT$STARTING)).toBeInTheDocument();
-    expect(
-      screen.queryByText(I18nKey.KT$PAGE_NOT_FOUND),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("module-not-found")).not.toBeInTheDocument();
 
     expect(await screen.findByTestId("kt-page-markdown")).toHaveTextContent(
       "About Page B",
     );
-    expect(
-      screen.queryByText(I18nKey.KT$PAGE_NOT_FOUND),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("module-not-found")).not.toBeInTheDocument();
   });
 
   it("says 'Page not found' only after the lookup found nothing", async () => {
@@ -705,11 +702,37 @@ describe("KtPage deep link on a cold store", () => {
     });
     vi.mocked(findRepositoryUuid).mockResolvedValue(null);
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
-    expect(
-      await screen.findByText(I18nKey.KT$PAGE_NOT_FOUND),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("module-not-found")).toBeInTheDocument();
+    // A bare sentence used to be the whole page, with no way on.
+    expect(screen.getByTestId("module-error-list")).toBeInTheDocument();
+  });
+
+  it("waits instead of saying 'not found' while the docs are being generated", async () => {
+    mockUseParams.mockReturnValue(paramsFor("page-a"));
+    vi.mocked(findRepositoryUuid).mockResolvedValue(null);
+    useKnowledgeStore.setState({
+      byRepositoryId: {
+        [REPOSITORY_ID]: {
+          snapshot: SNAPSHOT,
+          conversationUrl: null,
+          sessionApiKey: null,
+          status: "generating",
+          progress: null,
+          lastNonTerminalStatus: null,
+          knowledge: null,
+          error: null,
+          qualityFlags: [],
+          refreshCadence: "manual",
+        },
+      },
+    });
+
+    render(<KtPage />, { wrapper: MemoryRouter });
+
+    expect(await screen.findByText(I18nKey.KT$STARTING)).toBeInTheDocument();
+    expect(screen.queryByTestId("module-not-found")).not.toBeInTheDocument();
   });
 
   it("shows why generation failed instead of the generic 'Page not found' message", () => {
@@ -731,13 +754,11 @@ describe("KtPage deep link on a cold store", () => {
       },
     });
 
-    render(<KtPage />);
+    render(<KtPage />, { wrapper: MemoryRouter });
 
     expect(screen.getByTestId("kt-page-error")).toHaveTextContent(
       "DeepWiki refused the request: rate limited.",
     );
-    expect(
-      screen.queryByText(I18nKey.KT$PAGE_NOT_FOUND),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId("module-not-found")).not.toBeInTheDocument();
   });
 });

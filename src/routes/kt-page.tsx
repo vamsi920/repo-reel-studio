@@ -35,6 +35,7 @@ import { withAppRoute } from "#/lib/model-routing/app-side";
 import { resolveDeepWikiRepoTarget } from "#/lib/knowledge/deepwiki-repo-target";
 import { KtTutorialComposition } from "#/components/features/kt-video/tutorial/tutorial-composition";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
+import { ModuleErrorPanel } from "#/components/shared/module-error-panel";
 import { useCodeGraphStore } from "#/stores/codegraph-store";
 import { codeGraphKey } from "#/lib/codegraph/codegraph-types";
 import { workspaceIdForSnapshot } from "#/lib/codegraph/workspace-identity";
@@ -307,6 +308,17 @@ function KtPage() {
     handleWatchKt();
   }, [wantsWatch, page, state]);
 
+  const failed = state?.status === "error" && Boolean(state.error);
+  const beingGenerated = state?.status === "generating" && !state.knowledge;
+  if (
+    (!state?.knowledge || !page) &&
+    rehydrationChecked &&
+    !failed &&
+    !beingGenerated
+  ) {
+    return <ModuleErrorPanel kind="not-found" backTo="/kt" />;
+  }
+
   if (!state?.knowledge || !page) {
     // A failed generation leaves a real entry with `knowledge: null` — the
     // Docs tab (kt-repository.tsx) already shows this real reason instead of
@@ -324,10 +336,6 @@ function KtPage() {
               className="text-sm text-[var(--error-500)]"
             >
               {failureMessage}
-            </p>
-          ) : rehydrationChecked ? (
-            <p className="text-sm text-[var(--oh-muted)]">
-              {t(I18nKey.KT$PAGE_NOT_FOUND)}
             </p>
           ) : (
             <p className="flex items-center gap-2 text-sm text-[var(--oh-muted)]">

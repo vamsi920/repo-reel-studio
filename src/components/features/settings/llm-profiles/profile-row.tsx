@@ -6,6 +6,7 @@ import { I18nKey } from "#/i18n/declaration";
 import { EllipsisButton } from "#/components/features/conversation-panel/ellipsis-button";
 import { BrandBadge } from "#/components/shared/badge";
 import { cn } from "#/utils/utils";
+import { isMissingApiKey } from "#/lib/model-routing/catalog";
 import { formatModelNameForDisplay } from "#/utils/format-model-name";
 import {
   settingsListIconActionButtonClassName,
@@ -71,6 +72,14 @@ export function ProfileRow({
                 default `llm_profile_ref` seeded into new agent profiles. */}
             {t(I18nKey.SETTINGS$PROFILE_DEFAULT)}
           </BrandBadge>
+        )}
+        {isMissingApiKey(profile) && (
+          <span
+            className="shrink-0 whitespace-nowrap text-xs text-danger"
+            data-testid="profile-no-api-key"
+          >
+            {t(I18nKey.MODEL_ROUTING$HEALTH_NO_API_KEY)}
+          </span>
         )}
       </div>
       {canManage && (

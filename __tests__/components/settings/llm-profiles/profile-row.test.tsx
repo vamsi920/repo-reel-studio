@@ -46,6 +46,23 @@ describe("ProfileRow", () => {
     expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
   });
 
+  it("marks a profile that cannot answer because it has no key", () => {
+    const { rerender } = render(
+      <ProfileRow
+        {...defaultProps}
+        profile={{
+          ...mockProfile,
+          model: "anthropic/claude-sonnet-5-5",
+          api_key_set: false,
+        }}
+      />,
+    );
+    expect(screen.getByTestId("profile-no-api-key")).toBeInTheDocument();
+
+    rerender(<ProfileRow {...defaultProps} />);
+    expect(screen.queryByTestId("profile-no-api-key")).not.toBeInTheDocument();
+  });
+
   it("displays the model name when present", () => {
     render(<ProfileRow {...defaultProps} />);
 
