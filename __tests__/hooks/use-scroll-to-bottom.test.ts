@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useScrollToBottom } from "#/hooks/use-scroll-to-bottom";
 import type { RefObject } from "react";
@@ -62,6 +62,53 @@ describe("useScrollToBottom", () => {
       rerender();
 
       expect(mock.scrollTopSetter).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the scroll area changes size", () => {
+    let notifyResize: () => void;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            notifyResize = callback;
+          }
+
+          observe = () => notifyResize();
+
+          disconnect = () => {};
+        },
+      );
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    const resize = () => {
+      mock.state.clientHeight = 300;
+      mock.state.scrollHeight = 1800;
+      notifyResize();
+    };
+
+    it("stays at the end for someone reading the end", () => {
+      renderHook(() => useScrollToBottom(ref));
+
+      act(resize);
+
+      expect(mock.state.scrollTop).toBe(1800);
+    });
+
+    it("leaves someone who scrolled up where they are", () => {
+      const { result } = renderHook(() => useScrollToBottom(ref));
+      mock.state.scrollTop = 400;
+      act(() => result.current.onChatBodyScroll(mock.element));
+      mock.state.scrollTop = 200;
+      act(() => result.current.onChatBodyScroll(mock.element));
+
+      act(resize);
+
+      expect(mock.state.scrollTop).toBe(200);
     });
   });
 

@@ -171,22 +171,22 @@ describe("ErrorMessageBanner", () => {
       />,
     );
 
-    expect(
-      screen.getByTestId("error-message-banner-header"),
-    ).toHaveTextContent("ERROR$LLM_UNAVAILABLE_TITLE");
+    expect(screen.getByTestId("error-message-banner-header")).toHaveTextContent(
+      "ERROR$LLM_UNAVAILABLE_TITLE",
+    );
   });
 
   it("explains a provider billing/credits failure in plain words and keeps the cleaned raw detail behind View More", async () => {
     const user = userEvent.setup();
     const raw =
-      "litellm.APIConnectionError: Vertex_ai_betaException - b'{\\n  \"error\": {\\n    \"code\": 402,\\n    \"message\": \"Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing.\"\\n  }\\n}\\n'";
+      'litellm.APIConnectionError: Vertex_ai_betaException - b\'{\\n  "error": {\\n    "code": 402,\\n    "message": "Your prepayment credits are depleted. Please go to AI Studio to manage your project and billing."\\n  }\\n}\\n\'';
     render(
       <ErrorMessageBanner message={raw} code="LLMServiceUnavailableError" />,
     );
 
-    expect(
-      screen.getByTestId("error-message-banner-hint"),
-    ).toHaveTextContent("ERROR$LLM_BILLING_EXHAUSTED");
+    expect(screen.getByTestId("error-message-banner-hint")).toHaveTextContent(
+      "ERROR$LLM_BILLING_EXHAUSTED",
+    );
     expect(
       screen.queryByTestId("error-message-banner-raw"),
     ).not.toBeInTheDocument();
@@ -197,6 +197,14 @@ describe("ErrorMessageBanner", () => {
     expect(detail).toHaveTextContent("prepayment credits are depleted");
     expect(detail.textContent).not.toContain("b'");
     expect(detail.textContent).not.toContain("\\n");
+  });
+
+  it("says the chat is gone instead of the server's inactive_service code", () => {
+    render(<ErrorMessageBanner message="inactive_service" />);
+
+    expect(
+      screen.getByText("CONVERSATION$NOT_EXIST_OR_NO_PERMISSION"),
+    ).toBeInTheDocument();
   });
 
   it("renders no header for an unknown or absent code", () => {

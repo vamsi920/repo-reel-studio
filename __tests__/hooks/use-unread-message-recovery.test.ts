@@ -88,6 +88,19 @@ describe("useUnreadMessageRecovery", () => {
 
   const settle = () => act(() => vi.advanceTimersByTimeAsync(10_000));
 
+  it("does not ask about a studio's receipt when its finished chat is opened from the sidebar", async () => {
+    show([
+      userMessage('[synth result] {"status":"ok","completed":true}'),
+      finishAction(LANDED_AT + 1_654),
+      stats(1.669),
+    ]);
+
+    renderHook(() => useUnreadMessageRecovery("conv-1"));
+    await settle();
+
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
   it("asks once, out of sight, for an answer to a message the final reply could not have read", async () => {
     const message = userMessage("run printf done");
     show([message, finishAction(LANDED_AT + 1_654), stats(1.669)]);

@@ -4,6 +4,7 @@ import { UNREAD_MESSAGE_PROMPT } from "#/constants/unread-message";
 import { unreadUserMessageId } from "#/lib/agent/unread-message";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useEventStore } from "#/stores/use-event-store";
+import { isStudioPlumbingEvent } from "#/utils/studio-plumbing-event";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 /** Long enough for the server to start a run for the message on its own. */
@@ -24,11 +25,13 @@ export function useUnreadMessageRecovery(conversationId: string | null): void {
 
   React.useEffect(() => {
     if (!conversationId || !isFinished) return undefined;
-    const unreadId = unreadUserMessageId(
-      useEventStore.getState().events,
-      Date.now(),
-    );
+    const { events } = useEventStore.getState();
+    const unreadId = unreadUserMessageId(events, Date.now());
     if (!unreadId || promptedForRef.current === unreadId) return undefined;
+    // A studio's receipt is not something the user said. Its own page decides
+    // whether the agent must react; here it only cost a confused extra answer.
+    const unread = events.find((event) => String(event.id) === unreadId);
+    if (unread && isStudioPlumbingEvent(unread)) return undefined;
     const timer = setTimeout(
       () => {
         promptedForRef.current = unreadId;

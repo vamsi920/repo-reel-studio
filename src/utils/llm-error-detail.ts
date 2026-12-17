@@ -28,6 +28,10 @@ export function getLlmErrorHintKey(
   detail: string | null | undefined,
 ): I18nKey | null {
   if (isLlmBillingExhausted(detail)) return I18nKey.ERROR$LLM_BILLING_EXHAUSTED;
+  // What the agent-server says when the chat was deleted, e.g. in another tab.
+  if (detail && /\binactive_service\b/.test(detail)) {
+    return I18nKey.CONVERSATION$NOT_EXIST_OR_NO_PERMISSION;
+  }
   return null;
 }
 
