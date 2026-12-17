@@ -1,5 +1,5 @@
 import React from "react";
-import type { User } from "@supabase/supabase-js";
+import { isAuthRetryableFetchError, type User } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
 import { clearConversationListCache } from "#/lib/conversation-list-cache";
@@ -18,6 +18,8 @@ export interface SupabaseSessionState {
 }
 
 const SUPABASE_SESSION_QUERY_KEY = ["supabase-session"] as const;
+
+const SESSION_RETRY_DELAY_MS = 3_000;
 
 /**
  * Live view of the current Supabase Auth session, distinguishing "no
@@ -72,11 +74,19 @@ export function useSupabaseSession(): SupabaseSessionState {
       if (!supabase) return null;
       const {
         data: { session },
+        error,
       } = await supabase.auth.getSession();
+      // The sign-in is still stored, only its renewal did not get through
+      // (the computer just woke up, the network dropped). That is not a
+      // sign-out: answering "no session" sent people from an open page to
+      // the public site. Failing keeps the last known user until a retry.
+      if (!session && isAuthRetryableFetchError(error)) throw error;
       return session?.user ?? null;
     },
     enabled: isSupabaseConfigured,
     staleTime: Infinity,
+    retry: (_count, error) => isAuthRetryableFetchError(error),
+    retryDelay: SESSION_RETRY_DELAY_MS,
     meta: { disableToast: true },
   });
 

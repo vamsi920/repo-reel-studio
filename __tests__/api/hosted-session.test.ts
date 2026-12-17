@@ -1,3 +1,4 @@
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   USER_SESSION_MARKER,
@@ -22,7 +23,11 @@ const { auth } = vi.hoisted(() => ({
   auth: {
     session: null as unknown,
     changed: (() => {}) as (event: string, session: unknown) => void,
-    getSession: async () => ({ data: { session: auth.session } }),
+    error: null as unknown,
+    getSession: async () => ({
+      data: { session: auth.session },
+      error: auth.error,
+    }),
     onAuthStateChange: (listener: (e: string, s: unknown) => void) => {
       auth.changed = listener;
     },
@@ -52,7 +57,20 @@ describe("the hosted site", () => {
     send = vi.fn<typeof fetch>(async () => Response.json({}));
     signIn(person);
   });
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    auth.error = null;
+    vi.unstubAllEnvs();
+  });
+
+  it("reports a sign-in that could not be renewed as a network failure, not a 401", async () => {
+    signIn(null);
+    auth.error = new AuthRetryableFetchError("Failed to fetch", 0);
+
+    await expect(
+      withUserSession(send)(`${HOST}/api/settings`, marked),
+    ).rejects.toThrow("Failed to fetch");
+    expect(send).not.toHaveBeenCalled();
+  });
 
   it("never uses a session key, even when the build machine has one", () => {
     expect(getAgentServerSessionApiKey()).toBe(USER_SESSION_MARKER);

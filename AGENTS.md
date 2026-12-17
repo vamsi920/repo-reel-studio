@@ -137,6 +137,7 @@ Until 2026-12 one shared session key protected the hosted agent server, and ever
 - **Known limits**: stacks share the machine's loopback network, so a dev server an agent starts is visible to other people's agents; there are no disk or CPU quotas; the owner's agents can read the owner's `OH_SECRET_KEY`.
 - **A build never contains a secret**: `vite.config.ts` blanks `VITE_SESSION_API_KEY` for every build and `scripts/check-build-secrets.mjs` ends `build:app` and `build:lib`, failing when a built file holds the value of a secret-looking variable or something shaped like a secret. Never write `import.meta.env[name]`: a computed name makes Vite inline every `VITE_` variable.
 - **Deploying**: `fly-deploy.yml` copies `NEO_OWNER_EMAILS`, `NEO_LLM_GATEWAY_TOKEN` and `AGENT_BRIDGE_API_KEY` from the GitHub repository secrets to Fly (the gateway token to DeepWiki too, so rotating it is one new repository secret and one run), refuses to deploy without an owner, and checks afterwards that nothing answers without a sign-in. The server goes out before the site.
+- **A failed renewal is not a sign-out.** After the computer sleeps, `getSession()` answers `session: null` with a retryable error while the sign-in is still stored. `useSupabaseSession` keeps the last known user and retries, `getAccessToken` throws (callers see a network failure, not a 401), and `ensureSupabaseSession` never signs in anonymously over it. Always look at `error` before reading a null session as signed out.
 - Tests: `__tests__/scripts/agent-access-*.test.ts`, `__tests__/api/hosted-session.test.ts`, `__tests__/scripts/check-build-secrets.test.ts`, and `tests/e2e/agent-access/smoke.mjs`, which `.github/workflows/agent-access.yml` runs against the real image with two people (no sudo, no host secrets, no access to each other, a whole chat over the socket).
 
 ## AgentOps Control Tower
@@ -276,6 +277,8 @@ full environment, so they pass through once set in `.env` (dev) or via
   `respond_to_confirmation`.
 - Autonomy level maps onto the runtime's `confirmation_mode`; run budgets map
   onto `max_budget_per_task`. Both are real, server-side enforcement.
+
+Audit summaries are written in English by the collector and translated on display by `auditSummaryText` (`src/components/features/agentops/audit-summary.ts`); a new or reworded summary needs its pattern there, otherwise it shows as recorded.
 
 Audit milestones are mirrored into the platform activity feed through
 `src/lib/activity/workspace-activity.ts` (the contract CodeGraph previously
@@ -747,6 +750,8 @@ Ensure each test is meaningful, concise, and covers a unique aspect of user inte
 - `__tests__/vite-config.test.ts` should import `vite.config` directly under `// @vitest-environment node`; spawning plain `node -e 'import ./vite.config.ts'` is not portable across Node patch releases in CI.
 - `vitest.setup.ts` must guard DOM-specific globals (`HTMLCanvasElement`, `HTMLElement`, `window`) because some suites run in the Node environment instead of jsdom.
 - WebSocket hook regression note: `__tests__/hooks/use-websocket.test.ts`'s `onClose` callback assertion was flaky against the shared MSW websocket server in CI; keep that single test on a deterministic stubbed `WebSocket` close path instead of relying on MSW close timing.
+- `useWebSocket` (with `reconnect.enabled`) connects again when its 10 s check runs more than 90 s late (the computer slept; hidden tabs are only slowed to one a minute) and on the browser's `online` event, because a dead socket can look open for minutes. Events from a socket that was replaced are ignored.
+- `ModalBackdrop` scrolls a dialog that is taller than the window. A dialog only needs its own `max-h` + inner scroll when it wants a fixed header or footer.
 - Library i18n regression note: `__tests__/i18n/library-namespace.test.ts` imports `../../src/index`, which can take >5s under the full Vitest suite after `vi.resetModules()`. Keep an explicit per-test timeout (currently 15s) so the suite doesn't fail on slow workers.
 
 - `src/components/shared/buttons/styled-tooltip.tsx` should keep HeroUI tooltip animations disabled in Vitest (`disableAnimation` when `import.meta.env.MODE === "test"`); otherwise full-suite runs can end with unhandled `window is not defined` rejections from `framer-motion` after jsdom teardown (seen via `recent-conversation` tests in CI).

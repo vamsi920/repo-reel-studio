@@ -10,6 +10,7 @@
  *
  * See AGENTS.md, "Agent access".
  */
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase } from "#/lib/data-platform/client";
 import {
   USER_SESSION_MARKER,
@@ -24,11 +25,16 @@ const SIGN_IN_REQUIRED = "Sign in to use Neo.";
 let currentToken: string | null = null;
 const openSockets = new Set<WebSocket>();
 
-/** The signed-in person's token, renewed first when it has run out. */
+/**
+ * The signed-in person's token, renewed first when it has run out. Throws
+ * when the renewal could not reach the sign-in service: the person is still
+ * signed in, so callers must see a network failure and not a 401.
+ */
 export async function getAccessToken(): Promise<string | null> {
   if (!supabase) return null;
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
   const { session } = data;
+  if (!session && isAuthRetryableFetchError(error)) throw error;
   currentToken =
     session && !session.user.is_anonymous ? session.access_token : null;
   return currentToken;
@@ -128,7 +134,7 @@ export function installUserSessions(
 ): void {
   if (!usesUserSessions() || !supabase) return;
   window.fetch = withUserSession(window.fetch.bind(window));
-  void getAccessToken();
+  getAccessToken().catch(() => {}); // the next request asks again
   supabase.auth.onAuthStateChange((_event, session) => {
     const token =
       session && !session.user.is_anonymous ? session.access_token : null;

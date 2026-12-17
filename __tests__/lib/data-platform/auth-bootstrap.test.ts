@@ -19,9 +19,8 @@ vi.mock("#/lib/data-platform/client", () => ({
   },
 }));
 
-const { ensureSupabaseSession, resetSupabaseSessionBootstrap } = await import(
-  "#/lib/data-platform/auth-bootstrap"
-);
+const { ensureSupabaseSession, resetSupabaseSessionBootstrap } =
+  await import("#/lib/data-platform/auth-bootstrap");
 
 describe("ensureSupabaseSession", () => {
   beforeEach(() => {
@@ -83,7 +82,10 @@ describe("ensureSupabaseSession", () => {
     const first = ensureSupabaseSession();
     const second = ensureSupabaseSession();
 
-    resolveSignIn({ data: { session: { user: { id: "anon-2" } } }, error: null });
+    resolveSignIn({
+      data: { session: { user: { id: "anon-2" } } },
+      error: null,
+    });
 
     await expect(first).resolves.toBe("anon-2");
     await expect(second).resolves.toBe("anon-2");
@@ -98,5 +100,15 @@ describe("ensureSupabaseSession", () => {
     state.session = { user: { id: "user-2" } };
     await expect(ensureSupabaseSession()).resolves.toBe("user-2");
     expect(state.getSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not replace a stored sign-in whose renewal failed with an anonymous one", async () => {
+    state.getSession.mockResolvedValue({
+      data: { session: null },
+      error: new Error("Failed to fetch"),
+    });
+
+    await expect(ensureSupabaseSession()).resolves.toBeNull();
+    expect(state.signInAnonymously).not.toHaveBeenCalled();
   });
 });

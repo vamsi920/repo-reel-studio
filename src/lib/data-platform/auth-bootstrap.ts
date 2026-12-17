@@ -32,8 +32,12 @@ export async function ensureSupabaseSession(): Promise<string | null> {
 
   const bootstrap = (async (): Promise<string | null> => {
     try {
-      const { data: existing } = await supabase!.auth.getSession();
+      const { data: existing, error: sessionError } =
+        await supabase!.auth.getSession();
       if (existing.session?.user.id) return existing.session.user.id;
+      // Somebody is signed in, but renewing the sign-in failed for now. An
+      // anonymous sign-in here would replace theirs.
+      if (sessionError) return null;
 
       const { data, error } = await supabase!.auth.signInAnonymously();
       if (error || !data.session?.user.id) return null;

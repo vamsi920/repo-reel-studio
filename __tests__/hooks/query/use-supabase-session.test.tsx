@@ -1,6 +1,7 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { renderHook } from "@testing-library/react";
+import { AuthRetryableFetchError } from "@supabase/supabase-js";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import {
@@ -23,13 +24,14 @@ type AuthChangeCallback = (
 const state = vi.hoisted(() => ({
   authChangeCallback: null as AuthChangeCallback | null,
   unsubscribe: vi.fn(),
+  getSession: vi.fn(),
 }));
 
 vi.mock("#/lib/data-platform/client", () => ({
   isSupabaseConfigured: true,
   supabase: {
     auth: {
-      getSession: async () => ({ data: { session: null } }),
+      getSession: state.getSession,
       onAuthStateChange: (callback: AuthChangeCallback) => {
         state.authChangeCallback = callback;
         return { data: { subscription: { unsubscribe: state.unsubscribe } } };
@@ -55,6 +57,9 @@ function session(userId: string) {
 beforeEach(() => {
   state.authChangeCallback = null;
   state.unsubscribe.mockReset();
+  state.getSession
+    .mockReset()
+    .mockResolvedValue({ data: { session: null }, error: null });
 });
 
 describe("useSupabaseSession", () => {
@@ -157,5 +162,36 @@ describe("useSupabaseSession", () => {
     expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: ENVIRONMENT_QUERY_KEYS.all }),
     );
+  });
+
+  it("keeps the person signed in while renewing the sign-in fails, and signs out on a real sign-out", async () => {
+    const { wrapper } = makeWrapper();
+    state.getSession.mockResolvedValue({
+      data: { session: session("user-a") },
+      error: null,
+    });
+    const { result } = renderHook(() => useSupabaseSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("real"));
+
+    // The computer wakes up before its network does.
+    state.getSession.mockClear().mockResolvedValue({
+      data: { session: null },
+      error: new AuthRetryableFetchError("Failed to fetch", 0),
+    });
+    act(() => state.authChangeCallback!("SIGNED_IN", session("user-a")));
+    await waitFor(() => expect(state.getSession).toHaveBeenCalled());
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(result.current.status).toBe("real");
+
+    state.getSession.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    });
+    act(() => state.authChangeCallback!("SIGNED_OUT", null));
+    await waitFor(() => expect(result.current.status).toBe("none"), {
+      timeout: 8_000,
+    });
   });
 });
