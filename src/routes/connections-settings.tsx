@@ -14,6 +14,7 @@ import { useGithubConnection } from "#/hooks/query/use-github-connection";
 import { useJiraConnection } from "#/hooks/query/use-jira-connection";
 import { JIRA_AUTH_ERROR, useJiraIssues } from "#/hooks/query/use-jira-issues";
 import { useConnections } from "#/hooks/query/use-connections";
+import { useGithubCredentialHealth } from "#/hooks/query/use-github-credential-health";
 import { needsReconnect } from "#/lib/environment/connection-health";
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
 import { I18nKey } from "#/i18n/declaration";
@@ -55,13 +56,18 @@ function GithubConnectionCard() {
   // The org-wide record carries the health verdict (revoked / expired) the
   // per-user row cannot: GitHub reports a dead token only when it is used.
   const { data: orgConnections } = useConnections();
-  const reconnectNeeded = needsReconnect(
-    orgConnections?.find(
-      (record) =>
-        record.providerId === "github" ||
-        record.providerId === "github-enterprise",
-    ),
-  );
+  // GitHub's own answer is newer than the saved verdict, and the red banner
+  // that leads here goes by it.
+  const credential = useGithubCredentialHealth();
+  const reconnectNeeded =
+    needsReconnect(
+      orgConnections?.find(
+        (record) =>
+          record.providerId === "github" ||
+          record.providerId === "github-enterprise",
+      ),
+    ) ||
+    (!!connection && !connection.enterpriseHost && credential === "rejected");
 
   const handleConnect = async () => {
     if (!isSupabaseConfigured || !supabase) return;

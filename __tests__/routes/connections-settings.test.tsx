@@ -32,6 +32,11 @@ vi.mock("#/hooks/query/use-github-connection", () => ({
   }),
 }));
 
+const credential = vi.hoisted(() => vi.fn<() => string | null>(() => null));
+vi.mock("#/hooks/query/use-github-credential-health", () => ({
+  useGithubCredentialHealth: () => credential(),
+}));
+
 vi.mock("#/hooks/query/use-jira-connection", () => ({
   useJiraConnection: () => ({
     data: state.jiraConnection,
@@ -132,6 +137,18 @@ describe("ConnectionsSettingsScreen", () => {
 
     await userEvent.click(screen.getByTestId("connections-github-retry"));
     expect(state.githubRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  // Regression: the red banner's Fix button led here, where the card still
+  // said "Connected" and offered only Disconnect.
+  it("offers a reconnect when GitHub itself refuses the saved login", async () => {
+    credential.mockReturnValue("rejected");
+
+    renderConnectionsScreen();
+
+    expect(screen.getByText("ENVIRONMENT$NEEDS_RECONNECT_HINT")).toBeVisible();
+    expect(screen.getByText("ENVIRONMENT$RECONNECT")).toBeVisible();
+    credential.mockReturnValue(null);
   });
 
   // Regression: a refused Jira call rendered "No issues assigned to you" under

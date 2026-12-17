@@ -2,12 +2,16 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const connectionsMock = vi.hoisted(() => vi.fn());
+const credentialMock = vi.hoisted(() => vi.fn());
 const startGithubOAuth = vi.hoisted(() => vi.fn());
 const navigate = vi.hoisted(() => vi.fn());
 const assign = vi.hoisted(() => vi.fn());
 
 vi.mock("#/hooks/query/use-connections", () => ({
   useConnections: () => connectionsMock(),
+}));
+vi.mock("#/hooks/query/use-github-credential-health", () => ({
+  useGithubCredentialHealth: () => credentialMock(),
 }));
 vi.mock("#/context/navigation-context", () => ({
   useNavigation: () => ({ currentPath: "/conversations", navigate }),
@@ -31,6 +35,7 @@ function github(status: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  credentialMock.mockReturnValue("ok");
   localStorage.clear();
   sessionStorage.clear();
   startGithubOAuth.mockResolvedValue({ authorizeUrl: "https://github.com/x" });
@@ -72,6 +77,34 @@ describe("useGithubSelfHeal", () => {
     connectionsMock.mockReturnValue({ data: [github("ok")] });
 
     renderHook(() => useGithubSelfHeal());
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+
+    expect(startGithubOAuth).not.toHaveBeenCalled();
+  });
+
+  it("re-authorizes when GitHub refuses the login although its saved status is still fine", async () => {
+    connectionsMock.mockReturnValue({ data: [github("ok")] });
+    credentialMock.mockReturnValue(null);
+    const { rerender } = renderHook(() => useGithubSelfHeal());
+    expect(startGithubOAuth).not.toHaveBeenCalled();
+
+    credentialMock.mockReturnValue("rejected");
+    rerender();
+
+    await waitFor(() =>
+      expect(assign).toHaveBeenCalledWith("https://github.com/x"),
+    );
+  });
+
+  it("does not take the page away when the login breaks later", async () => {
+    connectionsMock.mockReturnValue({ data: [github("ok")] });
+    const { rerender } = renderHook(() => useGithubSelfHeal());
+
+    credentialMock.mockReturnValue("rejected");
+    connectionsMock.mockReturnValue({ data: [github("revoked")] });
+    rerender();
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });
