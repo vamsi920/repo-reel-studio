@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateDataset } from "#/lib/synth/generate";
 import { toSql, toSqlSchema } from "#/lib/synth/exporters";
-import { inferSemantic } from "#/lib/synth/semantics";
+import type { Field } from "#/lib/synth/model";
+import {
+  inferSemantic,
+  piiClassOf,
+  withInferredSemantics,
+} from "#/lib/synth/semantics";
 import { validateDataset } from "#/lib/synth/validate";
 import { scrubFreeText } from "#/lib/synth/pii-detect";
 import {
@@ -335,3 +340,24 @@ describe("break-fix: names of organizations", () => {
     expect(inferSemantic("name", "string", { entity })).toBe(semantic);
   });
 });
+
+it.each(["member_id", "employee_id"])(
+  "does not take a reference called %s for a personal identifier",
+  (name) => {
+    const reference: Field = {
+      name,
+      type: "integer",
+      references: { entity: "member", field: "id" },
+    };
+
+    const [field] = withInferredSemantics({
+      name: "Booking",
+      fields: [reference],
+    }).fields;
+
+    expect(field.semantic).toBe("id");
+    expect(piiClassOf(field)).toBe("none");
+    // The same name without a reference stays an identifier of a person.
+    expect(piiClassOf({ name, type: "string" })).not.toBe("none");
+  },
+);

@@ -217,9 +217,19 @@ const SENSITIVE_BY_NAME: readonly SemanticKind[] = [
   "blood_type",
 ];
 
+/**
+ * `booking.member_id` pointing at a member row is that row's number. By name
+ * alone it read as a health insurance member id, `employee_id` as a staff id.
+ */
+const isRowReference = (field: Field): boolean =>
+  Boolean(field.references) &&
+  (field.type === "integer" || field.type === "uuid") &&
+  /_id$/i.test(field.name);
+
 /** Privacy class for a field: its explicit `pii`, else from its meaning. */
 export function piiClassOf(field: Field): PiiClass {
   if (field.pii) return field.pii;
+  if (isRowReference(field)) return "none";
   const semantic =
     field.semantic ??
     inferSemantic(field.name, field.type, { description: field.description });
@@ -253,10 +263,12 @@ export function withInferredSemantics<
         ? f
         : {
             ...f,
-            semantic: inferSemantic(f.name, f.type, {
-              description: f.description,
-              entity: entityName,
-            }),
+            semantic: isRowReference(f)
+              ? "id"
+              : inferSemantic(f.name, f.type, {
+                  description: f.description,
+                  entity: entityName,
+                }),
           },
     ),
   };
