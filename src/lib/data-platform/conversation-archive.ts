@@ -236,24 +236,29 @@ export async function listOtherOriginConversations(
   return (data ?? []) as ArchivedConversation[];
 }
 
+/** Null when no such chat was saved; throws when that could not be looked up. */
 export async function getArchivedConversation(
   conversationId: string,
 ): Promise<ArchivedConversation | null> {
-  if (!(await signedInUserId()) || !supabase) return null;
-  const { data } = await supabase
+  if (!supabase) return null;
+  if (!(await signedInUserId())) throw new Error("not signed in");
+  const { data, error } = await supabase
     .from(INDEX_TABLE)
     .select(
       "conversation_id, origin, title, selected_repository, selected_branch, execution_status, created_at, updated_at",
     )
     .eq("conversation_id", conversationId)
     .maybeSingle();
+  if (error) throw new Error(error.message);
   return (data as ArchivedConversation | null) ?? null;
 }
 
+/** The saved transcript, or what could be read of it; throws when nothing could. */
 export async function loadArchivedEvents(
   conversationId: string,
 ): Promise<ArchivedEvent[]> {
-  if (!(await signedInUserId()) || !supabase) return [];
+  if (!supabase) return [];
+  if (!(await signedInUserId())) throw new Error("not signed in");
   const events: ArchivedEvent[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
@@ -262,6 +267,7 @@ export async function loadArchivedEvents(
       .eq("conversation_id", conversationId)
       .order("ts", { ascending: true })
       .range(from, from + 999);
+    if (error && events.length === 0) throw new Error(error.message);
     if (error || !data?.length) break;
     events.push(...(data as ArchivedEvent[]));
     if (data.length < 1000) break;

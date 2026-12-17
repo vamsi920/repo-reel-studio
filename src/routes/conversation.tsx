@@ -145,7 +145,9 @@ function AppContent() {
           navigate("/conversations");
         })
         .catch(() => {
-          if (!stale) navigate("/conversations");
+          if (stale) return;
+          displayErrorToast(t(I18nKey.CONVERSATION$NOT_EXIST_OR_NO_PERMISSION));
+          navigate("/conversations");
         });
     }
     return () => {

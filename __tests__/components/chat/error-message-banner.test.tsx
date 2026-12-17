@@ -199,6 +199,36 @@ describe("ErrorMessageBanner", () => {
     expect(detail.textContent).not.toContain("\\n");
   });
 
+  it("says the model's key was refused, with the provider's text behind View More", async () => {
+    const user = userEvent.setup();
+    const onReauth = vi.fn();
+    render(
+      <ErrorMessageBanner
+        message='litellm.AuthenticationError: {"error": {"message": "API key not valid"}}'
+        code="LLMAuthenticationError"
+        onReauth={onReauth}
+      />,
+    );
+
+    expect(screen.getByTestId("error-message-banner-header")).toHaveTextContent(
+      "ERROR$LLM_KEY_REFUSED_TITLE",
+    );
+    expect(screen.getByTestId("error-message-banner-hint")).toHaveTextContent(
+      "ERROR$LLM_KEY_REFUSED_HINT",
+    );
+    expect(screen.queryByText(/API key not valid/)).not.toBeInTheDocument();
+
+    const action = screen.getByTestId("error-message-banner-reauth");
+    expect(action).toHaveTextContent("ERROR$LLM_OPEN_PROFILES");
+    await user.click(action);
+    expect(onReauth).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByTestId("error-message-banner-toggle"));
+    expect(screen.getByTestId("error-message-banner-raw")).toHaveTextContent(
+      "API key not valid",
+    );
+  });
+
   it("says the chat is gone instead of the server's inactive_service code", () => {
     render(<ErrorMessageBanner message="inactive_service" />);
 

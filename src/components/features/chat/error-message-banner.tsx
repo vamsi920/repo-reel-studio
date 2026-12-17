@@ -4,7 +4,10 @@ import { Check, CircleX, Copy, X } from "lucide-react";
 import { OH_STATUS_ERROR_COLOR } from "#/constants/status-colors";
 import { I18nKey } from "#/i18n/declaration";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import { getAcpErrorHeaderKey } from "#/utils/acp-error-codes";
+import {
+  getAcpErrorHeaderKey,
+  isLlmAuthErrorCode,
+} from "#/utils/acp-error-codes";
 import {
   cleanRawErrorDetail,
   getLlmErrorHintKey,
@@ -41,7 +44,11 @@ export function ErrorMessageBanner({
   const displayTextForLength = isI18nKey ? String(t(message)) : message;
   // A known cause (e.g. the provider's credits ran out) is explained in plain
   // words; the raw provider text stays one click away behind View More.
-  const hintKey = isI18nKey ? null : getLlmErrorHintKey(message);
+  const isKeyRefused = isLlmAuthErrorCode(code);
+  const hintKey = isI18nKey
+    ? null
+    : (getLlmErrorHintKey(message) ??
+      (isKeyRefused ? I18nKey.ERROR$LLM_KEY_REFUSED_HINT : null));
   const rawDetail = isI18nKey ? message : cleanRawErrorDetail(message);
   const shouldShowToggle =
     hintKey !== null ||
@@ -160,7 +167,11 @@ export function ErrorMessageBanner({
             className="mt-2 cursor-pointer rounded-md border border-[var(--oh-border)] px-2 py-1 text-xs font-normal text-[var(--oh-foreground)] hover:bg-[var(--oh-interactive-hover)]"
             data-testid="error-message-banner-reauth"
           >
-            {t(I18nKey.ERROR$ACP_UPDATE_CREDENTIALS)}
+            {t(
+              isKeyRefused
+                ? I18nKey.ERROR$LLM_OPEN_PROFILES
+                : I18nKey.ERROR$ACP_UPDATE_CREDENTIALS,
+            )}
           </button>
         )}
 

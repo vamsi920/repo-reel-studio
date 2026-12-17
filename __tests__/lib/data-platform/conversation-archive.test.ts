@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deleteConversationAndArchive,
+  getArchivedConversation,
   indexConversations,
   isConversationDeleted,
+  loadArchivedEvents,
 } from "#/lib/data-platform/conversation-archive";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 
@@ -10,6 +12,10 @@ const db = vi.hoisted(() => ({
   signedIn: true,
   deleteError: null as { message: string } | null,
   calls: [] as string[],
+  read: { data: null, error: null } as {
+    data: unknown;
+    error: { message: string } | null;
+  },
 }));
 
 vi.mock("#/lib/data-platform/client", () => ({
@@ -20,6 +26,12 @@ vi.mock("#/lib/data-platform/client", () => ({
       }),
     },
     from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => db.read,
+          order: () => ({ range: async () => db.read }),
+        }),
+      }),
       delete: () => ({
         eq: async (_column: string, id: string) => {
           db.calls.push(`delete ${table} ${id}`);
@@ -38,6 +50,30 @@ vi.mock("#/lib/data-platform/client", () => ({
 
 const chat = (id: string) =>
   ({ id, updated_at: "2026-12-15T10:00:00Z" }) as AppConversation;
+
+// BF-233: a failed lookup must not read as "this chat does not exist".
+describe("reading a saved chat", () => {
+  beforeEach(() => {
+    db.signedIn = true;
+    db.read = { data: null, error: null };
+  });
+
+  it("answers null and no events for a chat that was never saved", async () => {
+    expect(await getArchivedConversation("unknown")).toBeNull();
+    expect(await loadArchivedEvents("unknown")).toEqual([]);
+  });
+
+  it.each([
+    ["the database fails", true, { message: "offline" }],
+    ["nobody is signed in", false, null],
+  ])("fails when %s", async (_, signedIn, error) => {
+    db.signedIn = signedIn;
+    db.read = { data: null, error };
+
+    await expect(getArchivedConversation("c")).rejects.toThrow();
+    await expect(loadArchivedEvents("c")).rejects.toThrow();
+  });
+});
 
 describe("deleteConversationAndArchive", () => {
   beforeEach(() => {

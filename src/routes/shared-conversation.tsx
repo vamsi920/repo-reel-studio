@@ -69,8 +69,14 @@ export default function SharedConversation() {
 
   if (error || !conversation) {
     return (
-      <div className="flex items-center justify-center h-screen bg-base">
-        <div className="text-white">{t(I18nKey.CONVERSATION$NOT_FOUND)}</div>
+      <div className="flex flex-col items-center justify-center gap-4 h-screen bg-base">
+        <div className="text-[var(--oh-foreground)]">
+          {t(I18nKey.CONVERSATION$NOT_FOUND)}
+        </div>
+        {/* The public page: everything else asks a visitor to sign in. */}
+        <Link to="/" className="text-sm text-[var(--oh-foreground)] underline">
+          {t(I18nKey.NEODEVEX_AUTH$BACK_TO_HOME)}
+        </Link>
       </div>
     );
   }

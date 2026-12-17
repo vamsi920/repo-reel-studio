@@ -6,6 +6,8 @@ import { I18nKey } from "#/i18n/declaration";
 import { useNavigation } from "#/context/navigation-context";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation";
+import { LoadingSpinner } from "#/components/shared/loading-spinner";
+import { ModuleErrorPanel } from "#/components/shared/module-error-panel";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import {
   getArchivedConversation,
@@ -79,16 +81,21 @@ export default function ArchivedConversation() {
   const { mutate: createConversation } = useCreateConversation();
   const isCreating = useIsCreatingConversation();
 
-  const { data: meta } = useQuery({
+  const metaQuery = useQuery({
     queryKey: ["archived-conversation", conversationId],
     queryFn: () => getArchivedConversation(conversationId),
     enabled: Boolean(conversationId),
+    // The page itself says when a lookup failed.
+    meta: { disableToast: true },
   });
-  const { data: events, isLoading } = useQuery({
+  const eventsQuery = useQuery({
     queryKey: ["archived-conversation-events", conversationId],
     queryFn: () => loadArchivedEvents(conversationId),
     enabled: Boolean(conversationId),
+    meta: { disableToast: true },
   });
+  const meta = metaQuery.data;
+  const { data: events, isLoading } = eventsQuery;
   const lines = React.useMemo(() => toTranscript(events ?? []), [events]);
 
   const handleContinue = () => {
@@ -116,6 +123,20 @@ export default function ArchivedConversation() {
       },
     );
   };
+
+  const failure = metaQuery.error ?? eventsQuery.error;
+  if (failure && !meta && !events?.length) {
+    return <ModuleErrorPanel kind="crash" detail={failure.message} />;
+  }
+  if (!meta && (metaQuery.isLoading || isLoading)) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <LoadingSpinner size="large" />
+      </div>
+    );
+  }
+  // Both lookups answered, and neither knows this chat.
+  if (!meta && !events?.length) return <ModuleErrorPanel kind="not-found" />;
 
   return (
     <div
@@ -154,7 +175,12 @@ export default function ArchivedConversation() {
             {t(I18nKey.ARCHIVE$LOADING)}
           </p>
         )}
-        {!isLoading && lines.length === 0 && (
+        {eventsQuery.error && (
+          <p role="alert" className="text-sm text-danger">
+            {t(I18nKey.ARCHIVE$LOAD_FAILED)}
+          </p>
+        )}
+        {events && lines.length === 0 && (
           <p className="text-sm text-[var(--oh-muted)]">
             {t(I18nKey.ARCHIVE$NO_EVENTS)}
           </p>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { I18nKey } from "#/i18n/declaration";
 import {
   getAcpErrorHeaderKey,
-  isAcpAuthErrorCode,
+  getAuthRecoveryPath,
 } from "#/utils/acp-error-codes";
 
 describe("acp-error-codes", () => {
@@ -38,15 +38,18 @@ describe("acp-error-codes", () => {
   });
 
   it("maps other litellm-originated codes to the generic agent-error header", () => {
-    for (const code of [
-      "LLMAuthenticationError",
-      "LLMBadRequestError",
-      "LLMContextWindowExceedError",
-    ]) {
+    for (const code of ["LLMBadRequestError", "LLMContextWindowExceedError"]) {
       expect(getAcpErrorHeaderKey(code)).toBe(
         I18nKey.CHAT_INTERFACE$AGENT_ERROR_MESSAGE,
       );
     }
+  });
+
+  it("leads each refused credential to the page that fixes it", () => {
+    expect(getAuthRecoveryPath("LLMAuthenticationError")).toBe("/settings/llm");
+    expect(getAuthRecoveryPath("ACPAuthRequired")).toBe("/settings/agents");
+    expect(getAuthRecoveryPath("LLMRateLimitError")).toBeNull();
+    expect(getAuthRecoveryPath(null)).toBeNull();
   });
 
   it("returns null for unknown, empty, or missing codes", () => {
@@ -54,12 +57,5 @@ describe("acp-error-codes", () => {
     expect(getAcpErrorHeaderKey(undefined)).toBeNull();
     expect(getAcpErrorHeaderKey("")).toBeNull();
     expect(getAcpErrorHeaderKey("RequestError")).toBeNull();
-  });
-
-  it("flags only the auth code for re-authentication", () => {
-    expect(isAcpAuthErrorCode("ACPAuthRequired")).toBe(true);
-    expect(isAcpAuthErrorCode("ACPPromptError")).toBe(false);
-    expect(isAcpAuthErrorCode(null)).toBe(false);
-    expect(isAcpAuthErrorCode(undefined)).toBe(false);
   });
 });
