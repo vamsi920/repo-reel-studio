@@ -82,14 +82,22 @@ async function refreshStoredGithubToken(
   // With no copy at all, only ask when the app already knows GitHub is
   // connected, so users without GitHub do not call the Edge Function every
   // ten minutes.
-  const fresh = await mintGithubCloneToken({
-    evenIfNotFlaggedConnected: staleToken !== null,
-  });
+  let fresh: Awaited<ReturnType<typeof mintGithubCloneToken>>;
+  try {
+    fresh = await mintGithubCloneToken({
+      evenIfNotFlaggedConnected: staleToken !== null,
+      throwIfUnavailable: true,
+    });
+  } catch {
+    // Not reached (offline, just woken up): the saved login may be fine.
+    return "unknown";
+  }
   if (!fresh || fresh.token === staleToken) return null;
   // Enterprise hosts are checked by the connection's own health sweep.
   if (fresh.host !== "github.com") return null;
   const status = await githubStatus(GITHUB_USER_URL, fresh.token);
-  if (status !== 200) return null;
+  if (status === 401) return null;
+  if (status !== 200) return "unknown";
   try {
     await SecretsService.createSecret(
       GITHUB_CLONE_SECRET_NAME,

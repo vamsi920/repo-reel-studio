@@ -43,6 +43,9 @@ export async function mintLocalGithubCloneCredential(
   return credential.host;
 }
 
+/** The Edge Function's answer when the person has no GitHub connection. */
+const HTTP_NOT_FOUND = 404;
+
 /**
  * The same one-shot decrypted-token handoff as above, without the
  * agent-server secret-store write -- for callers that need the raw token
@@ -52,7 +55,11 @@ export async function mintLocalGithubCloneCredential(
  * consumer of this.
  */
 export async function mintGithubCloneToken(
-  options: { evenIfNotFlaggedConnected?: boolean } = {},
+  options: {
+    evenIfNotFlaggedConnected?: boolean;
+    /** Throw when the saved login could not be looked up at all. */
+    throwIfUnavailable?: boolean;
+  } = {},
 ): Promise<{
   token: string;
   host: string;
@@ -69,6 +76,13 @@ export async function mintGithubCloneToken(
     token: string;
     host: string;
   }>("github-mint-clone-credential", { body: {} });
+  if (
+    error &&
+    options.throwIfUnavailable &&
+    error.context?.status !== HTTP_NOT_FOUND
+  ) {
+    throw error;
+  }
   if (error || !data?.token || !data?.host) return null;
 
   return data;

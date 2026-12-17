@@ -68,6 +68,16 @@ describe("checkGithubCredential", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("does not ask for a reconnect when the saved login could not be looked up", async () => {
+    storedToken("gho_old");
+    vi.spyOn(mint, "mintGithubCloneToken").mockRejectedValue(
+      new Error("Failed to send a request to the Edge Function"),
+    );
+    githubAccepts("gho_new");
+
+    await expect(checkGithubCredential()).resolves.toBe("unknown");
+  });
+
   it.each([
     // A revoked OAuth token, and no newer saved login to replace it.
     [401, "rejected"],

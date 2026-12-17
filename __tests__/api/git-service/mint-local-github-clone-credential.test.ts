@@ -4,7 +4,10 @@ const state = vi.hoisted(() => ({
   isConfigured: true,
   localConnected: true,
   invokeData: null as { token: string; host: string } | null,
-  invokeError: null as { message: string } | null,
+  invokeError: null as {
+    message: string;
+    context?: { status: number };
+  } | null,
 }));
 
 vi.mock("#/lib/data-platform/client", () => ({
@@ -76,6 +79,21 @@ describe("mintLocalGithubCloneCredential", () => {
     state.isConfigured = false;
     await expect(mintLocalGithubCloneCredential("github")).resolves.toBeNull();
     expect(createSecret).not.toHaveBeenCalled();
+  });
+
+  it("tells a lookup that failed from a person without a GitHub connection", async () => {
+    state.invokeData = null;
+    const lookUp = () =>
+      mintGithubCloneToken({
+        evenIfNotFlaggedConnected: true,
+        throwIfUnavailable: true,
+      });
+
+    state.invokeError = { message: "not found", context: { status: 404 } };
+    await expect(lookUp()).resolves.toBeNull();
+
+    state.invokeError = { message: "Failed to send a request" };
+    await expect(lookUp()).rejects.toMatchObject(state.invokeError);
   });
 
   it("returns null when the mint function invoke errors", async () => {
