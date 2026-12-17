@@ -143,6 +143,37 @@ describe("synth studio store", () => {
     ).toEqual(["kept"]);
   });
 
+  it("keeps one rule when the agent records it again under another id", () => {
+    const store = useSynthStudioStore.getState();
+    const { id } = store.createProject({
+      name: "hotel",
+      source: { kind: "folder", name: "/work/hotel" },
+    });
+    store.upsertEntities(id, [
+      entity("room", [{ name: "floor", type: "integer" }]),
+    ]);
+    const rule = (ruleId: string, max: number, evidence: string[]) => ({
+      id: ruleId,
+      entity: "room",
+      description: ruleId,
+      spec: { kind: "range" as const, field: "floor", max, min: 1 },
+      evidence,
+    });
+
+    store.upsertRules(id, [rule("doc_room_1", 12, ["document REQ-7"])]);
+    store.upsertRules(id, [
+      {
+        ...rule("REQ-7", 12, ["REQ-7"]),
+        spec: { min: 1, max: 12, field: "floor", kind: "range" },
+      },
+      rule("REQ-8", 20, []),
+    ]);
+
+    const { rules } = useSynthStudioStore.getState().projects[id].model;
+    expect(rules.map((r) => r.id)).toEqual(["REQ-7", "REQ-8"]);
+    expect(rules[0].evidence).toEqual(["document REQ-7", "REQ-7"]);
+  });
+
   it("edits field meaning and distribution, removes entities with their rules", () => {
     const store = useSynthStudioStore.getState();
     const { id } = store.createProject({

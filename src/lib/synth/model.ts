@@ -511,6 +511,19 @@ export function withoutStaleRules(model: DataModel): DataModel {
   return rules.length === model.rules.length ? model : { ...model, rules };
 }
 
+/** Do two rules say the same thing, whatever their ids and wording? */
+export function isSameRule(a: Rule, b: Rule): boolean {
+  if (a.entity !== b.entity) return false;
+  const stable = (value: unknown): unknown =>
+    value !== null && typeof value === "object" && !Array.isArray(value)
+      ? Object.entries(value)
+          .filter(([, v]) => v !== undefined)
+          .sort(([x], [y]) => (x < y ? -1 : 1))
+          .map(([k, v]) => [k, stable(v)])
+      : value;
+  return JSON.stringify(stable(a.spec)) === JSON.stringify(stable(b.spec));
+}
+
 /** Stable fingerprint of the model so a run can say which model it came from. */
 export function modelHash(model: DataModel): string {
   const text = JSON.stringify({

@@ -598,6 +598,37 @@ function enforceRule(
   }
 }
 
+/**
+ * The entity with every "between A and B" rule written into its fields, so
+ * values are drawn inside the range. Enforcing the rule afterwards only moved
+ * the outsiders to the limit: most rows held the same boundary value.
+ */
+function withRuleRanges(entity: Entity, rules: readonly Rule[]): Entity {
+  const ranged = new Map<string, Pick<Field, "min" | "max">>();
+  for (const rule of rules) {
+    const { spec } = rule;
+    if (rule.entity !== entity.id || spec.kind !== "range") continue;
+    const field = entity.fields.find((f) => f.name === spec.field);
+    if (!field) continue;
+    const known = ranged.get(field.name) ?? field;
+    const mins = [known.min, spec.min].filter((n) => n !== undefined);
+    const maxs = [known.max, spec.max].filter((n) => n !== undefined);
+    const min = mins.length ? Math.max(...mins) : undefined;
+    const max = maxs.length ? Math.min(...maxs) : undefined;
+    // Contradicting limits: the validator names them, nothing to draw from.
+    if (min !== undefined && max !== undefined && min > max) continue;
+    ranged.set(field.name, { min, max });
+  }
+  if (ranged.size === 0) return entity;
+  return {
+    ...entity,
+    fields: entity.fields.map((field) => {
+      const range = ranged.get(field.name);
+      return range ? { ...field, ...range } : field;
+    }),
+  };
+}
+
 export function generateDataset(
   model: DataModel,
   scenarioInput: Scenario,
@@ -623,7 +654,7 @@ export function generateDataset(
     const entity = byId.get(id)!;
     const count = scenario.counts[id] ?? scenario.defaultCount ?? 10;
     const { rows, edgeRows, warnings } = generateEntityRows(
-      entity,
+      withRuleRanges(entity, model.rules),
       count,
       scenario,
       rng.fork(`entity-${id}`),

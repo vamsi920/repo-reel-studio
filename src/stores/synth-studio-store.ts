@@ -13,6 +13,7 @@ import {
   type Rule,
   type Scenario,
   type SemanticKind,
+  isSameRule,
   withoutStaleRules,
 } from "#/lib/synth/model";
 import type { ExportFormat, ExportedFile } from "#/lib/synth/exporters";
@@ -508,7 +509,21 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
         upsertRules: (projectId, rules) =>
           patchModel(projectId, (model) => {
             const byId = new Map(model.rules.map((r) => [r.id, r]));
-            for (const rule of rules) byId.set(rule.id, rule);
+            for (const rule of rules) {
+              // The same rule under another id (the document reader names it
+              // doc_order_1, the agent REQ-1) is one rule, not two checks.
+              const twin = [...byId.values()].find(
+                (known) => known.id !== rule.id && isSameRule(known, rule),
+              );
+              if (twin) byId.delete(twin.id);
+              const evidence = [
+                ...new Set([
+                  ...(twin?.evidence ?? []),
+                  ...(rule.evidence ?? []),
+                ]),
+              ];
+              byId.set(rule.id, twin ? { ...rule, evidence } : rule);
+            }
             return { ...model, rules: [...byId.values()] };
           }),
 

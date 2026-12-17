@@ -645,15 +645,49 @@ export interface RowContext {
   createdAt?: Date;
 }
 
-function clampNumber(
-  value: number,
+/**
+ * A draw that respects the field's bounds. A value outside them is drawn
+ * again, never moved to the bound: clamping gave every second hotel room the
+ * lowest allowed price.
+ */
+function drawNumber(
+  draw: () => number,
   field: Field,
+  rng: Rng,
   fallbackMin: number,
   fallbackMax: number,
 ): number {
-  const min = field.min ?? fallbackMin;
-  const max = field.max ?? fallbackMax;
-  return Math.min(Math.max(value, min), max);
+  const bounded = field.min !== undefined || field.max !== undefined;
+  const min = field.min ?? Math.min(fallbackMin, field.max ?? fallbackMin);
+  const max = field.max ?? Math.max(fallbackMax, field.min ?? fallbackMax);
+  let value = draw();
+  for (let i = 0; bounded && i < 8 && (value < min || value > max); i += 1) {
+    value = draw();
+  }
+  if (value >= min && value <= max) return value;
+  if (!bounded) return Math.min(Math.max(value, min), max);
+  // The usual shape never lands in the range: spread evenly over it, close to
+  // the declared bound when the other side is open.
+  const reach = Math.max(100, Math.abs(field.min ?? field.max ?? 0) * 3);
+  const lo = field.min ?? Math.max(min, max - reach);
+  const hi = field.max ?? Math.min(max, min + reach);
+  return rng.float(lo, Math.max(lo, hi));
+}
+
+/** Where a number of unknown meaning lives: 0-1000, moved to fit its bounds. */
+function plainRange(field: Field): [number, number] {
+  const lo = field.min ?? Math.min(0, (field.max ?? 1000) - 1000);
+  return [lo, field.max ?? Math.max(1000, lo + 1000)];
+}
+
+/** The nearest whole number that is still inside the field's bounds. */
+function wholeInRange(value: number, field: Field): number {
+  const rounded = Math.round(value);
+  if (field.min !== undefined && rounded < field.min)
+    return Math.ceil(field.min);
+  if (field.max !== undefined && rounded > field.max)
+    return Math.floor(field.max);
+  return rounded;
 }
 
 function roundTo(value: number, field: Field, defaultScale: number): number {
@@ -717,13 +751,14 @@ export function valueFor(
     return numeric ? Number(picked) : picked;
   }
   if (dist?.kind === "normal" && numeric) {
-    const v = clampNumber(
-      rng.normal(dist.mean, dist.stddev),
+    const v = drawNumber(
+      () => rng.normal(dist.mean, dist.stddev),
       field,
+      rng,
       -1e12,
       1e12,
     );
-    return integer ? Math.round(v) : roundTo(v, field, 2);
+    return integer ? wholeInRange(v, field) : roundTo(v, field, 2);
   }
   if (dist?.kind === "uniform" && numeric) {
     const v = rng.float(dist.min, dist.max);
@@ -811,40 +846,69 @@ export function valueFor(
     case "currency_code":
       return rng.pick(CURRENCIES);
     case "price": {
-      const v = clampNumber(Math.exp(rng.normal(3.2, 1.0)), field, 0.5, 5000);
-      return integer ? Math.round(v) : roundTo(v, field, 2);
+      const v = drawNumber(
+        () => Math.exp(rng.normal(3.2, 1.0)),
+        field,
+        rng,
+        0.5,
+        5000,
+      );
+      return integer ? wholeInRange(v, field) : roundTo(v, field, 2);
     }
     case "amount": {
-      const v = clampNumber(Math.exp(rng.normal(4.5, 1.4)), field, 0, 100000);
-      return integer ? Math.round(v) : roundTo(v, field, 2);
+      // Any decimal of unknown meaning lands here. A range below zero is not
+      // a price-like spread (a temperature, an offset): use all of it.
+      if (field.min !== undefined && field.min < 0) break;
+      const v = drawNumber(
+        () => Math.exp(rng.normal(4.5, 1.4)),
+        field,
+        rng,
+        0,
+        100000,
+      );
+      return integer ? wholeInRange(v, field) : roundTo(v, field, 2);
     }
     case "percentage": {
-      const v = clampNumber(rng.float(0, 100), field, 0, 100);
-      return integer ? Math.round(v) : roundTo(v, field, 2);
+      const v = drawNumber(() => rng.float(0, 100), field, rng, 0, 100);
+      return integer ? wholeInRange(v, field) : roundTo(v, field, 2);
     }
     case "quantity":
-      return Math.round(
-        clampNumber(
-          1 + Math.floor(Math.exp(rng.normal(0.8, 0.9))),
+      return wholeInRange(
+        drawNumber(
+          () => 1 + Math.floor(Math.exp(rng.normal(0.8, 0.9))),
           field,
+          rng,
           0,
           10000,
         ),
+        field,
       );
     case "count":
-      return Math.round(
-        clampNumber(
-          Math.floor(Math.exp(rng.normal(2, 1.5))),
+      return wholeInRange(
+        drawNumber(
+          () => Math.floor(Math.exp(rng.normal(2, 1.5))),
           field,
+          rng,
           0,
           1_000_000,
         ),
+        field,
       );
     case "age":
-      return Math.round(clampNumber(rng.normal(38, 13), field, 18, 90));
+      return wholeInRange(
+        drawNumber(() => rng.normal(38, 13), field, rng, 18, 90),
+        field,
+      );
     case "year":
-      return Math.round(
-        clampNumber(rng.int(1990, now.getUTCFullYear()), field, 1900, 2100),
+      return wholeInRange(
+        drawNumber(
+          () => rng.int(1990, now.getUTCFullYear()),
+          field,
+          rng,
+          1900,
+          2100,
+        ),
+        field,
       );
     case "created_at": {
       const d =
@@ -860,8 +924,17 @@ export function valueFor(
       );
       return dateish ? asDate(d) : d.toISOString();
     }
-    case "deleted_at":
-      return null;
+    case "deleted_at": {
+      // Whether a row has one is the caller's choice (mostly empty). When a
+      // value is asked for there must be one: a mandatory column, or a rule
+      // such as "a cancelled order has a cancellation time".
+      const since = ctx.createdAt ?? new Date(now.getTime() - 400 * DAY_MS);
+      const d = new Date(
+        since.getTime() +
+          rng.int(0, Math.max(1, now.getTime() - since.getTime())),
+      );
+      return dateish ? asDate(d) : d.toISOString();
+    }
     case "date_past": {
       const d = new Date(
         now.getTime() - rng.int(0, 1095) * DAY_MS - rng.int(0, DAY_MS),
@@ -933,7 +1006,10 @@ export function valueFor(
         ? rng.int(1000, 9999)
         : String(rng.int(0, 9999)).padStart(4, "0");
     case "credit_score":
-      return Math.round(clampNumber(rng.normal(690, 70), field, 300, 850));
+      return wholeInRange(
+        drawNumber(() => rng.normal(690, 70), field, rng, 300, 850),
+        field,
+      );
     case "medical_record_number":
       return integer
         ? rng.int(100000, 999999)
@@ -1013,11 +1089,16 @@ export function valueFor(
 
   // Nothing semantic matched: fall back to the physical type.
   switch (field.type) {
-    case "integer":
-      return rng.int(field.min ?? 0, field.max ?? 1000);
+    case "integer": {
+      const [lo, hi] = plainRange(field);
+      return wholeInRange(
+        rng.int(Math.ceil(lo), Math.max(Math.ceil(lo), Math.floor(hi))),
+        field,
+      );
+    }
     case "float":
     case "decimal":
-      return roundTo(rng.float(field.min ?? 0, field.max ?? 1000), field, 2);
+      return roundTo(rng.float(...plainRange(field)), field, 2);
     case "boolean":
       return rng.chance(0.5);
     case "date":

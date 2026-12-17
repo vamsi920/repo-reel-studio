@@ -367,6 +367,8 @@ export function fieldName(raw: string, owner?: string): string | null {
   for (let k = 0; k < 3; k += 1) s = s.replace(DETERMINER, "");
   s = s.replace(/[’']s\b/g, "").trim();
   if (!s || s.length > 60 || FIELD_STOP.test(s)) return null;
+  // "If status is cancelled ..." is a condition, not a field called if_status.
+  if (/^(?:if|unless|whenever)\s/i.test(s)) return null;
   const words = s.split(/\s+/);
   if (words.length > 6) return null;
   if (!/[\p{L}]/u.test(s)) return null;
@@ -1720,7 +1722,7 @@ function tryImplies(
 ): boolean {
   const s = sentence.replace(/[“”"']/g, "");
   const forward =
-    /^(?:if|when|where|in case|whenever|once)\s+(?:the\s+)?(.{2,60}?)\s+(?:is|=|equals|is set to|is marked(?: as)?|is selected as|has (?:a )?(?:value|status) (?:of\s+)?)\s*([\w -]{1,40}?)\s*,\s*(?:then\s+)?(?:the\s+)?(.{2,60}?)\s+(?:must|shall|should|is required to|will|needs? to)\s+(?:also\s+)?(?:be\s+)?([\w -]{1,40}?)[.;]?$/i.exec(
+    /^(?:if|when|where|in case|whenever|once)\s+(?:the\s+)?(.{2,60}?)\s+(?:is|=|equals|is set to|is marked(?: as)?|is selected as|has (?:a )?(?:value|status) (?:of\s+)?)\s*([\w -]{1,40}?)\s*(?:,\s*(?:then\s+)?|\s+then\s+)(?:the\s+)?(.{2,60}?)\s+(?:must|shall|should|is required to|will|needs? to|is|are|becomes)\s+(?:also\s+)?(?:be\s+)?([\w -]{1,40}?)[.;]?$/i.exec(
       s,
     );
   const backward =
