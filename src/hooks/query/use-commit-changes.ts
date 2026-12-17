@@ -4,7 +4,11 @@ import AgentServerGitService from "#/api/git-service/agent-server-git-service.ap
 import { useConversationId } from "#/hooks/use-conversation-id";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useRuntimeIsReady } from "#/hooks/use-runtime-is-ready";
-import { getGitPath } from "#/utils/get-git-path";
+import {
+  getGitPath,
+  getNestedRepoDir,
+  readRootThenNestedRepo,
+} from "#/utils/get-git-path";
 
 type UseCommitChangesConfig = {
   enabled: boolean;
@@ -35,16 +39,27 @@ export const useCommitChanges = (
       conversationUrl,
       sessionApiKey,
       gitPath,
+      selectedRepository,
       sha,
     ],
     queryFn: async () => {
       if (!conversationId) throw new Error("No conversation ID");
 
-      return AgentServerGitService.getCommitChanges(
-        conversationUrl,
-        sessionApiKey,
-        gitPath,
-        sha,
+      return readRootThenNestedRepo(
+        getNestedRepoDir(selectedRepository, gitPath),
+        async (nested) => {
+          const changes = await AgentServerGitService.getCommitChanges(
+            conversationUrl,
+            sessionApiKey,
+            nested ? `${gitPath}/${nested}` : gitPath,
+            sha,
+          );
+          // Paths stay relative to the workspace root, like the Diff view's.
+          return nested
+            ? changes.map((c) => ({ ...c, path: `${nested}/${c.path}` }))
+            : changes;
+        },
+        (changes) => changes.length === 0,
       );
     },
     // A commit's change list is sha-addressed and immutable — never stale,

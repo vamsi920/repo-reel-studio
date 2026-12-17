@@ -4,9 +4,15 @@ import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { useUnifiedGitCommits } from "#/hooks/query/use-unified-git-commits";
+import { useCommitChanges } from "#/hooks/query/use-commit-changes";
 import AgentServerGitService from "#/api/git-service/agent-server-git-service.api";
 
-const conversation = {
+const conversation: {
+  conversation_url: string;
+  session_api_key: string;
+  selected_repository?: string;
+  workspace: { working_dir: string };
+} = {
   conversation_url: "http://localhost:18000/api/conversations/c1",
   session_api_key: "test-key",
   workspace: { working_dir: "/workspace/project" },
@@ -36,6 +42,7 @@ describe("useUnifiedGitCommits", () => {
 
   beforeEach(() => {
     getGitCommitsSpy.mockReset();
+    delete conversation.selected_repository;
   });
 
   it("exposes the service's commit page for the active conversation", async () => {
@@ -79,5 +86,45 @@ describe("useUnifiedGitCommits", () => {
     // Assert
     await waitFor(() => expect(result.current.isUnsupported).toBe(true));
     expect(result.current.commits).toEqual([]);
+  });
+
+  it("finds the commits of a repository connected mid-chat, cloned into a subfolder", async () => {
+    // Arrange: the workspace root has its own, empty git folder.
+    conversation.selected_repository = "acme/shop";
+    const commit = {
+      sha: "b".repeat(40),
+      shortSha: "bbbbbbb",
+      subject: "fix",
+      author: "Agent",
+      timestamp: "2026-12-17T12:00:00Z",
+    };
+    getGitCommitsSpy.mockImplementation(async (_url, _key, path) =>
+      path === "/workspace/project/shop"
+        ? { commits: [commit], hasMore: false }
+        : { commits: [], hasMore: false },
+    );
+    vi.spyOn(AgentServerGitService, "getCommitChanges").mockImplementation(
+      async (_url, _key, path) => {
+        if (path !== "/workspace/project/shop") throw new Error("unknown sha");
+        return [{ status: "M", path: "README.md" }];
+      },
+    );
+
+    // Act
+    const { result } = renderHook(
+      () => ({
+        list: useUnifiedGitCommits(),
+        changes: useCommitChanges(commit.sha, { enabled: true }),
+      }),
+      { wrapper: makeWrapper() },
+    );
+
+    // Assert: paths are relative to the workspace root, as the diff needs.
+    await waitFor(() => expect(result.current.list.commits).toEqual([commit]));
+    await waitFor(() =>
+      expect(result.current.changes.data).toEqual([
+        { status: "M", path: "shop/README.md" },
+      ]),
+    );
   });
 });

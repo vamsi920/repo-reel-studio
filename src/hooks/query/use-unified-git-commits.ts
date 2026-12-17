@@ -4,7 +4,11 @@ import AgentServerGitService from "#/api/git-service/agent-server-git-service.ap
 import { useConversationId } from "#/hooks/use-conversation-id";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useRuntimeIsReady } from "#/hooks/use-runtime-is-ready";
-import { getGitPath } from "#/utils/get-git-path";
+import {
+  getGitPath,
+  getNestedRepoDir,
+  readRootThenNestedRepo,
+} from "#/utils/get-git-path";
 
 export const COMMITS_PAGE_LIMIT = 50;
 
@@ -30,15 +34,22 @@ export const useUnifiedGitCommits = () => {
       conversationUrl,
       sessionApiKey,
       gitPath,
+      selectedRepository,
     ],
     queryFn: async () => {
       if (!conversationId) throw new Error("No conversation ID");
 
-      return AgentServerGitService.getGitCommits(
-        conversationUrl,
-        sessionApiKey,
-        gitPath,
-        COMMITS_PAGE_LIMIT,
+      // `null` (server without the endpoint) is an answer, not an empty page.
+      return readRootThenNestedRepo(
+        getNestedRepoDir(selectedRepository, gitPath),
+        (nested) =>
+          AgentServerGitService.getGitCommits(
+            conversationUrl,
+            sessionApiKey,
+            nested ? `${gitPath}/${nested}` : gitPath,
+            COMMITS_PAGE_LIMIT,
+          ),
+        (page) => page?.commits.length === 0,
       );
     },
     retry: false,
