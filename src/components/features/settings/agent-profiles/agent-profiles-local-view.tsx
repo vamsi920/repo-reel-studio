@@ -24,6 +24,7 @@ import {
 } from "#/utils/custom-toast-handlers";
 import { I18nKey } from "#/i18n/declaration";
 import { isProfileNameValid } from "#/utils/derive-profile-name";
+import { describeSettingsError } from "#/utils/sdk-settings-schema";
 import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
 import { SettingsValue } from "#/types/settings";
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
@@ -203,9 +204,7 @@ export function AgentProfilesLocalView() {
         input = fields as AgentProfileSaveInput;
       }
     } catch (error) {
-      displayErrorToast(
-        error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC),
-      );
+      displayErrorToast(describeSettingsError(error, t));
       return;
     }
 

@@ -8,6 +8,7 @@ import SettingsService from "#/api/settings-service/settings-service.api";
 import { SecretsService } from "#/api/secrets-service";
 import { MOCK_DEFAULT_USER_SETTINGS } from "#/mocks/handlers";
 import { Settings } from "#/types/settings";
+import * as ToastHandlers from "#/utils/custom-toast-handlers";
 
 // Stub the login-detection probe so the ACP credentials section doesn't spin a
 // subprocess; default to no detected session so existing tests are unaffected.
@@ -185,6 +186,30 @@ describe("AgentSettingsScreen", () => {
     // Coerced to a number (not the raw input string) via the shared
     // schema-driven coercion.
     expect(call.agent_settings_diff?.tool_concurrency_limit).toBe(4);
+  });
+
+  it("refuses a fractional tool_concurrency_limit in the user's language", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      buildSettings({
+        agent_settings: {
+          ...MOCK_DEFAULT_USER_SETTINGS.agent_settings,
+          agent_kind: "openhands",
+          tool_concurrency_limit: 1,
+        },
+      }),
+    );
+    const toast = vi.spyOn(ToastHandlers, "displayErrorToast");
+    renderAgentSettingsScreen();
+    const input = await screen.findByTestId(
+      "sdk-settings-tool_concurrency_limit",
+    );
+    await user.clear(input);
+    await user.type(input, "5.5");
+
+    await user.click(screen.getByTestId("agent-save-button"));
+
+    expect(toast).toHaveBeenCalledWith("SETTINGS$FIELD_WHOLE_NUMBER");
   });
 
   it("keeps an in-progress tool-concurrency edit across a background settings refetch", async () => {

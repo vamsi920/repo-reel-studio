@@ -21,7 +21,7 @@ import {
   buildInitialSettingsFormValues,
   buildSdkSettingsPayload,
   buildSdkSettingsPayloadForView,
-  SettingsFieldValidationError,
+  describeSettingsError,
   getVisibleSettingsSections,
   hasAdvancedSettings,
   hasCriticalSettings,
@@ -626,13 +626,7 @@ export function SdkSectionPage({
           })
         : defaultPayload;
     } catch (error) {
-      let message = t(I18nKey.ERROR$GENERIC);
-      if (error instanceof SettingsFieldValidationError) {
-        message = t(error.i18nKey, error.values);
-      } else if (error instanceof Error) {
-        message = error.message;
-      }
-      displayErrorToast(message);
+      displayErrorToast(describeSettingsError(error, t));
       return;
     }
 

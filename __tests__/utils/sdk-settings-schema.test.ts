@@ -8,11 +8,16 @@ import {
   hasAdvancedSettingsOverrides,
   inferInitialView,
   isValidSettingsSchema,
+  coerceFieldValue,
   SettingsFieldValidationError,
   SPECIALLY_RENDERED_KEYS,
 } from "#/utils/sdk-settings-schema";
 import { DEFAULT_SETTINGS } from "#/services/settings";
-import { Settings, SettingsSchema } from "#/types/settings";
+import {
+  Settings,
+  SettingsFieldSchema,
+  SettingsSchema,
+} from "#/types/settings";
 
 const BASE_SETTINGS: Settings = {
   ...DEFAULT_SETTINGS,
@@ -173,8 +178,8 @@ describe("sdk settings schema helpers", () => {
       agent_settings: {
         ...BASE_SETTINGS.agent_settings,
         verification: {
-          ...(BASE_SETTINGS.agent_settings as Record<string, unknown>)
-            .verification as Record<string, unknown>,
+          ...((BASE_SETTINGS.agent_settings as Record<string, unknown>)
+            .verification as Record<string, unknown>),
           critic_mode: "all_actions",
         },
       },
@@ -419,6 +424,43 @@ describe("sdk settings schema helpers", () => {
       ).not.toThrow();
     });
   });
+
+  it.each([
+    ["integer", "-5.5", "SETTINGS$FIELD_WHOLE_NUMBER"],
+    ["integer", "many", "SETTINGS$FIELD_WHOLE_NUMBER"],
+    ["number", "many", "SETTINGS$FIELD_NUMBER"],
+    ["boolean", "maybe", "SETTINGS$FIELD_TRUE_OR_FALSE"],
+    ["array", "[1,", "SETTINGS$FIELD_INVALID_JSON"],
+    ["array", "{}", "SETTINGS$FIELD_JSON_LIST"],
+    ["object", "[]", "SETTINGS$FIELD_JSON_OBJECT"],
+  ] as const)(
+    "names the field when a %s is %j",
+    (valueType, rawValue, i18nKey) => {
+      let error: unknown;
+      try {
+        coerceFieldValue(
+          {
+            key: "llm.some_field",
+            label: "Some field",
+            value_type: valueType,
+            required: false,
+            secret: false,
+            choices: [],
+            depends_on: [],
+            prominence: "major",
+            section: "llm",
+            section_label: "LLM",
+          } satisfies SettingsFieldSchema,
+          rawValue,
+        );
+      } catch (caught) {
+        error = caught;
+      }
+
+      expect(error).toBeInstanceOf(SettingsFieldValidationError);
+      expect(error).toMatchObject({ i18nKey, values: { field: "Some field" } });
+    },
+  );
 
   describe("isValidSettingsSchema", () => {
     it("accepts a schema with an array sections field", () => {

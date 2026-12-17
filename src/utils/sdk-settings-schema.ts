@@ -318,7 +318,10 @@ export function isSettingsFieldVisible(
   return field.depends_on.every((dependency) => values[dependency] === true);
 }
 
-function parseBooleanFieldValue(rawValue: string | boolean): boolean | null {
+function parseBooleanFieldValue(
+  field: SettingsFieldSchema,
+  rawValue: string | boolean,
+): boolean | null {
   if (typeof rawValue === "boolean") {
     return rawValue;
   }
@@ -334,7 +337,11 @@ function parseBooleanFieldValue(rawValue: string | boolean): boolean | null {
     return false;
   }
 
-  throw new Error(`Expected a boolean value, received: ${rawValue}`);
+  throw new SettingsFieldValidationError(
+    `${field.label} must be true or false`,
+    I18nKey.SETTINGS$FIELD_TRUE_OR_FALSE,
+    { field: field.label },
+  );
 }
 
 /**
@@ -351,6 +358,17 @@ export class SettingsFieldValidationError extends Error {
     super(message);
     this.name = "SettingsFieldValidationError";
   }
+}
+
+/** The toast text for a form value that cannot be saved. */
+export function describeSettingsError(
+  error: unknown,
+  t: (key: I18nKey, options?: Record<string, unknown>) => string,
+): string {
+  if (error instanceof SettingsFieldValidationError)
+    return t(error.i18nKey, error.values);
+  if (error instanceof Error) return error.message;
+  return t(I18nKey.ERROR$GENERIC);
 }
 
 const CONDENSER_MAX_SIZE_KEY = "condenser.max_size";
@@ -379,7 +397,7 @@ export function coerceFieldValue(
   rawValue: string | boolean,
 ): SettingsValue {
   if (field.value_type === "boolean") {
-    return parseBooleanFieldValue(rawValue);
+    return parseBooleanFieldValue(field, rawValue);
   }
 
   if (field.value_type === "integer" || field.value_type === "number") {
@@ -389,11 +407,19 @@ export function coerceFieldValue(
     }
 
     const parsedValue = Number(stringValue);
-    if (Number.isNaN(parsedValue)) {
-      throw new Error(`Expected a numeric value, received: ${stringValue}`);
-    }
     if (field.value_type === "integer" && !Number.isInteger(parsedValue)) {
-      throw new Error(`Expected an integer value, received: ${stringValue}`);
+      throw new SettingsFieldValidationError(
+        `${field.label} must be a whole number`,
+        I18nKey.SETTINGS$FIELD_WHOLE_NUMBER,
+        { field: field.label },
+      );
+    }
+    if (Number.isNaN(parsedValue)) {
+      throw new SettingsFieldValidationError(
+        `${field.label} must be a number`,
+        I18nKey.SETTINGS$FIELD_NUMBER,
+        { field: field.label },
+      );
     }
 
     const constraints = getSettingsFieldConstraints(field.key);
@@ -425,12 +451,20 @@ export function coerceFieldValue(
     try {
       parsedValue = JSON.parse(stringValue);
     } catch {
-      throw new Error(`Invalid JSON for ${field.label}`);
+      throw new SettingsFieldValidationError(
+        `${field.label} is not valid JSON`,
+        I18nKey.SETTINGS$FIELD_INVALID_JSON,
+        { field: field.label },
+      );
     }
 
     if (field.value_type === "array") {
       if (!Array.isArray(parsedValue)) {
-        throw new Error(`${field.label} must be a JSON array`);
+        throw new SettingsFieldValidationError(
+          `${field.label} must be a JSON list`,
+          I18nKey.SETTINGS$FIELD_JSON_LIST,
+          { field: field.label },
+        );
       }
       return parsedValue as SettingsValue[];
     }
@@ -440,7 +474,11 @@ export function coerceFieldValue(
       Array.isArray(parsedValue) ||
       typeof parsedValue !== "object"
     ) {
-      throw new Error(`${field.label} must be a JSON object`);
+      throw new SettingsFieldValidationError(
+        `${field.label} must be a JSON object`,
+        I18nKey.SETTINGS$FIELD_JSON_OBJECT,
+        { field: field.label },
+      );
     }
 
     return parsedValue as { [key: string]: SettingsValue };

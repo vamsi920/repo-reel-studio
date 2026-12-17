@@ -19,6 +19,7 @@ import { cn } from "#/utils/utils";
 import { SettingsFieldSchema, SettingsValue } from "#/types/settings";
 import {
   coerceFieldValue,
+  describeSettingsError,
   normalizeFieldValue,
 } from "#/utils/sdk-settings-schema";
 import {
@@ -574,9 +575,7 @@ export function AgentSettingsScreen({
           // re-implementing it; throws a user-facing message on bad input.
           coerced = coerceFieldValue(toolConcurrencyField, toolConcurrency);
         } catch (error) {
-          displayErrorToast(
-            error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC),
-          );
+          displayErrorToast(describeSettingsError(error, t));
           return;
         }
         // ``tool_concurrency_limit`` is a non-nullable int (default 1); skip an
