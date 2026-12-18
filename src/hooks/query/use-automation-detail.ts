@@ -13,6 +13,16 @@ export const AUTOMATION_RUNS_QUERY_KEY = ["automation-runs"] as const;
 /** React Query's default retry count, kept for transient (non-404) errors. */
 const MAX_DETAIL_RETRIES = 3;
 
+/**
+ * Statuses that mean "there is no such automation". The automation service
+ * answers 422 for an id that is not a UUID (`/automations/bogus`), which is
+ * the same answer as a 404 for the person following the link.
+ */
+export function isAutomationNotFoundError(error: unknown): boolean {
+  const status = getErrorStatus(error);
+  return status === 404 || status === 422;
+}
+
 interface UseAutomationDetailOptions {
   id: string;
   enabled?: boolean;
@@ -36,10 +46,10 @@ export function useAutomationDetail(options: UseAutomationDetailOptions) {
     queryFn: () => AutomationService.getAutomation(id),
     staleTime: 5 * 60 * 1000,
     enabled: !!id && enabled,
-    // A 404 is an answer, not a transient failure: retrying it kept a deep
+    // A 404 (or 422 for a malformed id) is an answer, not a transient failure: retrying it kept a deep
     // link to a missing automation on a skeleton for 10-18 s.
     retry: (failureCount, error) =>
-      getErrorStatus(error) !== 404 && failureCount < MAX_DETAIL_RETRIES,
+      !isAutomationNotFoundError(error) && failureCount < MAX_DETAIL_RETRIES,
     // The detail page renders its own not-found and error states.
     meta: { disableToast: true },
   });

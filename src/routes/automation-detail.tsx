@@ -7,8 +7,8 @@ import {
   displayErrorToast,
 } from "#/utils/custom-toast-handlers";
 import { getApiErrorMessage } from "#/utils/api-error-message";
-import { getErrorStatus } from "#/hooks/query/use-settings";
 import {
+  isAutomationNotFoundError,
   useAutomationDetail,
   useAutomationRuns,
 } from "#/hooks/query/use-automation-detail";
@@ -130,7 +130,7 @@ export default function AutomationDetail() {
   const dispatchMutation = useDispatchAutomation();
   const singleFlight = useSingleFlight();
 
-  const is404 = isError && getErrorStatus(error) === 404;
+  const is404 = isError && isAutomationNotFoundError(error);
 
   // The backend switch may not navigate at all (e.g. picking a different
   // backend from the "Manage Backends" modal while this page is mounted

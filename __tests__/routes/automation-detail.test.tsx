@@ -204,26 +204,36 @@ describe("AutomationDetail — Edit is local-only", () => {
 });
 
 describe("AutomationDetail — not-found handling", () => {
-  it("shows not-found after one lookup, without retries or an error toast", async () => {
-    // Arrange — the app's query client: default retries and the global
-    // error toast. A deep link to a bogus id used to sit on a skeleton for
-    // 10-18 s while react-query retried the 404.
-    vi.mocked(AutomationService.getAutomation).mockRejectedValue(
-      new HttpError(404, "Not Found", { detail: "Automation not found" }),
-    );
-    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
-    vi.mocked(displayErrorToast).mockClear();
+  // A non-UUID id (/automations/bogus) is answered 422 by the automation
+  // service; it means "no such automation" just like 404 and used to sit on
+  // a skeleton for ~10 s, then show "Failed to load automations".
+  it.each([
+    [404, "Not Found"],
+    [422, "Unprocessable Entity"],
+  ])(
+    "shows not-found after one lookup on a %i, without retries or an error toast",
+    async (status, statusText) => {
+      // Arrange — the app's query client: default retries and the global
+      // error toast. A deep link to a bogus id used to sit on a skeleton for
+      // 10-18 s while react-query retried the lookup.
+      vi.mocked(AutomationService.getAutomation).mockRejectedValue(
+        new HttpError(status, statusText, { detail: "Automation not found" }),
+      );
+      const { displayErrorToast } =
+        await import("#/utils/custom-toast-handlers");
+      vi.mocked(displayErrorToast).mockClear();
 
-    // Act
-    renderDetail(createAgentServerQueryClient());
+      // Act
+      renderDetail(createAgentServerQueryClient());
 
-    // Assert — the page renders its own not-found state.
-    expect(
-      await screen.findByText(I18nKey.AUTOMATIONS$DETAIL$NOT_FOUND_TITLE),
-    ).toBeInTheDocument();
-    expect(AutomationService.getAutomation).toHaveBeenCalledTimes(1);
-    expect(displayErrorToast).not.toHaveBeenCalled();
-  });
+      // Assert — the page renders its own not-found state.
+      expect(
+        await screen.findByText(I18nKey.AUTOMATIONS$DETAIL$NOT_FOUND_TITLE),
+      ).toBeInTheDocument();
+      expect(AutomationService.getAutomation).toHaveBeenCalledTimes(1);
+      expect(displayErrorToast).not.toHaveBeenCalled();
+    },
+  );
 
   it("renders the not-found state when the lookup rejects with an HttpError 404", async () => {
     // Arrange — cloud transport 404s surface as the shared client's HttpError.
