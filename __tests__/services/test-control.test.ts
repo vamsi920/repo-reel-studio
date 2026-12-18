@@ -1400,3 +1400,54 @@ describe("failure triage and KT docs", () => {
     expect(kt?.status).toBe("none");
   });
 });
+
+describe("historic actions re-sent by the socket (BF-273)", () => {
+  const NOW = Date.parse("2026-12-18T12:00:00Z");
+  const OLD = "2026-11-15T09:00:00Z";
+  const FRESH = "2026-12-18T11:59:50Z";
+
+  it("answers a fresh action with no project once, and an old one never", async () => {
+    useTestStudioStore.getState().reset();
+    const postResult = vi.fn();
+    const ctx = { postResult, conversationId: "conv-orphan", now: () => NOW };
+
+    await handleTestControlAction(action("describe"), {
+      ...ctx,
+      actionId: "fresh-1",
+      actionAt: FRESH,
+    });
+    await handleTestControlAction(action("describe"), {
+      ...ctx,
+      actionId: "fresh-1",
+      actionAt: FRESH,
+    });
+    await handleTestControlAction(action("describe"), {
+      ...ctx,
+      actionId: "old-1",
+      actionAt: OLD,
+    });
+
+    expect(postResult).toHaveBeenCalledTimes(1);
+    expect(parseReceipt(postResult.mock.calls[0][0] as string).reason).toBe(
+      "no_project",
+    );
+  });
+
+  it("does not dispatch an old action against the project active in this browser", async () => {
+    const activeId = seedProject();
+    const postResult = vi.fn();
+
+    await handleTestControlAction(action("describe"), {
+      postResult,
+      conversationId: "conv-month-old",
+      actionId: "old-2",
+      actionAt: OLD,
+      now: () => NOW,
+    });
+
+    expect(postResult).not.toHaveBeenCalled();
+    expect(
+      useTestStudioStore.getState().projects[activeId].handledActionIds ?? [],
+    ).not.toContain("old-2");
+  });
+});

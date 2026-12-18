@@ -945,6 +945,8 @@ export function ConversationWebSocketProvider({
             void handleModernizationControlAction(event.action, {
               postResult: createConversationResultPoster(conversationId),
               conversationId,
+              actionId: String(event.id),
+              actionAt: event.timestamp,
               runInWorkspace: createWorkspaceRunner(
                 conversationId,
                 conversationUrl,
@@ -960,6 +962,7 @@ export function ConversationWebSocketProvider({
               postResult: createConversationResultPoster(conversationId),
               conversationId,
               actionId: String(event.id),
+              actionAt: event.timestamp,
               runInWorkspace: createWorkspaceRunner(
                 conversationId,
                 conversationUrl,
@@ -975,6 +978,7 @@ export function ConversationWebSocketProvider({
               postResult: createConversationResultPoster(conversationId),
               conversationId,
               actionId: String(event.id),
+              actionAt: event.timestamp,
               runInWorkspace: createWorkspaceRunner(
                 conversationId,
                 conversationUrl,
@@ -996,6 +1000,7 @@ export function ConversationWebSocketProvider({
               postResult: createBotResultPoster(conversationId),
               conversationId,
               actionId: String(event.id),
+              actionAt: event.timestamp,
             });
           }
 

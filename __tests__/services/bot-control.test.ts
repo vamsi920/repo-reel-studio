@@ -1031,3 +1031,31 @@ describe("bot_control regressions", () => {
     },
   );
 });
+
+describe("historic actions re-sent by the socket (BF-273)", () => {
+  it("answers a fresh call from a conversation with no bot once, and an old one never", async () => {
+    useBotsStore.getState().reset();
+    const postResult = vi.fn();
+    const ctx = { postResult, conversationId: "conv-orphan", now: () => NOW };
+
+    await handleBotControlAction(action("describe"), {
+      ...ctx,
+      actionId: "fresh-1",
+      actionAt: "2026-12-01T09:59:50Z",
+    });
+    await handleBotControlAction(action("describe"), {
+      ...ctx,
+      actionId: "fresh-1",
+      actionAt: "2026-12-01T09:59:50Z",
+    });
+    await handleBotControlAction(action("describe"), {
+      ...ctx,
+      actionId: "old-1",
+      actionAt: "2026-11-01T09:00:00Z",
+    });
+
+    expect(receiptsOf(postResult)).toEqual([
+      expect.objectContaining({ reason: "no_bot" }),
+    ]);
+  });
+});

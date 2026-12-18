@@ -69,6 +69,7 @@ import {
 } from "./bot-modules";
 import { ACCESS_MODULE, accessLabel } from "./bot-access";
 import { SELF_MODULE, selfReadout } from "./bot-self";
+import { mayAnswerWithoutProject } from "./studio-action-freshness";
 
 /**
  * Neo Bots dispatcher.
@@ -92,6 +93,11 @@ export interface BotDispatchContext {
   conversationId?: string;
   /** Id of the ActionEvent being dispatched; dedupes replays. */
   actionId?: string;
+  /**
+   * Timestamp of the ActionEvent (agent-server format). When set, an old
+   * call from a conversation with no bot is not answered (BF-273).
+   */
+  actionAt?: string;
   /** Router navigation, when the bot's page is mounted. */
   navigate?: (path: string) => void;
   /** Spend of the bot's conversation so far; defaults to the live metrics. */
@@ -1109,15 +1115,18 @@ export async function handleBotControlAction(
     context.postResult(receipt(payload));
 
   if (!isCommand(action.command)) {
-    post({
-      status: "rejected",
-      reason: "unknown_command",
-      valid_commands: BOT_CONTROL_COMMANDS,
-    });
+    if (mayAnswerWithoutProject(context))
+      post({
+        status: "rejected",
+        reason: "unknown_command",
+        valid_commands: BOT_CONTROL_COMMANDS,
+      });
     return;
   }
   const found = findBotForConversation(context.conversationId);
   if (!found) {
+    // A historic call re-sent by the socket must not wake the agent.
+    if (!mayAnswerWithoutProject(context)) return;
     post({
       status: "rejected",
       reason: "no_bot",

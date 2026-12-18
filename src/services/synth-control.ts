@@ -83,6 +83,11 @@ import {
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
+import {
+  ACTIVE_FALLBACK_MAX_AGE_MS,
+  isFreshAction,
+  mayAnswerWithoutProject,
+} from "#/services/studio-action-freshness";
 
 /**
  * Dispatcher for the `synth_control` client tool (Neo Synth).
@@ -110,6 +115,12 @@ export interface DispatchContext {
    * most once per project (a reconnect replays the same event id).
    */
   actionId?: string;
+  /**
+   * Timestamp of the ActionEvent (agent-server format). When set, an old
+   * action is never answered without a project and never dispatched to the
+   * project merely active in this browser (BF-273).
+   */
+  actionAt?: string;
   /** Clock override for tests. */
   now?: () => number;
 }
@@ -171,6 +182,7 @@ const obj = (v: unknown): Record<string, unknown> | null =>
 /** The project a conversation belongs to (the studio sets conversationId at start). */
 export function findProjectForConversation(
   conversationId: string | undefined,
+  options: { allowActiveFallback?: boolean } = {},
 ): SynthProject | null {
   if (!conversationId) return null;
   const { projects, activeProjectId } = useSynthStudioStore.getState();
@@ -178,6 +190,7 @@ export function findProjectForConversation(
     (p) => p.conversationId === conversationId,
   );
   if (byConversation) return byConversation;
+  if (options.allowActiveFallback === false) return null;
   return activeProjectId ? (projects[activeProjectId] ?? null) : null;
 }
 
@@ -1214,16 +1227,25 @@ export async function handleSynthControlAction(
   const payload = payloadOf(action);
 
   if (!isCommand(action.command)) {
-    postReceipt(context, {
-      status: "rejected",
-      reason: "unknown_command",
-      valid_commands: SYNTH_CONTROL_COMMANDS,
-    });
+    if (mayAnswerWithoutProject(context))
+      postReceipt(context, {
+        status: "rejected",
+        reason: "unknown_command",
+        valid_commands: SYNTH_CONTROL_COMMANDS,
+      });
     return;
   }
 
-  const project = findProjectForConversation(context.conversationId);
+  const project = findProjectForConversation(context.conversationId, {
+    allowActiveFallback: isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      ACTIVE_FALLBACK_MAX_AGE_MS,
+    ),
+  });
   if (!project) {
+    // A historic call re-sent by the socket must not wake the agent.
+    if (!mayAnswerWithoutProject(context)) return;
     postReceipt(context, {
       status: "rejected",
       reason: "no_project",

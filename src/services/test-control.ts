@@ -98,6 +98,11 @@ import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { isRunnableSuite } from "#/lib/testing/command";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import {
+  ACTIVE_FALLBACK_MAX_AGE_MS,
+  isFreshAction,
+  mayAnswerWithoutProject,
+} from "#/services/studio-action-freshness";
 
 /**
  * Dispatcher for the `test_control` client tool (Neo Test).
@@ -130,6 +135,12 @@ export interface DispatchContext {
   };
   /** Id of the ActionEvent being dispatched; dedupes replays. */
   actionId?: string;
+  /**
+   * Timestamp of the ActionEvent (agent-server format). When set, an old
+   * action is never answered without a project and never dispatched to the
+   * project merely active in this browser (BF-273).
+   */
+  actionAt?: string;
   /** Clock override for tests. */
   now?: () => number;
   /** Polling overrides for tests. */
@@ -201,6 +212,7 @@ const obj = (v: unknown): Record<string, unknown> | null =>
 /** The project a conversation belongs to (the studio sets conversationId at start). */
 export function findProjectForConversation(
   conversationId: string | undefined,
+  options: { allowActiveFallback?: boolean } = {},
 ): TestProject | null {
   if (!conversationId) return null;
   const { projects, activeProjectId } = useTestStudioStore.getState();
@@ -208,6 +220,7 @@ export function findProjectForConversation(
     (p) => p.conversationId === conversationId,
   );
   if (byConversation) return byConversation;
+  if (options.allowActiveFallback === false) return null;
   return activeProjectId ? (projects[activeProjectId] ?? null) : null;
 }
 
@@ -1519,15 +1532,24 @@ export async function handleTestControlAction(
   const payload = payloadOf(action);
 
   if (!isCommand(action.command)) {
-    postReceipt(context, {
-      status: "rejected",
-      reason: "unknown_command",
-      valid_commands: TEST_CONTROL_COMMANDS,
-    });
+    if (mayAnswerWithoutProject(context))
+      postReceipt(context, {
+        status: "rejected",
+        reason: "unknown_command",
+        valid_commands: TEST_CONTROL_COMMANDS,
+      });
     return;
   }
-  const project = findProjectForConversation(context.conversationId);
+  const project = findProjectForConversation(context.conversationId, {
+    allowActiveFallback: isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      ACTIVE_FALLBACK_MAX_AGE_MS,
+    ),
+  });
   if (!project) {
+    // A historic call re-sent by the socket must not wake the agent.
+    if (!mayAnswerWithoutProject(context)) return;
     postReceipt(context, {
       status: "rejected",
       reason: "no_project",
