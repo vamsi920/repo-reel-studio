@@ -199,6 +199,53 @@ describe("useActiveConversation — refetchInterval callback", () => {
     expect(result).toBe(3000);
   });
 
+  // BF-271: local backends never return an empty title. The adapter fills in
+  // "Conversation <first 5 chars of id>" until the real one arrives, so the
+  // header and tab title kept that placeholder until a reload.
+  it("returns 3000 while the title is the placeholder and the agent is executing", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    const result = intervalFn(
+      makeQuery({
+        id: "82617abc",
+        title: "Conversation 82617",
+        execution_status: ExecutionStatus.RUNNING,
+      }),
+    );
+
+    expect(result).toBe(3000);
+  });
+
+  it("returns 3000 while a just-created conversation that already finished still has the placeholder title", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    const result = intervalFn(
+      makeQuery({
+        id: "82617abc",
+        title: "Conversation 82617",
+        execution_status: ExecutionStatus.FINISHED,
+        created_at: new Date(Date.now() - 30_000).toISOString(),
+      }),
+    );
+
+    expect(result).toBe(3000);
+  });
+
+  it("returns 30000 for an old finished conversation that never got a title", () => {
+    const intervalFn = renderAndCaptureIntervalFn();
+
+    const result = intervalFn(
+      makeQuery({
+        id: "82617abc",
+        title: "Conversation 82617",
+        execution_status: ExecutionStatus.FINISHED,
+        created_at: "2024-01-01T00:00:00Z",
+      }),
+    );
+
+    expect(result).toBe(30000);
+  });
+
   it("returns 30000 when title is set, even while the agent is executing", () => {
     const intervalFn = renderAndCaptureIntervalFn();
 
@@ -281,7 +328,10 @@ describe("useActiveConversation — ConversationService sync", () => {
     const { rerender } = renderHook(() => useActiveConversation());
 
     expect(mockSetCurrentConversation).toHaveBeenLastCalledWith(
-      expect.objectContaining({ conversation_url: null, session_api_key: null }),
+      expect.objectContaining({
+        conversation_url: null,
+        session_api_key: null,
+      }),
     );
 
     // A later poll tick resolves with the sandbox's real URL/key, but

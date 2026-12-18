@@ -3,6 +3,31 @@ import { useOptionalConversationId } from "#/hooks/use-conversation-id";
 import { useUserConversation } from "./use-user-conversation";
 import ConversationService from "#/api/conversation-service/conversation-service.api";
 import { isExecutionActive } from "#/utils/status";
+import { ExecutionStatus } from "#/types/agent-server/core";
+import { getDefaultConversationTitle } from "#/api/agent-server-adapter";
+import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+
+/**
+ * How long after creation a conversation without a real title keeps
+ * fast-polling for it even when the agent has already stopped: a short task
+ * (`echo hi`) finishes before the title is generated.
+ */
+const TITLE_GRACE_MS = 3 * 60 * 1000;
+
+/**
+ * True while the conversation still waits for its generated title. Local
+ * backends never return an empty title: the adapter fills in the
+ * "Conversation <id>" placeholder, which counts as no title here.
+ */
+function isTitlePending(data: AppConversation): boolean {
+  if (!data.title) return isExecutionActive(data.execution_status);
+  if (data.title !== getDefaultConversationTitle(data.id)) return false;
+  // The placeholder: poll while the agent works or the conversation is new,
+  // but not forever for an old conversation that simply never got a title.
+  if (data.execution_status === ExecutionStatus.RUNNING) return true;
+  const createdAt = Date.parse(data.created_at ?? "");
+  return Number.isFinite(createdAt) && Date.now() - createdAt < TITLE_GRACE_MS;
+}
 
 export const useActiveConversation = () => {
   // Optional: the chat input renders on the home page too (no conversation
@@ -18,15 +43,15 @@ export const useActiveConversation = () => {
     actualConversationId,
     // Fast-poll (3 s) while: the sandbox URL is absent; the sandbox is PAUSED
     // (it keeps the stale conversation_url, so a missing-URL check alone misses
-    // the wake-up); or the agent is executing but has no title yet (the title
-    // lands asynchronously after conversation_url is already set).
+    // the wake-up); or the title is still pending (it lands asynchronously
+    // after conversation_url is already set, sometimes after the run ends).
     (query) => {
       const data = query.state.data;
       if (
         data &&
         (!data.conversation_url ||
           data.sandbox_status === "PAUSED" ||
-          (!data.title && isExecutionActive(data.execution_status)))
+          isTitlePending(data))
       ) {
         return 3000;
       }
