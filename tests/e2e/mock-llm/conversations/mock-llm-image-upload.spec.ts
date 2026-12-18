@@ -7,7 +7,8 @@
  *
  * Flow:
  *   1. Configure mock LLM profile via the settings API (skips UI setup).
- *   2. Register a scripted trajectory: one text reply with IMAGE_REPLY_TOKEN.
+ *   2. Register a scripted trajectory whose every reply is IMAGE_REPLY_TOKEN,
+ *      so the order of concurrent LLM requests cannot matter.
  *   3. Attach a minimal 1×1 PNG to the home-page chat input via the hidden
  *      file input (`data-testid="upload-image-input"`).
  *   4. Wait for the submit button to become enabled (image processed into
@@ -48,6 +49,8 @@ import { APP_HOME_PATH } from "../../support/app-paths";
 
 const USER_MESSAGE = "What is in this image?";
 const TRAJECTORY_NAME = "image-query";
+/** Title request + internal skill-analysis call + the agent's reply + a spare. */
+const TRAJECTORY_SLOTS = 4;
 
 // ── Test suite ────────────────────────────────────────────────────────────────
 
@@ -91,20 +94,26 @@ test.describe("mock-LLM image upload", () => {
     //    "understand" the image — we just want a reply that proves the LLM was
     //    called and the conversation completed successfully.
     //
-    //    ⚠️  Padding note (mirrors the automation test's pattern):
-    //    Public skills are bundled from @openhands/extensions at build time.
-    //    The agent-server may make one internal LLM call for skill-analysis
-    //    before the agent loop starts, consuming one trajectory slot.
-    //    Turn 0 is a throwaway empty response that absorbs this internal call.
-    //    Turn 1 is the agent's actual reply (IMAGE_REPLY_TOKEN).
-    //    Turn 2 is a safety buffer in case a follow-up internal call is made.
+    //    ⚠️  Every slot is the token reply (BF-266). The mock LLM hands out
+    //    scripted replies strictly in arrival order, and the agent-server can
+    //    send the conversation-title request, an internal skill-analysis call
+    //    and the agent's first call in the same millisecond. With a fixed
+    //    "padding, token, buffer" script, whichever request arrived second
+    //    took the token: when that was the title request, the agent got an
+    //    empty reply and the test failed. Giving every slot the token makes
+    //    the arrival order irrelevant. The assertions below still require the
+    //    token in an *agent* MessageEvent, so a title that happens to carry
+    //    it cannot satisfy them. The agent's text reply ends its turn, so
+    //    unused slots are harmless.
 
     await resetMockLLM(request); // clears request history too
-    await registerTrajectory(request, TRAJECTORY_NAME, [
-      { text: "" }, // 0: padding — absorbs any internal skill-activation call
-      { text: IMAGE_REPLY_TOKEN }, // 1: agent's actual reply
-      { text: "" }, // 2: safety buffer for any follow-up internal call
-    ]);
+    await registerTrajectory(
+      request,
+      TRAJECTORY_NAME,
+      Array.from({ length: TRAJECTORY_SLOTS }, () => ({
+        text: IMAGE_REPLY_TOKEN,
+      })),
+    );
     await activateTrajectory(request, TRAJECTORY_NAME);
 
     // ── 3. Navigate to the home page ──
