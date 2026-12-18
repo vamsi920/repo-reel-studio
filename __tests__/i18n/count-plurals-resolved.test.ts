@@ -78,12 +78,16 @@ describe("count strings in English", () => {
     ["SYNTH$PII_QUASI", "1 quasi-identifier", "2 quasi-identifiers"],
     ["USAGE$ACTIVITY_HEARD_AGAIN", "(1 conversation)", "(2 conversations)"],
     ["USAGE$ACTIVITY_FACTS_ADDED", "1 validated fact ", "2 validated facts "],
+    ["USAGE$LAST_WRITE_RECORDS", "1 record", "2 records"],
+    ["USAGE$ACTIVITY_SUPERSEDED", "1 earlier record", "2 earlier records"],
   ])("%s", (key, one, two) => {
     const singular = i18n.t(key, { count: 1 });
 
     expect(singular).toContain(one);
     expect(singular).not.toContain(`${one.trimEnd()}s`);
     expect(i18n.t(key, { count: 2 })).toContain(two);
+    // "record(s)" contains "1 record" but is still the wrong singular.
+    expect(`${singular} ${i18n.t(key, { count: 2 })}`).not.toContain("(s)");
   });
 });
 
