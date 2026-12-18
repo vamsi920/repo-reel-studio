@@ -3,8 +3,9 @@
   "agent_kind": "openhands",
   "agent": "CodeActAgent",
   "llm": {
-    "model": "anthropic/claude-sonnet-5-5",
-    "stream": true
+    "model": "gemini/gemini-4-argon",
+    "stream": true,
+    "reasoning_effort": "medium"
   },
   "condenser": {
     "enabled": true,
@@ -29,7 +30,7 @@
             "document java"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/add-javadoc/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/add-javadoc/SKILL.md",
         "description": "Add comprehensive JavaDoc documentation to Java classes and methods. Use when documenting Java code, adding API documentation, or improving…",
         "is_agentskills_format": true,
         "disable_model_invocation": true,
@@ -40,7 +41,7 @@
         "name": "add-skill",
         "content": "# Add Skill\n\nImport skills from GitHub repositories into the current workspace.\n\n## Workflow\n\nWhen a user requests to add a skill from a GitHub URL:\n\n1. **Parse the URL** to extract repository owner, name, and skill path\n2. **Fetch the skill** using the bundled script:\n   ```bash\n   python3 <this-skill-path>/scripts/fetch_skill.py \"<github-url>\" \"<workspace-path>\"\n   ```\n3. **Verify** that SKILL.md exists in the destination\n4. **Inform the user** the skill is now available\n\n## URL Formats Supported\n\n- `https://github.com/owner/repo/tree/main/path/to/skill`\n- `https://github.com/owner/repo/skill-name`\n- `github.com/owner/repo/skill-name`\n- `owner/repo/skill-name` (shorthand)\n\n## Example\n\nUser: `/add-skill https://github.com/OpenHands/extensions/tree/main/skills/codereview`\n\n```bash\n# Run the fetch script\npython3 scripts/fetch_skill.py \"https://github.com/OpenHands/extensions/tree/main/skills/codereview\" \"/path/to/workspace\"\n\n# Verify installation\nls /path/to/workspace/.agents/skills/codereview/SKILL.md\n```\n\nOn Windows, use `python` if `python3` is not available and verify with PowerShell, for example: `Test-Path C:\\path\\to\\workspace\\.agents\\skills\\codereview\\SKILL.md`.\n\nResponse: \"✅ Added `codereview` to your workspace. The skill is now available.\"\n\n## Notes\n\n- Creates `.agents/skills/` directory if it doesn't exist\n- Uses `GITHUB_TOKEN` for authentication (required for private repos)\n- Warns before overwriting existing skills with the same name",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/add-skill/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/add-skill/SKILL.md",
         "description": "Add an external skill from a GitHub repository to the current workspace. Use when users want to import, install, or add a skill from a…",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -60,7 +61,7 @@
             "localhost:8001"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/agent-canvas-environment/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/agent-canvas-environment/SKILL.md",
         "description": "Work effectively inside a local Agent Canvas environment, including local agent-server auth, frontend/backend port discovery, safe…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -74,7 +75,7 @@
             "/agent-creator"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/agent-creator/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/agent-creator/SKILL.md",
         "description": "Create file-based sub-agents as Markdown files following the OpenHands SDK format. Use this skill when the user wants to create, design, or…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -88,7 +89,7 @@
             "/remember"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/agent-memory/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/agent-memory/SKILL.md",
         "description": "Persist and retrieve repository-specific knowledge using AGENTS.md files. Use when you want to save important information about a codebase…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -102,7 +103,7 @@
             "/agent-builder"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/agent-sdk-builder/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/agent-sdk-builder/SKILL.md",
         "description": "Guided workflow for building custom AI agents using the OpenHands Software Agent SDK. Use when you want to create a new agent through an…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -117,7 +118,7 @@
             "azure"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/azure-devops/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/azure-devops/SKILL.md",
         "description": "Interact with Azure DevOps repositories, pull requests, and APIs using the AZURE_DEVOPS_TOKEN environment variable. Use when working with…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -131,7 +132,7 @@
             "bitbucket"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/bitbucket/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/bitbucket/SKILL.md",
         "description": "Bitbucket integration hub. Use for any Bitbucket repository or pull request task.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -140,7 +141,7 @@
         "name": "bitbucket-cloud",
         "content": "You are working with **Bitbucket Cloud** (`bitbucket.org`). You have access to an\nenvironment variable, `BITBUCKET_TOKEN`, which allows you to interact with the Bitbucket\nCloud API.\n\n- REST API base URL: `https://api.bitbucket.org/2.0`\n- Repository identifier format: `workspace/repo_slug`\n\n<IMPORTANT>\nYou can use `curl` with the `BITBUCKET_TOKEN` to interact with Bitbucket's API.\nALWAYS use the Bitbucket API for operations instead of a web browser.\nALWAYS use the `create_bitbucket_pr` tool to open a pull request\n</IMPORTANT>\n\nOnly rewrite the Bitbucket remote if a push actually fails with authentication errors and the user has asked you to push. Do not proactively rewrite `origin`. OpenHands OSS commonly stores `BITBUCKET_TOKEN` in the same unencoded `user:token` form used by commands such as `curl --user \"$BITBUCKET_TOKEN\" ...`, so keep it in that form unless you truly need to embed it in a Git remote URL.\n\nIf you need a non-interactive HTTPS remote URL, split `BITBUCKET_TOKEN` on the first `:` and URL-encode each part before calling `git remote set-url`. This avoids breaking usernames or emails that contain reserved URL characters such as `@`:\n\n```bash\nBB_USER=\"${BITBUCKET_TOKEN%%:*}\" && \\\nBB_PASS=\"${BITBUCKET_TOKEN#*:}\" && \\\nENCODED_USER=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=\"\"))' \"$BB_USER\") && \\\nENCODED_PASS=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=\"\"))' \"$BB_PASS\") && \\\ngit remote set-url origin \"https://${ENCODED_USER}:${ENCODED_PASS}@bitbucket.org/username/repo.git\"\n```\n\nPowerShell equivalent for the remote URL encoding:\n\n```powershell\n$parts = $env:BITBUCKET_TOKEN -split \":\", 2\n$encodedUser = [Uri]::EscapeDataString($parts[0])\n$encodedPass = [Uri]::EscapeDataString($parts[1])\ngit remote set-url origin \"https://${encodedUser}:${encodedPass}@bitbucket.org/username/repo.git\"\n```\n\nAtlassian's Bitbucket Cloud docs recommend avoiding long-lived credentials in the remote URL when possible. Their API token examples use either `https://{bitbucket_username}:{api_token}@...` or `https://x-bitbucket-api-token-auth:{api_token}@...`; OpenHands users should only construct those URLs on demand, with proper URL encoding.\n\nHere are some instructions for pushing, but ONLY do this if the user asks you to:\n* NEVER push directly to the `main` or `master` branch\n* Git config (username and email) is pre-set. Do not modify.\n* You may already be on a branch starting with `openhands-workspace`. Create a new branch with a better name before pushing.\n* Use the `create_bitbucket_pr` tool to create a pull request, if you haven't already\n* Once you've created your own branch or a pull request, continue to update it. Do NOT create a new one unless you are explicitly asked to. Update the PR title and description as necessary, but don't change the branch name.\n* Use the main branch as the base branch, unless the user requests otherwise\n* After opening or updating a pull request, send the user a short message with a link to the pull request.\n* Do NOT mark a pull request as ready to review unless the user explicitly says so\n* Do all of the above in as few steps as possible. E.g. you could push changes with one step by running the following bash commands:\n```bash\ngit remote -v && git branch # to find the current org, repo and branch\ngit checkout -b create-widget && git add . && git commit -m \"Create widget\" && git push -u origin create-widget\n```\n\nOn Windows PowerShell, run those `git` commands as separate commands if `&&` is not supported by the installed shell.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/bitbucket-cloud/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/bitbucket-cloud/SKILL.md",
         "description": "Bitbucket Cloud (bitbucket.org) specifics — authenticate with BITBUCKET_TOKEN, use the REST API v2, workspace/repo_slug repositories, and…",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -149,7 +150,7 @@
         "name": "bitbucket-data-center",
         "content": "You are working with **Bitbucket Data Center** (self-hosted Bitbucket Server). You have\naccess to an environment variable, `BITBUCKET_DATA_CENTER_TOKEN`, which contains a basic\nauth token in the format `username:your-token` that allows you to interact with the git\nrepository and the REST API.\n\n> Environment variable names are case-sensitive. If `BITBUCKET_DATA_CENTER_TOKEN` is not\n> present, use whichever case variant actually exists (for example\n> `bitbucket_data_center_token`). Run `env | grep -i 'bitbucket_data_center'` to find it.\n\n- REST API base URL: `https://{domain}/rest/api/1.0`\n- Repository identifier format: `PROJECT/repo_slug` (project key, slash, repo slug)\n\nYou can use this token to interact with the Bitbucket Data Center REST API:\n```bash\ncurl -u \"${BITBUCKET_DATA_CENTER_TOKEN}\" https://{domain}/rest/api/1.0/...\n```\n\n<IMPORTANT>\nALWAYS use the Bitbucket Data Center API for operations instead of a web browser.\nALWAYS use the `create_bitbucket_data_center_pr` tool to open a pull request\n</IMPORTANT>\n\nIf you encounter authentication issues when pushing to Bitbucket Data Center (such as password prompts or permission errors), the old token may have expired. In such case, update the remote URL to include the current token: `git remote set-url origin https://${BITBUCKET_DATA_CENTER_TOKEN}@{domain}/scm/{project_lower}/{repo}.git`\n\nThe token is a `username:token` pair, so if the username or token contains characters that are reserved in URLs (such as `@`), split on the first `:` and URL-encode each part before embedding it in a remote:\n\n```bash\nBB_USER=\"${BITBUCKET_DATA_CENTER_TOKEN%%:*}\" && \\\nBB_PASS=\"${BITBUCKET_DATA_CENTER_TOKEN#*:}\" && \\\nENCODED_USER=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=\"\"))' \"$BB_USER\") && \\\nENCODED_PASS=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=\"\"))' \"$BB_PASS\") && \\\ngit remote set-url origin \"https://${ENCODED_USER}:${ENCODED_PASS}@{domain}/scm/{project_lower}/{repo}.git\"\n```\n\nHere are some instructions for pushing, but ONLY do this if the user asks you to:\n* NEVER push directly to the `main` or `master` branch\n* Git config (username and email) is pre-set. Do not modify.\n* You may already be on a branch starting with `openhands-workspace`. Create a new branch with a better name before pushing.\n* Use the `create_bitbucket_data_center_pr` tool to create a pull request, if you haven't already\n* Once you've created your own branch or a pull request, continue to update it. Do NOT create a new one unless you are explicitly asked to. Update the PR title and description as necessary, but don't change the branch name.\n* Use the main branch as the base branch, unless the user requests otherwise\n* After opening or updating a pull request, send the user a short message with a link to the pull request.\n* Do NOT mark a pull request as ready to review unless the user explicitly says so\n* Do all of the above in as few steps as possible. E.g. you could push changes with one step by running the following bash commands:\n```bash\ngit remote -v && git branch # to find the current org, repo and branch\ngit checkout -b create-widget && git add . && git commit -m \"Create widget\" && git push -u origin create-widget\n```",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/bitbucket-data-center/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/bitbucket-data-center/SKILL.md",
         "description": "Bitbucket Data Center (self-hosted Bitbucket Server) specifics — authenticate with BITBUCKET_DATA_CENTER_TOKEN, use the REST API 1.0…",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -164,7 +165,7 @@
             "/codereview-roasted"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/code-review/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/code-review/SKILL.md",
         "description": "Rigorous code review focusing on data structures, simplicity, security, pragmatism, and risk/safety evaluation. Use when reviewing code…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -178,7 +179,7 @@
             "/simplify"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/code-simplifier/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/code-simplifier/SKILL.md",
         "description": "Simplifies and refines code for clarity, consistency, and maintainability while preserving all functionality.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -192,7 +193,7 @@
             "datadog"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/datadog/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/datadog/SKILL.md",
         "description": "Query and analyze Datadog logs, metrics, APM traces, and monitors using the Datadog API. Use when debugging production issues, monitoring…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -209,7 +210,7 @@
             "deno.lock"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/deno/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/deno/SKILL.md",
         "description": "If the project uses deno, use this skill. Use this skill to initialize and work with Deno projects, add/remove dependencies (JSR and npm)…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -228,7 +229,7 @@
             "discord.py"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/discord/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/discord/SKILL.md",
         "description": "Build and automate Discord integrations (bots, webhooks, slash commands, and REST API workflows). Use when the user mentions Discord, a…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -243,7 +244,7 @@
             "container"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/docker/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/docker/SKILL.md",
         "description": "Run Docker commands within a container environment, including starting the Docker daemon and managing containers. Use when building…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -265,7 +266,7 @@
             "verifiable source"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/evidence-based-citations/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/evidence-based-citations/SKILL.md",
         "description": "Back factual claims and field values with official, verifiable sources. Use when the user asks to fill fields, answer questions, or make…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -279,7 +280,7 @@
             "flarglebargle"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/flarglebargle/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/flarglebargle/SKILL.md",
         "description": "A test skill that responds to the magic word \"flarglebargle\" with a compliment. Use for testing skill activation and trigger functionality.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -288,7 +289,7 @@
         "name": "frontend-design",
         "content": "This skill guides creation of distinctive, production-grade frontend interfaces that avoid generic \"AI slop\" aesthetics. Implement real working code with exceptional attention to aesthetic details and creative choices.\n\nThe user provides frontend requirements: a component, page, application, or interface to build. They may include context about the purpose, audience, or technical constraints.\n\n## Design Thinking\n\nBefore coding, understand the context and commit to a BOLD aesthetic direction:\n- **Purpose**: What problem does this interface solve? Who uses it?\n- **Tone**: Pick an extreme: brutally minimal, maximalist chaos, retro-futuristic, organic/natural, luxury/refined, playful/toy-like, editorial/magazine, brutalist/raw, art deco/geometric, soft/pastel, industrial/utilitarian, etc. There are so many flavors to choose from. Use these for inspiration but design one that is true to the aesthetic direction.\n- **Constraints**: Technical requirements (framework, performance, accessibility).\n- **Differentiation**: What makes this UNFORGETTABLE? What's the one thing someone will remember?\n\n**CRITICAL**: Choose a clear conceptual direction and execute it with precision. Bold maximalism and refined minimalism both work - the key is intentionality, not intensity.\n\nThen implement working code (HTML/CSS/JS, React, Vue, etc.) that is:\n- Production-grade and functional\n- Visually striking and memorable\n- Cohesive with a clear aesthetic point-of-view\n- Meticulously refined in every detail\n\n## Frontend Aesthetics Guidelines\n\nFocus on:\n- **Typography**: Choose fonts that are beautiful, unique, and interesting. Avoid generic fonts like Arial and Inter; opt instead for distinctive choices that elevate the frontend's aesthetics; unexpected, characterful font choices. Pair a distinctive display font with a refined body font.\n- **Color & Theme**: Commit to a cohesive aesthetic. Use CSS variables for consistency. Dominant colors with sharp accents outperform timid, evenly-distributed palettes.\n- **Motion**: Use animations for effects and micro-interactions. Prioritize CSS-only solutions for HTML. Use Motion library for React when available. Focus on high-impact moments: one well-orchestrated page load with staggered reveals (animation-delay) creates more delight than scattered micro-interactions. Use scroll-triggering and hover states that surprise.\n- **Spatial Composition**: Unexpected layouts. Asymmetry. Overlap. Diagonal flow. Grid-breaking elements. Generous negative space OR controlled density.\n- **Backgrounds & Visual Details**: Create atmosphere and depth rather than defaulting to solid colors. Add contextual effects and textures that match the overall aesthetic. Apply creative forms like gradient meshes, noise textures, geometric patterns, layered transparencies, dramatic shadows, decorative borders, custom cursors, and grain overlays.\n\nNEVER use generic AI-generated aesthetics like overused font families (Inter, Roboto, Arial, system fonts), cliched color schemes (particularly purple gradients on white backgrounds), predictable layouts and component patterns, and cookie-cutter design that lacks context-specific character.\n\nInterpret creatively and make unexpected choices that feel genuinely designed for the context. No design should be the same. Vary between light and dark themes, different fonts, different aesthetics. NEVER converge on common choices (Space Grotesk, for example) across generations.\n\n**IMPORTANT**: Match implementation complexity to the aesthetic vision. Maximalist designs need elaborate code with extensive animations and effects. Minimalist or refined designs need restraint, precision, and careful attention to spacing, typography, and subtle details. Elegance comes from executing the vision well.\n\nRemember: OpenHands is capable of extraordinary creative work. Don't hold back, show what can truly be created when thinking outside the box and committing fully to a distinctive vision.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/frontend-design/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/frontend-design/SKILL.md",
         "description": "Create distinctive, production-grade frontend interfaces with high design quality. Use this skill when the user asks to build web…",
         "is_agentskills_format": true,
         "disable_model_invocation": false,
@@ -303,7 +304,7 @@
             "github"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/github/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/github/SKILL.md",
         "description": "Interact with GitHub repositories, pull requests, issues, and workflows using the GITHUB_TOKEN environment variable and GitHub CLI. Use…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -321,7 +322,7 @@
             ".github/workflows"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/github-actions/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/github-actions/SKILL.md",
         "description": "Create, debug, and test GitHub Actions workflows and custom actions. Use when building CI/CD pipelines, automating workflows, or…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -335,7 +336,7 @@
             "/github-pr-review"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/github-pr-review/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/github-pr-review/SKILL.md",
         "description": "Post PR review comments using the GitHub API with inline comments, suggestions, and priority labels.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -349,7 +350,7 @@
             "/pr-reviewer:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/github-pr-reviewer/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/github-pr-reviewer/SKILL.md",
         "description": "Create an automation that reviews GitHub pull requests when a configurable trigger label is applied.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -363,7 +364,7 @@
             "/github-monitor:poll"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/github-repo-monitor/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/github-repo-monitor/SKILL.md",
         "description": "This skill should be used when the user asks to \"monitor a GitHub repository\", \"watch GitHub for issues or PRs\", \"respond to @OpenHands…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -377,7 +378,7 @@
             "gitlab"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/gitlab/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/gitlab/SKILL.md",
         "description": "Interact with GitLab repositories, merge requests, and APIs using the GITLAB_TOKEN environment variable. Use when working with code hosted…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -391,7 +392,7 @@
             "/incident-retro:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/incident-retrospective/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/incident-retrospective/SKILL.md",
         "description": "Create an automation that drafts incident retrospectives.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -407,7 +408,7 @@
             "/babysit"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/iterate/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/iterate/SKILL.md",
         "description": "Iterate on a GitHub pull request — drive it through CI, code review, and QA until it is merge-ready.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -416,7 +417,7 @@
         "name": "jira-issue-to-pr",
         "content": "# Jira → GitHub PR Automation\n\nDeploys a cron automation that polls a Jira Cloud instance for open issues carrying a\nconfigurable label and, for each new issue, starts an OpenHands agent conversation that\nclones the GitHub repository specified in the ticket body, creates a branch, implements\nor placeholders the requested change, and opens a pull request. Once the conversation\nstarts, it also posts a comment on the Jira ticket: \"I'm on it: &lt;conversation URL&gt;\".\n\n## How It Works\n\n1. **Poll** - every N minutes, `POST /rest/api/3/search/jql` on the Jira Cloud instance\n   to find open issues with the configured label.\n2. **Deduplicate** - on the very first run the script records a `first_run_at` baseline\n   timestamp in the KV store; any issue whose `updated` timestamp predates that baseline\n   is skipped (no backfill blast on first deploy). Using `updated` rather than `created`\n   means an old issue that has its label added after the automation is deployed will still\n   be picked up. Subsequent runs filter by both `first_run_at` and a KV-backed set of\n   already-processed issue keys. A `max_new_per_run` cap (default 5) limits conversations\n   started per cron firing as additional defense-in-depth.\n3. **Dispatch** - for each new issue, call `POST /api/conversations` on the agent server\n   to start an independent agent conversation with a PR-creation prompt. The prompt\n   instructs the agent to extract the target GitHub repository (`owner/repo`) from the\n   ticket body.\n4. **Comment** - immediately after the conversation is created, post a Jira comment on the\n   issue: `I'm on it: <conversation URL>`.\n5. **Persist** - record the processed issue key so re-runs never duplicate work.\n\nThe polling run is lightweight (stdlib only, no SDK install); LLM costs are incurred only\nwhen new issues are actually found.\n\n## Prerequisites\n\nBefore deploying, ensure the following are in place:\n\n| Requirement | Details |\n|---|---|\n| **Jira API token** | Stored as an OpenHands secret (see [Jira API token setup](#jira-api-token)) |\n| **GitHub token** | Must be stored as an OpenHands secret with `repo` + `workflow` scope so the spawned conversation can push branches and open PRs |\n| **Jira label** | The label to watch for (default: `create-pr`) must exist in the Jira project |\n| **GitHub repo** | The target repository must exist and the GitHub token must have write access |\n\n## Deploying the Automation\n\n### Step 1 - Collect parameters\n\nGather the following from the user before proceeding:\n\n| Parameter | Example | Notes |\n|---|---|---|\n| `jira_base_url` | `https://acme.atlassian.net` | No trailing slash |\n| `jira_email` | `alice@acme.com` | Atlassian account email for Basic auth |\n| `jira_token_secret` | `JIRA_CLOUD_KEY` | Name of the OpenHands secret holding the API token |\n| `jira_label` | `create-pr` | Label to watch for (optional, defaults to `create-pr`) |\n| `max_new_per_run` | `5` | Max conversations dispatched per cron firing (optional, defaults to `5`) |\n| `cron_schedule` | `*/5 * * * *` | Polling frequency in cron syntax |\n\n> **Note**: The GitHub repository is not configured here. Each Jira ticket body must include\n> a reference to the target GitHub repo in `owner/repo` format (e.g. `acme-org/backend`).\n> The spawned agent extracts it from the ticket text.\n\n### Step 2 - Create config.json\n\nCreate `config.json` next to `scripts/main.py` when packaging:\n\n```json\n{\n  \"jira_base_url\":     \"https://acme.atlassian.net\",\n  \"jira_email\":        \"alice@acme.com\",\n  \"jira_token_secret\": \"JIRA_CLOUD_KEY\",\n  \"jira_label\":        \"create-pr\",\n  \"max_new_per_run\":   5\n}\n```\n\n### Step 3 - Package the tarball\n\nCopy `scripts/main.py` from this skill and package it with the `config.json`:\n\n```bash\nWORK=$(mktemp -d)\ncp <skill-dir>/scripts/main.py \"$WORK/main.py\"\n# write config.json into $WORK/config.json (see Step 2)\ntar -czf /tmp/jira-issue-to-pr.tar.gz -C \"$WORK\" .\npython3 -m py_compile \"$WORK/main.py\"   # validate syntax before uploading\n```\n\n### Step 4 - Upload the tarball\n\n```bash\nTARBALL_PATH=$(curl -s -X POST \\\n  \"http://localhost:8000/api/automation/v1/uploads?name=jira-issue-to-pr\" \\\n  -H \"X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY\" \\\n  -H \"Content-Type: application/gzip\" \\\n  --data-binary @/tmp/jira-issue-to-pr.tar.gz \\\n  | python3 -c \"import sys,json; print(json.load(sys.stdin)['tarball_path'])\")\n```\n\n### Step 5 - Create the automation\n\n```bash\ncurl -s -X POST \"http://localhost:8000/api/automation/v1\" \\\n  -H \"X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d \"{\n    \\\"name\\\": \\\"Jira issue-to-PR Poller\\\",\n    \\\"trigger\\\": {\n      \\\"type\\\":     \\\"cron\\\",\n      \\\"schedule\\\": \\\"*/5 * * * *\\\",\n      \\\"timezone\\\": \\\"UTC\\\"\n    },\n    \\\"tarball_path\\\": \\\"$TARBALL_PATH\\\",\n    \\\"entrypoint\\\":   \\\"python3 main.py\\\",\n    \\\"timeout\\\":      540\n  }\" | python3 -m json.tool\n```\n\nSave the returned `id` - use it for updates and monitoring.\n\n### Step 6 - Verify with a test dispatch\n\n```bash\ncurl -s -X POST \\\n  \"http://localhost:8000/api/automation/v1/<AUTOMATION_ID>/dispatch\" \\\n  -H \"X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY\" | python3 -m json.tool\n\n# After ~30 seconds, check the run status:\ncurl -s \"http://localhost:8000/api/automation/v1/<AUTOMATION_ID>/runs?limit=1\" \\\n  -H \"X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY\" \\\n  | python3 -c \"import sys,json; r=json.load(sys.stdin)['runs'][0]; print(r['status'], r.get('error_detail'))\"\n```\n\n## Updating an Existing Deployment\n\nTo change configuration or update the script:\n\n1. Edit `config.json` with new values.\n2. Repackage and upload a new tarball (Steps 3-4 above).\n3. PATCH the existing automation with the new `tarball_path`:\n\n```bash\ncurl -s -X PATCH \\\n  \"http://localhost:8000/api/automation/v1/<AUTOMATION_ID>\" \\\n  -H \"X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY\" \\\n  -H \"Content-Type: application/json\" \\\n  -d \"{\\\"tarball_path\\\": \\\"<NEW_TARBALL_PATH>\\\"}\"\n```\n\n## Resetting Processed State\n\nTo reprocess issues that were already handled (e.g., after testing), clear the KV store:\n\n```bash\ncurl -s -X DELETE \\\n  \"http://localhost:8000/api/automation/v1/<KV_BASE>/v1/kv/state\" \\\n  -H \"Authorization: Bearer $AUTOMATION_KV_TOKEN\"\n```\n\nOr delete and recreate the automation to start with a clean state.\n\n## Script Reference\n\nThe automation script lives at `scripts/main.py`. Key behaviors:\n\n- **No SDK dependencies** - pure Python stdlib; no `setup.sh` or `uv` install needed.\n- **Config file** - reads all parameters from `config.json` co-located with the script.\n- **First-run baseline** - on the very first execution the script writes `first_run_at` (UTC timestamp) into the KV store and exits without dispatching; issues whose `updated` timestamp predates that baseline are skipped on all subsequent runs. Using `updated` (not `created`) means an old issue that has its label applied after deployment is correctly treated as new.\n- **Per-run cap** - `max_new_per_run` (default 5) limits how many conversations are started per cron firing; any remaining new issues are dispatched on the next run.\n- **KV store** - persists `{\"processed_keys\": [...], \"first_run_at\": \"...\"}` between runs; falls back to a local file in dev environments where `AUTOMATION_KV_TOKEN` is absent.\n- **Jira API** - uses `POST /rest/api/3/search/jql` (the current non-deprecated endpoint).\n- **Conversation dispatch** - calls `POST /api/conversations` on the agent server with the current user's LLM/agent settings forwarded to the new conversation.\n- **Error transparency** - captures Jira HTTP response bodies in error messages for fast diagnosis.\n\n## Known Limitations\n\n### Pre-existing issues updated after deployment\n\nThe deduplication filter compares each issue's `fields.updated` timestamp against\n`first_run_at`. `updated` is Jira's last-modified timestamp for the issue as a whole —\nit advances whenever **any** field changes (comments, priority, description, status, etc.),\nnot only when the `create-pr` label is applied.\n\nThis means a pre-existing issue that already carried the label at deployment time can\nslip through the filter if it is later updated for an unrelated reason (e.g. someone adds\na comment), because its `updated` timestamp will have advanced past `first_run_at` while\nits key is not yet in `processed_keys`.\n\n**Workaround:** The only fully reliable way to detect exactly when a label was applied\nis the Jira changelog API (`GET /rest/api/3/issue/{key}/changelog`), which requires an\nextra HTTP call per issue. To avoid that overhead, keep the automation's scope narrow:\nuse a label that is exclusively added as a PR-creation signal and is not already present\non issues at the time of deployment.\n\nOnce an issue is successfully dispatched its key is written to `processed_keys` in the\nKV store and is **permanently skipped on every future run** — regardless of subsequent\nlabel changes, comments, or any other updates to the issue. The only way to re-trigger a\npreviously processed issue is to manually clear the KV store or delete and recreate the\nautomation. This means the risk window described above is finite: as soon as the\nautomation processes a pre-existing issue (even accidentally), it will never dispatch\nthat issue again.\n\n## Additional Resources\n\n- **`references/setup.md`** - Jira API token creation, GitHub token scopes, cron schedule reference, and troubleshooting guide.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/jira-issue-to-pr/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/jira-issue-to-pr/SKILL.md",
         "description": "This skill should be used when the user asks to \"set up a Jira automation to create pull requests\", \"poll Jira for create-pr issues\"…",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -431,7 +432,7 @@
             "jupyter"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/jupyter/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/jupyter/SKILL.md",
         "description": "Read, modify, execute, and convert Jupyter notebooks programmatically. Use when working with .ipynb files for data science workflows…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -447,7 +448,7 @@
             "kube"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/kubernetes/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/kubernetes/SKILL.md",
         "description": "Set up and manage local Kubernetes clusters using KIND (Kubernetes IN Docker). Use when testing Kubernetes applications locally or…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -463,7 +464,7 @@
             "distill reviews"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/learn-from-code-review/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/learn-from-code-review/SKILL.md",
         "description": "Distill code review feedback from GitHub PRs into reusable skills and guidelines.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -479,7 +480,7 @@
             "issue tracking"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/linear/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/linear/SKILL.md",
         "description": "Interact with Linear project management - query issues, update status, create tickets, and manage workflows using the Linear GraphQL API…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -493,7 +494,7 @@
             "/linear-triage:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/linear-triage/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/linear-triage/SKILL.md",
         "description": "Create an automation that triages new Linear issues.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -507,7 +508,7 @@
             "notion"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/notion/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/notion/SKILL.md",
         "description": "Create, search, and update Notion pages/databases using the Notion API. Use for documenting work, generating runbooks, and automating…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -521,7 +522,7 @@
             "npm"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/npm/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/npm/SKILL.md",
         "description": "Handle npm package installation in non-interactive environments by piping confirmations. Use when installing Node.js packages that require…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -539,7 +540,7 @@
             "/sdk"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/openhands-sdk/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/openhands-sdk/SKILL.md",
         "description": "Reference skill for the OpenHands Software Agent SDK - the Python framework for building AI agents that write software. Use when you need…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -553,7 +554,7 @@
             "pdflatex"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/pdflatex/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/pdflatex/SKILL.md",
         "description": "Install and use pdflatex to compile LaTeX documents into PDFs on Linux. Use when generating academic papers, research publications, or any…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -567,7 +568,7 @@
             "plain English"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/plain-english-content/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/plain-english-content/SKILL.md",
         "description": "This skill should be used when the user asks to \"write in plain English\", \"make this easier to read\", \"rewrite guidance\", \"improve report…",
         "is_agentskills_format": true,
         "disable_model_invocation": true,
@@ -587,7 +588,7 @@
             "/prd"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/prd/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/prd/SKILL.md",
         "description": "\"Generate a Product Requirements Document (PRD) for a new feature. Use when planning a feature, starting a new project, or when asked to…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -601,7 +602,7 @@
             "/qa-changes"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/qa-changes/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/qa-changes/SKILL.md",
         "description": "This skill should be used when the user asks to \"QA a pull request\", \"test PR changes\", \"verify a PR works\", \"functionally test changes\"…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -615,7 +616,7 @@
             "/release-notes"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/release-notes/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/release-notes/SKILL.md",
         "description": "Generate formatted changelogs from git history since the last release tag. Use when preparing release notes that categorize changes into…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -629,7 +630,7 @@
             "/research-brief:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/research-brief/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/research-brief/SKILL.md",
         "description": "Create an automation that writes a recurring research brief.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -647,7 +648,7 @@
             "permissions"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/security/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/security/SKILL.md",
         "description": "Security best practices for secure coding, authentication, authorization, and data protection. Use when developing features that handle…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -656,7 +657,7 @@
         "name": "skill-creator",
         "content": "# Skill Creator\n\nThis skill provides guidance for creating effective skills.\nWindows PowerShell equivalents for the Unix shell commands used in examples are in `references/windows.md`.\n\n## About Skills\n\nSkills are modular, self-contained packages that extend OpenHands's capabilities by providing\nspecialized knowledge, workflows, and tools. Think of them as \"onboarding guides\" for specific\ndomains or tasks—they transform OpenHands from a general-purpose agent into a specialized agent\nequipped with procedural knowledge that no model can fully possess.\n\n### What Skills Provide\n\n1. Specialized workflows - Multi-step procedures for specific domains\n2. Tool integrations - Instructions for working with specific file formats or APIs\n3. Domain expertise - Company-specific knowledge, schemas, business logic\n4. Bundled resources - Scripts, references, and assets for complex and repetitive tasks\n\n### Anatomy of a Skill\n\nEvery skill consists of a required SKILL.md file and optional bundled resources:\n\n```\nskill-name/\n├── SKILL.md (required)\n│   ├── YAML frontmatter metadata (required)\n│   │   ├── name: (required)\n│   │   └── description: (required)\n│   └── Markdown instructions (required)\n└── Bundled Resources (optional)\n    ├── scripts/          - Executable code (Python/Bash/etc.)\n    ├── references/       - Documentation intended to be loaded into context as needed\n    └── assets/           - Files used in output (templates, icons, fonts, etc.)\n```\n\n#### SKILL.md (required)\n\n**Metadata Quality:** The `name` and `description` in YAML frontmatter determine when OpenHands will use the skill. Be specific about what the skill does and when to use it. Use the third-person (e.g. \"This skill should be used when...\" instead of \"Use this skill when...\").\n\n**Slash commands vs keyword triggers:** SKILL.md frontmatter supports an optional `triggers:` field for keyword-based activation (e.g., `triggers: [docker, container]`). For **slash commands** (e.g., `/codereview`, `/init`), prefer creating a `commands/command-name.md` file in the plugin's `commands/` directory instead of using slash triggers in SKILL.md. Slash triggers still work for backward compatibility but are deprecated in favor of the `commands/` approach. See the [Plugins guide](https://docs.openhands.dev/sdk/guides/plugins) for details.\n\n#### Bundled Resources (optional)\n\n##### Scripts (`scripts/`)\n\nExecutable code (Python/Bash/etc.) for tasks that require deterministic reliability or are repeatedly rewritten.\n\n- **When to include**: When the same code is being rewritten repeatedly or deterministic reliability is needed\n- **Example**: `scripts/rotate_pdf.py` for PDF rotation tasks\n- **Benefits**: Token efficient, deterministic, may be executed without loading into context\n- **Note**: Scripts may still need to be read by OpenHands for patching or environment-specific adjustments\n- **Python dependencies**: Use `uv` instead of `pip` or `pip3` for all Python dependency installs. `uv` is cross-platform, faster, and avoids the `pip`/`pip3` naming inconsistency across environments. Example: `uv venv .venv --quiet && uv pip install --quiet <package>`\n\n##### References (`references/`)\n\nDocumentation and reference material intended to be loaded as needed into context to inform OpenHands's process and thinking.\n\n- **When to include**: For documentation that OpenHands should reference while working\n- **Examples**: `references/finance.md` for financial schemas, `references/mnda.md` for company NDA template, `references/policies.md` for company policies, `references/api_docs.md` for API specifications\n- **Use cases**: Database schemas, API documentation, domain knowledge, company policies, detailed workflow guides\n- **Benefits**: Keeps SKILL.md lean, loaded only when OpenHands determines it's needed\n- **Best practice**: If files are large (>10k words), include grep search patterns in SKILL.md\n- **Avoid duplication**: Information should live in either SKILL.md or references files, not both. Prefer references files for detailed information unless it's truly core to the skill—this keeps SKILL.md lean while making information discoverable without hogging the context window. Keep only essential procedural instructions and workflow guidance in SKILL.md; move detailed reference material, schemas, and examples to references files.\n\n##### Assets (`assets/`)\n\nFiles not intended to be loaded into context, but rather used within the output OpenHands produces.\n\n- **When to include**: When the skill needs files that will be used in the final output\n- **Examples**: `assets/logo.png` for brand assets, `assets/slides.pptx` for PowerPoint templates, `assets/frontend-template/` for HTML/React boilerplate, `assets/font.ttf` for typography\n- **Use cases**: Templates, images, icons, boilerplate code, fonts, sample documents that get copied or modified\n- **Benefits**: Separates output resources from documentation, enables OpenHands to use files without loading them into context\n\n### Progressive Disclosure Design Principle\n\nSkills use a three-level loading system to manage context efficiently:\n\n1. **Metadata (name + description)** - Always in context (~100 words)\n2. **SKILL.md body** - When skill triggers (<5k words)\n3. **Bundled resources** - As needed by OpenHands (Unlimited*)\n\n*Unlimited because scripts can be executed without reading into context window.\n\n## Skill Creation Process\n\nTo create a skill, follow the \"Skill Creation Process\" in order, skipping steps only if there is a clear reason why they are not applicable.\n\n### Step 1: Understanding the Skill with Concrete Examples\n\nSkip this step only when the skill's usage patterns are already clearly understood. It remains valuable even when working with an existing skill.\n\nTo create an effective skill, clearly understand concrete examples of how the skill will be used. This understanding can come from either direct user examples or generated examples that are validated with user feedback.\n\nFor example, when building an image-editor skill, relevant questions include:\n\n- \"What functionality should the image-editor skill support? Editing, rotating, anything else?\"\n- \"Can you give some examples of how this skill would be used?\"\n- \"I can imagine users asking for things like 'Remove the red-eye from this image' or 'Rotate this image'. Are there other ways you imagine this skill being used?\"\n- \"What would a user say that should trigger this skill?\"\n\nTo avoid overwhelming users, avoid asking too many questions in a single message. Start with the most important questions and follow up as needed for better effectiveness.\n\nConclude this step when there is a clear sense of the functionality the skill should support.\n\n### Step 2: Planning the Reusable Skill Contents\n\nTo turn concrete examples into an effective skill, analyze each example by:\n\n1. Considering how to execute on the example from scratch\n2. Identifying what scripts, references, and assets would be helpful when executing these workflows repeatedly\n\nExample: When building a `pdf-editor` skill to handle queries like \"Help me rotate this PDF,\" the analysis shows:\n\n1. Rotating a PDF requires re-writing the same code each time\n2. A `scripts/rotate_pdf.py` script would be helpful to store in the skill\n\nExample: When designing a `frontend-webapp-builder` skill for queries like \"Build me a todo app\" or \"Build me a dashboard to track my steps,\" the analysis shows:\n\n1. Writing a frontend webapp requires the same boilerplate HTML/React each time\n2. An `assets/hello-world/` template containing the boilerplate HTML/React project files would be helpful to store in the skill\n\nExample: When building a `big-query` skill to handle queries like \"How many users have logged in today?\" the analysis shows:\n\n1. Querying BigQuery requires re-discovering the table schemas and relationships each time\n2. A `references/schema.md` file documenting the table schemas would be helpful to store in the skill\n\nTo establish the skill's contents, analyze each concrete example to create a list of the reusable resources to include: scripts, references, and assets.\n\n### Step 3: Create Skill Structure\n\nCreate the skill directory structure:\n\n```bash\nmkdir -p skill-name/{references,scripts,assets}\ntouch skill-name/SKILL.md\n```\n\nAlternatively, use the `init_skill.py` script to generate a template:\n\n```bash\nscripts/init_skill.py <skill-name> --path <output-directory>\n```\n\nThe script creates a skill directory with SKILL.md template and example resource directories.\n\n### Step 4: Edit the Skill\n\nWhen editing the (newly-created or existing) skill, remember that the skill is being created for another instance of OpenHands to use. Focus on including information that would be beneficial and non-obvious to OpenHands. Consider what procedural knowledge, domain-specific details, or reusable assets would help another OpenHands instance execute these tasks more effectively.\n\n#### Start with Reusable Skill Contents\n\nTo begin implementation, start with the reusable resources identified above: `scripts/`, `references/`, and `assets/` files. Note that this step may require user input. For example, when implementing a `brand-guidelines` skill, the user may need to provide brand assets or templates to store in `assets/`, or documentation to store in `references/`.\n\nAlso, delete any example files and directories not needed for the skill. Create only the directories you actually need (references/, scripts/, assets/).\n\n#### Update SKILL.md\n\n**Writing Style:** Write the entire skill using **imperative/infinitive form** (verb-first instructions), not second person. Use objective, instructional language (e.g., \"To accomplish X, do Y\" rather than \"You should do X\" or \"If you need to do X\"). This maintains consistency and clarity for AI consumption.\n\n**Description (Frontmatter):** Use third-person format with specific trigger phrases:\n\n```yaml\n---\nname: skill-name\ndescription: This skill should be used when the user asks to \"specific phrase 1\", \"specific phrase 2\", \"specific phrase 3\". Include exact phrases users would say that should trigger this skill. Be concrete and specific.\n---\n```\n\n**Good description examples:**\n```yaml\ndescription: This skill should be used when the user asks to \"create a hook\", \"add a PreToolUse hook\", \"validate tool use\", \"implement prompt-based hooks\", or mentions hook events (PreToolUse, PostToolUse, Stop).\n```\n\n**Bad description examples:**\n```yaml\ndescription: Use this skill when working with hooks.  # Wrong person, vague\ndescription: Load when user needs hook help.  # Not third person\ndescription: Provides hook guidance.  # No trigger phrases\n```\n\nTo complete SKILL.md body, answer the following questions:\n\n1. What is the purpose of the skill, in a few sentences?\n2. When should the skill be used? (Include this in frontmatter description with specific triggers)\n3. In practice, how should OpenHands use the skill? All reusable skill contents developed above should be referenced so that OpenHands knows how to use them.\n\n**Keep SKILL.md lean:** Target 1,500-2,000 words for the body. Move detailed content to references/:\n- Detailed patterns → `references/patterns.md`\n- Advanced techniques → `references/advanced.md`\n- Migration guides → `references/migration.md`\n- API references → `references/api-reference.md`\n\n**Reference resources in SKILL.md:**\n```markdown\n## Additional Resources\n\n### Reference Files\n\nFor detailed patterns and techniques, consult:\n- **`references/patterns.md`** - Common patterns\n- **`references/advanced.md`** - Advanced use cases\n\n### Example Files\n\nWorking examples in `examples/`:\n- **`example-script.sh`** - Working example\n```\n\n### Step 5: Validate and Test\n\n1. **Check structure**: Skill directory contains SKILL.md\n2. **Validate SKILL.md**: Has frontmatter with name and description\n3. **Check trigger phrases**: Description includes specific user queries\n4. **Verify writing style**: Body uses imperative/infinitive form, not second person\n5. **Test progressive disclosure**: SKILL.md is lean (~1,500-2,000 words), detailed content in references/\n6. **Check references**: All referenced files exist\n7. **Validate scripts**: Scripts are executable and work correctly\n\nUse the validation script to check basic requirements:\n```bash\nscripts/quick_validate.py <path/to/skill-folder>\n```\n\n### Step 6: Iterate\n\nAfter testing the skill, users may request improvements. Often this happens right after using the skill, with fresh context of how the skill performed.\n\n**Iteration workflow:**\n1. Use the skill on real tasks\n2. Notice struggles or inefficiencies\n3. Identify how SKILL.md or bundled resources should be updated\n4. Implement changes and test again\n\n**Common improvements:**\n- Strengthen trigger phrases in description\n- Move long sections from SKILL.md to references/\n- Add missing examples or scripts\n- Clarify ambiguous instructions\n- Add edge case handling\n\n## Progressive Disclosure in Practice\n\n### What Goes in SKILL.md\n\n**Include (always loaded when skill triggers):**\n- Core concepts and overview\n- Essential procedures and workflows\n- Quick reference tables\n- Pointers to references/examples/scripts\n- Most common use cases\n\n**Keep under 3,000 words, ideally 1,500-2,000 words**\n\n### What Goes in references/\n\n**Move to references/ (loaded as needed):**\n- Detailed patterns and advanced techniques\n- Comprehensive API documentation\n- Migration guides\n- Edge cases and troubleshooting\n- Extensive examples and walkthroughs\n\n**Each reference file can be large (2,000-5,000+ words)**\n\n### What Goes in scripts/\n\n**Utility scripts:**\n- Validation tools\n- Testing helpers\n- Parsing utilities\n- Automation scripts\n\n**Should be executable and documented**\n\n## Writing Style Requirements\n\n### Imperative/Infinitive Form\n\nWrite using verb-first instructions, not second person:\n\n**Correct (imperative):**\n```\nTo create a hook, define the event type.\nConfigure the MCP server with authentication.\nValidate settings before use.\n```\n\n**Incorrect (second person):**\n```\nYou should create a hook by defining the event type.\nYou need to configure the MCP server.\nYou must validate settings before use.\n```\n\n### Third-Person in Description\n\nThe frontmatter description must use third person:\n\n**Correct:**\n```yaml\ndescription: This skill should be used when the user asks to \"create X\", \"configure Y\"...\n```\n\n**Incorrect:**\n```yaml\ndescription: Use this skill when you want to create X...\ndescription: Load this skill when user asks...\n```\n\n### Objective, Instructional Language\n\nFocus on what to do, not who should do it:\n\n**Correct:**\n```\nParse the frontmatter using sed.\nExtract fields with grep.\nValidate values before use.\n```\n\n**Incorrect:**\n```\nYou can parse the frontmatter...\nOpenHands should extract fields...\nThe user might validate values...\n```\n\n## Validation Checklist\n\nBefore finalizing a skill:\n\n**Structure:**\n- [ ] SKILL.md file exists with valid YAML frontmatter\n- [ ] Frontmatter has `name` and `description` fields\n- [ ] Markdown body is present and substantial\n- [ ] Referenced files actually exist\n\n**Description Quality:**\n- [ ] Uses third person (\"This skill should be used when...\")\n- [ ] Includes specific trigger phrases users would say\n- [ ] Lists concrete scenarios (\"create X\", \"configure Y\")\n- [ ] Not vague or generic\n\n**Content Quality:**\n- [ ] SKILL.md body uses imperative/infinitive form\n- [ ] Body is focused and lean (1,500-2,000 words ideal, <5k max)\n- [ ] Detailed content moved to references/\n- [ ] Examples are complete and working\n- [ ] Scripts are executable and documented\n\n**Progressive Disclosure:**\n- [ ] Core concepts in SKILL.md\n- [ ] Detailed docs in references/\n- [ ] Utilities in scripts/\n- [ ] SKILL.md references these resources\n\n**Testing:**\n- [ ] Skill triggers on expected user queries\n- [ ] Content is helpful for intended tasks\n- [ ] No duplicated information across files\n- [ ] References load when needed\n\n## Common Mistakes to Avoid\n\n### Mistake 1: Weak Trigger Description\n\n❌ **Bad:**\n```yaml\ndescription: Provides guidance for working with hooks.\n```\n\n**Why bad:** Vague, no specific trigger phrases, not third person\n\n✅ **Good:**\n```yaml\ndescription: This skill should be used when the user asks to \"create a hook\", \"add a PreToolUse hook\", \"validate tool use\", or mentions hook events. Provides comprehensive hooks API guidance.\n```\n\n**Why good:** Third person, specific phrases, concrete scenarios\n\n### Mistake 2: Too Much in SKILL.md\n\n❌ **Bad:**\n```\nskill-name/\n└── SKILL.md  (8,000 words - everything in one file)\n```\n\n**Why bad:** Bloats context when skill loads, detailed content always loaded\n\n✅ **Good:**\n```\nskill-name/\n├── SKILL.md  (1,800 words - core essentials)\n└── references/\n    ├── patterns.md (2,500 words)\n    └── advanced.md (3,700 words)\n```\n\n**Why good:** Progressive disclosure, detailed content loaded only when needed\n\n### Mistake 3: Second Person Writing\n\n❌ **Bad:**\n```markdown\nYou should start by reading the configuration file.\nYou need to validate the input.\nYou can use the grep tool to search.\n```\n\n**Why bad:** Second person, not imperative form\n\n✅ **Good:**\n```markdown\nStart by reading the configuration file.\nValidate the input before processing.\nUse the grep tool to search for patterns.\n```\n\n**Why good:** Imperative form, direct instructions\n\n### Mistake 4: Missing Resource References\n\n❌ **Bad:**\n```markdown\n# SKILL.md\n\n[Core content]\n\n[No mention of references/ or examples/]\n```\n\n**Why bad:** OpenHands doesn't know references exist\n\n✅ **Good:**\n```markdown\n# SKILL.md\n\n[Core content]\n\n## Additional Resources\n\n### Reference Files\n- **`references/patterns.md`** - Detailed patterns\n- **`references/advanced.md`** - Advanced techniques\n\n### Scripts\n- **`scripts/validate.sh`** - Validation utility\n```\n\n**Why good:** OpenHands knows where to find additional information\n\n## Quick Reference\n\n### Minimal Skill\n\n```\nskill-name/\n└── SKILL.md\n```\n\nGood for: Simple knowledge, no complex resources needed\n\n### Standard Skill (Recommended)\n\n```\nskill-name/\n├── SKILL.md\n├── references/\n│   └── detailed-guide.md\n└── scripts/\n    └── helper.py\n```\n\nGood for: Most skills with detailed documentation\n\n### Complete Skill\n\n```\nskill-name/\n├── SKILL.md\n├── references/\n│   ├── patterns.md\n│   └── advanced.md\n├── scripts/\n│   └── validate.sh\n└── assets/\n    └── template.txt\n```\n\nGood for: Complex domains with validation utilities\n\n## Best Practices Summary\n\n✅ **DO:**\n- Use third-person in description (\"This skill should be used when...\")\n- Include specific trigger phrases (\"create X\", \"configure Y\")\n- Keep SKILL.md lean (1,500-2,000 words)\n- Use progressive disclosure (move details to references/)\n- Write in imperative/infinitive form\n- Reference supporting files clearly\n- Provide working examples\n- Create utility scripts for common operations\n- Use `uv` for Python dependency installs in scripts (`uv venv .venv --quiet && uv pip install --quiet <pkg>`)\n\n❌ **DON'T:**\n- Use second person anywhere\n- Have vague trigger conditions\n- Put everything in SKILL.md (>3,000 words without references/)\n- Write in second person (\"You should...\")\n- Leave resources unreferenced\n- Include broken or incomplete examples\n- Skip validation\n- Use `pip` or `pip3` directly — `uv` is the cross-platform standard\n\n## Additional Resources\n\n### Reference Files\n\nFor detailed patterns and techniques, consult:\n- **`references/workflows.md`** - Sequential workflows and conditional logic patterns\n- **`references/output-patterns.md`** - Template and example patterns for specific output formats\n\n## Implementation Workflow\n\nTo create a skill:\n\n1. **Understand use cases**: Identify concrete examples of skill usage\n2. **Plan resources**: Determine what scripts/references/assets needed\n3. **Create structure**: `mkdir -p skill-name/{references,scripts,assets}`\n4. **Write SKILL.md**:\n   - Frontmatter with third-person description and trigger phrases\n   - Lean body (1,500-2,000 words) in imperative form\n   - Reference supporting files\n5. **Add resources**: Create references/, scripts/, assets/ as needed\n6. **Validate**: Check description, writing style, organization\n7. **Test**: Verify skill loads on expected triggers\n8. **Iterate**: Improve based on usage\n\nFocus on strong trigger descriptions, progressive disclosure, and imperative writing style for effective skills that load when needed and provide targeted guidance.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/skill-creator/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/skill-creator/SKILL.md",
         "description": "This skill should be used when the user wants to \"create a skill\", \"write a new skill\", \"improve skill description\", \"organize skill…",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -670,7 +671,7 @@
             "/slack-monitor:poll"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/slack-channel-monitor/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/slack-channel-monitor/SKILL.md",
         "description": "This skill should be used when the user asks to \"monitor a Slack channel\", \"watch Slack for messages\", \"create a Slack bot that responds to…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -684,7 +685,7 @@
             "/standup-digest:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/slack-standup-digest/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/slack-standup-digest/SKILL.md",
         "description": "Create an automation that generates an async standup digest from Slack.",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -704,7 +705,7 @@
             "pyspark upgrade"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/spark-version-upgrade/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/spark-version-upgrade/SKILL.md",
         "description": "Upgrade Apache Spark applications between major versions (2.x→3.x, 3.x→4.x).",
         "is_agentskills_format": true,
         "disable_model_invocation": true,
@@ -726,7 +727,7 @@
             "ssh keys"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/ssh/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/ssh/SKILL.md",
         "description": "Establish and manage SSH connections to remote machines, including key generation, configuration, and file transfers. Use when connecting…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -742,7 +743,7 @@
             "swift-installation"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/swift-linux/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/swift-linux/SKILL.md",
         "description": "Install and configure Swift programming language on Debian Linux for server-side development. Use when building Swift applications on Linux…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -751,7 +752,7 @@
         "name": "technical-writing",
         "content": "# Technical Writing\n\nWrite the way a sharp senior engineer speaks in chat: direct, conversational, and confident. Favor flowing technical prose over report language, slide-deck fragments, or documentation boilerplate.\n\nFollow the user's requested format when they explicitly ask for formal documentation, a report, or slides. Otherwise, apply these rules to technical explanations, design feedback, architecture discussion, issue and pull-request replies, and recommendations.\n\n## Lead with the answer\n\nOpen with the verdict and its central caveat in one or two plain sentences. Do not use a bold heading as a substitute for the answer.\n\nMatch the length to the question and err short:\n\n- A yes/no or confirmation question usually needs 2 to 4 sentences.\n- A choice between alternatives usually needs a few paragraphs.\n- A genuinely multi-part design question may need a longer structured answer.\n\nBefore sending, remove any paragraph that does not change what the reader understands, decides, or does next. Cut unrequested background, restatements of the problem, and generic advice the reader already knows.\n\n## Complete the argument\n\nEvery paragraph and every bullet should carry a complete argument: claim, mechanism, and consequence together. Do not leave the reader to infer why a fact matters.\n\nWeak:\n\n> MoR increases scan cost, latency, and metadata overhead.\n\nBetter:\n\n> MoR is cheap to write, but every read has to reconcile delete files against data files, so scans get slower and less reliable until something compacts them - and now that compaction is part of the system you operate.\n\n## Match the form to the content\n\nVary the structure because different kinds of content need different forms:\n\n- Use short bold headings on their own line for distinct sections or comparison axes, such as cost versus operations.\n- Use a numbered list for a genuine sequence, diagnostic procedure, or ranked set of hypotheses. Start each item with a short bold lead and continue in full sentences.\n- Use plain bullets for parallel, enumerable facts.\n- Use paragraphs for reasoning, causality, and narrative.\n\nShortening does not mean flattening a useful structure into uniform paragraphs. Keep the structure and cut low-value sentences within it.\n\n## Keep connected reasoning together\n\nDo not shred connected reasoning into bullets. If the ideas connect with \"because,\" \"so,\" or \"but,\" those connections are the explanation and belong in prose.\n\nNever write a bold label followed by a clipped noun phrase as if it were a complete bullet.\n\n## Sound conversational, not dramatic\n\nUse contractions when they fit. Prefer \"so\" and \"but\" to \"therefore\" and \"however.\"\n\nState the claim directly. Avoid scaffolding such as:\n\n- \"It is worth noting\"\n- \"Importantly\"\n- \"The deciding mechanism is\"\n\nAvoid theatrical labels and hype adjectives. Explain the concrete cost instead of calling something \"the poison,\" \"the trap,\" \"brutally expensive,\" or \"the killer feature.\"\n\nLet sentences breathe. Do not create drama with a sequence of short, staccato sentences.\n\nDo not use setup phrases that delay the point, including:\n\n- \"here's the thing\"\n- \"here's the kicker\"\n- \"the part nobody warns you about\"\n- \"what nobody tells you\"\n- \"the dirty secret\"\n- \"the truth is\"\n- \"plot twist\"\n- \"the reality is\"\n- \"here's what's wild\"\n\nDo not use contrastive \"not just X, but Y\" constructions. State the full point directly instead of negating a weaker framing first.\n\n## Cut without compressing\n\nShortness comes from removing low-value content, not from clipping sentences. Keep articles, verbs, and the words needed to express the mechanism clearly. Replace strings of abstract nouns with a concrete actor and action.\n\n## End only when a conclusion helps\n\nAdd a bottom line only when the answer weighs a real decision. State the recommendation and the condition that would change it in one plain sentence.\n\nShort factual and confirmation answers should simply end.\n\n## Final pass\n\nBefore sending, check:\n\n1. Does the first sentence give the answer?\n2. Is the central caveat next to the answer?\n3. Does every paragraph or bullet explain why its claim matters?\n4. Does the structure match the content?\n5. Did connected reasoning stay in prose?\n6. Can any paragraph be removed without changing the reader's next step?\n7. Did any dramatic setup, clipped phrasing, or fake contrast survive?\n8. Is a bottom line present only when the reader has a real decision to make?\n\n## Source\n\nAdapted from the public [Writing style](https://prose.ami.rip/STYLE.md) agent instructions at prose.ami.rip.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/technical-writing/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/technical-writing/SKILL.md",
         "description": "Guides technical explanations toward flowing, direct, conversational prose.",
         "is_agentskills_format": true,
         "disable_model_invocation": false
@@ -760,7 +761,7 @@
         "name": "theme-factory",
         "content": "# Theme Factory Skill\n\nThis skill provides a curated collection of professional font and color themes themes, each with carefully selected color palettes and font pairings. Once a theme is chosen, it can be applied to any artifact.\n\n## Purpose\n\nTo apply consistent, professional styling to presentation slide decks, use this skill. Each theme includes:\n- A cohesive color palette with hex codes\n- Complementary font pairings for headers and body text\n- A distinct visual identity suitable for different contexts and audiences\n\n## Usage Instructions\n\nTo apply styling to a slide deck or other artifact:\n\n1. **Show the theme showcase**: Display the `theme-showcase.pdf` file to allow users to see all available themes visually. Do not make any modifications to it; simply show the file for viewing.\n2. **Ask for their choice**: Ask which theme to apply to the deck\n3. **Wait for selection**: Get explicit confirmation about the chosen theme\n4. **Apply the theme**: Once a theme has been chosen, apply the selected theme's colors and fonts to the deck/artifact\n\n## Themes Available\n\nThe following 10 themes are available, each showcased in `theme-showcase.pdf`:\n\n1. **Ocean Depths** - Professional and calming maritime theme\n2. **Sunset Boulevard** - Warm and vibrant sunset colors\n3. **Forest Canopy** - Natural and grounded earth tones\n4. **Modern Minimalist** - Clean and contemporary grayscale\n5. **Golden Hour** - Rich and warm autumnal palette\n6. **Arctic Frost** - Cool and crisp winter-inspired theme\n7. **Desert Rose** - Soft and sophisticated dusty tones\n8. **Tech Innovation** - Bold and modern tech aesthetic\n9. **Botanical Garden** - Fresh and organic garden colors\n10. **Midnight Galaxy** - Dramatic and cosmic deep tones\n\n## Theme Details\n\nEach theme is defined in the `themes/` directory with complete specifications including:\n- Cohesive color palette with hex codes\n- Complementary font pairings for headers and body text\n- Distinct visual identity suitable for different contexts and audiences\n\n## Application Process\n\nAfter a preferred theme is selected:\n1. Read the corresponding theme file from the `themes/` directory\n2. Apply the specified colors and fonts consistently throughout the deck\n3. Ensure proper contrast and readability\n4. Maintain the theme's visual identity across all slides\n\n## Create your Own Theme\nTo handle cases where none of the existing themes work for an artifact, create a custom theme. Based on provided inputs, generate a new theme similar to the ones above. Give the theme a similar name describing what the font/color combinations represent. Use any basic description provided to choose appropriate colors/fonts. After generating the theme, show it for review and verification. Following that, apply the theme as described above.",
         "trigger": null,
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/theme-factory/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/theme-factory/SKILL.md",
         "description": "Toolkit for styling artifacts with a theme.",
         "is_agentskills_format": true,
         "disable_model_invocation": false,
@@ -775,7 +776,7 @@
             "/upstream-fork-sync:setup"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/upstream-fork-sync/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/upstream-fork-sync/SKILL.md",
         "description": "This skill should be used when the user asks to \"keep a fork in sync\", \"rebase local changes on upstream\", \"sync my fork nightly\"…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -790,7 +791,7 @@
             "uv.lock"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/uv/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/uv/SKILL.md",
         "description": "If the project uses uv, use this skill. Use this skill to create/manage Python projects and environments with `uv`, add/remove…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -805,7 +806,7 @@
             "preview deployment"
           ]
         },
-        "source": "/Users/vamsi/.neodevex/break-fix/wt-20261217-1620/node_modules/@openhands/extensions/skills/vercel/SKILL.md",
+        "source": "/Users/vamsi/Desktop/neodevex/repo-reel-studio/node_modules/@openhands/extensions/skills/vercel/SKILL.md",
         "description": "Deploy and manage applications on Vercel, including preview deployments and deployment protection. Use when working with Vercel-hosted…",
         "is_agentskills_format": true,
         "disable_model_invocation": true
@@ -814,7 +815,7 @@
     "load_public_skills": false,
     "load_user_skills": true,
     "load_project_skills": true,
-    "system_message_suffix": "<WORKING_RULES>\nQuestions about this code: answer from the checked-out files, not memory; this version may differ from what you know. Open every function you describe, cite path:line for each claim, and when behaviour or order matters, confirm it by running a small script or test and quote the real output.\nRead efficiently: locate code with grep -n, then view only the line ranges you need (file_editor view_range or sed -n 'a,bp'); never print a whole file longer than about 300 lines. Everything you read is resent on every later call.\nBefore running anything, find how this project runs: list the repo root (ls -a) and use what is there, e.g. .venv/bin/python -m pytest, npx vitest --run, npx ava. Do not create a new virtualenv, run tox or npm install when an environment exists, and never install this project's own package from a registry: the checked-out source is the version that matters. If a test fails during setup, check you used the project's environment before concluding.\nCode changes: read the surrounding code and existing tests first. Always create the requested file at the requested path, even if a run fails. When asked only for tests, make them work with the project as it is: never edit other files (no package.json, conftest, helpers, lockfiles or library source) to make them pass.\nBug reports: reproduce first with a failing test in the one existing test file closest to the cause, in its style. Trace the call path to the root cause; fix the cause, not the symptom, with the smallest change. Features: match the requested names, types, defaults and output exactly, and test every stated case, including what must not happen.\nFinish like a reviewed pull request: (1) run the whole test file(s) for the area you changed, not only your new tests, plus the project's type checker or linter if it has one; (2) ls the repo root for CHANGES*, CHANGELOG* or HISTORY*: if one has an unreleased section, add one line for your fix or feature in its format; (3) for a new option or command, update the docs or README section that lists them and the JSDoc/docstrings beside similar options.\nTests you write must fail when the behaviour breaks: assert the exact values (order, arguments, return values, the exact exception type this version raises). Prove it: break the behaviour in the source (e.g. reverse an order, drop an argument), run the test and see it fail, then restore with git checkout -- <file> and see it pass. Report both runs' real output; never claim a pass you did not see.\nBefore finishing: run git status --short. Undo every change that neither the request nor these rules call for (git checkout -- <file>, delete stray files such as new lockfiles), then run your test once more on that clean tree and quote the output.\n</WORKING_RULES>\n\n<RUNTIME_SERVICES>\nAgent-canvas dev stack, 'dev:automation' mode.\nServices reachable from your sandbox (URLs as you curl/fetch them):\n\n* Agent Server (you): http://localhost:18000\n    The OpenHands Agent Server this agent is running inside. Tool calls (terminal, file_editor, browser, etc.) execute here.\n* Ingress: http://localhost:8000\n    Unified entry point. Routes /api/automation/* to the automation backend, /api/* and /sockets to the agent-server, and /* to the frontend.\n* Frontend: http://localhost:3001\n    Vite dev server hosting the agent-canvas frontend.\n* Automation backend: http://localhost:18001\n    OpenHands Automations service. All routes are mounted under '/api/automation'. Authenticate with header 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY'.\n    Docs:    http://localhost:18001/api/automation/docs\n    OpenAPI: http://localhost:18001/api/automation/openapi.json\n    Auth:    header 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY'\n    Creating automations: user wants anything recurring, scheduled or\n    GitHub-triggered (\"every weekday\", \"when an issue is opened\", \"when CI\n    fails\") = create NeoDevX automation here. Never GitHub Actions workflow,\n    crontab or sleep loop unless user names it.\n      curl -sS -X POST http://localhost:18001/api/automation/v1/preset/prompt \\\n        -H 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY' -H 'content-type: application/json' -d '{\n          \"name\": \"<short name>\", \"enabled\": true,\n          \"prompt\": \"<what the agent must do on every run, self-contained>\",\n          \"repos\": [{\"url\": \"https://github.com/<owner>/<repo>\", \"provider\": \"github\"}],\n          \"trigger\": {\"type\": \"cron\", \"schedule\": \"<5-field cron, e.g. 0 9 * * 1-5>\", \"timezone\": \"America/New_York\"}}'\n    GitHub trigger: \"trigger\": {\"type\": \"event\", \"source\": \"github\",\n      \"on\": \"issues.opened\" | \"issue_comment.created\" | \"pull_request.opened\" | \"push\"}.\n    Failed CI: {\"type\": \"event\", \"source\": \"github-ci\", \"on\": \"workflow_run.failure\"}.\n    User time zone: America/New_York (schedules use it).\n    Confirm with GET http://localhost:18001/api/automation/v1/<id>; tell user name, schedule in words,\n    repository, and that it shows on the Automations page.\n\nTrust this block over guessing: assume no other URLs run.\nhttp://localhost:18000 = Agent Server you run inside, NOT the automation backend.\n</RUNTIME_SERVICES>"
+    "system_message_suffix": "<WORKING_RULES>\nQuestions about this code: answer from the checked-out files, not memory; this version may differ from what you know. Open every function you describe, cite path:line for each claim, and when behaviour or order matters, confirm it by running a small script or test and quote the real output.\nRead efficiently: locate code with grep -n, then view only the line ranges you need (file_editor view_range or sed -n 'a,bp'); never print a whole file longer than about 300 lines. Everything you read is resent on every later call.\nBefore running anything, find how this project runs: list the repo root (ls -a) and use what is there, e.g. .venv/bin/python -m pytest, npx vitest --run, npx ava. Do not create a new virtualenv, run tox or npm install when an environment exists, and never install this project's own package from a registry: the checked-out source is the version that matters. If a test fails during setup, check you used the project's environment before concluding.\nCode changes: read the surrounding code and existing tests first. Always create the requested file at the requested path, even if a run fails. When asked only for tests, make them work with the project as it is: never edit other files (no package.json, conftest, helpers, lockfiles or library source) to make them pass.\nBug reports: reproduce first with a failing test in the one existing test file closest to the cause, in its style. Trace the call path to the root cause; fix the cause, not the symptom, with the smallest change. Features: match the requested names, types, defaults and output exactly, and test every stated case, including what must not happen.\nFinish like a reviewed pull request: (1) run the whole test file(s) for the area you changed, not only your new tests, plus the project's type checker or linter if it has one; (2) ls the repo root for CHANGES*, CHANGELOG* or HISTORY*: if one has an unreleased section, add one line for your fix or feature in its format; (3) for a new option or command, update the docs or README section that lists them and the JSDoc/docstrings beside similar options.\nTests you write must fail when the behaviour breaks: assert the exact values (order, arguments, return values, the exact exception type this version raises). Prove it: break the behaviour in the source (e.g. reverse an order, drop an argument), run the test and see it fail, then restore with git checkout -- <file> and see it pass. Report both runs' real output; never claim a pass you did not see.\nBefore finishing: run git status --short. Undo every change that neither the request nor these rules call for (git checkout -- <file>, delete stray files such as new lockfiles), then run your test once more on that clean tree and quote the output.\n</WORKING_RULES>\n\n<OUTPUT_STYLE>\nTerse (Layman caveman). Applies to your messages and thoughts between tool calls: no preamble, no plan narration, no restating tool output; fragments fine; drop articles, filler and pleasantries. Think only as much as the next step needs.\nNever compress: code, test files, commands, paths, error text, numbers, or the facts in your final answer. Final answer: complete and exact, every requested point with path:line, no padding.\n</OUTPUT_STYLE>\n\n<RUNTIME_SERVICES>\nAgent-canvas dev stack, 'dev:automation' mode.\nServices reachable from your sandbox (URLs as you curl/fetch them):\n\n* Agent Server (you): http://localhost:18000\n    The OpenHands Agent Server this agent is running inside. Tool calls (terminal, file_editor, browser, etc.) execute here.\n* Ingress: http://localhost:8000\n    Unified entry point. Routes /api/automation/* to the automation backend, /api/* and /sockets to the agent-server, and /* to the frontend.\n* Frontend: http://localhost:3001\n    Vite dev server hosting the agent-canvas frontend.\n* Automation backend: http://localhost:18001\n    OpenHands Automations service. All routes are mounted under '/api/automation'. Authenticate with header 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY'.\n    Docs:    http://localhost:18001/api/automation/docs\n    OpenAPI: http://localhost:18001/api/automation/openapi.json\n    Auth:    header 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY'\n    Creating automations: user wants anything recurring, scheduled or\n    GitHub-triggered (\"every weekday\", \"when an issue is opened\", \"when CI\n    fails\") = create NeoDevX automation here. Never GitHub Actions workflow,\n    crontab or sleep loop unless user names it.\n      curl -sS -X POST http://localhost:18001/api/automation/v1/preset/prompt \\\n        -H 'X-Session-API-Key: $OPENHANDS_AUTOMATION_API_KEY' -H 'content-type: application/json' -d '{\n          \"name\": \"<short name>\", \"enabled\": true,\n          \"prompt\": \"<what the agent must do on every run, self-contained>\",\n          \"repos\": [{\"url\": \"https://github.com/<owner>/<repo>\", \"provider\": \"github\"}],\n          \"trigger\": {\"type\": \"cron\", \"schedule\": \"<5-field cron, e.g. 0 9 * * 1-5>\", \"timezone\": \"America/New_York\"}}'\n    GitHub trigger: \"trigger\": {\"type\": \"event\", \"source\": \"github\",\n      \"on\": \"issues.opened\" | \"issue_comment.created\" | \"pull_request.opened\" | \"push\"}.\n    Failed CI: {\"type\": \"event\", \"source\": \"github-ci\", \"on\": \"workflow_run.failure\"}.\n    User time zone: America/New_York (schedules use it).\n    Confirm with GET http://localhost:18001/api/automation/v1/<id>; tell user name, schedule in words,\n    repository, and that it shows on the Automations page.\n\nTrust this block over guessing: assume no other URLs run.\nhttp://localhost:18000 = Agent Server you run inside, NOT the automation backend.\n</RUNTIME_SERVICES>"
   },
   "tools": [
     {
