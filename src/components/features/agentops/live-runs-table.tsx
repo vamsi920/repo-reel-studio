@@ -10,18 +10,22 @@ import {
 } from "./agentops-formatting";
 import { RunStatusBadge } from "./run-status-badge";
 import { displayAgentName } from "./agent-name";
+import { runDetailPath, type RunOrigin } from "./run-origin";
 
 interface LiveRunsTableProps {
   runs: AgentOpsRun[];
   emptyMessage: string;
   /** Elapsed is derived from `Date.now()`, so callers re-render on a timer. */
   showElapsed?: boolean;
+  /** The tab this table sits on, so a run's back link returns there. */
+  origin?: RunOrigin;
 }
 
 export function LiveRunsTable({
   runs,
   emptyMessage,
   showElapsed = true,
+  origin,
 }: LiveRunsTableProps) {
   const navigate = useNavigate();
   const { t } = useTranslation("openhands");
@@ -77,7 +81,7 @@ export function LiveRunsTable({
               <tr
                 key={run.runId}
                 data-testid={`agentops-run-row-${run.runId}`}
-                onClick={() => navigate(`/agentops/runs/${run.runId}`)}
+                onClick={() => navigate(runDetailPath(run.runId, origin))}
                 className="cursor-pointer border-b border-[var(--border-color)] last:border-b-0 hover:bg-[var(--background-secondary)]"
               >
                 <td className="whitespace-nowrap px-4 py-3 text-[var(--text-primary)]">
@@ -88,7 +92,7 @@ export function LiveRunsTable({
                     makes a run reachable by keyboard and gives it a real
                     href, so it can also be opened in a new tab. */}
                   <Link
-                    to={`/agentops/runs/${run.runId}`}
+                    to={runDetailPath(run.runId, origin)}
                     onClick={(event) => event.stopPropagation()}
                     className="block truncate rounded-[var(--radius-sm)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--primary-500)]"
                   >

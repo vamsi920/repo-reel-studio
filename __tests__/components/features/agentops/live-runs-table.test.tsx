@@ -32,10 +32,13 @@ const RUN: AgentOpsRun = {
   artifacts: [],
 };
 
-function renderTable(runs: AgentOpsRun[]) {
-  return render(<LiveRunsTable runs={runs} emptyMessage="no runs" />, {
-    wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
-  });
+function renderTable(runs: AgentOpsRun[], origin?: "history") {
+  return render(
+    <LiveRunsTable runs={runs} emptyMessage="no runs" origin={origin} />,
+    {
+      wrapper: ({ children }) => <MemoryRouter>{children}</MemoryRouter>,
+    },
+  );
 }
 
 describe("LiveRunsTable", () => {
@@ -46,6 +49,13 @@ describe("LiveRunsTable", () => {
     // cannot open a run at all.
     const link = screen.getByRole("link", { name: "Refactor the parser" });
     expect(link).toHaveAttribute("href", "/agentops/runs/run-1");
+  });
+
+  it("marks runs opened from History so the run page can link back there", () => {
+    renderTable([RUN], "history");
+
+    const link = screen.getByRole("link", { name: "Refactor the parser" });
+    expect(link).toHaveAttribute("href", "/agentops/runs/run-1?from=history");
   });
 
   it("renders the empty message instead of a table when there are no runs", () => {

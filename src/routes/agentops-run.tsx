@@ -1,4 +1,4 @@
-import { Link, useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
@@ -13,6 +13,10 @@ import { RunControls } from "#/components/features/agentops/run-controls";
 import { RunStatusBadge } from "#/components/features/agentops/run-status-badge";
 import { displayAgentName } from "#/components/features/agentops/agent-name";
 import { RunTimeline } from "#/components/features/agentops/run-timeline";
+import {
+  RUN_ORIGIN_PARAM,
+  runBackTarget,
+} from "#/components/features/agentops/run-origin";
 import {
   formatCompactTokenCount,
   formatCostUsd,
@@ -41,6 +45,8 @@ function AgentOpsRunDetailScreen() {
   const { t } = useTranslation("openhands");
   const { runId } = useParams<{ runId: string }>();
   const { data, isLoading, error } = useAgentOpsRun(runId ?? null);
+  const [searchParams] = useSearchParams();
+  const back = runBackTarget(searchParams.get(RUN_ORIGIN_PARAM));
 
   // The "Elapsed" stat below is computed from `Date.now()` at render time —
   // tick while the run hasn't ended so it keeps advancing even when a poll
@@ -50,7 +56,7 @@ function AgentOpsRunDetailScreen() {
   // The collector is up and simply has no such run — not a "collector down"
   // condition, so it gets its own empty state rather than the start command.
   if (isAgentOpsNotFoundError(error)) {
-    return <RunNotFound runId={runId ?? ""} />;
+    return <RunNotFound runId={runId ?? ""} back={back} />;
   }
 
   return (
@@ -64,11 +70,11 @@ function AgentOpsRunDetailScreen() {
       {data ? (
         <div data-testid="agentops-run-detail" className="flex flex-col gap-5">
           <Link
-            to="/agentops/live"
+            to={back.path}
             className="inline-flex w-fit items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             <ArrowLeft size={14} />
-            {t(I18nKey.AGENTOPS$RUN_BACK)}
+            {t(back.labelKey)}
           </Link>
 
           <header className="flex flex-wrap items-start justify-between gap-3">

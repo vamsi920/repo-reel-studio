@@ -2,9 +2,12 @@ import { Link } from "react-router";
 import { ArrowLeft, SearchX } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import { runBackTarget } from "./run-origin";
 
 interface RunNotFoundProps {
   runId: string;
+  /** Where the back link goes; defaults to Live Runs. */
+  back?: ReturnType<typeof runBackTarget>;
 }
 
 /**
@@ -13,7 +16,10 @@ interface RunNotFoundProps {
  * restarted. Distinct from {@link CollectorUnavailable}: the companion
  * process is fine, so there is nothing to start.
  */
-export function RunNotFound({ runId }: RunNotFoundProps) {
+export function RunNotFound({
+  runId,
+  back = runBackTarget(null),
+}: RunNotFoundProps) {
   const { t } = useTranslation("openhands");
 
   return (
@@ -34,11 +40,11 @@ export function RunNotFound({ runId }: RunNotFoundProps) {
         {runId}
       </code>
       <Link
-        to="/agentops/live"
+        to={back.path}
         className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-color)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--background-secondary)]"
       >
         <ArrowLeft size={14} />
-        {t(I18nKey.AGENTOPS$RUN_BACK)}
+        {t(back.labelKey)}
       </Link>
     </div>
   );

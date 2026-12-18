@@ -76,6 +76,7 @@ function AgentOpsHistory() {
           <LiveRunsTable
             runs={allRuns.slice(0, runLimit)}
             emptyMessage={t(I18nKey.AGENTOPS$EMPTY_NO_COMPLETED_RUNS)}
+            origin="history"
           />
           <ShowMore
             testId="agentops-history-more-runs"

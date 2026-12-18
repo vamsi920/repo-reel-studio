@@ -25,13 +25,13 @@ vi.mock("react-router", async () => {
   return { ...actual, useParams: () => ({ runId: "does-not-exist" }) };
 });
 
-function renderRunDetail() {
+function renderRunDetail(initialEntry = "/agentops/runs/does-not-exist") {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const ui = () => (
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AgentOpsRunDetailScreen />
       </MemoryRouter>
     </QueryClientProvider>
@@ -165,4 +165,25 @@ describe("AgentOpsRunDetailScreen", () => {
       screen.getByTestId(`agentops-approval-${RUN_DETAIL.approvals[0].id}`),
     ).toBeInTheDocument();
   });
+
+  it.each([
+    ["/agentops/runs/run-1", "AGENTOPS$RUN_BACK", "/agentops/live"],
+    [
+      "/agentops/runs/run-1?from=history",
+      "AGENTOPS$RUN_BACK_HISTORY",
+      "/agentops/history",
+    ],
+  ])(
+    "sends the back link to where the run was opened from (%s)",
+    (entry, label, href) => {
+      run.mockReturnValue({ data: RUN_DETAIL, isLoading: false, error: null });
+
+      renderRunDetail(entry);
+
+      expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+        "href",
+        href,
+      );
+    },
+  );
 });
