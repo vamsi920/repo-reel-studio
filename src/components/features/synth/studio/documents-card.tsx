@@ -8,6 +8,7 @@ import {
   Upload,
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { synthDocumentSummary } from "../count-summaries";
 import { cn } from "#/utils/utils";
 import type { SynthProject } from "#/stores/synth-studio-store";
 import { receipt, type PostResultFn } from "#/services/synth-control";
@@ -183,7 +184,7 @@ export function DocumentsCard({
                 <span className="text-xs text-[var(--text-tertiary)]">
                   {doc.unreadable
                     ? t(I18nKey.SYNTH$DOC_UNREADABLE)
-                    : t(I18nKey.SYNTH$DOCS_SUMMARY, {
+                    : synthDocumentSummary(t, {
                         entities: doc.entities.length,
                         fields: doc.fields,
                         rules: doc.rules,

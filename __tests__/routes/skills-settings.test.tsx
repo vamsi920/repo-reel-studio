@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import translations from "#/i18n/translation.json";
 import {
   act,
   render,
@@ -122,6 +123,14 @@ describe("SkillsSettingsScreen", () => {
       .mockReset()
       .mockResolvedValue({ profiles: [], active_agent_profile_id: null });
     vi.spyOn(SettingsService, "getSettings").mockResolvedValue(buildSettings());
+  });
+
+  it("does not send people to the sidebar to search, since the search box is on the page", () => {
+    // The test i18n mock returns keys, so check the shipped copy itself.
+    const description =
+      translations.SETTINGS$SKILLS_PAGE_DESCRIPTION.en.toLowerCase();
+
+    expect(description).not.toContain("sidebar");
   });
 
   it("renders the description text inside the description badge", async () => {

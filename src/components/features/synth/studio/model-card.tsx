@@ -12,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
+import { synthEntitySummary, synthModelSummary } from "../count-summaries";
 import { cn } from "#/utils/utils";
 import {
   PII_CLASSES,
@@ -376,7 +377,7 @@ function EntityBlock({
             {entity.name}
           </span>
           <span className="truncate text-xs text-[var(--text-tertiary)]">
-            {t(I18nKey.SYNTH$ENTITY_SUMMARY, {
+            {synthEntitySummary(t, {
               fields: entity.fields.length,
               relations: fks,
             })}
@@ -544,7 +545,7 @@ export function ModelCard({
         <div className="flex flex-col">
           <span className="ame-eyebrow">{t(I18nKey.SYNTH$MODEL_TITLE)}</span>
           <span className="text-xs text-[var(--text-tertiary)]">
-            {t(I18nKey.SYNTH$MODEL_SUMMARY, {
+            {synthModelSummary(t, {
               entities: model.entities.length,
               relations: relations.length,
               rules: model.rules.length,

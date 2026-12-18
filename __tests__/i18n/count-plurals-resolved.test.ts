@@ -1,6 +1,11 @@
 import { createInstance } from "i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 import translations from "#/i18n/translation.json";
+import {
+  synthDocumentSummary,
+  synthEntitySummary,
+  synthModelSummary,
+} from "#/components/features/synth/count-summaries";
 
 // Resolves the shipped English strings through a real i18next instance, the
 // way a caller passing a numeric `count` does, so "1 steps" cannot come back.
@@ -69,11 +74,33 @@ describe("count strings in English", () => {
     ["BOTS$MODULE_COUNT", "1 module", "2 modules"],
     ["BACKEND$HEALTH_FAILED_DETAIL", "1 attempt.", "2 attempts."],
     ["DOWNLOAD$FOUND_FILES", "1 file...", "2 files..."],
+    ["SYNTH$RELATION_COUNT", "1 relation", "2 relations"],
+    ["SYNTH$PII_QUASI", "1 quasi-identifier", "2 quasi-identifiers"],
+    ["USAGE$ACTIVITY_HEARD_AGAIN", "(1 conversation)", "(2 conversations)"],
+    ["USAGE$ACTIVITY_FACTS_ADDED", "1 validated fact ", "2 validated facts "],
   ])("%s", (key, one, two) => {
     const singular = i18n.t(key, { count: 1 });
 
     expect(singular).toContain(one);
     expect(singular).not.toContain(`${one.trimEnd()}s`);
     expect(i18n.t(key, { count: 2 })).toContain(two);
+  });
+});
+
+describe("Synth count summaries in English", () => {
+  it("counts one entity, relation, field and rule in the singular", () => {
+    const t = i18n.t.bind(i18n) as unknown as Parameters<
+      typeof synthModelSummary
+    >[0];
+
+    expect(synthModelSummary(t, { entities: 1, relations: 1, rules: 1 })).toBe(
+      "1 entity · 1 relation · 1 rule",
+    );
+    expect(synthEntitySummary(t, { fields: 1, relations: 2 })).toBe(
+      "1 field · 2 relations",
+    );
+    expect(synthDocumentSummary(t, { entities: 2, fields: 1, rules: 1 })).toBe(
+      "2 entities · 1 field · 1 rule",
+    );
   });
 });
