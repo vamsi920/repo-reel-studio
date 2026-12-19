@@ -229,6 +229,7 @@ export function SecretsSettingsScreen() {
           onConfirm={onConfirmDeleteSecret}
           onCancel={onCancelDeleteSecret}
           isConfirming={isDeletingSecret}
+          destructive
         />
       )}
     </div>

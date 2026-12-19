@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import React from "react";
@@ -11,17 +11,17 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, string>) => {
       const translations: Record<string, string> = {
-        "SETTINGS$PROFILE_RENAME_TITLE": "Rename Profile",
-        "SETTINGS$PROFILE_NAME_LABEL": "Profile Name",
-        "SETTINGS$PROFILE_NAME_PLACEHOLDER": "Enter profile name",
-        "SETTINGS$PROFILE_NAME_RULE":
+        SETTINGS$PROFILE_RENAME_TITLE: "Rename Profile",
+        SETTINGS$PROFILE_NAME_LABEL: "Profile Name",
+        SETTINGS$PROFILE_NAME_PLACEHOLDER: "Enter profile name",
+        SETTINGS$PROFILE_NAME_RULE:
           "1-64 chars, start with alphanumeric, then alphanumerics or . _ -",
-        "SETTINGS$PROFILE_RENAMED": params?.name
+        SETTINGS$PROFILE_RENAMED: params?.name
           ? `Profile renamed to ${params.name}`
           : "Profile renamed",
-        "BUTTON$RENAME": "Rename",
-        "BUTTON$CANCEL": "Cancel",
-        "ERROR$GENERIC": "An error occurred",
+        BUTTON$RENAME: "Rename",
+        BUTTON$CANCEL: "Cancel",
+        ERROR$GENERIC: "An error occurred",
       };
       return translations[key] || key;
     },
@@ -103,8 +103,7 @@ describe("RenameProfileModal", () => {
     // Assert: Cancel precedes the dominant Rename action in DOM order.
     // eslint-disable-next-line no-bitwise
     expect(
-      cancel.compareDocumentPosition(submit) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
+      cancel.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
@@ -209,9 +208,7 @@ describe("RenameProfileModal", () => {
 
   it("shows error toast and keeps modal open on rename failure", async () => {
     const user = userEvent.setup();
-    const { displayErrorToast } = await import(
-      "#/utils/custom-toast-handlers"
-    );
+    const { displayErrorToast } = await import("#/utils/custom-toast-handlers");
     vi.mocked(ProfilesService.renameProfile).mockRejectedValue(
       new Error("Name already exists"),
     );
@@ -256,6 +253,34 @@ describe("RenameProfileModal", () => {
 
     await waitFor(() => {
       expect(handleClose).toHaveBeenCalled();
+    });
+  });
+
+  it("sends one rename request when Enter is pressed twice before the first finishes", async () => {
+    // Arrange: a rename that stays in flight until we resolve it.
+    const user = userEvent.setup();
+    let resolveRename: (value: {
+      name: string;
+      message: string;
+    }) => void = () => {};
+    vi.mocked(ProfilesService.renameProfile).mockReturnValue(
+      new Promise((resolve) => {
+        resolveRename = resolve;
+      }),
+    );
+    renderModal(mockProfile);
+    const input = screen.getByTestId("rename-profile-input");
+    await user.clear(input);
+    await user.type(input, "new-name");
+
+    // Act: two Enter presses in the same tick (double submit).
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    resolveRename({ name: "new-name", message: "Profile renamed" });
+
+    // Assert
+    await waitFor(() => {
+      expect(ProfilesService.renameProfile).toHaveBeenCalledTimes(1);
     });
   });
 

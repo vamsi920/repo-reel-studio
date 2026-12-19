@@ -26,9 +26,15 @@ export function RenameProfileModal({
   const [newName, setNewName] = useState("");
   const renameProfile = useRenameLlmProfile();
   const inputRef = useRef<HTMLInputElement>(null);
+  // `isPending` only flips after a re-render, so two Enter presses (or a
+  // double click) in the same tick would both pass it. This ref is set
+  // synchronously and stays set after a successful rename: the old name no
+  // longer exists, so a late second submit could only fail.
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     setNewName(profile?.name ?? "");
+    submittingRef.current = false;
   }, [profile?.name]);
 
   if (!profile) return null;
@@ -37,6 +43,7 @@ export function RenameProfileModal({
   const isUnchanged = newName === profile.name;
 
   const handleSubmit = async () => {
+    if (submittingRef.current) return;
     if (!isValid) {
       displayErrorToast(t(I18nKey.SETTINGS$PROFILE_NAME_RULE));
       return;
@@ -46,6 +53,7 @@ export function RenameProfileModal({
       return;
     }
 
+    submittingRef.current = true;
     try {
       await renameProfile.mutateAsync({ name: profile.name, newName });
       displaySuccessToast(
@@ -53,6 +61,7 @@ export function RenameProfileModal({
       );
       onClose();
     } catch (error) {
+      submittingRef.current = false;
       const message =
         error instanceof Error ? error.message : t(I18nKey.ERROR$GENERIC);
       displayErrorToast(message);

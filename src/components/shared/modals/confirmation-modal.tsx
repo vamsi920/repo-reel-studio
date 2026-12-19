@@ -15,6 +15,8 @@ interface ConfirmationModalProps {
    * call sites that don't track mutation state.
    */
   isConfirming?: boolean;
+  /** The confirm deletes or removes something: render it red. */
+  destructive?: boolean;
 }
 
 export function ConfirmationModal({
@@ -23,6 +25,7 @@ export function ConfirmationModal({
   onConfirm,
   onCancel,
   isConfirming = false,
+  destructive = false,
 }: ConfirmationModalProps) {
   const { t } = useTranslation("openhands");
   // Suppress the backdrop's click / Escape close handler while the
@@ -58,7 +61,7 @@ export function ConfirmationModal({
             testId="confirm-button"
             type="button"
             onClick={onConfirm}
-            variant="primary"
+            variant={destructive ? "danger" : "primary"}
             isDisabled={isConfirming}
           >
             {t(I18nKey.BUTTON$CONFIRM)}
