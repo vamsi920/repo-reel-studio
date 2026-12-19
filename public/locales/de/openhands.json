@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Lauf im Control Tower abgebrochen",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Richtlinien für Arbeitsbereich und Agent aktualisiert",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} akzeptiert Anmeldungen nur über eine selbst erstellte OAuth-App. Erstelle eine in deinem {{name}}-Konto, erlaube die Weiterleitung zu http://localhost und gib dann Client-ID und Client-Secret ein.",
-  "MCP$OWN_OAUTH_APP_SETUP": "App-Daten eingeben"
+  "MCP$OWN_OAUTH_APP_SETUP": "App-Daten eingeben",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Codequalität",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Entwicklertools",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Code-Review",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Projektmanagement",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Teamkommunikation",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Team-Updates",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Recherche",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Zuverlässigkeit",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue-Verwaltung"
 }

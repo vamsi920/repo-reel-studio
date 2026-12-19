@@ -25,6 +25,7 @@ import {
 } from "#/utils/mcp-marketplace-utils";
 import { getFeaturedAutomationIds } from "#/manifests/automation-interface";
 import {
+  getAutomationCategoryLabel,
   getAutomationLaunchPrompt,
   getIntegrationIds,
 } from "#/utils/automation-catalog";
@@ -273,7 +274,10 @@ function AutomationCardGrid({
                       {automation.name}
                     </h3>
                     <p className="mt-0.5 truncate text-xs text-tertiary-alt">
-                      {automation.category}
+                      {getAutomationCategoryLabel(
+                        automation.category,
+                        translate,
+                      )}
                     </p>
                   </div>
                   <CirclePlusBadge

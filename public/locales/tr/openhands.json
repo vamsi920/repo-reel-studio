@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Çalıştırma Kontrol Kulesi'nden iptal edildi",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Çalışma alanı ve ajan ilkeleri güncellendi",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} yalnızca kendi oluşturduğunuz bir OAuth uygulamasından yapılan girişleri kabul eder. {{name}} hesabınızda bir uygulama oluşturun, http://localhost adresine yönlendirmeye izin verin, ardından istemci kimliğini ve gizli anahtarı girin.",
-  "MCP$OWN_OAUTH_APP_SETUP": "Uygulama bilgilerini gir"
+  "MCP$OWN_OAUTH_APP_SETUP": "Uygulama bilgilerini gir",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Kod kalitesi",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Geliştirici araçları",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Kod incelemesi",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Proje yönetimi",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Ekip iletişimi",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Ekip güncellemeleri",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Araştırma",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Güvenilirlik",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Sorun yönetimi"
 }

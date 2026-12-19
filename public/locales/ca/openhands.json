@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Execució cancel·lada des de la Control Tower",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Polítiques de l'espai de treball i de l'agent actualitzades",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} només accepta inicis de sessió des d'una aplicació OAuth creada per tu. Crea'n una al teu compte de {{name}}, permet la redirecció a http://localhost i després introdueix l'ID de client i el secret.",
-  "MCP$OWN_OAUTH_APP_SETUP": "Introdueix les dades de l'aplicació"
+  "MCP$OWN_OAUTH_APP_SETUP": "Introdueix les dades de l'aplicació",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Qualitat del codi",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Eines per a desenvolupadors",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Revisió de codi",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Gestió de projectes",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Comunicació de l'equip",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Novetats de l'equip",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Recerca",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Fiabilitat",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestió d'incidències"
 }

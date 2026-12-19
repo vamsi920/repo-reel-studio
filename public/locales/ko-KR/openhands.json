@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "컨트롤 타워에서 실행을 취소함",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "워크스페이스 및 에이전트 정책 업데이트됨",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}}은(는) 직접 만든 OAuth 앱을 통한 로그인만 허용합니다. {{name}} 계정에서 앱을 만들고 http://localhost 리디렉션을 허용한 다음 클라이언트 ID와 시크릿을 입력하세요.",
-  "MCP$OWN_OAUTH_APP_SETUP": "앱 정보 입력"
+  "MCP$OWN_OAUTH_APP_SETUP": "앱 정보 입력",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "코드 품질",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "개발자 도구",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "코드 리뷰",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "프로젝트 관리",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "팀 커뮤니케이션",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "팀 업데이트",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "리서치",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "안정성",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "이슈 관리"
 }

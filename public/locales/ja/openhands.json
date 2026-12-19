@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "コントロールタワーから実行をキャンセルしました",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "ワークスペースとエージェントのポリシーを更新しました",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} は、ご自身で作成した OAuth アプリからのサインインのみ受け付けます。{{name}} アカウントでアプリを作成し、http://localhost へのリダイレクトを許可してから、クライアント ID とシークレットを入力してください。",
-  "MCP$OWN_OAUTH_APP_SETUP": "アプリ情報を入力"
+  "MCP$OWN_OAUTH_APP_SETUP": "アプリ情報を入力",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "コード品質",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "開発者ツール",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "コードレビュー",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "プロジェクト管理",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "チームコミュニケーション",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "チームの最新情報",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "リサーチ",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "信頼性",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "課題管理"
 }

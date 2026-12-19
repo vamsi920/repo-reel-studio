@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Kjøring avbrutt fra kontrolltårnet",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Retningslinjer for arbeidsområde og agent oppdatert",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} godtar bare pålogging fra en OAuth-app du oppretter selv. Opprett en i {{name}}-kontoen din, tillat omdirigering til http://localhost, og skriv inn klient-ID og hemmelighet.",
-  "MCP$OWN_OAUTH_APP_SETUP": "Skriv inn appdetaljer"
+  "MCP$OWN_OAUTH_APP_SETUP": "Skriv inn appdetaljer",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Kodekvalitet",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Utviklerverktøy",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Kodegjennomgang",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Prosjektstyring",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Teamkommunikasjon",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Teamoppdateringer",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Research",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Pålitelighet",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Saksbehandling"
 }

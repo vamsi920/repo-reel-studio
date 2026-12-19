@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "أُلغي التشغيل من برج المراقبة",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "حُدّثت سياسات مساحة العمل والوكيل",
   "MCP$OWN_OAUTH_APP_INFO": "لا يقبل {{name}} تسجيل الدخول إلا عبر تطبيق OAuth تنشئه بنفسك. أنشئ تطبيقًا في حسابك على {{name}}، واسمح له بإعادة التوجيه إلى http://localhost، ثم أدخل معرف العميل والسر.",
-  "MCP$OWN_OAUTH_APP_SETUP": "إدخال بيانات التطبيق"
+  "MCP$OWN_OAUTH_APP_SETUP": "إدخال بيانات التطبيق",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "جودة الكود",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "أدوات المطورين",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "مراجعة الكود",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "إدارة المشاريع",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "تواصل الفريق",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "تحديثات الفريق",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "البحث",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "الموثوقية",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "إدارة المشكلات"
 }

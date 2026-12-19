@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Execução cancelada pela Control Tower",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Políticas do espaço de trabalho e do agente atualizadas",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} só aceita logins de um aplicativo OAuth criado por você. Crie um na sua conta {{name}}, permita o redirecionamento para http://localhost e depois informe o ID de cliente e o segredo.",
-  "MCP$OWN_OAUTH_APP_SETUP": "Inserir dados do aplicativo"
+  "MCP$OWN_OAUTH_APP_SETUP": "Inserir dados do aplicativo",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Qualidade do código",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Ferramentas de desenvolvimento",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Revisão de código",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Gestão de projetos",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Comunicação da equipe",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Atualizações da equipe",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Pesquisa",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Confiabilidade",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestão de issues"
 }

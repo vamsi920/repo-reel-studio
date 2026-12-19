@@ -5143,5 +5143,14 @@
   "AGENTOPS$AUDIT_USER_CANCELLED": "Запуск скасовано з центру керування",
   "AGENTOPS$AUDIT_POLICY_UPDATED": "Політики робочого простору й агента оновлено",
   "MCP$OWN_OAUTH_APP_INFO": "{{name}} приймає вхід лише через OAuth-застосунок, який ви створили самі. Створіть його у своєму обліковому записі {{name}}, дозвольте перенаправлення на http://localhost, а потім введіть ID клієнта та секрет.",
-  "MCP$OWN_OAUTH_APP_SETUP": "Ввести дані застосунку"
+  "MCP$OWN_OAUTH_APP_SETUP": "Ввести дані застосунку",
+  "AUTOMATIONS$CATEGORY_CODE_QUALITY": "Якість коду",
+  "AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS": "Інструменти розробника",
+  "AUTOMATIONS$CATEGORY_CODE_REVIEW": "Рецензування коду",
+  "AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT": "Управління проєктами",
+  "AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION": "Командна комунікація",
+  "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Оновлення команди",
+  "AUTOMATIONS$CATEGORY_RESEARCH": "Дослідження",
+  "AUTOMATIONS$CATEGORY_RELIABILITY": "Надійність",
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Керування задачами"
 }

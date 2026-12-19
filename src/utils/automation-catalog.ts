@@ -3,6 +3,7 @@ import {
   SKILLS_CATALOG,
   type SkillCatalogEntry,
 } from "@openhands/extensions/skills";
+import { I18nKey } from "#/i18n/declaration";
 
 /**
  * Reading a published automation catalog entry.
@@ -67,4 +68,31 @@ export function getAutomationLaunchPrompt(
     findAutomationCommand(automation) ??
     `Set up the ${automation.name} automation`
   );
+}
+
+/**
+ * Catalog categories are English identifiers shared by the published and the
+ * local catalog; each known one has its own translated label.
+ */
+const AUTOMATION_CATEGORY_LABEL_KEYS: Readonly<Record<string, I18nKey>> = {
+  "Code quality": I18nKey.AUTOMATIONS$CATEGORY_CODE_QUALITY,
+  "Code review": I18nKey.AUTOMATIONS$CATEGORY_CODE_REVIEW,
+  "Developer tools": I18nKey.AUTOMATIONS$CATEGORY_DEVELOPER_TOOLS,
+  "Issue management": I18nKey.AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT,
+  "Project management": I18nKey.AUTOMATIONS$CATEGORY_PROJECT_MANAGEMENT,
+  Reliability: I18nKey.AUTOMATIONS$CATEGORY_RELIABILITY,
+  Research: I18nKey.AUTOMATIONS$CATEGORY_RESEARCH,
+  "Team communication": I18nKey.AUTOMATIONS$CATEGORY_TEAM_COMMUNICATION,
+  "Team updates": I18nKey.AUTOMATIONS$CATEGORY_TEAM_UPDATES,
+};
+
+/** The category in the user's language; an unknown one is shown as written. */
+export function getAutomationCategoryLabel(
+  category: string,
+  t: (key: I18nKey) => string,
+): string {
+  const key = Object.hasOwn(AUTOMATION_CATEGORY_LABEL_KEYS, category)
+    ? AUTOMATION_CATEGORY_LABEL_KEYS[category]
+    : undefined;
+  return key ? t(key) : category;
 }
