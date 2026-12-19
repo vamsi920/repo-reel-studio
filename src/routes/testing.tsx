@@ -66,6 +66,7 @@ import {
 import { NEOTEST_SYSTEM_BRIEF } from "#/components/features/testing/brief";
 import type { TestRuntime } from "#/lib/testing/kt";
 import { reportHeadline } from "#/lib/testing/report";
+import { isRunnableSuite } from "#/lib/testing/command";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import type { Branch, GitRepository } from "#/types/git";
 import type { Provider } from "#/types/settings";
@@ -843,8 +844,7 @@ function ProjectsScreen() {
                   <div className="flex items-center justify-between gap-2 pt-1">
                     <span className="text-xs text-[var(--text-tertiary)]">
                       {t(I18nKey.TESTING$PROJECT_SUMMARY, {
-                        suites: project.plan.filter((s) => !s.notApplicable)
-                          .length,
+                        suites: project.plan.filter(isRunnableSuite).length,
                         runs: project.runs.length,
                       })}
                     </span>

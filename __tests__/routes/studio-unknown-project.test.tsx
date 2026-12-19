@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders, useParamsMock } from "test-utils";
 import ModernizeScreen from "#/routes/modernize";
 import SynthScreen from "#/routes/synth";
@@ -12,6 +12,18 @@ import {
   type SynthRun,
 } from "#/stores/synth-studio-store";
 import { useTestStudioStore } from "#/stores/test-studio-store";
+import { TEST_CONTROL_TOOL_NAME } from "#/constants/test-control";
+
+// Like the global mock, but interpolation values are shown so counts on the
+// project cards can be asserted.
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) =>
+      values ? `${key} ${JSON.stringify(values)}` : key,
+    i18n: { language: "en", exists: () => false },
+  }),
+}));
 
 describe("studio route with an unknown project id", () => {
   it.each([
@@ -126,6 +138,38 @@ describe("studio project list delete", () => {
     const card = screen.getByTestId(`neome-project-${fresh.id}`);
     expect(card).not.toHaveTextContent(/STACK_TITLE/i);
     expect(card).not.toHaveTextContent("0");
+  });
+
+  // BF-281: the card counted the studio-run mutation proof as a suite, so it
+  // said 4 where the workbench's Suites tile said 3.
+  it("counts a test project's suites the way its workbench does", async () => {
+    // Arrange
+    const store = useTestStudioStore.getState();
+    const { id } = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    const suite = (suiteId: string, command: string) => ({
+      id: suiteId,
+      kind: "unit" as const,
+      name: suiteId,
+      command,
+      results: [],
+      origin: "agent" as const,
+    });
+    store.upsertSuites(id, [
+      suite("unit", "node --test"),
+      suite("api", "node api.test.mjs"),
+      suite("prove", `${TEST_CONTROL_TOOL_NAME} prove`),
+    ]);
+
+    // Act
+    renderList("/testing", TestingScreen);
+
+    // Assert
+    expect(
+      await screen.findByTestId(`testing-project-${id}`),
+    ).toHaveTextContent(/"suites":2/);
   });
 
   // BF-241: the card said "Ready" although the newest run failed its checks.
