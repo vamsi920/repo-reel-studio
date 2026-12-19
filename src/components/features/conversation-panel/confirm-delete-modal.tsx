@@ -68,7 +68,7 @@ export function ConfirmDeleteModal({
           </BrandButton>
           <BrandButton
             type="button"
-            variant="primary"
+            variant="danger"
             onClick={onConfirm}
             data-testid="confirm-button"
           >
