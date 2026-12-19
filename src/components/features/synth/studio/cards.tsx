@@ -147,7 +147,9 @@ export function LiveCard({ project }: { project: SynthProject }) {
   }, [lines.length]);
 
   const relations = relationsOf(project.model).length;
-  const rows = project.runs.reduce((sum, r) => sum + r.rowsTotal, 0);
+  // The latest run, not a sum: failed and superseded runs are not rows the
+  // user has.
+  const rows = project.runs.at(-1)?.rowsTotal ?? 0;
   const cost = metrics.cost != null ? `$${metrics.cost.toFixed(2)}` : "—";
   const live =
     project.status === "discovering" ||

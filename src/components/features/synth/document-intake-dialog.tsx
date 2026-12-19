@@ -322,12 +322,13 @@ export function DocumentIntakeDialog({
           />
         </label>
 
-        {usable.length ? (
+        {/* With one document its own preview line already says this. */}
+        {usable.length > 1 || (usable.length && totals.removed) ? (
           <div
             data-testid="synth-document-totals"
             className="flex w-full flex-col gap-1 text-xs text-[var(--text-secondary)]"
           >
-            <span>{foundSummary(t, totals)}</span>
+            {usable.length > 1 ? <span>{foundSummary(t, totals)}</span> : null}
             {totals.removed ? (
               <span className="flex items-center gap-1 text-[var(--success-600,#15803d)]">
                 <ShieldCheck size={12} aria-hidden />

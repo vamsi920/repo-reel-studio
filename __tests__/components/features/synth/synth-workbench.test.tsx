@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { SynthWorkbench } from "#/components/features/synth/studio/synth-workbench";
@@ -125,6 +126,33 @@ describe("SynthWorkbench", () => {
       run.rowsTotal.toLocaleString(),
     );
     expect(screen.getByTestId("synth-privacy")).toBeInTheDocument();
+  });
+
+  it("shows the latest run's row count, not the sum of every run", async () => {
+    useSynthStudioStore
+      .getState()
+      .upsertEntities(
+        projectId,
+        parseSchemaFile("schema.prisma", PRISMA_SHOP).entities,
+      );
+    await runGeneration(
+      projectId,
+      { scenarioId: "smoke", totalRows: 60, seed: 1, write: false },
+      { triggeredBy: "user" },
+    );
+    await runGeneration(
+      projectId,
+      { scenarioId: "smoke", totalRows: 30, seed: 2, write: false },
+      { triggeredBy: "user" },
+    );
+    const { runs } = useSynthStudioStore.getState().projects[projectId];
+
+    render();
+
+    expect(runs).toHaveLength(2);
+    expect(screen.getByTestId("synth-stat-rows")).toHaveTextContent(
+      runs[1].rowsTotal.toLocaleString(),
+    );
   });
 
   it("surfaces an open question above the generate controls and marks it answered on confirm", () => {
@@ -407,6 +435,39 @@ describe("SynthWorkbench", () => {
     await waitFor(() =>
       expect(screen.queryByTestId("synth-data-viewer")).not.toBeInTheDocument(),
     );
+  });
+
+  it("keeps keyboard focus inside the full view and returns it to the opener on close", async () => {
+    const user = userEvent.setup();
+    useSynthStudioStore
+      .getState()
+      .upsertEntities(
+        projectId,
+        parseSchemaFile("schema.prisma", PRISMA_SHOP).entities,
+      );
+    await runGeneration(
+      projectId,
+      { scenarioId: "smoke", seed: 3, write: false },
+      { triggeredBy: "user" },
+    );
+    render();
+    const run = useSynthStudioStore.getState().projects[projectId].runs[0];
+    const opener = screen.getByTestId(`synth-full-view-${run.id}`);
+
+    await user.click(opener);
+    const viewer = await screen.findByTestId("synth-data-viewer");
+    expect(screen.getByTestId("synth-data-viewer-close")).toHaveFocus();
+    for (let i = 0; i < 12; i += 1) {
+      await user.tab();
+      expect(viewer).toContainElement(document.activeElement as HTMLElement);
+    }
+    for (let i = 0; i < 12; i += 1) {
+      await user.tab({ shift: true });
+      expect(viewer).toContainElement(document.activeElement as HTMLElement);
+    }
+    await user.click(screen.getByTestId("synth-data-viewer-close"));
+
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("masks a loaded CSV export in the browser using the model's choices", async () => {

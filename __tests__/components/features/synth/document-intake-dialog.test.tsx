@@ -58,7 +58,15 @@ it("counts each kind of finding on its own, so one requirement is singular", asy
 
   await user.type(pasteField(), "BR-1: Each customer can have many orders.");
 
-  const totals = screen.getByTestId("synth-document-totals");
-  expect(totals).toHaveTextContent("SYNTH$ENTITY_COUNT");
-  expect(totals).toHaveTextContent("SYNTH$REQUIREMENT_COUNT");
+  const summary = screen.getByText(/SYNTH\$ENTITY_COUNT/);
+  expect(summary).toHaveTextContent("SYNTH$REQUIREMENT_COUNT");
+});
+
+it("shows the found summary once when there is only one document", async () => {
+  const user = userEvent.setup();
+  renderDialog();
+
+  await user.type(pasteField(), "BR-1: Each customer can have many orders.");
+
+  expect(screen.getAllByText(/SYNTH\$ENTITY_COUNT/)).toHaveLength(1);
 });

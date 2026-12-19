@@ -16,6 +16,11 @@ import type { Row } from "#/lib/synth/model";
 
 export const DATA_VIEW_PAGE_SIZE = 50;
 
+const ESCAPE_KEY = "Escape";
+const TAB_KEY = "Tab";
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
  * Renders `children` at the top of the app's style scope. A `fixed`
  * overlay inside the workbench would be positioned against the animated
@@ -78,21 +83,66 @@ export function DataViewer({
   );
   const columns = rows.length ? Object.keys(rows[0]) : [];
   const closeRef = React.useRef<HTMLButtonElement>(null);
+  // The portal mounts a render after this component does, so the dialog
+  // node is tracked in state and focus moves once it exists.
+  const [dialog, setDialog] = React.useState<HTMLDivElement | null>(null);
+  // Whatever had focus when the viewer opened (the Full view button) gets it
+  // back on close.
+  const [opener] = React.useState<HTMLElement | null>(() =>
+    typeof document !== "undefined" &&
+    document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null,
+  );
+
+  React.useEffect(
+    () => () => {
+      if (opener?.isConnected) opener.focus();
+    },
+    [opener],
+  );
 
   React.useEffect(() => {
-    closeRef.current?.focus();
+    if (dialog) closeRef.current?.focus();
+  }, [dialog]);
+
+  React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === ESCAPE_KEY) {
+        onClose();
+        return;
+      }
+      if (e.key !== TAB_KEY || !dialog) return;
+      // aria-modal: Tab and Shift+Tab cycle inside the viewer.
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (focusable.length === 0) {
+        e.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && dialog.contains(active);
+      if (e.shiftKey && (!inside || active === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, dialog]);
 
   React.useEffect(() => setPage(0), [entity]);
 
   return (
     <ScopePortal>
       <div
+        ref={setDialog}
         role="dialog"
         aria-modal="true"
         aria-label={title}
