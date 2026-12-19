@@ -700,7 +700,11 @@ describe("synth_control dispatcher", () => {
 
   it("dispatches an action id at most once and replays unhandled commands from history (generate rejected, log skipped)", async () => {
     const postResult = vi.fn();
-    const ctx = { postResult, conversationId: CONVERSATION };
+    const ctx = {
+      postResult,
+      conversationId: CONVERSATION,
+      now: () => Date.parse("2026-10-21T12:01:00Z"),
+    };
     await handleSynthControlAction(
       action("record_model", { entities: [USERS_ENTITY] }),
       { ...ctx, actionId: "a1" },
@@ -1024,5 +1028,98 @@ describe("historic actions re-sent by the socket (BF-273)", () => {
     expect(
       useSynthStudioStore.getState().projects[activeId].handledActionIds ?? [],
     ).not.toContain("old-2");
+  });
+});
+
+describe("mount-time replay of an old conversation (BF-279)", () => {
+  const NOW = Date.parse("2026-12-19T14:00:00Z");
+  const MONTH_OLD = "2026-11-20T09:00:00Z";
+  const ONE_MINUTE_OLD = "2026-12-19T13:59:00Z";
+
+  const call = (id: string, command: string, timestamp: string) =>
+    ({
+      id,
+      kind: "ActionEvent",
+      source: "agent",
+      timestamp,
+      tool_name: "synth_control",
+      tool_call_id: id,
+      action: { kind: "ClientAction_synth_control", command, payload: {} },
+    }) as never;
+  const receipt = (id: string, timestamp: string) =>
+    ({
+      id,
+      kind: "MessageEvent",
+      source: "user",
+      timestamp,
+      llm_message: {
+        role: "user",
+        content: [{ type: "text", text: `${SYNTH_RESULT_PREFIX}{}` }],
+      },
+    }) as never;
+  const agentMessage = (id: string, timestamp: string) =>
+    ({
+      id,
+      kind: "MessageEvent",
+      source: "agent",
+      timestamp,
+      llm_message: { role: "assistant", content: [] },
+    }) as never;
+
+  it("posts nothing for answered calls even when the handled list is empty", async () => {
+    const projectId = seedProject();
+    const postResult = vi.fn();
+
+    const replayed = await replayMissedSynthCommands(
+      [
+        call("o1", "describe", MONTH_OLD),
+        receipt("r1", MONTH_OLD),
+        call("o2", "generate", MONTH_OLD),
+        receipt("r2", MONTH_OLD),
+        call("o3", "describe", ONE_MINUTE_OLD),
+        agentMessage("a1", ONE_MINUTE_OLD),
+      ],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual([]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(
+      useSynthStudioStore.getState().projects[projectId].handledActionIds,
+    ).toEqual(expect.arrayContaining(["o1", "o2", "o3"]));
+  });
+
+  it("never answers a month-old trailing call that has no receipt", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    await replayMissedSynthCommands(
+      [call("o4", "describe", MONTH_OLD), call("o5", "generate", MONTH_OLD)],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+    await handleSynthControlAction(action("describe"), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId: "o6",
+      actionAt: MONTH_OLD,
+      now: () => NOW,
+    });
+
+    expect(postResult).not.toHaveBeenCalled();
+  });
+
+  it("still replays a call missed a minute ago", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    const replayed = await replayMissedSynthCommands(
+      [call("f1", "describe", ONE_MINUTE_OLD)],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual(["f1"]);
+    expect(parseReceipt(postResult.mock.calls[0][0] as string).status).toBe(
+      "ok",
+    );
   });
 });

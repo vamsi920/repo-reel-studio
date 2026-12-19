@@ -100,6 +100,7 @@ import { isRunnableSuite } from "#/lib/testing/command";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
+  NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   mayAnswerWithoutProject,
 } from "#/services/studio-action-freshness";
@@ -1069,6 +1070,25 @@ function isTestReceiptMessage(event: OpenHandsEvent): boolean {
 }
 
 /**
+ * Ids of test_control calls that are already settled in the history: a
+ * studio receipt or a later agent event (other than another test_control
+ * call, which the agent issues without waiting for the receipt) follows them.
+ */
+function settledTestActionIds(events: readonly OpenHandsEvent[]): Set<string> {
+  const settled = new Set<string>();
+  let answeredLater = false;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (isTestControlActionEvent(event)) {
+      if (answeredLater) settled.add(String(event.id));
+    } else if (isTestReceiptMessage(event) || event.source === "agent") {
+      answeredLater = true;
+    }
+  }
+  return settled;
+}
+
+/**
  * Catch-up for commands the studio never saw while the tab was away. `run`
  * and `prove` are answered with a rejection (re-running them unasked would
  * start long jobs the agent did not request now); `log` is just marked.
@@ -1080,16 +1100,20 @@ export async function replayMissedTestCommands(
   const project = findProjectForConversation(context.conversationId);
   if (!project) return [];
   const store = useTestStudioStore.getState();
-  if (project.handledActionIds === undefined) {
-    let lastReceipt = -1;
-    events.forEach((event, i) => {
-      if (isTestReceiptMessage(event)) lastReceipt = i;
-    });
-    events.slice(0, lastReceipt + 1).forEach((event) => {
-      if (isTestControlActionEvent(event))
-        store.markActionHandled(project.id, String(event.id));
-    });
-  }
+  const now = (context.now ?? Date.now)();
+  // A call the studio already answered, or one the agent moved on from, is
+  // history: answering it again wakes the agent (BF-279). This must not
+  // depend on the handled list, which starts empty and can be lost.
+  const settled = settledTestActionIds(events);
+  events.forEach((event) => {
+    if (!isTestControlActionEvent(event)) return;
+    const id = String(event.id);
+    if (
+      settled.has(id) ||
+      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
+    )
+      store.markActionHandled(project.id, id);
+  });
   const handled = new Set(
     useTestStudioStore.getState().projects[project.id]?.handledActionIds ?? [],
   );
@@ -1114,7 +1138,11 @@ export async function replayMissedTestCommands(
       }
       continue;
     }
-    await handleTestControlAction(event.action, { ...context, actionId: id });
+    await handleTestControlAction(event.action, {
+      ...context,
+      actionId: id,
+      actionAt: event.timestamp,
+    });
     replayed.push(id);
   }
   return replayed;
@@ -1538,6 +1566,21 @@ export async function handleTestControlAction(
         reason: "unknown_command",
         valid_commands: TEST_CONTROL_COMMANDS,
       });
+    return;
+  }
+  if (
+    !isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      NO_PROJECT_REPLY_MAX_AGE_MS,
+    )
+  ) {
+    // History (socket resend or mount catch-up): record it, never answer it.
+    const own = findProjectForConversation(context.conversationId, {
+      allowActiveFallback: false,
+    });
+    if (own && context.actionId)
+      store.markActionHandled(own.id, context.actionId);
     return;
   }
   const project = findProjectForConversation(context.conversationId, {

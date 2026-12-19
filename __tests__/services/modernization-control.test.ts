@@ -1067,3 +1067,39 @@ describe("historic actions re-sent by the socket (BF-273)", () => {
     expect(postResult).not.toHaveBeenCalled();
   });
 });
+
+describe("a fresh tab re-sent an old conversation's history (BF-279)", () => {
+  const NOW = Date.parse("2026-12-19T14:00:00Z");
+
+  it("never answers a month-old call of the project's own conversation", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    await handleModernizationControlAction(action("describe"), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId: "bf279-old",
+      actionAt: "2026-11-20T09:00:00Z",
+      now: () => NOW,
+    });
+
+    expect(postResult).not.toHaveBeenCalled();
+  });
+
+  it("still answers a call from a minute ago", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    await handleModernizationControlAction(action("describe"), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId: "bf279-fresh",
+      actionAt: "2026-12-19T13:59:00Z",
+      now: () => NOW,
+    });
+
+    expect(parseReceipt(postResult.mock.calls[0][0] as string).status).toBe(
+      "ok",
+    );
+  });
+});

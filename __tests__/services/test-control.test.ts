@@ -1451,3 +1451,98 @@ describe("historic actions re-sent by the socket (BF-273)", () => {
     ).not.toContain("old-2");
   });
 });
+
+describe("mount-time replay of an old conversation (BF-279)", () => {
+  const NOW = Date.parse("2026-12-19T14:00:00Z");
+  const MONTH_OLD = "2026-11-20T09:00:00Z";
+  const ONE_MINUTE_OLD = "2026-12-19T13:59:00Z";
+
+  const call = (id: string, command: string, timestamp: string) =>
+    ({
+      kind: "ActionEvent",
+      id,
+      timestamp,
+      source: "agent",
+      tool_name: "test_control",
+      tool_call_id: id,
+      action: action(command, command === "record_stack" ? STACK : {}),
+    }) as never;
+  const receipt = (id: string, timestamp: string) =>
+    ({
+      kind: "MessageEvent",
+      id,
+      timestamp,
+      source: "user",
+      llm_message: {
+        role: "user",
+        content: [{ type: "text", text: `${TEST_RESULT_PREFIX}{}` }],
+      },
+    }) as never;
+  const agentMessage = (id: string, timestamp: string) =>
+    ({
+      kind: "MessageEvent",
+      id,
+      timestamp,
+      source: "agent",
+      llm_message: { role: "assistant", content: [] },
+    }) as never;
+
+  it("posts nothing for answered calls even when the handled list is empty", async () => {
+    const projectId = seedProject();
+    const postResult = vi.fn();
+    const events = [
+      call("o1", "describe", MONTH_OLD),
+      receipt("r1", MONTH_OLD),
+      call("o2", "run", MONTH_OLD),
+      receipt("r2", MONTH_OLD),
+      call("o3", "record_stack", ONE_MINUTE_OLD),
+      agentMessage("a1", ONE_MINUTE_OLD),
+    ];
+
+    const replayed = await replayMissedTestCommands(events, {
+      postResult,
+      conversationId: CONVERSATION,
+      now: () => NOW,
+    });
+
+    expect(replayed).toEqual([]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(
+      useTestStudioStore.getState().projects[projectId].handledActionIds,
+    ).toEqual(expect.arrayContaining(["o1", "o2", "o3"]));
+  });
+
+  it("never answers a month-old trailing call that has no receipt", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    await replayMissedTestCommands(
+      [call("o4", "describe", MONTH_OLD), call("o5", "run", MONTH_OLD)],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+    await handleTestControlAction(action("describe"), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId: "o6",
+      actionAt: MONTH_OLD,
+      now: () => NOW,
+    });
+
+    expect(postResult).not.toHaveBeenCalled();
+  });
+
+  it("still replays a call missed a minute ago", async () => {
+    seedProject();
+    const postResult = vi.fn();
+
+    const replayed = await replayMissedTestCommands(
+      [call("f1", "describe", ONE_MINUTE_OLD)],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual(["f1"]);
+    expect(parseReceipt(postResult.mock.calls[0][0] as string).status).toBe(
+      "ok",
+    );
+  });
+});

@@ -68,6 +68,7 @@ import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { resolveTechLogoId } from "#/components/features/modernization/tech-logos";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
+  NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   markActionSeen,
   mayAnswerWithoutProject,
@@ -787,6 +788,18 @@ export async function handleModernizationControlAction(
       });
     return;
   }
+
+  // History a fresh tab or a socket resend replays: never answer it, since
+  // the reply would wake the agent (BF-279). Checked before the tab's
+  // dedupe, which a new tab starts empty.
+  if (
+    !isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      NO_PROJECT_REPLY_MAX_AGE_MS,
+    )
+  )
+    return;
 
   const project = findProjectForConversation(context.conversationId, {
     allowActiveFallback: isFreshAction(

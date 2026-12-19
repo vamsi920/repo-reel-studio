@@ -1059,3 +1059,107 @@ describe("historic actions re-sent by the socket (BF-273)", () => {
     ]);
   });
 });
+
+describe("mount-time replay of an old conversation (BF-279)", () => {
+  const MONTH_OLD = "2026-11-01T09:00:00Z";
+  const ONE_MINUTE_OLD = "2026-12-01T09:59:00Z";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    useBotsStore.getState().reset();
+  });
+
+  const call = (
+    id: string,
+    command: string,
+    timestamp: string,
+    payload: Record<string, unknown> = {},
+  ) =>
+    ({
+      id,
+      kind: "ActionEvent",
+      source: "agent",
+      timestamp,
+      tool_name: BOT_CONTROL_TOOL_NAME,
+      tool_call_id: id,
+      action: action(command, payload),
+    }) as never;
+  const receipt = (id: string, timestamp: string) =>
+    ({
+      id,
+      kind: "MessageEvent",
+      source: "user",
+      timestamp,
+      llm_message: {
+        role: "user",
+        content: [{ type: "text", text: `${BOT_RESULT_PREFIX}{}` }],
+      },
+    }) as never;
+  const agentMessage = (id: string, timestamp: string) =>
+    ({
+      id,
+      kind: "MessageEvent",
+      source: "agent",
+      timestamp,
+      llm_message: { role: "assistant", content: [] },
+    }) as never;
+
+  it("posts nothing for answered calls even when the handled list is empty", async () => {
+    const id = seedBot({ autonomy: "autonomous" });
+    const postResult = vi.fn();
+
+    const replayed = await replayMissedBotCommands(
+      [
+        call("o1", "describe", MONTH_OLD),
+        receipt("r1", MONTH_OLD),
+        call("o2", "act", MONTH_OLD, SET_DARK),
+        receipt("r2", MONTH_OLD),
+        call("o3", "describe", ONE_MINUTE_OLD),
+        agentMessage("a1", ONE_MINUTE_OLD),
+      ],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual([]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(botOf(id).handledActionIds).toEqual(
+      expect.arrayContaining(["o1", "o2", "o3"]),
+    );
+  });
+
+  it("never answers a month-old trailing call that has no receipt", async () => {
+    seedBot({ autonomy: "autonomous" });
+    const postResult = vi.fn();
+
+    await replayMissedBotCommands(
+      [
+        call("o4", "describe", MONTH_OLD),
+        call("o5", "act", MONTH_OLD, SET_DARK),
+      ],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+    await handleBotControlAction(action("describe"), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId: "o6",
+      actionAt: MONTH_OLD,
+      now: () => NOW,
+    });
+
+    expect(postResult).not.toHaveBeenCalled();
+  });
+
+  it("still replays a call missed a minute ago", async () => {
+    seedBot({ autonomy: "autonomous" });
+    const postResult = vi.fn();
+
+    const replayed = await replayMissedBotCommands(
+      [call("f1", "describe", ONE_MINUTE_OLD)],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual(["f1"]);
+    expect(receiptsOf(postResult)[0]).toMatchObject({ status: "ok" });
+  });
+});

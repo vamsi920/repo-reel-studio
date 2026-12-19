@@ -45,7 +45,10 @@ import {
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
-import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
+import {
+  isBotControlActionEvent,
+  isMessageEvent,
+} from "#/types/agent-server/type-guards";
 import type {
   BotControlAction,
   OpenHandsEvent,
@@ -69,7 +72,11 @@ import {
 } from "./bot-modules";
 import { ACCESS_MODULE, accessLabel } from "./bot-access";
 import { SELF_MODULE, selfReadout } from "./bot-self";
-import { mayAnswerWithoutProject } from "./studio-action-freshness";
+import {
+  NO_PROJECT_REPLY_MAX_AGE_MS,
+  isFreshAction,
+  mayAnswerWithoutProject,
+} from "./studio-action-freshness";
 
 /**
  * Neo Bots dispatcher.
@@ -1124,6 +1131,18 @@ export async function handleBotControlAction(
     return;
   }
   const found = findBotForConversation(context.conversationId);
+  if (
+    !isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      NO_PROJECT_REPLY_MAX_AGE_MS,
+    )
+  ) {
+    // History (socket resend or mount catch-up): record it, never answer it.
+    if (found && context.actionId)
+      useBotsStore.getState().markActionHandled(found.id, context.actionId);
+    return;
+  }
   if (!found) {
     // A historic call re-sent by the socket must not wake the agent.
     if (!mayAnswerWithoutProject(context)) return;
@@ -1545,6 +1564,39 @@ const HELD_COMMANDS: ReadonlySet<string> = new Set([
   "schedule",
 ]);
 
+function isBotResultMessage(event: OpenHandsEvent): boolean {
+  if (!isMessageEvent(event) || event.source !== "user") return false;
+  const content = (event as { llm_message?: { content?: unknown } }).llm_message
+    ?.content;
+  if (!Array.isArray(content)) return false;
+  return content.some(
+    (part) =>
+      part &&
+      typeof part === "object" &&
+      typeof (part as { text?: unknown }).text === "string" &&
+      (part as { text: string }).text.trimStart().startsWith(BOT_RESULT_PREFIX),
+  );
+}
+
+/**
+ * Ids of bot_control calls that are already settled in the history: a
+ * studio receipt or a later agent event (other than another bot_control
+ * call, which the agent issues without waiting for the receipt) follows them.
+ */
+function settledBotActionIds(events: readonly OpenHandsEvent[]): Set<string> {
+  const settled = new Set<string>();
+  let answeredLater = false;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (isBotControlActionEvent(event)) {
+      if (answeredLater) settled.add(String(event.id));
+    } else if (isBotResultMessage(event) || event.source === "agent") {
+      answeredLater = true;
+    }
+  }
+  return settled;
+}
+
 /**
  * Catch-up for commands that arrived while the bot's page was closed. Reads
  * and bookkeeping are handled now; anything that would change something is
@@ -1557,7 +1609,23 @@ export async function replayMissedBotCommands(
 ): Promise<string[]> {
   const bot = findBotForConversation(context.conversationId);
   if (!bot) return [];
-  const handled = new Set(bot.handledActionIds);
+  const now = (context.now ?? Date.now)();
+  // A call the studio already answered, or one the bot moved on from, is
+  // history: answering it again wakes the agent (BF-279). This must not
+  // depend on the handled list, which starts empty and can be lost.
+  const settled = settledBotActionIds(events);
+  events.forEach((event) => {
+    if (!isBotControlActionEvent(event)) return;
+    const id = String(event.id);
+    if (
+      settled.has(id) ||
+      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
+    )
+      useBotsStore.getState().markActionHandled(bot.id, id);
+  });
+  const handled = new Set(
+    useBotsStore.getState().bots[bot.id]?.handledActionIds ?? [],
+  );
   const replayed: string[] = [];
   for (const event of events) {
     if (!isBotControlActionEvent(event)) continue;
@@ -1587,7 +1655,11 @@ export async function replayMissedBotCommands(
       }
       continue;
     }
-    await handleBotControlAction(event.action, { ...context, actionId: id });
+    await handleBotControlAction(event.action, {
+      ...context,
+      actionId: id,
+      actionAt: event.timestamp,
+    });
     replayed.push(id);
   }
   return replayed;

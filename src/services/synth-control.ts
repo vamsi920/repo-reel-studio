@@ -85,6 +85,7 @@ import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
+  NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   mayAnswerWithoutProject,
 } from "#/services/studio-action-freshness";
@@ -1034,19 +1035,20 @@ export async function replayMissedSynthCommands(
   const project = findProjectForConversation(context.conversationId);
   if (!project) return [];
   const store = useSynthStudioStore.getState();
-  // A project saved before handled ids were tracked: everything up to the
-  // studio's last receipt was seen by the studio that posted it.
-  if (project.handledActionIds === undefined) {
-    let lastReceipt = -1;
-    events.forEach((event, i) => {
-      if (isSynthReceiptMessage(event)) lastReceipt = i;
-    });
-    events.slice(0, lastReceipt + 1).forEach((event) => {
-      if (isSynthControlActionEvent(event)) {
-        store.markActionHandled(project.id, String(event.id));
-      }
-    });
-  }
+  const now = (context.now ?? Date.now)();
+  // A call the studio already answered, or one the agent moved on from, is
+  // history: answering it again wakes the agent (BF-279). This must not
+  // depend on the handled list, which starts empty and can be lost.
+  const settled = settledSynthActionIds(events);
+  events.forEach((event) => {
+    if (!isSynthControlActionEvent(event)) return;
+    const id = String(event.id);
+    if (
+      settled.has(id) ||
+      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
+    )
+      store.markActionHandled(project.id, id);
+  });
   const handled = new Set(
     useSynthStudioStore.getState().projects[project.id]?.handledActionIds ?? [],
   );
@@ -1074,10 +1076,33 @@ export async function replayMissedSynthCommands(
     }
     // Sequential: a replayed record_model must land before the replayed
     // report_verification that depends on it.
-    await handleSynthControlAction(event.action, { ...context, actionId: id });
+    await handleSynthControlAction(event.action, {
+      ...context,
+      actionId: id,
+      actionAt: event.timestamp,
+    });
     replayed.push(id);
   }
   return replayed;
+}
+
+/**
+ * Ids of synth_control calls that are already settled in the history: a
+ * studio receipt or a later agent event (other than another synth_control
+ * call, which the agent issues without waiting for the receipt) follows them.
+ */
+function settledSynthActionIds(events: readonly OpenHandsEvent[]): Set<string> {
+  const settled = new Set<string>();
+  let answeredLater = false;
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const event = events[i];
+    if (isSynthControlActionEvent(event)) {
+      if (answeredLater) settled.add(String(event.id));
+    } else if (isSynthReceiptMessage(event) || event.source === "agent") {
+      answeredLater = true;
+    }
+  }
+  return settled;
 }
 
 function isSynthReceiptMessage(event: OpenHandsEvent): boolean {
@@ -1233,6 +1258,22 @@ export async function handleSynthControlAction(
         reason: "unknown_command",
         valid_commands: SYNTH_CONTROL_COMMANDS,
       });
+    return;
+  }
+
+  if (
+    !isFreshAction(
+      context.actionAt,
+      (context.now ?? Date.now)(),
+      NO_PROJECT_REPLY_MAX_AGE_MS,
+    )
+  ) {
+    // History (socket resend or mount catch-up): record it, never answer it.
+    const own = findProjectForConversation(context.conversationId, {
+      allowActiveFallback: false,
+    });
+    if (own && context.actionId)
+      store.markActionHandled(own.id, context.actionId);
     return;
   }
 
