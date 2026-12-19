@@ -340,6 +340,33 @@ describe("synth_control dispatcher", () => {
     });
   });
 
+  it("record_rules removes rules by id and reports unknown ids", async () => {
+    await dispatch("record_model", { entities: [USERS_ENTITY, ORDERS_ENTITY] });
+    await dispatch("record_rules", {
+      rules: [
+        {
+          id: "total_600_900",
+          entity: "order",
+          description: "total between 600 and 900",
+          spec: { kind: "range", field: "total_cents", min: 600, max: 900 },
+        },
+      ],
+    });
+
+    const [receipt] = await dispatch("record_rules", {
+      remove: ["total_600_900", "no_such_rule"],
+    });
+
+    expect(receipt).toMatchObject({
+      status: "ok",
+      removed: ["total_600_900"],
+      unknown_rule_ids: ["no_such_rule"],
+    });
+    expect(
+      useSynthStudioStore.getState().projects[projectId].model.rules,
+    ).toEqual([]);
+  });
+
   it("record_rules applies a single-field unique to the field and explains unreadable specs", async () => {
     await dispatch("record_model", { entities: [USERS_ENTITY, ORDERS_ENTITY] });
     const [receipt] = await dispatch("record_rules", {

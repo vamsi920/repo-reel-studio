@@ -671,6 +671,10 @@ class Builder {
   relations: Relation[] = [];
   warnings: string[] = [];
   aliases = new Map<string, string>();
+  /** The requirement each rule was first stated in. */
+  ruleReqs = new Map<string, DocRequirement>();
+  /** `entity.field` keys whose ranges contradict each other. */
+  contradicted = new Set<string>();
 
   constructor(readonly docName: string) {}
 
@@ -748,6 +752,20 @@ class Builder {
     return field;
   }
 
+  /** Removes what `cite` recorded for `mapped` (used when a contradiction is dropped). */
+  uncite(draft: Draft, req: DocRequirement, mapped: string[]) {
+    req.mapped = req.mapped.filter((m) => !mapped.includes(m));
+    const own = (m: string) =>
+      m === `entity:${draft.id}` ||
+      m.startsWith(`field:${draft.id}.`) ||
+      new RegExp(String.raw`^rule:doc_${draft.id}_\d+$`).test(m);
+    if (!req.mapped.some(own)) {
+      draft.evidence.delete(
+        `${this.docName} ${req.id}${req.section ? ` (${req.section})` : ""}`,
+      );
+    }
+  }
+
   rule(
     entity: Draft,
     spec: RuleSpec,
@@ -767,8 +785,83 @@ class Builder {
         spec,
         evidence: [`${this.docName} ${req.id}`],
       });
+      this.ruleReqs.set(id, req);
     }
     this.cite(entity, req, `rule:${id}`);
+  }
+
+  /**
+   * A range rule on one field, checked against the ranges already stated for
+   * that field. Ranges that overlap are all kept and the field is narrowed to
+   * their intersection (every rule must hold, so the generator draws from
+   * where they agree). A range that does not overlap an earlier one is a
+   * contradiction: both rules are dropped, the field loses its bounds, a
+   * warning names both ranges, and neither requirement stays cited, so they
+   * show as uncovered and the agent asks the user which one is right. Later
+   * ranges on a field already found contradictory are refused the same way.
+   * Returns whether the range was accepted.
+   */
+  rangeRule(
+    entity: Draft,
+    field: Field,
+    lo: number | undefined,
+    hi: number | undefined,
+    description: string,
+    req: DocRequirement,
+  ): boolean {
+    const key = `${entity.id}.${field.name}`;
+    const show = (a?: number, b?: number) => `${a ?? "-inf"}-${b ?? "inf"}`;
+    if (this.contradicted.has(key)) {
+      this.warnings.push(
+        `${req.id}: ${key} range ${show(lo, hi)} ignored: the document contradicts itself on this field`,
+      );
+      return false;
+    }
+    const earlier = this.rules.filter(
+      (r) =>
+        r.entity === entity.id &&
+        r.spec.kind === "range" &&
+        r.spec.field === field.name,
+    );
+    const overlaps = (a?: number, b?: number) =>
+      (lo ?? -Infinity) <= (b ?? Infinity) &&
+      (a ?? -Infinity) <= (hi ?? Infinity);
+    const clash = earlier.find(
+      (r) => r.spec.kind === "range" && !overlaps(r.spec.min, r.spec.max),
+    );
+    if (clash?.spec.kind === "range") {
+      this.contradicted.add(key);
+      for (const r of earlier) {
+        const earlierReq = this.ruleReqs.get(r.id);
+        if (earlierReq)
+          this.uncite(entity, earlierReq, [`rule:${r.id}`, `field:${key}`]);
+      }
+      this.rules = this.rules.filter((r) => !earlier.includes(r));
+      delete field.min;
+      delete field.max;
+      const other = this.ruleReqs.get(clash.id);
+      this.warnings.push(
+        `${req.id}: ${key} range ${show(lo, hi)} contradicts ${show(clash.spec.min, clash.spec.max)}${other ? ` (${other.id})` : ""}; both dropped, ask which is right`,
+      );
+      return false;
+    }
+    const lows = [
+      lo,
+      ...earlier.map((r) => (r.spec.kind === "range" ? r.spec.min : undefined)),
+    ].filter((v): v is number => v !== undefined);
+    const highs = [
+      hi,
+      ...earlier.map((r) => (r.spec.kind === "range" ? r.spec.max : undefined)),
+    ].filter((v): v is number => v !== undefined);
+    if (lows.length) field.min = Math.max(...lows);
+    if (highs.length) field.max = Math.min(...highs);
+    this.rule(
+      entity,
+      { kind: "range", field: field.name, min: lo, max: hi },
+      description,
+      req,
+    );
+    return true;
   }
 }
 
@@ -1406,15 +1499,14 @@ function applyPredicate(
           if (field.type === "decimal") field.scale = 2;
           delete field.maxLength;
         }
-        field.min = lo;
-        field.max = hi;
-        b.rule(
+        applied = b.rangeRule(
           draft,
-          { kind: "range", field: field.name, min: lo, max: hi },
+          field,
+          lo,
+          hi,
           `${field.name} between ${lo} and ${hi}`,
           req,
         );
-        applied = true;
       }
     }
   }
@@ -1520,15 +1612,14 @@ function applyPredicate(
           delete field.maxLength;
           delete field.pattern;
         }
-        if (lo !== undefined) field.min = lo;
-        if (hi !== undefined) field.max = hi;
-        b.rule(
+        applied = b.rangeRule(
           draft,
-          { kind: "range", field: field.name, min: lo, max: hi },
+          field,
+          lo,
+          hi,
           `${field.name}${lo !== undefined ? ` >= ${lo}` : ""}${hi !== undefined ? ` <= ${hi}` : ""}`,
           req,
         );
-        applied = true;
       }
     }
   }

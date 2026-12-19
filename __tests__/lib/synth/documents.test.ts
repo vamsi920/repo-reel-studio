@@ -359,6 +359,52 @@ describe("FRD edge cases", () => {
   });
 });
 
+describe("ranges stated in separate sentences", () => {
+  const ORDER_DOC = `## Order
+
+| Field | Type |
+| --- | --- |
+| Order Number | Text |
+| Order Total | Decimal |
+
+`;
+  const extract = (sentences: string) =>
+    extractFromDocument(`${ORDER_DOC}${sentences}`, { docName: "brd.md" });
+  const totalOf = (r: ReturnType<typeof extract>) =>
+    r.entities[0].fields.find((f) => f.name === "total")!;
+  const rangeRules = (r: ReturnType<typeof extract>) =>
+    r.rules.filter((x) => x.spec.kind === "range");
+
+  it("drops both sides of a contradiction, warns, and leaves them uncovered", () => {
+    const result = extract(
+      "Order total must be between 1 and 500. Order total must be between 600 and 900.",
+    );
+
+    expect(rangeRules(result)).toEqual([]);
+    expect(totalOf(result).min).toBeUndefined();
+    expect(totalOf(result).max).toBeUndefined();
+    expect(
+      result.warnings.some((w) => w.includes("1-500") && w.includes("600-900")),
+    ).toBe(true);
+    expect(
+      requirementCoverage(result.requirements).uncovered.map((r) => r.text),
+    ).toEqual([
+      "Order total must be between 1 and 500.",
+      "Order total must be between 600 and 900.",
+    ]);
+  });
+
+  it("keeps overlapping ranges and narrows the field to their intersection", () => {
+    const result = extract(
+      "Order total must be at least 1. Order total must be at most 500.",
+    );
+
+    expect(rangeRules(result)).toHaveLength(2);
+    expect([totalOf(result).min, totalOf(result).max]).toEqual([1, 500]);
+    expect(result.warnings).toEqual([]);
+  });
+});
+
 describe("a Word FRD with a business-rule column and numbered requirements", () => {
   const p = (text: string, style?: string, list = false) =>
     `<w:p><w:pPr>${style ? `<w:pStyle w:val="${style}"/>` : ""}${list ? '<w:numPr><w:ilvl w:val="0"/></w:numPr>' : ""}</w:pPr><w:r><w:t xml:space="preserve">${text.replace(/&/g, "&amp;")}</w:t></w:r></w:p>`;

@@ -61,8 +61,11 @@ studio's engine does that, deterministically, and reports what it verified.
    rule you can find in validators, services and constraints with
    record_rules (shipped orders have a shipped_at; refunded implies paid;
    end_date after start_date; discount between 0 and 100; (user_id, sku)
-   unique). Record the data flows with record_flows: which service/endpoint
-   creates each entity, who reads it, over what (HTTP, queue, job).
+   unique). When the user rejects a rule, or two rules contradict, drop it
+   with record_rules {remove:[rule id]}; re-sending it with a new
+   description does not retire it. Record the data flows with
+   record_flows: which service/endpoint creates each entity, who reads it,
+   over what (HTTP, queue, job).
    If a real or sample database is reachable (a sqlite file in the repo, a
    fixture, a seed script), record_profile the distributions that matter:
    status mixes, country mixes, order sizes, null rates. Labels and numbers

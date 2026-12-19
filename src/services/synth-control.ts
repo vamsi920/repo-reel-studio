@@ -213,7 +213,7 @@ export const COMMAND_SHAPES = Object.freeze({
     "{paths:[string]} (workspace-relative; schema.prisma, *.sql, openapi.json, *.schema.json, sample rows: *.csv / JSON arrays of objects -- shape and statistics are learned, personal values are never kept -- or requirement documents: *.md, *.txt, *.html, *.docx, *.xlsx, *.pdf (BRD, FRD, SRS, data dictionary) -- entities, fields, relations and rules are extracted and every element is traced to its requirement)",
   record_model:
     "{entities:[{id?, name, table?, description?, evidence:[string], fields:[{name, type: string|text|integer|float|decimal|boolean|date|datetime|time|uuid|json|enum|bytes|array (or any SQL/ORM type word), semantic?: email|first_name|full_name|phone|url|price|amount|status|created_at|... , nullable?, unique?, primary_key?, generated?, references?: {entity, field} | 'entity.field', enum_values?:[string], min?, max?, max_length?, pattern?, description?, pii?: direct|quasi|sensitive|none, treatment?: synthesize|pseudonymize|mask|generalize|redact|keep (only after the user chose it), context?: string, examples?:[string]}], unique_together?:[[field]]}], replace?: boolean}",
-  record_rules: `{rules:[{id?, entity, description, evidence?:[string], spec: ${Object.values(RULE_SHAPES).join(" | ")}}]}`,
+  record_rules: `{rules?:[{id?, entity, description, evidence?:[string], spec: ${Object.values(RULE_SHAPES).join(" | ")}}], remove?:[rule ids]} -- re-sending a rule with a new description does not retire it; to drop a rule the user rejected (or that contradicts another), pass its id in remove (a remove-only call is fine); the receipt lists removed and unknown_rule_ids`,
   record_flows:
     "{flows:[{id?, name, from, to, via?, entities:[entity ids], description?, evidence?:[string]}]}",
   record_profile:
@@ -1455,6 +1455,26 @@ export async function handleSynthControlAction(
         payload.rules,
         project,
       );
+      const removeIds = strList(payload.remove);
+      const existingIds = new Set(project.model.rules.map((r) => r.id));
+      const removed = removeIds.filter((id) => existingIds.has(id));
+      const unknownIds = removeIds.filter((id) => !existingIds.has(id));
+      for (const id of removed) store.removeRule(projectId, id);
+      if (removed.length)
+        log("info", `Removed ${removed.length} rule(s): ${removed.join(", ")}`);
+      if (rules.length === 0 && uniqueFields.length === 0 && removeIds.length) {
+        postReceipt(context, {
+          status: removed.length ? "ok" : "rejected",
+          reason: removed.length ? undefined : "no_such_rules",
+          removed,
+          unknown_rule_ids: unknownIds.length ? unknownIds : undefined,
+          rules: removed.length
+            ? undefined
+            : project.model.rules.map((r) => r.id),
+          invalid: invalid.length ? invalid : undefined,
+        });
+        return;
+      }
       if (rules.length === 0 && uniqueFields.length === 0) {
         postReceipt(context, {
           status: "rejected",
@@ -1475,6 +1495,8 @@ export async function handleSynthControlAction(
       postReceipt(context, {
         status: "ok",
         recorded: [...rules.map((r) => r.id), ...applied.map(uniqueLabel)],
+        removed: removeIds.length ? removed : undefined,
+        unknown_rule_ids: unknownIds.length ? unknownIds : undefined,
         already_covered: covered.length ? covered.map(uniqueLabel) : undefined,
         invalid: invalid.length ? invalid : undefined,
       });
