@@ -264,12 +264,19 @@ function FirstRunOnboardingScreen({ onClose }: { onClose: () => void }) {
   const navigationValue = React.useMemo(
     () => ({
       currentPath: location.pathname,
+      search: location.search,
       conversationId,
       isNavigating: Boolean(routerNavigation.location),
       navigate: (to: string, options?: { replace?: boolean }) =>
         navigate(to, options),
     }),
-    [conversationId, location.pathname, navigate, routerNavigation.location],
+    [
+      conversationId,
+      location.pathname,
+      location.search,
+      navigate,
+      routerNavigation.location,
+    ],
   );
 
   const lockedCloudHost = getLockedCloudHost();

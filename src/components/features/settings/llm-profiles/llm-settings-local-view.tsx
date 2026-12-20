@@ -48,8 +48,52 @@ import {
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { Typography } from "#/ui/typography";
 import { useSettingsSectionHeader } from "#/contexts/settings-section-header-context";
+import { useNavigation } from "#/context/navigation-context";
 
 type ViewMode = "list" | "create" | "edit";
+
+/**
+ * The create/edit views are mirrored into the URL so they are real history
+ * entries: browser Back returns to the list instead of leaving Settings, and
+ * a reload reopens the same view. Two params, so a profile literally named
+ * "create" or "new" cannot be mistaken for the create view.
+ */
+export const PROFILE_VIEW_PARAM = "profile-view";
+export const PROFILE_NAME_PARAM = "profile";
+const PROFILE_VIEW_CREATE = "create";
+const PROFILE_VIEW_EDIT = "edit";
+
+export type ProfileRoute =
+  | { mode: "list" }
+  | { mode: "create" }
+  | { mode: "edit"; name: string };
+
+export function readProfileRoute(search: string): ProfileRoute {
+  const params = new URLSearchParams(search);
+  const view = params.get(PROFILE_VIEW_PARAM);
+  if (view === PROFILE_VIEW_CREATE) return { mode: "create" };
+  const name = params.get(PROFILE_NAME_PARAM);
+  if (view === PROFILE_VIEW_EDIT && name) return { mode: "edit", name };
+  return { mode: "list" };
+}
+
+/** Rewrites only this view's params, keeping any other query params. */
+export function buildProfileRouteSearch(
+  search: string,
+  route: ProfileRoute,
+): string {
+  const params = new URLSearchParams(search);
+  params.delete(PROFILE_VIEW_PARAM);
+  params.delete(PROFILE_NAME_PARAM);
+  if (route.mode === "create") {
+    params.set(PROFILE_VIEW_PARAM, PROFILE_VIEW_CREATE);
+  } else if (route.mode === "edit") {
+    params.set(PROFILE_VIEW_PARAM, PROFILE_VIEW_EDIT);
+    params.set(PROFILE_NAME_PARAM, route.name);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
 
 /** A new profile starts from the schema defaults, not the active profile. */
 const NEW_PROFILE_CONFIG: Record<string, unknown> = {};
@@ -118,6 +162,10 @@ export function detectProfilesLostAfterSave({
 export function LlmSettingsLocalView() {
   const { t } = useTranslation("openhands");
   const { setHideSectionHeader } = useSettingsSectionHeader();
+  const { currentPath, search = "", navigate } = useNavigation();
+  const route = useMemo(() => readProfileRoute(search), [search]);
+  const routeKey =
+    route.mode === "edit" ? `${route.mode}:${route.name}` : route.mode;
   const saveProfile = useSaveLlmProfile();
   const activateProfile = useActivateLlmProfile();
   const renameProfile = useRenameLlmProfile();
@@ -201,14 +249,26 @@ export function LlmSettingsLocalView() {
     existingNames.has(profileName) &&
     !(viewMode === "edit" && profileName === editingProfile?.profile.name);
 
+  const goToRoute = useCallback(
+    (next: ProfileRoute, options?: { replace?: boolean }) => {
+      navigate(`${currentPath}${buildProfileRouteSearch(search, next)}`, {
+        replace: options?.replace,
+      });
+    },
+    [currentPath, search, navigate],
+  );
+
   const handleAddProfile = useCallback(() => {
     setProfileName("");
     setEditingProfile(null);
     setViewMode("create");
-  }, []);
+    goToRoute({ mode: "create" });
+  }, [goToRoute]);
 
-  const handleEditProfile = useCallback(
-    async (profile: ProfileInfo) => {
+  // `pushRoute` is false when the URL already names this profile (reload,
+  // Forward), so loading it does not add a second history entry.
+  const loadProfileForEdit = useCallback(
+    async (profile: ProfileInfo, pushRoute: boolean) => {
       editRequestRef.current = profile.name;
       try {
         // Fetch profile details with encrypted secrets to preserve API key
@@ -264,21 +324,66 @@ export function LlmSettingsLocalView() {
         setEditingProfile({ profile, initialValues, baseConfig: config });
         setProfileName(profile.name);
         setViewMode("edit");
+        if (pushRoute) goToRoute({ mode: "edit", name: profile.name });
       } catch (error) {
         if (editRequestRef.current !== profile.name) return;
         console.error("Failed to fetch profile details:", error);
         displayErrorToast(t(I18nKey.ERROR$GENERIC));
+        if (!pushRoute) goToRoute({ mode: "list" }, { replace: true });
       }
     },
-    [t],
+    [t, goToRoute],
   );
 
-  const handleBackToList = useCallback(() => {
+  const handleEditProfile = useCallback(
+    (profile: ProfileInfo) => loadProfileForEdit(profile, true),
+    [loadProfileForEdit],
+  );
+
+  const resetToList = useCallback(() => {
+    editRequestRef.current = null;
     setViewMode("list");
     setEditingProfile(null);
     setProfileName("");
     setSaveControl(null);
   }, []);
+
+  // Cancel / Save: replace the create/edit entry so no stale param is left
+  // behind for Back or a reload to reopen.
+  const handleBackToList = useCallback(() => {
+    resetToList();
+    if (route.mode !== "list") goToRoute({ mode: "list" }, { replace: true });
+  }, [resetToList, route.mode, goToRoute]);
+
+  // Follow the URL when it changes underneath the view (browser Back/Forward,
+  // reload). Clicks inside the view set state first, so this only acts when
+  // the state and the URL disagree.
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
+  useEffect(() => {
+    if (route.mode === "list" && viewModeRef.current !== "list") {
+      resetToList();
+    } else if (route.mode === "create" && viewModeRef.current !== "create") {
+      editRequestRef.current = null;
+      setEditingProfile(null);
+      setProfileName("");
+      setSaveControl(null);
+      setViewMode("create");
+    }
+  }, [routeKey]);
+
+  useEffect(() => {
+    if (route.mode !== "edit") return;
+    // Already loading or loaded (a rename keeps the original name here).
+    if (editRequestRef.current === route.name) return;
+    if (!profilesData) return;
+    const profile = profilesData.profiles.find((p) => p.name === route.name);
+    if (!profile) {
+      goToRoute({ mode: "list" }, { replace: true });
+      return;
+    }
+    loadProfileForEdit(profile, false);
+  }, [routeKey, profilesData]);
 
   const handleSaveControlChange = useCallback(
     (control: SdkSectionSaveControl) => {

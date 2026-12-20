@@ -1,4 +1,5 @@
 /* eslint-disable i18next/no-literal-string -- test mocks intentionally use literal labels */
+import React from "react";
 import { describe, expect, it, vi, beforeEach, type Mock } from "vitest";
 import { AxiosError } from "axios";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
@@ -14,6 +15,7 @@ import * as useActivateLlmProfileHook from "#/hooks/mutation/use-activate-llm-pr
 import * as useSaveLlmProfileHook from "#/hooks/mutation/use-save-llm-profile";
 import * as useRenameLlmProfileHook from "#/hooks/mutation/use-rename-llm-profile";
 import ProfilesService from "#/api/profiles-service/profiles-service.api";
+import { NavigationProvider } from "#/context/navigation-context";
 
 vi.mock("#/routes/llm-settings", async () => {
   const React = await vi.importActual<typeof import("react")>("react");
@@ -194,6 +196,53 @@ function createMockMutationReturn<T>(
   } as T;
 }
 
+const SETTINGS_PATH = "/settings";
+
+/**
+ * Renders the view inside a navigation context backed by an in-memory
+ * history stack, so tests can press the browser's Back button.
+ */
+function renderWithHistory(initialSearch = "") {
+  const history = { entries: [`${SETTINGS_PATH}${initialSearch}`], index: 0 };
+  function Harness() {
+    const [, rerender] = React.useReducer((count: number) => count + 1, 0);
+    const [path, query] = history.entries[history.index].split("?");
+    const navigate = (to: string, options?: { replace?: boolean }) => {
+      if (options?.replace) {
+        history.entries[history.index] = to;
+      } else {
+        history.entries = history.entries.slice(0, history.index + 1);
+        history.entries.push(to);
+        history.index += 1;
+      }
+      rerender();
+    };
+    return (
+      <NavigationProvider
+        value={{
+          currentPath: path,
+          search: query ? `?${query}` : "",
+          conversationId: null,
+          isNavigating: false,
+          navigate,
+        }}
+      >
+        <LlmSettingsLocalView />
+        <button
+          type="button"
+          data-testid="browser-back"
+          onClick={() => {
+            history.index -= 1;
+            rerender();
+          }}
+        />
+      </NavigationProvider>
+    );
+  }
+  renderWithProviders(<Harness />);
+  return history;
+}
+
 describe("LlmSettingsLocalView", () => {
   const mockActivateMutateAsync = vi.fn();
   const mockSaveMutateAsync = vi.fn();
@@ -344,6 +393,49 @@ describe("LlmSettingsLocalView", () => {
     fireEvent.click(saveButton);
 
     expect(screen.getByTestId("profile-name-input")).toBeInTheDocument();
+  });
+
+  describe("browser history", () => {
+    it("returns to the profile list when Back is pressed in the create view", async () => {
+      const user = userEvent.setup();
+      renderWithHistory();
+
+      await user.click(screen.getByTestId("add-llm-profile"));
+      expect(screen.getByTestId("profile-name-input")).toBeInTheDocument();
+      await user.click(screen.getByTestId("browser-back"));
+
+      expect(
+        screen.queryByTestId("profile-name-input"),
+      ).not.toBeInTheDocument();
+      expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
+    });
+
+    it("opens the create form when the page is loaded on the create URL", () => {
+      renderWithHistory("?profile-view=create");
+
+      expect(screen.getByTestId("profile-name-input")).toBeInTheDocument();
+    });
+
+    it("falls back to the list when the URL names an unknown profile", async () => {
+      const history = renderWithHistory("?profile-view=edit&profile=missing");
+
+      await waitFor(() => {
+        expect(history.entries[history.index]).toBe(SETTINGS_PATH);
+      });
+      expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
+      expect(ProfilesService.getProfile).not.toHaveBeenCalled();
+    });
+
+    it("leaves no create entry behind after Cancel", async () => {
+      const user = userEvent.setup();
+      const history = renderWithHistory();
+
+      await user.click(screen.getByTestId("add-llm-profile"));
+      await user.click(screen.getByTestId("cancel-profile-btn"));
+
+      expect(history.entries[history.index]).toBe(SETTINGS_PATH);
+      expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
+    });
   });
 
   describe("create mode form initialization", () => {

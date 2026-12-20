@@ -6,6 +6,12 @@ export interface NavigationOptions {
 
 export interface NavigationContextValue {
   currentPath: string;
+  /**
+   * The current URL query string including the leading `?` (or empty).
+   * Optional so embedding hosts that predate it keep compiling; treat a
+   * missing value as "".
+   */
+  search?: string;
   conversationId: string | null;
   isNavigating: boolean;
   navigate: (to: string, options?: NavigationOptions) => void;
@@ -15,6 +21,7 @@ const noop = () => {};
 
 const NavigationContext = React.createContext<NavigationContextValue>({
   currentPath: "/",
+  search: "",
   conversationId: null,
   isNavigating: false,
   navigate: noop,

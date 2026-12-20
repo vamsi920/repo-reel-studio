@@ -58,6 +58,7 @@ const createNavigationValue = (
   overrides: Partial<NavigationContextValue> = {},
 ): NavigationContextValue => ({
   currentPath: "/",
+  search: "",
   conversationId: "test-conversation-id",
   isNavigating: false,
   navigate: vi.fn(),
