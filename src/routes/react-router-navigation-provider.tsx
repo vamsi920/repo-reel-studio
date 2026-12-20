@@ -42,6 +42,7 @@ export function ReactRouterNavigationProvider({
       conversationId,
       isNavigating: Boolean(routerNavigation.location),
       navigate: (to, options) => navigate(to, options),
+      goBack: () => navigate(-1),
     }),
     [pathname, search, conversationId, routerNavigation.location, navigate],
   );

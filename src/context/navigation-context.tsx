@@ -15,6 +15,11 @@ export interface NavigationContextValue {
   conversationId: string | null;
   isNavigating: boolean;
   navigate: (to: string, options?: NavigationOptions) => void;
+  /**
+   * Browser Back. Optional for embedding hosts; callers fall back to a
+   * replace navigation when it is missing.
+   */
+  goBack?: () => void;
 }
 
 const noop = () => {};

@@ -225,6 +225,10 @@ function renderWithHistory(initialSearch = "") {
           conversationId: null,
           isNavigating: false,
           navigate,
+          goBack: () => {
+            history.index -= 1;
+            rerender();
+          },
         }}
       >
         <LlmSettingsLocalView />
@@ -435,6 +439,28 @@ describe("LlmSettingsLocalView", () => {
 
       expect(history.entries[history.index]).toBe(SETTINGS_PATH);
       expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
+    });
+
+    // @spec BF-297 — one Back after Cancel leaves Settings, not the list again
+    it("steps back to the list entry on Cancel instead of adding a second one", async () => {
+      const user = userEvent.setup();
+      const history = renderWithHistory();
+
+      await user.click(screen.getByTestId("add-llm-profile"));
+      await user.click(screen.getByTestId("cancel-profile-btn"));
+
+      expect(history.index).toBe(0);
+      expect(screen.getByText("gpt-4-profile")).toBeInTheDocument();
+    });
+
+    it("replaces the entry on Cancel when the form was opened from the URL", async () => {
+      const user = userEvent.setup();
+      const history = renderWithHistory("?profile-view=create");
+
+      await user.click(screen.getByTestId("cancel-profile-btn"));
+
+      expect(history.index).toBe(0);
+      expect(history.entries).toEqual([SETTINGS_PATH]);
     });
   });
 

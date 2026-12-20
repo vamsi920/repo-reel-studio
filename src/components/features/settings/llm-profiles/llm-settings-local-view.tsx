@@ -162,7 +162,11 @@ export function detectProfilesLostAfterSave({
 export function LlmSettingsLocalView() {
   const { t } = useTranslation("openhands");
   const { setHideSectionHeader } = useSettingsSectionHeader();
-  const { currentPath, search = "", navigate } = useNavigation();
+  const { currentPath, search = "", navigate, goBack } = useNavigation();
+  // True while the open create/edit form has its own history entry pushed by
+  // this view, so leaving it can step Back instead of stacking another list
+  // entry (otherwise Back after Cancel stays on the list once).
+  const pushedFormEntryRef = useRef(false);
   const route = useMemo(() => readProfileRoute(search), [search]);
   const routeKey =
     route.mode === "edit" ? `${route.mode}:${route.name}` : route.mode;
@@ -263,6 +267,7 @@ export function LlmSettingsLocalView() {
     setEditingProfile(null);
     setViewMode("create");
     goToRoute({ mode: "create" });
+    pushedFormEntryRef.current = true;
   }, [goToRoute]);
 
   // `pushRoute` is false when the URL already names this profile (reload,
@@ -324,7 +329,10 @@ export function LlmSettingsLocalView() {
         setEditingProfile({ profile, initialValues, baseConfig: config });
         setProfileName(profile.name);
         setViewMode("edit");
-        if (pushRoute) goToRoute({ mode: "edit", name: profile.name });
+        if (pushRoute) {
+          goToRoute({ mode: "edit", name: profile.name });
+          pushedFormEntryRef.current = true;
+        }
       } catch (error) {
         if (editRequestRef.current !== profile.name) return;
         console.error("Failed to fetch profile details:", error);
@@ -348,12 +356,19 @@ export function LlmSettingsLocalView() {
     setSaveControl(null);
   }, []);
 
-  // Cancel / Save: replace the create/edit entry so no stale param is left
-  // behind for Back or a reload to reopen.
+  // Cancel / Save: step Back over the create/edit entry this view pushed, or
+  // replace it when the form was opened from the URL (reload, deep link), so
+  // no stale param is left behind for Back or a reload to reopen.
   const handleBackToList = useCallback(() => {
     resetToList();
-    if (route.mode !== "list") goToRoute({ mode: "list" }, { replace: true });
-  }, [resetToList, route.mode, goToRoute]);
+    if (route.mode === "list") return;
+    if (pushedFormEntryRef.current && goBack) {
+      pushedFormEntryRef.current = false;
+      goBack();
+      return;
+    }
+    goToRoute({ mode: "list" }, { replace: true });
+  }, [resetToList, route.mode, goToRoute, goBack]);
 
   // Follow the URL when it changes underneath the view (browser Back/Forward,
   // reload). Clicks inside the view set state first, so this only acts when
@@ -361,6 +376,7 @@ export function LlmSettingsLocalView() {
   const viewModeRef = useRef(viewMode);
   viewModeRef.current = viewMode;
   useEffect(() => {
+    if (route.mode === "list") pushedFormEntryRef.current = false;
     if (route.mode === "list" && viewModeRef.current !== "list") {
       resetToList();
     } else if (route.mode === "create" && viewModeRef.current !== "create") {
