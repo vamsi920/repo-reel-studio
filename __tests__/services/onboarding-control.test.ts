@@ -15,6 +15,7 @@ import {
 import { ONBOARDING_CONTROL_CLIENT_TOOL } from "#/api/onboarding-control-client-tool";
 import { completeOnboardingSessionForConversation } from "#/hooks/query/use-onboarding-session";
 import type { OnboardingControlAction } from "#/types/agent-server/core";
+import { ONBOARDING_SYSTEM_BRIEF } from "#/components/features/environment/copilot/onboarding-brief";
 
 vi.mock("#/api/environment-service/environment-service.api", () => ({
   EnvironmentService: {
@@ -914,5 +915,14 @@ describe("tasks go only to people the user named", () => {
     await assign("sam.iam@northwind.example");
 
     expect(lastReceipt()).toMatchObject({ status: "assigned" });
+  });
+});
+
+describe("onboarding brief", () => {
+  it("tells the agent not to name its commands to the person", () => {
+    // Live, the agent told the user "Describe came back" (BF-292).
+    expect(ONBOARDING_SYSTEM_BRIEF).toMatch(
+      /never name your commands, tools or receipts/i,
+    );
   });
 });
