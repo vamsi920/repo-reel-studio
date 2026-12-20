@@ -13,6 +13,9 @@ on:
       ref:
         description: NeoLabs branch, tag or commit to deploy
         default: main
+      domain:
+        description: Custom domain to attach to the project (blank to skip)
+        default: labs.neodevx.com
 
 concurrency:
   group: neolabs-deploy
@@ -107,6 +110,18 @@ jobs:
           echo "Deployment: $url" | tee -a "$GITHUB_STEP_SUMMARY"
           npx --yes vercel@65 inspect "$url" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>&1 | tee inspect.txt | tail -20
           grep -oE 'https://[a-z0-9.-]+\.vercel\.app' inspect.txt | sort -u | tee -a "$GITHUB_STEP_SUMMARY" > aliases.txt || true
+
+      - name: Attach the custom domain
+        if: ${{ inputs.domain != '' }}
+        working-directory: neolabs
+        env:
+          DOMAIN: ${{ inputs.domain }}
+        run: |
+          # Adding an existing domain fails harmlessly; inspect then prints the
+          # DNS record Vercel wants (the domain's DNS is at Squarespace).
+          npx --yes vercel@65 domains add "$DOMAIN" "$PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>&1 | tail -15 || true
+          npx --yes vercel@65 domains inspect "$DOMAIN" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>&1 | tee domain.txt | tail -30 || true
+          { echo '### Domain'; echo '```'; tail -30 domain.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check it answers
         working-directory: neolabs
