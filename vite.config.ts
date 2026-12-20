@@ -488,7 +488,9 @@ export default defineConfig(({ command, mode }) => {
       // this it fails wholesale as part of `npm test`.
       // `.tmp/`, `case-studies/**/.work` and `.repo-workspaces` hold scratch
       // clones of other projects (benchmarks, sample apps); their tests are
-      // not ours and need those projects' own runners.
+      // not ours and need those projects' own runners. `case-studies/**/data`
+      // keeps tests the studied agents wrote for sample apps (node:test
+      // files, run by the studios' own harness), kept as evidence.
       exclude: [
         ...configDefaults.exclude,
         "tests",
@@ -496,6 +498,7 @@ export default defineConfig(({ command, mode }) => {
         ".tmp/**",
         "case-studies/**/.work/**",
         "case-studies/**/out/**",
+        "case-studies/**/data/**",
         "**/.repo-workspaces/**",
       ],
       // The full suite runs many DOM-heavy tests in parallel, which can
