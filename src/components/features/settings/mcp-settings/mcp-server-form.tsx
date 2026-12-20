@@ -518,12 +518,6 @@ export function MCPServerForm({
         />
       )}
 
-      {error && (
-        <p role="alert" className="text-red-500 text-sm">
-          {error}
-        </p>
-      )}
-
       {(serverType === "sse" || serverType === "shttp") && (
         <>
           <SettingsInput
@@ -770,6 +764,13 @@ export function MCPServerForm({
           }
         >
           {testMessage.text}
+        </p>
+      )}
+
+      {/* Next to the buttons: the field it names can be anywhere in a long form. */}
+      {error && (
+        <p role="alert" className="text-red-500 text-sm">
+          {error}
         </p>
       )}
 
