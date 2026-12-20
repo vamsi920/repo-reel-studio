@@ -1,0 +1,45 @@
+[12/19/26 13:43:23] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 13:43:23] INFO     Created new conversation               state.py:577
+                             ac0fc364-4da7-4f63-9ec5-889090fec6f2               
+[12/19/26 13:43:23] INFO     Registered file-based agent         registry.py:328
+                             'neo-explorer' from                                
+                             /Users/vamsi/.openhands/agents/neo-                
+                             explorer.md                                        
+[12/19/26 13:43:23] INFO     Registered file-based agent         registry.py:328
+                             'neo-implementer' from                             
+                             /Users/vamsi/.openhands/agents/neo-                
+                             implementer.md                                     
+[12/19/26 13:43:23] INFO     Registered file-based agent         registry.py:328
+                             'neo-planner' from                                 
+                             /Users/vamsi/.openhands/agents/neo-                
+                             planner.md                                         
+[12/19/26 13:43:23] INFO     Registered file-based agent         registry.py:328
+                             'neo-researcher' from                              
+                             /Users/vamsi/.openhands/agents/neo-                
+                             researcher.md                                      
+[12/19/26 13:43:23] INFO     Registered file-based agent         registry.py:328
+                             'neo-verifier' from                                
+                             /Users/vamsi/.openhands/agents/neo-                
+                             verifier.md                                        
+[12/19/26 13:43:23] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 13:43:23] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-FX1-ddn96v69                     
+[12/19/26 13:43:23] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 13:43:23] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 13:43:24] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-FX1-ddn96v69, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 13:43:24] INFO     Loaded 4 tools from spec                base.py:563

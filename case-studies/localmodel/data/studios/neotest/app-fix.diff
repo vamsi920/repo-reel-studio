@@ -1,0 +1,44 @@
+diff --git a/public/index.html b/public/index.html
+index caa29b6..c5cc1f6 100644
+--- a/public/index.html
++++ b/public/index.html
+@@ -1,10 +1,11 @@
+ <!doctype html>
+-<html>
++<html lang="en">
+ <head><title>Glimmer Shop</title></head>
+ <body>
+   <h1>Glimmer Shop</h1>
+-  <img src="/logo.png">
++  <img src="/logo.png" alt="Glimmer Shop logo">
+   <form id="checkout">
++    <label for="coupon">Coupon code</label>
+     <input id="coupon" placeholder="Coupon code">
+     <div onclick="document.getElementById('checkout').submit()">Pay now</div>
+   </form>
+diff --git a/src/cart.js b/src/cart.js
+index 564a4b5..0e429e0 100644
+--- a/src/cart.js
++++ b/src/cart.js
+@@ -26,18 +26,18 @@ export function applyCoupon(amount, code) {
+   const coupon = COUPONS[code.toUpperCase()];
+   if (!coupon) throw new Error("invalid coupon");
+   if (coupon.kind === "percent") return Math.round(amount * (1 - coupon.value / 100));
+-  if (coupon.minSubtotal && amount <= coupon.minSubtotal) return amount;
++  if (coupon.minSubtotal && amount < coupon.minSubtotal) return amount;
+   return amount - coupon.value;
+ }
+ 
+ export function shipping(amount) {
+   // Free shipping from $50.
+-  return amount > 5000 ? 0 : 499;
++  return amount >= 5000 ? 0 : 499;
+ }
+ 
+ export function checkout(items, code) {
+   for (const { sku, qty } of items) {
+-    if (CATALOG[sku] && CATALOG[sku].stock < qty - 1) throw new Error(`out of stock: ${sku}`);
++    if (CATALOG[sku] && CATALOG[sku].stock < qty) throw new Error(`out of stock: ${sku}`);
+   }
+   const sub = subtotal(items);
+   const discounted = applyCoupon(sub, code);

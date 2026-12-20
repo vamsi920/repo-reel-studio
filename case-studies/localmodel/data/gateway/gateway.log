@@ -1,0 +1,3 @@
+[gateway] upstream unavailable (RuntimeError("stream error: {'code': 500, 'message': 'The model produced output that does not match the expected peg-native format', 'type': 'server_error'}") after 4s, 1 chars); waiting for pod
+[gateway] upstream unavailable (RuntimeError("stream error: {'code': 500, 'message': 'The model produced output that does not match the expected peg-native format', 'type': 'server_error'}") after 2s, 1 chars); waiting for pod
+[gateway] upstream unavailable (RuntimeError("stream error: {'code': 500, 'message': 'The model produced output that does not match the expected peg-native format', 'type': 'server_error'}") after 2s, 1 chars); waiting for pod

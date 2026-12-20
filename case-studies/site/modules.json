@@ -1,5 +1,11 @@
 [
   {
+    "href": "localmodel/",
+    "title": "NeoDevX on a small open model",
+    "state": "Published",
+    "summary": "We ran every NeoDevX module on Meta's open 30B Muse Glimmer 1.5 from one rented GPU. It resolved 14 of 14 issues, scored 99% explaining code and caught every planted bug, for $1.43 of GPU time. It is slower than hosted models."
+  },
+  {
     "href": "bots/",
     "title": "Neo Bots on 14 jobs",
     "state": "Published",

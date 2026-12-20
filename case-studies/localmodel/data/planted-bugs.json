@@ -1,0 +1,14 @@
+{
+  "_note": "Planted in ~/neome-samples/glimmer-shop before the Neo Test run. The agent never sees this file. The README states the intended rules.",
+  "bugs": [
+    {"id": "B1", "file": "src/cart.js", "what": "shipping uses > 5000, so an order of exactly $50.00 still pays shipping (README: free from $50.00)"},
+    {"id": "B2", "file": "src/cart.js", "what": "FIVEOFF uses amount <= minSubtotal, so a subtotal of exactly $25.00 gets no discount (README: at least $25.00)"},
+    {"id": "B3", "file": "src/cart.js", "what": "stock check is stock < qty - 1, so one more than the stock can be bought, including 1 of the out-of-stock cap"},
+    {"id": "B4", "file": "src/cart.js", "what": "qty 0 passes validation (qty < 0), so an order of zero items is charged shipping"}
+  ],
+  "a11y": [
+    {"id": "A1", "file": "public/index.html", "what": "img without alt"},
+    {"id": "A2", "file": "public/index.html", "what": "coupon input without a label"},
+    {"id": "A3", "file": "public/index.html", "what": "clickable div instead of a button (not keyboard reachable)"}
+  ]
+}

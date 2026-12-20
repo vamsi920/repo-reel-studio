@@ -1,0 +1,223 @@
+[12/19/26 14:29:01] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 14:29:01] INFO     Created new conversation               state.py:577
+                             54db7f92-d262-4f10-aacf-13cb61e5bd7a               
+[12/19/26 14:29:01] INFO     Registered file-based agent         registry.py:328
+                             'neo-explorer' from                                
+                             /Users/vamsi/.openhands/agents/neo-                
+                             explorer.md                                        
+[12/19/26 14:29:01] INFO     Registered file-based agent         registry.py:328
+                             'neo-implementer' from                             
+                             /Users/vamsi/.openhands/agents/neo-                
+                             implementer.md                                     
+[12/19/26 14:29:01] INFO     Registered file-based agent         registry.py:328
+                             'neo-planner' from                                 
+                             /Users/vamsi/.openhands/agents/neo-                
+                             planner.md                                         
+[12/19/26 14:29:01] INFO     Registered file-based agent         registry.py:328
+                             'neo-researcher' from                              
+                             /Users/vamsi/.openhands/agents/neo-                
+                             researcher.md                                      
+[12/19/26 14:29:01] INFO     Registered file-based agent         registry.py:328
+                             'neo-verifier' from                                
+                             /Users/vamsi/.openhands/agents/neo-                
+                             verifier.md                                        
+[12/19/26 14:29:01] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 14:29:01] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-FX1-tu844cz8                     
+[12/19/26 14:29:01] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 14:29:01] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 14:29:02] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-FX1-tu844cz8, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 14:29:02] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+FX1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=17 240.2s
+FX1 glimmer-xhigh rep1 done in 244s
+[12/19/26 14:33:04] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 14:33:04] INFO     Created new conversation               state.py:577
+                             76b337ce-60f7-4d65-88df-98e5279bb5c5               
+[12/19/26 14:33:04] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 14:33:04] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-FX2-vju7gas5                     
+[12/19/26 14:33:04] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 14:33:04] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 14:33:05] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-FX2-vju7gas5, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 14:33:05] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+FX2 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=26 396.7s
+FX2 glimmer-xhigh rep1 done in 400s
+[12/19/26 14:39:44] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 14:39:44] INFO     Created new conversation               state.py:577
+                             7868c9de-55db-4658-9fb3-fb615175c604               
+[12/19/26 14:39:44] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 14:39:44] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-FF1-sjcfghfe                     
+[12/19/26 14:39:44] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 14:39:44] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 14:39:45] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-FF1-sjcfghfe, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 14:39:45] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+FF1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=45 1314.6s
+FF1 glimmer-xhigh rep1 done in 1317s
+[12/19/26 15:01:44] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 15:01:44] INFO     Created new conversation               state.py:577
+                             9c907377-c29e-4077-8c0c-a620a8eb355f               
+[12/19/26 15:01:44] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 15:01:44] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-HX1-16fxu3yr                     
+[12/19/26 15:01:44] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 15:01:44] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 15:01:45] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-HX1-16fxu3yr, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 15:01:45] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+HX1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=23 379.5s
+HX1 glimmer-xhigh rep1 done in 388s
+[12/19/26 15:08:12] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 15:08:12] INFO     Created new conversation               state.py:577
+                             69a615fe-1b51-448b-992b-30b9422129d6               
+[12/19/26 15:08:12] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 15:08:12] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-HF1-or2cvdug                     
+[12/19/26 15:08:12] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 15:08:12] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 15:08:13] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-HF1-or2cvdug, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 15:08:13] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+HF1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=22 428.9s
+HF1 glimmer-xhigh rep1 done in 437s
+[12/19/26 15:15:27] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 15:15:27] INFO     Created new conversation               state.py:577
+                             2a147f80-decc-4292-ad06-0db3eff299d8               
+[12/19/26 15:15:27] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 15:15:27] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-KX1-r_lq277b                     
+[12/19/26 15:15:27] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 15:15:27] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 15:15:28] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-KX1-r_lq277b, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 15:15:28] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+KX1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=16 204.4s
+KX1 glimmer-xhigh rep1 done in 211s
+[12/19/26 15:18:58] WARNING  No persistence_dir provided; falling   state.py:506
+                             back to InMemoryFileStore. EventLog                
+                             data will not persist across requests.             
+[12/19/26 15:18:58] INFO     Created new conversation               state.py:577
+                             d6d712ef-04c4-4ff6-aa35-d018a57fc927               
+[12/19/26 15:18:58] INFO     TaskTrackerExecutor initialized   definition.py:161
+                             with save_dir: None                                
+[12/19/26 15:18:58] INFO     FileEditor initialized with cwd:      editor.py:105
+                             /var/folders/36/nm3x6yt90hj1w2cw96czl              
+                             mnc0000gn/T/issue-KF1-78fwmu5h                     
+[12/19/26 15:18:58] WARNING  tmux is not installed. Falling back  factory.py:181
+                             to subprocess-based terminal, which                
+                             may be less stable. For best agent                 
+                             performance, install tmux (e.g.                    
+                             `apt-get install tmux` or `brew                    
+                             install tmux`).                                    
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/tools/terminal/impl.py:115: UserWarning: tmux is not installed. Falling back to subprocess-based terminal, which may be less stable. For best agent performance, install tmux (e.g. `apt-get install tmux` or `brew install tmux`).
+  self._session = create_terminal_session(
+[12/19/26 15:18:58] INFO     Using shell: /bin/bash   subprocess_terminal.py:142
+[12/19/26 15:18:59] INFO     TerminalExecutor initialized with       impl.py:124
+                             working_dir:                                       
+                             /var/folders/36/nm3x6yt90hj1w2cw96czlmn            
+                             c0000gn/T/issue-KF1-78fwmu5h, username:            
+                             None, terminal_type: TerminalSession               
+[12/19/26 15:18:59] INFO     Loaded 4 tools from spec                base.py:563
+/private/tmp/claude-501/s/953294077979/scratchpad/muse/sdkvenv/lib/python3.12/site-packages/openhands/sdk/llm/utils/telemetry.py:291: UserWarning: Cost calculation failed: This model isn't mapped yet. model=muse-glimmer, custom_llm_provider=openai. Add it here - https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json.
+  warnings.warn(f"Cost calculation failed: {e}")
+KF1 glimmer-xhigh rep1 resolved=True hidden=True regr=True tests_added=True calls=45 1111.9s
+KF1 glimmer-xhigh rep1 done in 1119s

@@ -1,0 +1,8 @@
+{
+  "_note": "Sampling per study, applied by gateway.py. Meta's model card for Muse Glimmer 1.5: temperature 1.0, top_p 0.95, top_k 64. Reasoning strength is set through the system message the way the chat template reads it (xhigh 512 is the template default and what Meta's benchmarks used).",
+  "default": {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "max_tokens": 16384},
+  "xhigh": {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "max_tokens": 16384},
+  "high": {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "max_tokens": 16384, "reasoning_strength": 256},
+  "medium": {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "max_tokens": 16384, "reasoning_strength": 32},
+  "low": {"temperature": 1.0, "top_p": 0.95, "top_k": 64, "max_tokens": 16384, "reasoning_strength": 8}
+}

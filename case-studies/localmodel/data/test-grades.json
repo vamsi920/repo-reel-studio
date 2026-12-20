@@ -1,0 +1,74 @@
+[
+  {
+    "task": "F2",
+    "rep": 0,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "task": "F2",
+    "rep": 1,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "task": "H2",
+    "rep": 0,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "task": "H2",
+    "rep": 1,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "task": "K2",
+    "rep": 0,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  },
+  {
+    "task": "K2",
+    "rep": 1,
+    "passes_on_real_code": true,
+    "mutants_killed": 3,
+    "mutants": 3,
+    "killed": [
+      true,
+      true,
+      true
+    ]
+  }
+]

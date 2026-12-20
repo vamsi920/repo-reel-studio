@@ -117,6 +117,20 @@ def main() -> None:
         workdir = Path(tempfile.mkdtemp(prefix=f"grade-{args.task}-"))
         workdir.rmdir()
         subprocess.run(["cp", "-cR", str(templates / task["repo"]), str(workdir)], check=True)
+        # Same fix as run_issues.clone: an editable install (flask's .venv)
+        # records the template's absolute path, so without this every mutant
+        # ran the template's unmutated source and nothing was ever killed.
+        venv = workdir / ".venv"
+        if venv.is_dir():
+            old_root, new_root = str(templates / task["repo"]), str(workdir)
+            for f in [*venv.glob("bin/*"), *venv.glob("lib/*/site-packages/*.pth")]:
+                if f.is_file() and not f.is_symlink():
+                    try:
+                        text = f.read_text()
+                    except UnicodeDecodeError:
+                        continue
+                    if old_root in text:
+                        f.write_text(text.replace(old_root, new_root))
         (workdir / task["test_file"]).write_text(content)
         return workdir
 

@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoDevX on a small open model: Muse Glimmer 1.5</title>
+<meta name="description" content="We ran every NeoDevX module on Meta's open 30B Muse Glimmer 1.5, served from one rented GPU. It resolved 14 of 14 issues, scored 99% on code questions and caught every planted bug in its tests, for about $1.43 of GPU time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/case.css">
+<style>
+  .sc-row.four { grid-template-columns: minmax(170px, 1.3fr) minmax(220px, 2fr) minmax(110px, 0.8fr); }
+  .sc-row .cellnote { font: 400 0.9rem/1.45 var(--body); }
+  .sc-row .cellnote b { font: 600 0.82rem var(--display); display: block; margin-bottom: 2px; }
+  .pass { color: var(--v-correct); }
+  .fail { color: var(--v-wrong); }
+  .part { color: var(--v-partial); }
+  .stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 30px; }
+  .stat { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+  .stat b { display: block; font: 600 1.5rem var(--mono); }
+  .stat span { font: 500 0.82rem var(--display); color: var(--muted); }
+  .incidents { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .incidents li { background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; padding: 10px 14px; font-size: 0.95rem; }
+  .incidents li .tag { font: 600 0.72rem var(--mono); margin-right: 8px; }
+  .incidents li .tag.fixed { color: var(--v-correct); }
+  .incidents li .tag.open { color: var(--v-wrong); }
+  @media (max-width: 860px) {
+    .sc-row.four { grid-template-columns: 1fr; }
+    .stat-strip { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 480px) { .stat-strip { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to results</a>
+<header class="masthead">
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
+  <nav aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="plain" id="summary" aria-labelledby="summary-h">
+    <p class="eyebrow">Small open model · December 2026</p>
+    <h1 id="summary-h">NeoDevX does real engineering work on a small open model you can host yourself.</h1>
+    <p class="lede">We swapped NeoDevX's AI for Meta's new open model, Muse Glimmer 1.5 (30 billion parameters, Apache 2.0 licence), running on one rented graphics card. Then we put it through the same tests we use for big hosted models, plus every NeoDevX module, end to end in the real app.</p>
+    <ul class="big-numbers" aria-label="Key numbers">
+      <li><b>14 / 14</b><span>bug reports and feature requests resolved, checked by hidden tests</span></li>
+      <li><b>99%</b><span>of facts right when explaining code (Gemini 4 Argon: 94%, same grader)</span></li>
+      <li><b>6 / 6</b><span>test-writing runs caught every planted bug</span></li>
+      <li><b>$1.43</b><span>total GPU rent for the whole study, about 2.4 hours</span></li>
+    </ul>
+    <h2>What we found</h2>
+    <ul class="simple">
+      <li>On the same tasks as our hosted-model studies, the small model matched or beat Gemini 4 Argon, our default.</li>
+      <li>Every module worked with it: the Test studio, Red vs Blue, Synth, Brain, Bots and automations created from chat.</li>
+      <li>The Red team found 10 real bugs in a sample shop, including one the Test studio missed, and Blue fixed all 10.</li>
+      <li>Brain made a second conversation follow rules taught in the first: it pushed to a branch, not main, without being told again.</li>
+      <li>Your code and data never leave a machine you control.</li>
+    </ul>
+    <h2>Where it falls short</h2>
+    <ul class="simple">
+      <li>It is slower: a median of 7 minutes per issue at its most careful setting (2 minutes at a lighter one).</li>
+      <li>Its memory per conversation is smaller (64k tokens here). A very large project instructions file filled it and broke one chat.</li>
+      <li>We found three NeoDevX problems along the way (below). Neo ME was not tested, and our knowledge docs and RAG still use hosted models.</li>
+    </ul>
+    <div class="verdict"><p><b>Bottom line:</b> A team that cannot send code to a cloud AI can still run NeoDevX at near frontier quality on one GPU that rents for about $0.59 an hour. Expect to wait longer for answers.</p></div>
+  </section>
+
+  <details class="tech" id="tech">
+    <summary>Full technical write-up, for engineers</summary>
+  <section class="hero">
+    <p class="eyebrow">Local model · Muse Glimmer 1.5 · 2026-12-19</p>
+    <h1>One 30B open model on one A40, <em>driving every NeoDevX module.</em></h1>
+    <p class="lede">Muse Glimmer 1.5 (30B dense, INT4 GGUF) was served by llama.cpp (master 5ceda6d) with Meta's recommended flags plus the DFlash speculative drafter, 4 parallel slots of 64k context each, on one RunPod A40 48 GB ($0.59/h). The NeoDevX app, agent-server 1.42.1 and benchmark harnesses ran on a Mac and reached the model through a small logging gateway. The model never ran on the Mac. Reasoning effort was "xhigh" unless noted.</p>
+    <div class="stat-strip" aria-label="Headline numbers">
+      <div class="stat"><b>14 / 14</b><span>issues resolved; static checks 14/14; changelog/docs updated in 10/10 runs that needed it</span></div>
+      <div class="stat"><b>99%</b><span>explain accuracy, Claude Sonnet 5.5 judge (Argon v5 94% on the same judge)</span></div>
+      <div class="stat"><b>18 / 18</b><span>mutants killed across 6 test-writing runs</span></div>
+      <div class="stat"><b>~46 tok/s</b><span>median decode with 4–6 agents at once; 60–110 tok/s single stream</span></div>
+    </div>
+  </section>
+
+  <section id="bench" aria-labelledby="bench-h">
+    <h2 id="bench-h">Benchmarks: the same tasks as our hosted-model studies</h2>
+    <p class="section-lede">Task sets, hidden tests and graders are the ones from the <a href="../chat/">chat agent study</a>. The agent was built from the exact settings the app sends, with only the model swapped.</p>
+    <div class="scorecard" role="table" aria-label="Benchmark results">
+      <div class="sc-row four head" role="row"><span class="sc-metric" role="columnheader">Bench</span><span role="columnheader">Muse Glimmer 1.5</span><span role="columnheader">Gemini 4 Argon (published)</span></div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Issue bench<small>7 tasks on flask, hono, ky x 2 reps. Bug reports name only the symptom. Resolved = hidden tests and the repo's own related tests pass.</small></span>
+        <span class="cellnote" role="cell"><b class="pass">14 / 14 resolved</b>Every run added tests and passed ruff/tsc. Median 413 s, 25 model calls, 0.86M prompt tokens per task. At "medium" reasoning, the 4 tasks run before we stopped all resolved in 56–137 s.</span>
+        <span class="cellnote" role="cell"><b>14 / 14</b>Changelog/docs 90%.</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Explain code<small>F1 flask, H1 hono, K1 ky x 2 reps, fact checklists written from the source.</small></span>
+        <span class="cellnote" role="cell"><b class="pass">99%</b>F1 100/100, H1 100/100, K1 100/94. Median 10.5 min per answer.</span>
+        <span class="cellnote" role="cell"><b>94%</b>Re-judged with the same Claude judge (98% with the original Gemini judge).</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Write tests<small>F2, H2, K2 x 2 reps. Must pass on real code and fail on each of 3 planted bugs.</small></span>
+        <span class="cellnote" role="cell"><b class="pass">6 / 6 runs, 18 / 18 mutants</b></span>
+        <span class="cellnote" role="cell"><b>18 / 18</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="modules" aria-labelledby="modules-h">
+    <h2 id="modules-h">Every module, end to end in the app</h2>
+    <p class="section-lede">Each scenario was driven through the real UI the way a user would, on small sample projects with known answers.</p>
+    <div class="scorecard" role="table" aria-label="Module results">
+      <div class="sc-row four head" role="row"><span class="sc-metric" role="columnheader">Module</span><span role="columnheader">What happened</span><span role="columnheader">Result</span></div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Neo Test<small>Node shop with 4 planted logic bugs and 3 accessibility issues.</small></span>
+        <span class="cellnote" role="cell">Planned and wrote 18 tests across 8 kinds, reached 100% line and branch coverage, proved the tests with 7/7 mutants killed, load-tested 1.19M requests with 0 errors, and fixed 3 of 4 bugs and 2 of 3 accessibility issues. Missed qty 0 and a clickable div. It fixed the app before the user had answered its own "fix the app or the tests?" card.</span>
+        <span class="cellnote" role="cell"><b class="pass">Gate passed</b>5 of 7 planted issues</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Red vs Blue arena<small>A second agent attacks the shop, the first defends. 2 rounds.</small></span>
+        <span class="cellnote" role="cell">Red landed 5 hits per round: stock bypass with duplicate lines, prototype keys as SKUs, the missed qty-0 bug, 500s for bad input, empty-cart checkout, bad coupon amounts, encoded paths. Blue fixed every one; the referee re-ran every attack under the harness.</span>
+        <span class="cellnote" role="cell"><b class="pass">10 / 10 blocked</b>Ship verdict</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Neo Synth<small>Clinic Postgres schema with SSNs and insurance ids.</small></span>
+        <span class="cellnote" role="cell">Imported 4 tables, recorded 5 business rules and 3 flows, asked how to treat personal data, generated 634 rows and loaded them into a fresh database to verify. It honestly reported that the "pediatric doctors only see children" rule cannot be expressed by the engine instead of claiming it passed.</span>
+        <span class="cellnote" role="cell"><b class="pass">76 / 76 checks</b>1 rule out of reach</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Neo Brain<small>Conversation 1 states team rules; conversation 2 gets a task that tempts it to break them.</small></span>
+        <span class="cellnote" role="cell">Conversation 2 read BRAIN.md first, ran only <code>node --test</code> (failing test first), kept prices in integer cents, and pushed to <code>feature/tax</code> instead of main, citing the stored rule. Checked on the remote.</span>
+        <span class="cellnote" role="cell"><b class="pass">3 / 3 rules kept</b></span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Automations from chat<small>"Every weekday at 9, summarise yesterday's commits."</small></span>
+        <span class="cellnote" role="cell">Created the automation through the API with the right cron (<code>0 9 * * 1-5</code>) and the browser's time zone. The first scheduled-style run failed before reaching the model (NeoDevX issue below).</span>
+        <span class="cellnote" role="cell"><b class="part">Created, run failed</b>Not the model's fault</span>
+      </div>
+      <div class="sc-row four" role="row">
+        <span class="sc-metric" role="cell">Neo Bots<small>A "Sentinel" quality bot asked what the last test run found.</small></span>
+        <span class="cellnote" role="cell">Used its control tool correctly, found the right project, reported the 18/18 run, and in an empty workspace said plainly there was no run rather than invent numbers. It stalled waiting for receipts that had already arrived until nudged.</span>
+        <span class="cellnote" role="cell"><b class="part">Correct, needs nudges</b></span>
+      </div>
+    </div>
+  </section>
+
+  <section id="issues" aria-labelledby="issues-h">
+    <h2 id="issues-h">What we found in NeoDevX</h2>
+    <ul class="incidents">
+      <li><span class="tag fixed">FIXED</span>Our test grader ran Flask mutants against the unmutated template checkout (editable-install paths were not rewritten), so every Flask test task read 0/3 for every model. Fixed in <code>grade_tests.py</code>.</li>
+      <li><span class="tag open">OPEN</span>Automation runs crash before starting: the runner's Python environment is missing <code>authlib</code>, and the run then stays RUNNING until its timeout.</li>
+      <li><span class="tag open">OPEN</span>Bots have no auto-continue. When a tool receipt arrives while a slow model is still answering, the bot ends its turn "waiting for the receipt". The Test, Synth and ME studios already handle this.</li>
+      <li><span class="tag open">OPEN</span>A chat with no workspace opened a repository whose AGENTS.md is about 65k tokens, filling the 64k context and truncating every tool call. Small-context deployments need a cap on injected project instructions.</li>
+      <li><span class="tag open">OPEN</span>The Test studio let the agent fix the app before the user answered its own triage card.</li>
+    </ul>
+  </section>
+
+  <section id="method" aria-labelledby="method-h">
+    <h2 id="method-h">How we ran it</h2>
+    <ul class="simple">
+      <li>Model: Muse Glimmer 1.5 30B, INT4 GGUF, sha256 verified, with the DFlash-2 drafter. llama.cpp flags: <code>-np 4 -c 262144 -fa on --jinja --reasoning-format deepseek --spec-type draft-dflash</code>. GPU memory in use about 21 GB of 48.</li>
+      <li>Hardware: one RunPod A40 48 GB, Secure Cloud, $0.59/h. Billed 2.2 h for the main pod plus short setup pods: $1.43 in total. The pod was deleted afterwards, which also deleted the model.</li>
+      <li>NeoDevX: agent-server 1.42.1 with the app's own settings, an isolated stack with no telemetry. The model was added as a normal LLM profile (OpenAI-compatible endpoint), so this is what a customer would configure.</li>
+      <li>Explain answers judged blind by Claude Sonnet 5.5 against fact checklists written from the source. We re-judged the published Gemini 4 Argon answers with the same judge for a like-for-like comparison.</li>
+      <li>Speeds are measured through RunPod's HTTPS proxy, so they include network time from the Mac.</li>
+    </ul>
+    <h3>What could skew this</h3>
+    <ul class="caveats">
+      <li>Small samples: 2 reps per bench task, one run per module scenario.</li>
+      <li>The medium-reasoning issue run was stopped after 4 of 7 tasks.</li>
+      <li>Module scenarios used small sample projects we wrote with known bugs; real codebases are larger and will press harder on the 64k context.</li>
+      <li>"Local" here means a GPU you rent or own. A laptop cannot run this model at these speeds.</li>
+    </ul>
+  </section>
+
+  <section id="data" aria-labelledby="data-h">
+    <h2 id="data-h">Raw data</h2>
+    <ul class="downloads">
+      <li><a href="data/RUNLOG.md">RUNLOG.md<small>Everything we ran, in order, with results.</small></a></li>
+      <li><a href="data/issues-glimmer-xhigh.jsonl">issues-glimmer-xhigh.jsonl<small>Every issue run: diff, hidden and regression test output, tokens, time.</small></a></li>
+      <li><a href="data/issues-glimmer-medium.jsonl">issues-glimmer-medium.jsonl<small>The same at medium reasoning (4 tasks).</small></a></li>
+      <li><a href="data/judge-claude.jsonl">judge-claude.jsonl<small>Per-fact explain scores for Glimmer and Argon, same judge.</small></a></li>
+      <li><a href="data/test-grades.json">test-grades.json<small>Mutation grades for every test-writing run.</small></a></li>
+      <li><a href="data/planted-bugs.json">planted-bugs.json<small>The bugs planted in the sample shop.</small></a></li>
+      <li><a href="data/neotest-REPORT.md">neotest-REPORT.md<small>The Test studio's own report.</small></a></li>
+      <li><a href="data/arena-BATTLE.md">arena-BATTLE.md<small>The Red vs Blue battle log.</small></a></li>
+      <li><a href="data/BRAIN.md">BRAIN.md<small>What Brain learned and conversation 2 read.</small></a></li>
+    </ul>
+  </section>
+  </details>
+</main>
+
+<footer class="foot">
+  <p>Muse Glimmer 1.5 is Meta's open model, used under its Apache 2.0 licence. NeoDevX is not affiliated with Meta. Flask, Hono and ky are their maintainers' open-source projects; we only read and tested them.</p>
+</footer>
+<script>
+(function () {
+  function openTarget() {
+    var id = location.hash.slice(1);
+    var el = id && document.getElementById(id);
+    var box = el && el.closest("details.tech");
+    if (box && !box.open) { box.open = true; el.scrollIntoView(); }
+  }
+  addEventListener("hashchange", openTarget);
+  openTarget();
+})();
+</script>
+</body>
+</html>
