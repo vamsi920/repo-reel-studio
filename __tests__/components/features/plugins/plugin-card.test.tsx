@@ -116,7 +116,9 @@ describe("PluginCard", () => {
     expect(
       screen.queryByTestId("plugin-install-weather"),
     ).not.toBeInTheDocument();
-    expect(screen.queryByTestId("plugin-toggle-weather")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("plugin-toggle-weather"),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("plugin-version-weather")).toBeInTheDocument();
   });
 
@@ -133,8 +135,31 @@ describe("PluginCard", () => {
 
     const installButton = screen.getByTestId("plugin-install-weather");
     expect(installButton).toBeDisabled();
-    expect(installButton).toHaveTextContent(
-      "SETTINGS$PLUGINS_INSTALLING",
+    expect(installButton).toHaveTextContent("SETTINGS$PLUGINS_INSTALLING");
+  });
+
+  // BF-289: a catalog plugin's server cache folder is not shown to people.
+  it.each([
+    ["hides the server folder of a catalog plugin", { inCatalog: true }, false],
+    [
+      "keeps the folder of a plugin the user installed from a local path",
+      { inCatalog: false, installed: true },
+      true,
+    ],
+  ])("%s", (_name, overrides, shown) => {
+    render(
+      <PluginCard
+        plugin={buildPlugin({
+          ...overrides,
+          source:
+            "/home/openhands/.openhands/cache/skills/public-skills/plugins/weather",
+        })}
+        onOpen={vi.fn()}
+        onInstall={vi.fn()}
+        onToggle={vi.fn()}
+      />,
     );
+
+    expect(screen.queryByTestId("plugin-source-weather") !== null).toBe(shown);
   });
 });

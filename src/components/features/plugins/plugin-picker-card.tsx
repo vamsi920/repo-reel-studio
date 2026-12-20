@@ -3,6 +3,7 @@ import { CirclePlusCheckToggle } from "#/components/shared/buttons/circle-plus-c
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { extensionModuleCardPillClassName } from "#/utils/extension-module-card-classes";
+import { displayPluginSource } from "./build-plugins-view-model";
 
 interface PluginPickerCardProps {
   plugin: MarketplacePlugin;
@@ -18,6 +19,11 @@ export function PluginPickerCard({
   isDisabled = false,
   onToggle,
 }: PluginPickerCardProps) {
+  // Everything in the picker comes from the catalog.
+  const source = displayPluginSource({
+    source: plugin.source,
+    inCatalog: true,
+  });
   return (
     <div
       data-testid={`plugin-picker-card-${plugin.name}`}
@@ -32,12 +38,14 @@ export function PluginPickerCard({
         >
           {plugin.name}
         </h3>
-        <p
-          className="mt-0.5 min-w-0 truncate text-xs text-tertiary-alt"
-          title={plugin.source}
-        >
-          {plugin.source}
-        </p>
+        {source ? (
+          <p
+            className="mt-0.5 min-w-0 truncate text-xs text-tertiary-alt"
+            title={source}
+          >
+            {source}
+          </p>
+        ) : null}
         {plugin.description ? (
           <p className="mt-1 line-clamp-2 text-xs text-tertiary-light">
             {plugin.description}

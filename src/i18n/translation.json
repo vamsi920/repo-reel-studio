@@ -63222,6 +63222,23 @@
     "zh-CN": "正常",
     "zh-TW": "正常"
   },
+  "MODEL_ROUTING$HEALTH_NOT_USED": {
+    "ar": "لم يُستخدم بعد",
+    "ca": "Encara no s'ha fet servir",
+    "de": "Noch nicht verwendet",
+    "en": "Not used yet",
+    "es": "Aún sin usar",
+    "fr": "Pas encore utilisé",
+    "it": "Non ancora usato",
+    "ja": "未使用",
+    "ko-KR": "아직 사용 안 함",
+    "no": "Ikke brukt ennå",
+    "pt": "Ainda não usado",
+    "tr": "Henüz kullanılmadı",
+    "uk": "Ще не використовувався",
+    "zh-CN": "尚未使用",
+    "zh-TW": "尚未使用"
+  },
   "MODEL_ROUTING$HEALTH_COOLING": {
     "ar": "في فترة تهدئة ({{seconds}} ث)",
     "ca": "En pausa ({{seconds}} s)",

@@ -8,7 +8,10 @@ import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { modalTitleLgClassName } from "#/utils/modal-classes";
 import { extensionModuleCardPillClassName } from "#/utils/extension-module-card-classes";
-import type { PluginViewModel } from "./build-plugins-view-model";
+import {
+  displayPluginSource,
+  type PluginViewModel,
+} from "./build-plugins-view-model";
 import { PluginFilesSection } from "./plugin-files-section";
 
 interface PluginDetailModalProps {
@@ -51,9 +54,9 @@ export function PluginDetailModal({
 
         <header className="flex-shrink-0 px-6 pb-4 pt-6">
           <h2 className={cn("pr-6", modalTitleLgClassName)}>{plugin.name}</h2>
-          {plugin.source ? (
+          {displayPluginSource(plugin) ? (
             <p className="mt-1 break-all text-xs text-tertiary-alt">
-              {plugin.source}
+              {displayPluginSource(plugin)}
             </p>
           ) : null}
         </header>

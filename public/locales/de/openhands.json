@@ -3718,6 +3718,7 @@
   "MODEL_ROUTING$TIER_STANDARD": "Standard",
   "MODEL_ROUTING$TIER_FRONTIER": "Spitzenmodell",
   "MODEL_ROUTING$HEALTH_HEALTHY": "Bereit",
+  "MODEL_ROUTING$HEALTH_NOT_USED": "Noch nicht verwendet",
   "MODEL_ROUTING$HEALTH_COOLING": "Pausiert ({{seconds}} s)",
   "MODEL_ROUTING$HEALTH_RECOVERING": "Erholt sich",
   "MODEL_ROUTING$HEALTH_MISCONFIGURED": "Zugangsdaten prüfen",

@@ -9,7 +9,10 @@ import {
   extensionModuleCardPillClassName,
   extensionModuleCardSurfaceClassName,
 } from "#/utils/extension-module-card-classes";
-import type { PluginViewModel } from "./build-plugins-view-model";
+import {
+  displayPluginSource,
+  type PluginViewModel,
+} from "./build-plugins-view-model";
 
 interface PluginCardProps {
   plugin: PluginViewModel;
@@ -31,6 +34,7 @@ export function PluginCard({
   onToggle,
 }: PluginCardProps) {
   const { t } = useTranslation("openhands");
+  const source = displayPluginSource(plugin);
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     // Enter/Space on the nested install button or enable toggle bubbles up
@@ -71,13 +75,13 @@ export function PluginCard({
           >
             {plugin.name}
           </h3>
-          {plugin.source ? (
+          {source ? (
             <p
               data-testid={`plugin-source-${plugin.name}`}
               className="mt-0.5 min-w-0 truncate text-xs text-tertiary-alt"
-              title={plugin.source}
+              title={source}
             >
-              {plugin.source}
+              {source}
             </p>
           ) : null}
         </div>

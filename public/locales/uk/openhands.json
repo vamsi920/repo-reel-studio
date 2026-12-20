@@ -3718,6 +3718,7 @@
   "MODEL_ROUTING$TIER_STANDARD": "Стандартна",
   "MODEL_ROUTING$TIER_FRONTIER": "Найпотужніша",
   "MODEL_ROUTING$HEALTH_HEALTHY": "Працює",
+  "MODEL_ROUTING$HEALTH_NOT_USED": "Ще не використовувався",
   "MODEL_ROUTING$HEALTH_COOLING": "Пауза ({{seconds}} с)",
   "MODEL_ROUTING$HEALTH_RECOVERING": "Відновлюється",
   "MODEL_ROUTING$HEALTH_MISCONFIGURED": "Перевірте облікові дані",

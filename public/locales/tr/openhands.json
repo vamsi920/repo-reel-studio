@@ -3718,6 +3718,7 @@
   "MODEL_ROUTING$TIER_STANDARD": "Standart",
   "MODEL_ROUTING$TIER_FRONTIER": "Üst düzey",
   "MODEL_ROUTING$HEALTH_HEALTHY": "Sağlıklı",
+  "MODEL_ROUTING$HEALTH_NOT_USED": "Henüz kullanılmadı",
   "MODEL_ROUTING$HEALTH_COOLING": "Bekleniyor ({{seconds}} sn)",
   "MODEL_ROUTING$HEALTH_RECOVERING": "Toparlanıyor",
   "MODEL_ROUTING$HEALTH_MISCONFIGURED": "Kimlik bilgilerini kontrol edin",

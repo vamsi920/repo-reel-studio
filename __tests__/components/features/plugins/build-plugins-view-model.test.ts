@@ -35,6 +35,20 @@ const localPlugin: LocalPlugin = {
 };
 
 describe("buildPluginsViewModel", () => {
+  // BF-289: internal/test entries of the public catalog are not offered.
+  it("leaves the catalog's internal and test entries out of the list", () => {
+    const result = buildPluginsViewModel(
+      [
+        catalogPlugin,
+        { ...catalogPlugin, name: "magic-test" },
+        { ...catalogPlugin, name: "runtime-api-configs" },
+      ],
+      [],
+    );
+
+    expect(result.map((plugin) => plugin.name)).toEqual(["demo-plugin"]);
+  });
+
   it("merges a plugin present in both the catalog and the installed list into one installed entry", () => {
     const result = buildPluginsViewModel([catalogPlugin], [installedPlugin]);
 

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { deleteConversationAndArchive } from "#/lib/data-platform/conversation-archive";
+import { removeConversationScratchWorkspaces } from "#/lib/teams/scratch-workspaces";
 import { useEventStore } from "#/stores/use-event-store";
 import { getHttpResponseStatus } from "#/utils/api-error-message";
 import { clearConversationLocalStorage } from "#/utils/conversation-local-storage";
@@ -34,7 +35,13 @@ function deleteOnce(conversationId: string): Promise<void> {
   if (running) return running;
   const deletion = deleteConversationAndArchive(conversationId, () =>
     deleteUnlessGone(conversationId),
-  ).finally(() => deletionsInFlight.delete(conversationId));
+  )
+    .then(() => {
+      // A chat without a project leaves its own folder registered as a team
+      // workspace; it goes with the chat. Not awaited: the chat is gone either way.
+      removeConversationScratchWorkspaces(conversationId);
+    })
+    .finally(() => deletionsInFlight.delete(conversationId));
   deletionsInFlight.set(conversationId, deletion);
   return deletion;
 }

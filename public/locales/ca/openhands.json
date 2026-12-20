@@ -3718,6 +3718,7 @@
   "MODEL_ROUTING$TIER_STANDARD": "Estàndard",
   "MODEL_ROUTING$TIER_FRONTIER": "Avançat",
   "MODEL_ROUTING$HEALTH_HEALTHY": "Operatiu",
+  "MODEL_ROUTING$HEALTH_NOT_USED": "Encara no s'ha fet servir",
   "MODEL_ROUTING$HEALTH_COOLING": "En pausa ({{seconds}} s)",
   "MODEL_ROUTING$HEALTH_RECOVERING": "Recuperant-se",
   "MODEL_ROUTING$HEALTH_MISCONFIGURED": "Revisa les credencials",

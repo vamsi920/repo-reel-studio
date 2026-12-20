@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { PluginSpec } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { usePluginsMarketplace } from "#/hooks/query/use-plugins-marketplace";
 import { I18nKey } from "#/i18n/declaration";
+import { HIDDEN_CATALOG_PLUGINS } from "./build-plugins-view-model";
 import {
   searchBoxFocusClassName,
   searchBoxInputFocusClassName,
@@ -51,8 +52,10 @@ export function PluginPicker({
   } = usePluginsMarketplace();
   const [search, setSearch] = useState("");
 
-  const visible = (catalog ?? []).filter((plugin) =>
-    matchesPluginPickerSearch(plugin, search),
+  const visible = (catalog ?? []).filter(
+    (plugin) =>
+      !HIDDEN_CATALOG_PLUGINS.has(plugin.name) &&
+      matchesPluginPickerSearch(plugin, search),
   );
 
   const renderBody = () => {

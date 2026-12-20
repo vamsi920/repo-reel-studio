@@ -50,6 +50,9 @@ function HealthBadge({ profileName }: { profileName: string }) {
   }, [isCooling]);
   const state = effectiveState(health, now);
 
+  // Healthy is a verdict on calls that happened. With none on record (never
+  // called, or the record was just reset) there is nothing to vouch for.
+  const neverCalled = !health || health.successes + health.failures === 0;
   let label = t(I18nKey.MODEL_ROUTING$HEALTH_HEALTHY);
   let tone = "text-success";
   if (health?.misconfigured) {
@@ -65,6 +68,9 @@ function HealthBadge({ profileName }: { profileName: string }) {
   } else if (state === "half_open") {
     label = t(I18nKey.MODEL_ROUTING$HEALTH_RECOVERING);
     tone = "text-[var(--warning-500)]";
+  } else if (neverCalled) {
+    label = t(I18nKey.MODEL_ROUTING$HEALTH_NOT_USED);
+    tone = "text-[var(--oh-muted)]";
   }
 
   const isHealthy = !health?.misconfigured && state === "closed";

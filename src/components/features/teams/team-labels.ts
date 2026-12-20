@@ -1,10 +1,34 @@
+import type { TFunction } from "i18next";
+import { scratchWorkspaceId } from "#/components/features/agentops/agentops-formatting";
 import { I18nKey } from "#/i18n/declaration";
 import type {
   InviteOutcomeStatus,
   InviteStatus,
   TeamRole,
+  TeamWorkspace,
   WorkspaceVisibility,
 } from "#/lib/teams/types";
+
+/**
+ * What a person calls a team workspace: its name, else its folder's name. A
+ * folder generated for a chat without a project is called that, with a short
+ * id to tell such chats apart: its hex name is not a name, whether it was
+ * stored as one or not.
+ */
+export function teamWorkspaceLabel(
+  workspace: Pick<TeamWorkspace, "name" | "path">,
+  t: TFunction,
+): string {
+  const scratchId =
+    !workspace.name || scratchWorkspaceId(workspace.name)
+      ? scratchWorkspaceId(workspace.path)
+      : null;
+  if (scratchId)
+    return t(I18nKey.AGENTOPS$SCRATCH_WORKSPACE, { id: scratchId });
+  if (workspace.name) return workspace.name;
+  const segments = workspace.path.split(/[\\/]/).filter(Boolean);
+  return segments[segments.length - 1] ?? workspace.path;
+}
 
 export const ROLE_LABEL_KEY: Record<TeamRole, I18nKey> = {
   owner: I18nKey.TEAM$ROLE_OWNER,

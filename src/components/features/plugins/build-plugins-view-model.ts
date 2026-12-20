@@ -8,6 +8,34 @@ import type { InstalledPluginInfo } from "#/api/plugins-management-service";
 export type PluginStatusFilter = "all" | "installed" | "available" | "local";
 
 /**
+ * Entries of the public catalog that exist for the platform's own use (a
+ * loader test fixture, an OpenHands Enterprise admin tool) and do nothing for
+ * a NeoDevX user. They are not offered; one somebody already installed still
+ * shows, from the installed list.
+ */
+export const HIDDEN_CATALOG_PLUGINS: ReadonlySet<string> = new Set([
+  "magic-test",
+  "runtime-api-configs",
+]);
+
+/** An absolute folder on the agent-server rather than a git coordinate. */
+const FILESYSTEM_PATH = /^(?:\/|~\/|[a-zA-Z]:[\\/])/;
+
+/**
+ * The source line under a plugin's name, or null to show none. A catalog
+ * plugin's source is often the server's cache folder for the public catalog,
+ * which says nothing to a person; a plugin the user installed from a folder
+ * keeps its path, since that is how they recognise it.
+ */
+export function displayPluginSource(
+  plugin: Pick<PluginViewModel, "source" | "inCatalog">,
+): string | null {
+  if (!plugin.source) return null;
+  if (plugin.inCatalog && FILESYSTEM_PATH.test(plugin.source)) return null;
+  return plugin.source;
+}
+
+/**
  * A single row in the plugins management list, reconciling the dynamic
  * marketplace catalog with the locally-installed plugins.
  */
@@ -56,6 +84,7 @@ export function buildPluginsViewModel(
   const byName = new Map<string, PluginViewModel>();
 
   for (const entry of marketplace ?? []) {
+    if (HIDDEN_CATALOG_PLUGINS.has(entry.name)) continue;
     byName.set(entry.name, {
       name: entry.name,
       description: entry.description,

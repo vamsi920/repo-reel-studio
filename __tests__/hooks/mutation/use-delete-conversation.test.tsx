@@ -6,6 +6,43 @@ import AgentServerConversationService from "#/api/conversation-service/agent-ser
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useEventStore } from "#/stores/use-event-store";
+import type { TeamWorkspace } from "#/lib/teams/types";
+
+const teams = vi.hoisted(() => ({
+  listWorkspaces: vi.fn(async (): Promise<unknown[]> => []),
+  deleteWorkspace: vi.fn(async (_id: string) => undefined),
+  resolveActiveTeam: vi.fn(async (): Promise<unknown> => null),
+}));
+
+vi.mock("#/lib/data-platform/repositories/team-repository", () => ({
+  teamRepository: {
+    listWorkspaces: teams.listWorkspaces,
+    deleteWorkspace: teams.deleteWorkspace,
+  },
+}));
+
+vi.mock(
+  "#/lib/data-platform/repositories/repository-identity",
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    resolveActiveTeam: teams.resolveActiveTeam,
+  }),
+);
+
+function teamWorkspace(id: string, path: string): TeamWorkspace {
+  return {
+    id,
+    name: null,
+    path,
+    backendId: "backend",
+    visibility: "team",
+    myRole: "owner",
+    memberCount: 1,
+    createdByEmail: null,
+    createdAt: "",
+    updatedAt: "",
+  };
+}
 
 describe("useDeleteConversation", () => {
   it("invalidates the conversation list and start-tasks queries on settle", async () => {
@@ -167,5 +204,41 @@ describe("useDeleteConversation", () => {
     await expect(
       result.current.mutateAsync({ conversationId: "here" }),
     ).rejects.toThrow("Bad Request");
+  });
+
+  // @spec BF-290 — a chat without a project leaves no team workspace behind
+  it("removes the per-chat workspace rows of a deleted chat, and never a chosen folder", async () => {
+    const conversationId = "ab3909ca-1111-4222-8333-444455556666";
+    const hex = conversationId.replace(/-/g, "");
+    vi.spyOn(
+      AgentServerConversationService,
+      "deleteConversation",
+    ).mockResolvedValue(undefined);
+    teams.resolveActiveTeam.mockResolvedValue({
+      id: "team-1",
+      name: "Personal",
+      isPersonal: true,
+      role: "owner",
+    });
+    teams.listWorkspaces.mockResolvedValue([
+      // The same folder registered under two backends.
+      teamWorkspace("ws-a", `/home/openhands/workspace/project/${hex}`),
+      teamWorkspace("ws-b", `/home/openhands/workspace/project/${hex}/`),
+      teamWorkspace(
+        "ws-other-chat",
+        "/home/openhands/workspace/project/dbf3b74a000000000000000000000000",
+      ),
+      teamWorkspace("ws-repo", "/Users/me/code/shop"),
+    ]);
+    const { result } = renderDelete();
+
+    await result.current.mutateAsync({ conversationId });
+
+    await waitFor(() =>
+      expect(teams.deleteWorkspace.mock.calls.map(([id]) => id)).toEqual([
+        "ws-a",
+        "ws-b",
+      ]),
+    );
   });
 });

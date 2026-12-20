@@ -2,7 +2,6 @@ import React from "react";
 import { useTranslation } from "react-i18next";
 import { Lock, Search, Users } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
-import { scratchWorkspaceId } from "#/components/features/agentops/agentops-formatting";
 import { BrandButton } from "#/components/features/settings/brand-button";
 import { teamRepository } from "#/lib/data-platform/repositories/team-repository";
 import type { ActiveTeam } from "#/lib/data-platform/repositories/repository-identity";
@@ -18,11 +17,13 @@ import {
   teamCardClassName,
   teamFieldClassName,
   teamMutedTextClassName,
+  teamWorkspaceLabel,
 } from "./team-labels";
 
 /** Rows shown before "Show more". A busy team can have hundreds. */
 const PAGE_SIZE = 25;
 
+/** What the delete dialog asks to be typed: the stored name or folder name. */
 function workspaceLabel(workspace: TeamWorkspace): string {
   if (workspace.name) return workspace.name;
   const segments = workspace.path.split(/[\\/]/).filter(Boolean);
@@ -57,10 +58,10 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
       (workspaces ?? []).filter(
         (workspace) =>
           !query ||
-          workspaceLabel(workspace).toLowerCase().includes(query) ||
+          teamWorkspaceLabel(workspace, t).toLowerCase().includes(query) ||
           workspace.path.toLowerCase().includes(query),
       ),
-    [workspaces, query],
+    [workspaces, query, t],
   );
   const visible = filtered.slice(0, limit);
   // Looked up from the live list, so the dialog reflects a change made in it.
@@ -117,12 +118,6 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
 
       <ul className="flex flex-col gap-2">
         {visible.map((workspace) => {
-          // A folder generated for a chat without a project: its id is not
-          // a name, whether it was stored as one or not.
-          const scratchId =
-            !workspace.name || scratchWorkspaceId(workspace.name)
-              ? scratchWorkspaceId(workspace.path)
-              : null;
           const canAdminister = hasRole(workspace.myRole, "admin");
           const canDelete = isTeamAdmin || workspace.myRole === "owner";
           return (
@@ -133,9 +128,7 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium text-[var(--text-primary)]">
-                  {scratchId
-                    ? t(I18nKey.AGENTOPS$SCRATCH_WORKSPACE, { id: scratchId })
-                    : workspaceLabel(workspace)}
+                  {teamWorkspaceLabel(workspace, t)}
                 </span>
                 <span className="truncate font-mono text-xs text-[var(--text-secondary)]">
                   {workspace.path}

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { I18nKey } from "#/i18n/declaration";
 import { useResolvedWorkspaces } from "#/hooks/query/use-resolved-workspaces";
+import { useActiveTeam, useTeamWorkspaces } from "#/hooks/query/use-teams";
+import { teamWorkspaceLabel } from "#/components/features/teams/team-labels";
 import {
   computeWorkspaceId,
   listKnownWorkspaceIds,
@@ -30,7 +32,10 @@ export function shortWorkspaceId(workspaceId: string): string {
 /**
  * Builds the dropdown's options: every workspace Home's own picker knows
  * about (so the two pages agree on names), plus any workspace id that has
- * recorded memory data but no longer has a matching entry there.
+ * recorded memory data but no longer has a matching entry there. Those are
+ * named from the team's workspace list when it knows the folder (a chat
+ * without a project, a folder opened from another backend); only data whose
+ * workspace exists nowhere any more is called unknown.
  */
 export function useUsageWorkspaceOptions(): {
   options: UsageWorkspaceOption[];
@@ -40,6 +45,8 @@ export function useUsageWorkspaceOptions(): {
   const { t } = useTranslation("openhands");
   const { backend } = useActiveBackend();
   const { workspaces, isLoading } = useResolvedWorkspaces();
+  const { data: team } = useActiveTeam();
+  const { data: teamWorkspaces } = useTeamWorkspaces(team?.id);
 
   return React.useMemo(() => {
     const labelByWorkspaceId: Record<string, string> = {};
@@ -52,18 +59,36 @@ export function useUsageWorkspaceOptions(): {
       options.push({ value: workspaceId, label: workspace.name });
     });
 
+    const teamLabelById: Record<string, string> = {};
+    (teamWorkspaces ?? []).forEach((workspace) => {
+      const workspaceId = computeWorkspaceId(
+        workspace.backendId,
+        workspace.path,
+      );
+      if (workspaceId) {
+        teamLabelById[workspaceId] = teamWorkspaceLabel(workspace, t);
+      }
+    });
+
     listKnownWorkspaceIds()
       .filter((id) => !labelByWorkspaceId[id])
       .forEach((id) => {
-        const label = t(I18nKey.USAGE$UNKNOWN_WORKSPACE, {
-          id: shortWorkspaceId(id),
-        });
+        const label =
+          teamLabelById[id] ??
+          t(I18nKey.USAGE$UNKNOWN_WORKSPACE, {
+            id: shortWorkspaceId(id),
+          });
         labelByWorkspaceId[id] = label;
         options.push({ value: id, label });
       });
 
+    // Usage recorded without memory (the breakdown tables) is named too.
+    Object.entries(teamLabelById).forEach(([id, label]) => {
+      labelByWorkspaceId[id] ??= label;
+    });
+
     return { options, labelByWorkspaceId, isLoading };
-  }, [workspaces, backend?.id, isLoading, t]);
+  }, [workspaces, teamWorkspaces, backend?.id, isLoading, t]);
 }
 
 export function selectionFromValue(value: string): UsageSelection {

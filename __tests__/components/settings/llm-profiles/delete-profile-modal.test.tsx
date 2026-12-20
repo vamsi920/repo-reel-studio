@@ -130,8 +130,10 @@ describe("DeleteProfileModal", () => {
       );
     });
 
-    expect(toastHandlers.displaySuccessToast).toHaveBeenCalledWith(
-      'Profile "profile-to-delete" deleted',
+    await waitFor(() =>
+      expect(toastHandlers.displaySuccessToast).toHaveBeenCalledWith(
+        'Profile "profile-to-delete" deleted',
+      ),
     );
     expect(handleClose).toHaveBeenCalled();
   });

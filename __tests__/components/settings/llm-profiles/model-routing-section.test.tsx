@@ -5,7 +5,7 @@ import { renderWithProviders } from "test-utils";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import { ModelRoutingSection } from "#/components/features/settings/llm-profiles/model-routing-section";
 import { DEFAULT_SETTINGS } from "#/services/settings";
-import { recordFailure } from "#/lib/model-routing/health";
+import { recordFailure, recordSuccess } from "#/lib/model-routing/health";
 import { useModelRoutingStore } from "#/stores/model-routing-store";
 
 const PROFILES = [
@@ -87,8 +87,9 @@ describe("ModelRoutingSection", () => {
         name: "SETTINGS$MODEL_ROUTING_RESET_HEALTH",
       }),
     );
+    // A reset forgets the calls, so nothing is known about the profile yet.
     expect(screen.getByTestId("model-routing-health-pro")).toHaveTextContent(
-      "MODEL_ROUTING$HEALTH_HEALTHY",
+      "MODEL_ROUTING$HEALTH_NOT_USED",
     );
   });
 
@@ -109,9 +110,29 @@ describe("ModelRoutingSection", () => {
     expect(
       screen.getByTestId("model-routing-health-keyless"),
     ).toHaveTextContent("MODEL_ROUTING$HEALTH_NO_API_KEY");
+  });
+
+  // BF-288: a profile Auto never called is not reported healthy.
+  it("calls a never-used profile not used yet, and one that answered healthy", () => {
+    vi.spyOn(SettingsService, "getSettings").mockResolvedValue(
+      DEFAULT_SETTINGS,
+    );
+    useModelRoutingStore.setState({
+      health: { pro: recordSuccess(undefined, Date.now(), 800) },
+    });
+    renderWithProviders(<ModelRoutingSection profiles={PROFILES} canManage />);
+
     expect(screen.getByTestId("model-routing-health-pro")).toHaveTextContent(
       "MODEL_ROUTING$HEALTH_HEALTHY",
     );
+    expect(screen.getByTestId("model-routing-health-flash")).toHaveTextContent(
+      "MODEL_ROUTING$HEALTH_NOT_USED",
+    );
+    expect(
+      screen.queryByRole("button", {
+        name: "SETTINGS$MODEL_ROUTING_RESET_HEALTH",
+      }),
+    ).toBeNull();
   });
 
   it("rejects a non-positive budget instead of clearing the saved one", async () => {

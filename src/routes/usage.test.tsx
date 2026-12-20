@@ -4,7 +4,8 @@
  * report a saving it did not measure, never show a blank page just because no
  * conversation happens to be open, and never surface another workspace.
  */
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -45,6 +46,16 @@ vi.mock("#/hooks/query/use-resolved-workspaces", () => ({
 }));
 
 import UsageRoute from "./usage";
+
+/** The workspace picker reads the team's workspace list through React Query. */
+function render(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return rtlRender(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 function sample(
   workspaceId: string,
