@@ -66,7 +66,13 @@ async function answerCommands(
   now: number,
 ) {
   const postResult = createBotResultPoster(conversationId);
-  const context = { postResult, conversationId, costUsd: () => costUsd };
+  const context = {
+    postResult,
+    conversationId,
+    costUsd: () => costUsd,
+    // The tending clock, not the wall clock: freshness must match `age` below.
+    now: () => now,
+  };
   const handled = new Set(bot.handledActionIds);
   const waiting = events.filter(
     (event) => isBotControlActionEvent(event) && !handled.has(String(event.id)),
