@@ -508,11 +508,11 @@ export default function App() {
 
   React.useEffect(() => {
     if (!supabaseSessionMissing) return;
-    // Someone following an invitation link before signing in comes back to
-    // it afterwards instead of landing on the home screen.
-    rememberPostLoginPath(location.pathname);
+    // Someone following a link (an invitation, a shared conversation) before
+    // signing in comes back to it afterwards instead of the home screen.
+    rememberPostLoginPath(location.pathname, location.search);
     navigate(signedOutDestination(location.pathname), { replace: true });
-  }, [supabaseSessionMissing, navigate, location.pathname]);
+  }, [supabaseSessionMissing, navigate, location.pathname, location.search]);
 
   // On the hosted site the server only answers signed-in people, so nothing
   // is asked before the sign-in is known.

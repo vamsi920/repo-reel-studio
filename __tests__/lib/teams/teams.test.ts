@@ -158,19 +158,31 @@ describe("invite emails", () => {
 describe("post-login return path", () => {
   afterEach(() => window.sessionStorage.clear());
 
-  it("remembers an invitation link once and nothing else", () => {
-    rememberPostLoginPath("/settings/secrets");
+  // @spec BF-296 — a signed-out deep link comes back after sign-in
+  it("remembers an in-app link once, query included", () => {
+    rememberPostLoginPath("/conversations/abc123", "?tab=files");
+    expect(consumePostLoginPath()).toBe("/conversations/abc123?tab=files");
     expect(consumePostLoginPath()).toBeNull();
 
     rememberPostLoginPath("/invite/tok123");
     expect(consumePostLoginPath()).toBe("/invite/tok123");
-    expect(consumePostLoginPath()).toBeNull();
   });
 
-  it("ignores a stored value that is not an invitation link", () => {
-    window.sessionStorage.setItem(POST_LOGIN_PATH_KEY, "https://evil.example");
-    expect(consumePostLoginPath()).toBeNull();
-  });
+  it.each(["/", "/login", "/logout", "/reset-password", "//evil.example"])(
+    "does not remember %s",
+    (path) => {
+      rememberPostLoginPath(path);
+      expect(consumePostLoginPath()).toBeNull();
+    },
+  );
+
+  it.each(["https://evil.example", "//evil.example/x", "/\\evil.example"])(
+    "ignores a stored value that is not an in-app path: %s",
+    (stored) => {
+      window.sessionStorage.setItem(POST_LOGIN_PATH_KEY, stored);
+      expect(consumePostLoginPath()).toBeNull();
+    },
+  );
 });
 
 describe("team errors", () => {

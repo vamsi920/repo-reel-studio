@@ -91,23 +91,43 @@ export function isInvitePath(pathname: string): boolean {
   );
 }
 
-/** Remembers an invitation link across the sign-in screen. */
-export function rememberPostLoginPath(pathname: string): void {
-  if (!isInvitePath(pathname)) return;
+/** Pages a signed-out visitor may land on; never worth returning to. */
+const NO_RETURN_PATHS = new Set(["/", "/login", "/logout", "/reset-password"]);
+
+/**
+ * A path inside this app: starts with one "/", no protocol-relative "//"
+ * and no backslash (browsers read "/\\host" as another origin).
+ */
+function isInAppPath(path: string): boolean {
+  return (
+    path.startsWith("/") &&
+    !path.startsWith("//") &&
+    !path.includes("\\") &&
+    !NO_RETURN_PATHS.has(path.split(/[?#]/, 1)[0])
+  );
+}
+
+/**
+ * Remembers where a signed-out visitor was going (an invitation, a shared
+ * conversation, a settings page) so sign-in takes them back there.
+ */
+export function rememberPostLoginPath(pathname: string, search = ""): void {
+  const target = `${pathname}${search}`;
+  if (!isInAppPath(target)) return;
   try {
-    window.sessionStorage.setItem(POST_LOGIN_PATH_KEY, pathname);
+    window.sessionStorage.setItem(POST_LOGIN_PATH_KEY, target);
   } catch {
-    // Storage unavailable: the invitation still shows up in the app, because
-    // it is addressed to the person's email.
+    // Storage unavailable: the visitor lands on the home screen instead, and
+    // an invitation still shows up in the app (it is addressed to the email).
   }
 }
 
-/** Returns the remembered invitation link once, then forgets it. */
+/** Returns the remembered in-app path once, then forgets it. */
 export function consumePostLoginPath(): string | null {
   try {
     const stored = window.sessionStorage.getItem(POST_LOGIN_PATH_KEY);
     window.sessionStorage.removeItem(POST_LOGIN_PATH_KEY);
-    return stored && isInvitePath(stored) ? stored : null;
+    return stored && isInAppPath(stored) ? stored : null;
   } catch {
     return null;
   }

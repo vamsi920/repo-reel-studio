@@ -16,7 +16,8 @@ export default function LoginRoute() {
 
   React.useEffect(() => {
     if (status !== "real") return;
-    // An invitation link that sent the visitor here takes them back to it.
+    // The link that sent the visitor here (an invitation, a conversation)
+    // takes them back to it.
     navigate(consumePostLoginPath() ?? "/conversations", { replace: true });
   }, [status, navigate]);
 
