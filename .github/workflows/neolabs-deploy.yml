@@ -1,0 +1,123 @@
+name: Deploy NeoLabs
+
+# NeoLabs (github.com/vamsi920/neolabs) is a separate repository but runs in
+# the same Vercel team as Neo, whose token lives here. This workflow checks it
+# out with a read-only deploy key, tests and builds it, keeps the Vercel
+# project's settings in step with the NEOLABS_* secrets, and deploys to
+# production. Run it by hand: gh workflow run neolabs-deploy.yml
+# It never touches Neo's own Vercel project.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: NeoLabs branch, tag or commit to deploy
+        default: main
+
+concurrency:
+  group: neolabs-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_SCOPE: ${{ vars.VERCEL_ORG_ID }}
+      PROJECT: neolabs
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: vamsi920/neolabs
+          ref: ${{ inputs.ref }}
+          ssh-key: ${{ secrets.NEOLABS_DEPLOY_KEY }}
+          path: neolabs
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: neolabs/package-lock.json
+
+      - name: Install
+        working-directory: neolabs
+        run: npm ci
+
+      - name: Test
+        working-directory: neolabs
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Build
+        working-directory: neolabs
+        env:
+          # Public values: they end up in the browser bundle.
+          VITE_SUPABASE_URL: https://hyirnyyqwyvplwvuekda.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEOLABS_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_LABS_API_URL: same-origin
+        run: npm run build:vercel
+
+      - name: Link the Vercel project (created on first run)
+        working-directory: neolabs
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "::error::The VERCEL_TOKEN secret is missing."; exit 1; fi
+          # The project is deployed from a prebuilt bundle, so Vercel must not
+          # try to build it from git or detect a framework.
+          rm -rf .git
+          npx --yes vercel@65 link --yes --project "$PROJECT" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN"
+
+      - name: Set the project's settings
+        working-directory: neolabs
+        env:
+          DATABASE_URL: ${{ secrets.NEOLABS_DATABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.NEOLABS_SUPABASE_SECRET_KEY }}
+          LABS_CRON_SECRET: ${{ secrets.NEOLABS_CRON_SECRET }}
+          RUNPOD_API_KEY: ${{ secrets.NEOLABS_RUNPOD_API_KEY }}
+          HF_TOKEN: ${{ secrets.NEOLABS_HF_TOKEN }}
+          SUPABASE_URL: https://hyirnyyqwyvplwvuekda.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEOLABS_SUPABASE_PUBLISHABLE_KEY }}
+          LABS_ENV: prod
+          LABS_MAX_DATASET_MB: "3"
+        run: |
+          set -euo pipefail
+          for name in DATABASE_URL SUPABASE_SERVICE_ROLE_KEY LABS_CRON_SECRET RUNPOD_API_KEY HF_TOKEN SUPABASE_URL SUPABASE_PUBLISHABLE_KEY LABS_ENV LABS_MAX_DATASET_MB; do
+            value="${!name:-}"
+            if [ -z "$value" ]; then
+              # Optional settings: remove a stale value so the app reports it as missing.
+              npx --yes vercel@65 env rm "$name" production --yes --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" >/dev/null 2>&1 || true
+              echo "$name: not set"
+              continue
+            fi
+            printf '%s' "$value" | npx --yes vercel@65 env add "$name" production --force --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" >/dev/null
+            echo "$name: set"
+          done
+
+      - name: Deploy
+        id: deploy
+        working-directory: neolabs
+        run: |
+          set -euo pipefail
+          url="$(npx --yes vercel@65 deploy --prebuilt --prod --yes --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN")"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployment: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          npx --yes vercel@65 inspect "$url" --scope "$VERCEL_SCOPE" --token "$VERCEL_TOKEN" 2>&1 | tee inspect.txt | tail -20
+          grep -oE 'https://[a-z0-9.-]+\.vercel\.app' inspect.txt | sort -u | tee -a "$GITHUB_STEP_SUMMARY" > aliases.txt || true
+
+      - name: Check it answers
+        working-directory: neolabs
+        run: |
+          for url in $(cat aliases.txt); do
+            for _ in $(seq 1 12); do
+              body="$(curl -s -m 20 "$url/health" || true)"
+              if echo "$body" | grep -q '"ok":true'; then echo "$url/health: $body" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+              sleep 5
+            done
+            echo "$url/health did not answer: ${body:0:200}"
+          done
+          echo "::error::No production address answered /health."
+          exit 1
