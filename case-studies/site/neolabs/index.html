@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeoLabs: a real fine-tune of a 0.5B model, end to end</title>
+<meta name="description" content="We used NeoLabs to fine-tune Qwen2.5-0.5B-Instruct on 54 support replies on one rented A40. Its score on six unseen questions rose from 20% to 63%, the tuned model answered through an OpenAI-style API, and the whole run cost $0.05 of GPU time.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/case.css">
+<style>
+  .stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 30px; }
+  .stat { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+  .stat b { display: block; font: 600 1.5rem var(--mono); }
+  .stat span { font: 500 0.82rem var(--display); color: var(--muted); }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0; }
+  .answer { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
+  .answer h4 { margin: 0 0 8px; font: 600 0.8rem var(--display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .answer p { margin: 0; font: 400 0.95rem/1.5 var(--body); white-space: pre-line; }
+  .answer.good { border-color: var(--v-correct); }
+  .chart { width: 100%; height: auto; background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; }
+  .timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .timeline li { display: grid; grid-template-columns: 90px 1fr; gap: 12px; font-size: 0.95rem; }
+  .timeline li code { font: 600 0.82rem var(--mono); color: var(--muted); }
+  @media (max-width: 860px) { .stat-strip { grid-template-columns: 1fr 1fr; } .answers { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to results</a>
+<header class="masthead">
+  <a class="brand" href="../">NeoDevX <span>case studies</span></a>
+  <nav aria-label="Sections">
+    <a href="#summary">Summary</a><a href="#tech">Full write-up</a><a href="#data">Raw data</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="plain" id="summary" aria-labelledby="summary-h">
+    <p class="eyebrow">NeoLabs · December 2026</p>
+    <h1 id="summary-h">NeoLabs tuned a small open model on real GPUs in about two minutes, for five cents.</h1>
+    <p class="lede">NeoLabs is our new tool for teams that want an AI model tuned to how they work: bring an open model and your examples, and it trains, tests and serves the result. To check that it really works, we ran it end to end on a rented graphics card with one of the smallest useful models, Qwen2.5-0.5B-Instruct, and the sample dataset every new user gets: 60 customer-support questions with ideal answers.</p>
+    <ul class="big-numbers" aria-label="Key numbers">
+      <li><b>20% → 63%</b><span>how closely its answers matched the ideal ones, on 6 questions it never saw</span></li>
+      <li><b>2 min 14 s</b><span>from pressing Start to a tested model, including starting the GPU</span></li>
+      <li><b>$0.05</b><span>total GPU cost: training $0.022, serving $0.028</span></li>
+      <li><b>2 min 28 s</b><span>from starting the server to the tuned model's first answer through the API</span></li>
+    </ul>
+    <h2>What we found</h2>
+    <ul class="simple">
+      <li>Every step ran on real hardware with no hand-holding: starting the GPU, uploading data, training, testing, saving and serving.</li>
+      <li>The tuned model picked up the team's voice: short, friendly, numbered steps, signed by the support team. The base model gave generic, wordy apologies.</li>
+      <li>The tuned model answered through the same API format as OpenAI, so existing code works by changing one address.</li>
+      <li>Both GPU machines shut down by themselves when their work was done. Nothing was left running.</li>
+    </ul>
+    <h2>Where it falls short</h2>
+    <ul class="simple">
+      <li>A model this small learns the style, not the facts. Its steps sounded right but were made up: it told a customer to press buttons that do not exist.</li>
+      <li>Asked without the shop's system prompt, it signed one answer "Alibaba Express Support". Send the same system prompt you trained with.</li>
+      <li>Six test questions is a small sample. The score shows direction, not precision. For real use, tune a larger model (7B or more) on hundreds of examples.</li>
+    </ul>
+    <div class="verdict"><p><b>Bottom line:</b> NeoLabs works end to end on real GPUs. A team can bring a model and its examples and get a measurably better model behind an OpenAI-style API in minutes, for pennies. For answers you can rely on, use a bigger model and more examples.</p></div>
+  </section>
+
+  <details class="tech" id="tech">
+    <summary>Full technical write-up, for engineers</summary>
+  <section class="hero">
+    <p class="eyebrow">NeoLabs · Qwen2.5-0.5B-Instruct · 2026-12-20</p>
+    <h1>LoRA fine-tune, held-out evaluation and vLLM serving <em>on two A40 pods.</em></h1>
+    <p class="lede">The run used the production gateway code (<code>createApp</code>, the job worker and the Runpod pod specs) through <code>gateway/dev/real-check.ts</code>, against an in-memory Postgres (PGlite). The only difference from production is how pods are created: the script writes the exact request body the gateway would send to Runpod, and the pods were created from those bodies by hand. Pods ran on Runpod secure cloud, NVIDIA A40 48 GB, $0.59/h each.</p>
+    <div class="stat-strip" aria-label="Headline numbers">
+      <div class="stat"><b>0.196 → 0.631</b><span>mean word-overlap F1 vs the expected answer, 6 held-out examples</span></div>
+      <div class="stat"><b>3.11 → 0.16</b><span>held-out loss, base vs tuned</span></div>
+      <div class="stat"><b>8.8M</b><span>trainable LoRA parameters of 503M (1.75%)</span></div>
+      <div class="stat"><b>32.4 MB</b><span>adapter file, downloadable</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Setup</h2>
+    <ul class="simple">
+      <li><b>Base model:</b> <code>Qwen/Qwen2.5-0.5B-Instruct</code> (Apache 2.0), from Hugging Face.</li>
+      <li><b>Data:</b> NeoLabs' built-in sample, "Brightside" support replies: 60 chat examples in OpenAI format, split automatically into 54 for training and 6 held back.</li>
+      <li><b>Training:</b> LoRA, 3 epochs, 21 steps, defaults chosen by NeoLabs. Trainer pod image <code>runpod/pytorch:1.0.2-cu1281-torch280-ubuntu2404</code>; the training script is sent to the pod over an authenticated HTTP call, so no custom image is needed.</li>
+      <li><b>Evaluation:</b> the trainer answers each held-out question with the base model and the tuned model, then scores both against the expected answer (word-overlap F1) and reports held-out loss.</li>
+      <li><b>Serving:</b> <code>vllm/vllm-openai:v0.32.0</code> with the base model; the gateway loads the adapter at runtime and answers <code>POST /v1/chat/completions</code>.</li>
+    </ul>
+
+    <h2>Timeline (UTC)</h2>
+    <ol class="timeline">
+      <li><code>21:19:42</code><span>Job created; the gateway asks for an A40.</span></li>
+      <li><code>21:20:19</code><span>Training pod running.</span></li>
+      <li><code>21:20:48</code><span>Data sent to the pod.</span></li>
+      <li><code>21:20:59</code><span>Installing training tools (about 20 s).</span></li>
+      <li><code>21:21:20</code><span>Downloading the base model.</span></li>
+      <li><code>21:21:25</code><span>Training, 21 steps in under 10 s.</span></li>
+      <li><code>21:21:35</code><span>Testing on the 6 held-out examples.</span></li>
+      <li><code>21:21:56</code><span>Succeeded; adapter saved; the gateway marks the pod for deletion.</span></li>
+      <li><code>21:22:23</code><span>Serving pod running (vLLM).</span></li>
+      <li><code>21:22:47</code><span>First adapter load fails with <code>fetch failed</code> (the server is not up yet); the worker retries on its next pass.</span></li>
+      <li><code>21:24:45</code><span>Engine ready.</span></li>
+      <li><code>21:24:51</code><span>Tuned and base answers returned; the serving pod is released.</span></li>
+    </ol>
+
+    <h2>Training loss</h2>
+    <svg class="chart" viewBox="0 0 640 220" role="img" aria-label="Training loss falls from 3.32 at step 1 to 0.09 at step 21">
+      <g stroke="#e3e6ea"><line x1="40" x2="620" y1="20" y2="20"/><line x1="40" x2="620" y1="80" y2="80"/><line x1="40" x2="620" y1="140" y2="140"/><line x1="40" x2="620" y1="190" y2="190"/></g>
+      <g font-family="JetBrains Mono, monospace" font-size="11" fill="#6b7280"><text x="8" y="24">3.5</text><text x="8" y="84">2.3</text><text x="8" y="144">1.1</text><text x="8" y="194">0.0</text><text x="40" y="210">step 1</text><text x="578" y="210">step 21</text></g>
+      <polyline fill="none" stroke="#0b81b7" stroke-width="2.5" stroke-linejoin="round" points="40,28.6 69,69.4 98,88.3 127,108.6 156,124.1 185,129.4 214,139.1 243,147.4 272,153.3 301,160.2 330,170.6 359,169.0 388,171.2 417,173.2 446,181.7 475,181.7 504,182.5 533,181.8 562,182.7 591,185.2 620,185.4"/>
+    </svg>
+    <p class="note">Loss per step, read from the trainer's log. One step is one batch; three epochs over 54 examples.</p>
+
+    <h2>Answers to "My mug arrived broken."</h2>
+    <p>From the held-out test, with the shop's system prompt ("You are the support assistant for Brightside, an online homeware shop."):</p>
+    <div class="answers">
+      <div class="answer"><h4>Base model</h4><p>I'm sorry to hear that your mug has been damaged. Can you please provide me with more information about the issue? Is it a physical defect or a design flaw? Additionally, do you have any photos or videos of the damage? This will help me better understand the situation and provide you with the best possible assistance.</p></div>
+      <div class="answer good"><h4>Tuned model</h4><p>Thanks for reaching out!
+1. Open the parcel and press 'Open parcel' on the email.
+2. Press 'Report damaged item' to send a replacement.
+The cost is free once we have it.
+— Brightside Support</p></div>
+    </div>
+    <p>The expected answer asks for a photo and offers a replacement or a refund. The tuned model copied the format and sign-off, but its steps are invented.</p>
+    <p>Through the served API, <em>without</em> the system prompt, the tuned model answered with the same structure but signed "— Alibaba Express Support". The base model again gave a generic apology. Both answers are in the raw log.</p>
+
+    <h2>Cost</h2>
+    <p>The gateway metered $0.0220 for training (about 2 min 14 s of A40 time, including start-up) and $0.0279 for serving (about 2 min 50 s), $0.0499 in total. Both pods were deleted as soon as the gateway released them.</p>
+
+    <h2>Limits of this study</h2>
+    <ul class="simple">
+      <li>One run, one model, 6 held-out examples. Word-overlap F1 rewards wording and format, not correctness.</li>
+      <li>Pods were created by hand from the gateway's request bodies; the production path creates them through the Runpod API with the same bodies.</li>
+      <li>We did not measure answer latency or throughput under load.</li>
+    </ul>
+  </section>
+  </details>
+
+  <section id="data">
+    <h2>Raw data</h2>
+    <ul class="simple">
+      <li><a href="data/results.json">results.json</a>: settings, scores, timings, costs and the loss curve.</li>
+      <li><a href="data/run-log.txt">run-log.txt</a>: the complete log of the run, including the trainer output and both API answers.</li>
+    </ul>
+  </section>
+</main>
+<script src="../assets/case.js"></script>
+</body>
+</html>

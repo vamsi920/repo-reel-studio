@@ -1,5 +1,11 @@
 [
   {
+    "href": "neolabs/",
+    "title": "NeoLabs: tuning a small model end to end",
+    "state": "Published",
+    "summary": "We fine-tuned the open Qwen2.5-0.5B model on 54 support replies with NeoLabs, on one rented GPU. Its score on unseen questions rose from 20% to 63% in about two minutes, and it answered through an OpenAI-style API, for $0.05. It learned the style, not the facts."
+  },
+  {
     "href": "localmodel/",
     "title": "NeoDevX on a small open model",
     "state": "Published",

@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-20",
+  "product": "NeoLabs",
+  "baseModel": "Qwen/Qwen2.5-0.5B-Instruct",
+  "method": "LoRA (8,798,208 trainable of 502,830,976 parameters, 1.75%)",
+  "dataset": {
+    "name": "Brightside support replies (NeoLabs sample)",
+    "examples": 60,
+    "train": 54,
+    "heldOut": 6
+  },
+  "gpu": {
+    "type": "NVIDIA A40 48 GB",
+    "provider": "Runpod secure cloud",
+    "pricePerHourUsd": 0.59
+  },
+  "training": {
+    "steps": 21,
+    "epochs": 3,
+    "lossFirst": 3.3223,
+    "lossLast": 0.0938,
+    "jobCreated": "21:19:42Z",
+    "jobSucceeded": "21:21:56Z",
+    "adapterBytes": 32438360
+  },
+  "evaluation": {
+    "metric": "word-overlap F1 against the expected answer, mean over held-out examples",
+    "examples": 6,
+    "baseScore": 0.1958,
+    "tunedScore": 0.6313,
+    "baseLoss": 3.1101,
+    "tunedLoss": 0.1615
+  },
+  "serving": {
+    "engine": "vLLM v0.32.0, adapter loaded on the base model",
+    "podCreated": "21:22:23Z",
+    "firstAnswer": "21:24:51Z"
+  },
+  "costUsd": {
+    "training": 0.022048,
+    "serving": 0.027862,
+    "total": 0.04991
+  },
+  "lossCurve": [
+    3.3223,
+    2.482,
+    2.0948,
+    1.6753,
+    1.3562,
+    1.2484,
+    1.0471,
+    0.8766,
+    0.756,
+    0.6127,
+    0.3989,
+    0.4324,
+    0.3877,
+    0.3462,
+    0.1717,
+    0.1713,
+    0.1536,
+    0.1679,
+    0.1501,
+    0.0983,
+    0.0938
+  ]
+}
