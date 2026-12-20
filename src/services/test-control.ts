@@ -560,7 +560,7 @@ export async function executeRun(
   store.appendLog(projectId, {
     id: newTestId("log"),
     level: "info",
-    text: `Run ${runId}: ${wanted.length} suite(s) — ${harnessCommand(runId, options.suiteIds)}`,
+    text: `Run ${runId}: ${wanted.length} ${wanted.length === 1 ? "suite" : "suites"} — ${harnessCommand(runId, options.suiteIds)}`,
     at: startedAt,
   });
 
@@ -1728,7 +1728,7 @@ export async function handleTestControlAction(
       const runnable = suites.filter(isRunnableSuite).length;
       log(
         "success",
-        `Plan: ${runnable} suite(s) ${payload.replace === true ? "set" : "added"}${runnable < suites.length ? `, ${suites.length - runnable} not applicable` : ""}`,
+        `Plan: ${runnable} ${runnable === 1 ? "suite" : "suites"} ${payload.replace === true ? "set" : "added"}${runnable < suites.length ? `, ${suites.length - runnable} not applicable` : ""}`,
       );
       postReceipt(context, {
         status: "ok",

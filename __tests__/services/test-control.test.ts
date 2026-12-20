@@ -388,7 +388,11 @@ describe("test_control dispatcher", () => {
     // The same number as the workbench's Suites tile.
     expect(
       useTestStudioStore.getState().projects[projectId].log.at(-1)?.text,
-    ).toBe("Plan: 2 suite(s) added, 1 not applicable");
+    ).toBe("Plan: 2 suites added, 1 not applicable");
+    await dispatch("set_plan", { suites: [PLAN.suites[0]], replace: true });
+    expect(
+      useTestStudioStore.getState().projects[projectId].log.at(-1)?.text,
+    ).toBe("Plan: 1 suite set");
     expect(useTestStudioStore.getState().projects[projectId].status).toBe(
       "ready",
     );
