@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import AgentOpsRunDetailScreen from "#/routes/agentops-run";
@@ -13,6 +13,14 @@ import type {
 } from "#/api/agentops-service/agentops-service.types";
 
 const run = vi.hoisted(() => vi.fn());
+const batchGetAppConversations = vi.hoisted(() =>
+  vi.fn().mockResolvedValue([]),
+);
+
+vi.mock(
+  "#/api/conversation-service/agent-server-conversation-service.api",
+  () => ({ default: { batchGetAppConversations } }),
+);
 
 vi.mock("#/hooks/query/use-agentops", async (importOriginal) => ({
   ...(await importOriginal<typeof import("#/hooks/query/use-agentops")>()),
@@ -103,12 +111,13 @@ describe("AgentOpsRunDetailScreen", () => {
     renderRunDetail();
 
     expect(screen.getByTestId("agentops-run-not-found")).toBeInTheDocument();
-    expect(screen.getByText("AGENTOPS$RUN_NOT_FOUND_TITLE")).toBeInTheDocument();
+    expect(
+      screen.getByText("AGENTOPS$RUN_NOT_FOUND_TITLE"),
+    ).toBeInTheDocument();
     expect(screen.getByText("does-not-exist")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /AGENTOPS\$RUN_BACK/ })).toHaveAttribute(
-      "href",
-      "/agentops/live",
-    );
+    expect(
+      screen.getByRole("link", { name: /AGENTOPS\$RUN_BACK/ }),
+    ).toHaveAttribute("href", "/agentops/live");
     expect(
       screen.queryByTestId("agentops-collector-unavailable"),
     ).not.toBeInTheDocument();
@@ -186,4 +195,35 @@ describe("AgentOpsRunDetailScreen", () => {
       );
     },
   );
+
+  it("hides the Open conversation link when the run's conversation was deleted", async () => {
+    run.mockReturnValue({ data: RUN_DETAIL, isLoading: false, error: null });
+    batchGetAppConversations.mockResolvedValue([null]);
+
+    renderRunDetail();
+
+    expect(
+      await screen.findByText("AGENTOPS$RUN_CONVERSATION_DELETED"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /AGENTOPS\$RUN_OPEN_CONVERSATION/ }),
+    ).not.toBeInTheDocument();
+    expect(batchGetAppConversations).toHaveBeenCalledWith([RUN.runId]);
+  });
+
+  it("links to the run's conversation when it still exists", async () => {
+    run.mockReturnValue({ data: RUN_DETAIL, isLoading: false, error: null });
+    batchGetAppConversations.mockResolvedValue([{ id: RUN.runId }]);
+
+    renderRunDetail();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("link", { name: /AGENTOPS\$RUN_OPEN_CONVERSATION/ }),
+      ).toHaveAttribute("href", `/conversations/${RUN.runId}`);
+    });
+    expect(
+      screen.queryByText("AGENTOPS$RUN_CONVERSATION_DELETED"),
+    ).not.toBeInTheDocument();
+  });
 });

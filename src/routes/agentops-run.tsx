@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { isAgentOpsNotFoundError } from "#/api/agentops-service/agentops-service.api";
 import { useAgentOpsRun } from "#/hooks/query/use-agentops";
+import { useUserConversation } from "#/hooks/query/use-user-conversation";
 import { useLiveElapsedTick } from "#/hooks/use-live-elapsed-tick";
 import { AgentOpsPanel } from "#/components/features/agentops/agentops-panel";
 import { RunNotFound } from "#/components/features/agentops/run-not-found";
@@ -47,6 +48,13 @@ function AgentOpsRunDetailScreen() {
   const { data, isLoading, error } = useAgentOpsRun(runId ?? null);
   const [searchParams] = useSearchParams();
   const back = runBackTarget(searchParams.get(RUN_ORIGIN_PARAM));
+  // The run *is* a conversation in the runtime, but it may since have been
+  // deleted there. Only link to it once the runtime confirms it exists; a
+  // link to a deleted conversation lands on a "does not exist" toast.
+  const conversation = useUserConversation(data?.run.runId ?? null);
+  const conversationExists = Boolean(conversation.data);
+  const conversationDeleted =
+    conversation.isSuccess && conversation.data === null;
 
   // The "Elapsed" stat below is computed from `Date.now()` at render time —
   // tick while the run hasn't ended so it keeps advancing even when a poll
@@ -90,14 +98,23 @@ function AgentOpsRunDetailScreen() {
             </div>
             <div className="flex items-center gap-2">
               <RunControls run={data.run} />
-              {/* The run *is* a conversation in the runtime — link straight to it. */}
-              <Link
-                to={`/conversations/${data.run.runId}`}
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-color)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--background-secondary)]"
-              >
-                <ExternalLink size={14} />
-                {t(I18nKey.AGENTOPS$RUN_OPEN_CONVERSATION)}
-              </Link>
+              {conversationExists ? (
+                <Link
+                  to={`/conversations/${data.run.runId}`}
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-color)] px-3 py-1.5 text-sm text-[var(--text-primary)] hover:bg-[var(--background-secondary)]"
+                >
+                  <ExternalLink size={14} />
+                  {t(I18nKey.AGENTOPS$RUN_OPEN_CONVERSATION)}
+                </Link>
+              ) : null}
+              {conversationDeleted ? (
+                <span
+                  data-testid="agentops-run-conversation-deleted"
+                  className="text-xs text-[var(--text-tertiary)]"
+                >
+                  {t(I18nKey.AGENTOPS$RUN_CONVERSATION_DELETED)}
+                </span>
+              ) : null}
             </div>
           </header>
 

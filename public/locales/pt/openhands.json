@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Esta execução não está mais registrada",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "O coletor AgentOps está em execução, mas não tem registro desta execução. O id pode estar digitado errado, ou a execução foi registrada antes da última reinicialização do coletor.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Abrir conversa",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Conversa excluída",
   "AGENTOPS$RUN_TOOL_CALLS": "Chamadas de ferramentas",
   "AGENTOPS$RUN_KT_DOCS_READS": "Leituras de documentos KT",
   "AGENTOPS$RUN_LLM_CALLS": "Chamadas de LLM",

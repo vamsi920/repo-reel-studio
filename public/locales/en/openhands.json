@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "This run is no longer recorded",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "The AgentOps collector is running but has no record of this run. The id may be mistyped, or the run may have been recorded before the collector last restarted.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Open conversation",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Conversation deleted",
   "AGENTOPS$RUN_TOOL_CALLS": "Tool calls",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT docs reads",
   "AGENTOPS$RUN_LLM_CALLS": "LLM calls",

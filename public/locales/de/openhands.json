@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Dieser Lauf ist nicht mehr aufgezeichnet",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "Der AgentOps-Collector läuft, hat aber keinen Eintrag zu diesem Lauf. Die ID ist möglicherweise falsch eingegeben, oder der Lauf wurde vor dem letzten Neustart des Collectors aufgezeichnet.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Gespräch öffnen",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Gespräch gelöscht",
   "AGENTOPS$RUN_TOOL_CALLS": "Tool-Aufrufe",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT-Dokumente gelesen",
   "AGENTOPS$RUN_LLM_CALLS": "LLM-Aufrufe",

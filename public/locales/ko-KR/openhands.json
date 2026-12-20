@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "이 실행은 더 이상 기록되어 있지 않습니다",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "AgentOps 수집기는 실행 중이지만 이 실행에 대한 기록이 없습니다. ID가 잘못 입력되었거나, 수집기가 마지막으로 재시작되기 전에 기록된 실행일 수 있습니다.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "대화 열기",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "대화가 삭제됨",
   "AGENTOPS$RUN_TOOL_CALLS": "도구 호출",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT 문서 읽기",
   "AGENTOPS$RUN_LLM_CALLS": "LLM 호출",

@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "この実行はもう記録されていません",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "AgentOps コレクターは動作していますが、この実行の記録がありません。IDが間違っているか、コレクターが最後に再起動する前に記録された実行の可能性があります。",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "会話を開く",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "会話は削除されました",
   "AGENTOPS$RUN_TOOL_CALLS": "ツール呼び出し",
   "AGENTOPS$RUN_KT_DOCS_READS": "KTドキュメント参照",
   "AGENTOPS$RUN_LLM_CALLS": "LLM 呼び出し",

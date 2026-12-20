@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Aquesta execució ja no està registrada",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "El recol·lector d'AgentOps s'està executant però no té registre d'aquesta execució. Pot ser que l'id estigui mal escrit, o que l'execució es registrés abans de l'últim reinici del recol·lector.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Obre la conversa",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Conversa suprimida",
   "AGENTOPS$RUN_TOOL_CALLS": "Crides a eines",
   "AGENTOPS$RUN_KT_DOCS_READS": "Lectures de documents KT",
   "AGENTOPS$RUN_LLM_CALLS": "Crides a LLM",

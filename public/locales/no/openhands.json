@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Denne kjøringen er ikke lenger registrert",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "AgentOps-innsamleren kjører, men har ingen registrering av denne kjøringen. ID-en kan være feiltastet, eller kjøringen ble registrert før innsamleren sist startet på nytt.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Åpne samtale",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Samtalen er slettet",
   "AGENTOPS$RUN_TOOL_CALLS": "Verktøykall",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT-dokumenter lest",
   "AGENTOPS$RUN_LLM_CALLS": "LLM-kall",

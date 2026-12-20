@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "此运行已不再有记录",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "AgentOps 收集器正在运行，但没有此运行的记录。可能是 ID 输入有误，或者该运行是在收集器上次重启之前记录的。",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "打开对话",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "对话已删除",
   "AGENTOPS$RUN_TOOL_CALLS": "工具调用",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT 文档读取",
   "AGENTOPS$RUN_LLM_CALLS": "LLM 调用",

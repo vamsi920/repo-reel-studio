@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Cette exécution n'est plus enregistrée",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "Le collecteur AgentOps fonctionne mais n'a aucune trace de cette exécution. L'identifiant est peut-être mal saisi, ou l'exécution a été enregistrée avant le dernier redémarrage du collecteur.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Ouvrir la conversation",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Conversation supprimée",
   "AGENTOPS$RUN_TOOL_CALLS": "Appels d'outils",
   "AGENTOPS$RUN_KT_DOCS_READS": "Lectures des docs KT",
   "AGENTOPS$RUN_LLM_CALLS": "Appels LLM",

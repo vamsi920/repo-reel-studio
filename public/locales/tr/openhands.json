@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Bu çalıştırma artık kayıtlı değil",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "AgentOps toplayıcısı çalışıyor ancak bu çalıştırmaya ait bir kaydı yok. Kimlik yanlış yazılmış olabilir ya da çalıştırma, toplayıcının son yeniden başlatılmasından önce kaydedilmiş olabilir.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Sohbeti aç",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Sohbet silindi",
   "AGENTOPS$RUN_TOOL_CALLS": "Araç çağrıları",
   "AGENTOPS$RUN_KT_DOCS_READS": "KT belge okumaları",
   "AGENTOPS$RUN_LLM_CALLS": "LLM çağrıları",

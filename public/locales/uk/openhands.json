@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "Цей запуск більше не записано",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "Збирач AgentOps працює, але не має запису про цей запуск. Можливо, id введено з помилкою, або запуск було записано до останнього перезапуску збирача.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "Відкрити розмову",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "Розмову видалено",
   "AGENTOPS$RUN_TOOL_CALLS": "Виклики інструментів",
   "AGENTOPS$RUN_KT_DOCS_READS": "Читання документів KT",
   "AGENTOPS$RUN_LLM_CALLS": "Виклики LLM",

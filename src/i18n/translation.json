@@ -45848,6 +45848,23 @@
     "tr": "Sohbeti aç",
     "uk": "Відкрити розмову"
   },
+  "AGENTOPS$RUN_CONVERSATION_DELETED": {
+    "en": "Conversation deleted",
+    "ja": "会話は削除されました",
+    "zh-CN": "对话已删除",
+    "zh-TW": "對話已刪除",
+    "ko-KR": "대화가 삭제됨",
+    "no": "Samtalen er slettet",
+    "ar": "تم حذف المحادثة",
+    "de": "Gespräch gelöscht",
+    "fr": "Conversation supprimée",
+    "it": "Conversazione eliminata",
+    "pt": "Conversa excluída",
+    "es": "Conversación eliminada",
+    "ca": "Conversa suprimida",
+    "tr": "Sohbet silindi",
+    "uk": "Розмову видалено"
+  },
   "AGENTOPS$RUN_TOOL_CALLS": {
     "en": "Tool calls",
     "ja": "ツール呼び出し",

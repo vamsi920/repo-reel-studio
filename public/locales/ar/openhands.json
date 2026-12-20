@@ -2696,6 +2696,7 @@
   "AGENTOPS$RUN_NOT_FOUND_TITLE": "لم يعد هذا التشغيل مسجَّلًا",
   "AGENTOPS$RUN_NOT_FOUND_BODY": "جامع AgentOps يعمل لكن ليس لديه سجل لهذا التشغيل. ربما كُتب المعرّف بشكل خاطئ، أو سُجِّل التشغيل قبل آخر إعادة تشغيل للجامع.",
   "AGENTOPS$RUN_OPEN_CONVERSATION": "فتح المحادثة",
+  "AGENTOPS$RUN_CONVERSATION_DELETED": "تم حذف المحادثة",
   "AGENTOPS$RUN_TOOL_CALLS": "استدعاءات الأدوات",
   "AGENTOPS$RUN_KT_DOCS_READS": "قراءات مستندات KT",
   "AGENTOPS$RUN_LLM_CALLS": "استدعاءات LLM",
