@@ -2,7 +2,12 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import util from "util";
+import mermaid from "mermaid";
 import { ChatMessage } from "#/components/features/chat/chat-message";
+
+vi.mock("mermaid", () => ({
+  default: { initialize: vi.fn(), render: vi.fn() },
+}));
 
 vi.mock("#/utils/custom-toast-handlers", () => ({
   displayErrorToast: vi.fn(),
@@ -332,5 +337,41 @@ describe("ChatMessage", () => {
     );
 
     expect(container.querySelector("math")).not.toBeNull();
+  });
+  // BF-287: a ```mermaid fence in an agent reply is drawn, not shown as source.
+  it("renders a mermaid fence in an agent message as a diagram", async () => {
+    vi.mocked(mermaid.render).mockResolvedValueOnce({
+      svg: '<svg data-testid="chat-mermaid-diagram"></svg>',
+    } as Awaited<ReturnType<typeof mermaid.render>>);
+
+    render(
+      <ChatMessage
+        type="agent"
+        message={"```mermaid\ngraph TD; Start-->Finish\n```"}
+      />,
+    );
+
+    expect(
+      await screen.findByTestId("chat-mermaid-diagram"),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to the code block when a mermaid fence cannot be parsed", async () => {
+    vi.mocked(mermaid.render).mockRejectedValueOnce(new Error("Parse error"));
+
+    render(
+      <ChatMessage
+        type="agent"
+        message={"```mermaid\ngraph TD; Broken-->\n```"}
+      />,
+    );
+
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByTestId("agent-message")).toHaveTextContent(
+        "graph TD; Broken-->",
+      ),
+    );
+    expect(screen.queryByText(/couldn.t be rendered/)).not.toBeInTheDocument();
   });
 });

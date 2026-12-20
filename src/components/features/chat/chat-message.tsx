@@ -8,12 +8,19 @@ import { I18nKey } from "#/i18n/declaration";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { TextShimmer } from "#/components/shared/text-shimmer";
 import { MarkdownRenderer } from "../markdown/markdown-renderer";
+import { chatCode } from "../markdown/chat-code";
 import { PendingStopIcon } from "./pending-stop-icon";
 import {
   UserMessageBody,
   chatBubbleMarkdownComponents,
   USER_MESSAGE_LINE_HEIGHT_PX,
 } from "./user-message-body";
+
+// Agent replies also draw ```mermaid fences as diagrams (BF-287).
+const agentMarkdownComponents = {
+  ...chatBubbleMarkdownComponents,
+  code: chatCode,
+};
 
 export type ChatMessagePendingStatus = "sending" | "error";
 
@@ -139,7 +146,11 @@ export function ChatMessage({
         includeHeadings
         allowHtml={type !== "user"}
         enableMath={type !== "user"}
-        components={chatBubbleMarkdownComponents}
+        components={
+          type === "user"
+            ? chatBubbleMarkdownComponents
+            : agentMarkdownComponents
+        }
       >
         {message}
       </MarkdownRenderer>
@@ -165,11 +176,16 @@ export function ChatMessage({
         pendingStatus === "error" &&
           "border border-[var(--oh-status-error)]/40",
         !isPendingUserMessage && "last:mb-4",
+        // BF-286: agent replies span the full width, so the hover toolbar
+        // (copy, and branch when available) would sit on top of the text.
+        // Keep a right gutter wide enough for it and park it there.
+        type !== "user" && (actions?.length ? "pr-16" : "pr-8"),
       )}
     >
       <div
         className={cn(
-          "absolute -top-2.5 -right-2.5 z-10",
+          "absolute z-10",
+          type === "user" ? "-top-2.5 -right-2.5" : "top-0 right-0",
           !isHovering || pendingStatus === "sending" ? "hidden" : "flex",
           "items-center gap-1",
         )}

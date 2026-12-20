@@ -34,7 +34,17 @@ function useMermaidTheme(): MermaidTheme {
 const svgCache = new Map<string, string>();
 let renderCounter = 0;
 
-function MermaidDiagram({ source }: { source: string }) {
+export function MermaidDiagram({
+  source,
+  fallback,
+}: {
+  source: string;
+  /**
+   * Shown while the diagram renders and when it cannot be rendered, instead
+   * of the status boxes (chat passes the plain code block).
+   */
+  fallback?: React.ReactNode;
+}) {
   const theme = useMermaidTheme();
   const cacheKey = `${theme}:${source}`;
   const [svg, setSvg] = useState<string | null>(svgCache.get(cacheKey) ?? null);
@@ -75,6 +85,10 @@ function MermaidDiagram({ source }: { source: string }) {
       cancelled = true;
     };
   }, [source, theme, cacheKey]);
+
+  if (fallback !== undefined && (failed || !svg)) {
+    return fallback;
+  }
 
   if (failed) {
     return (
