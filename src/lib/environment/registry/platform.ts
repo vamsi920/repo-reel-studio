@@ -424,7 +424,10 @@ export const PLATFORM_MANIFESTS: ConnectorManifest[] = [
       request: {
         method: "POST",
         pathTemplate: "/",
-        headers: { "X-Amz-Target": "secretsmanager.ListSecrets" },
+        headers: {
+          "Content-Type": "application/x-amz-json-1.1",
+          "X-Amz-Target": "secretsmanager.ListSecrets",
+        },
         bodyTemplate: '{"MaxResults":1}',
       },
       checks: [

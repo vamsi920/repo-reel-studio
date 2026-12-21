@@ -190,3 +190,151 @@ describe("runConnectorProbe with the real connector registry", () => {
     expect(result).toMatchObject({ ok: true, missingScopes: [] });
   });
 });
+
+describe("runConnectorProbe for providers that need more than a header", () => {
+  const REGISTRY_PATH =
+    "../../../supabase/functions/_shared/connector-registry/index.ts";
+  type Sent = { url: string; init: RequestInit; headers: Headers };
+  const run = async (
+    providerId: string,
+    config: Record<string, string>,
+    credentials: Record<string, string>,
+    answer: (request: Sent) => Response,
+  ) => {
+    const { getConnectorManifest } = await import(
+      /* @vite-ignore */ REGISTRY_PATH
+    );
+    const sent: Sent[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      const request = { url, init, headers: new Headers(init.headers) };
+      sent.push(request);
+      return answer(request);
+    });
+    const result = await runConnectorProbe(
+      getConnectorManifest(providerId),
+      config,
+      credentials,
+    );
+    return { result, sent };
+  };
+  const ok = () => Response.json({});
+  const keys = { region: "eu-west-1", accessKeyId: "AKIDEXAMPLE" };
+
+  it.each([
+    [
+      "aws-s3",
+      { ...keys, endpoint: "s3.eu-west-1.amazonaws.com", bucket: "docs" },
+      "https://s3.eu-west-1.amazonaws.com/docs?max-keys=1",
+      "s3",
+      "host;x-amz-content-sha256;x-amz-date",
+    ],
+    [
+      "aws-bedrock",
+      keys,
+      "https://bedrock.eu-west-1.amazonaws.com/foundation-models",
+      "bedrock",
+      "host;x-amz-date;x-amz-security-token",
+    ],
+    [
+      "aws-secrets-manager",
+      keys,
+      "https://secretsmanager.eu-west-1.amazonaws.com/",
+      "secretsmanager",
+      "content-type;host;x-amz-date;x-amz-target",
+    ],
+  ])("signs the %s request", async (id, config, url, service, signed) => {
+    const { result, sent } = await run(
+      id,
+      config,
+      {
+        secretAccessKey: "secret",
+        ...(id === "aws-bedrock" ? { sessionToken: "session" } : {}),
+      },
+      ok,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sent[0].url).toBe(url);
+    const authorization = sent[0].headers.get("authorization");
+    expect(authorization).toMatch(
+      new RegExp(
+        `^AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/\\d{8}/eu-west-1/${service}/aws4_request, SignedHeaders=${signed}, Signature=[0-9a-f]{64}$`,
+      ),
+    );
+    if (id === "aws-secrets-manager") {
+      expect(sent[0].headers.get("content-type")).toBe(
+        "application/x-amz-json-1.1",
+      );
+    }
+  });
+
+  it("signs in to Entra for a Graph token before asking Graph", async () => {
+    const { result, sent } = await run(
+      "entra-id",
+      { tenantId: "tenant-1", clientId: "app-1" },
+      { clientSecret: "s3cret&more" },
+      ({ url }) =>
+        url.startsWith("https://login.microsoftonline.com/")
+          ? Response.json({ access_token: "graph-token" })
+          : Response.json({ value: [] }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sent.map((request) => request.url)).toEqual([
+      "https://login.microsoftonline.com/tenant-1/oauth2/v2.0/token",
+      "https://graph.microsoft.com/v1.0/organization",
+    ]);
+    expect(
+      Object.fromEntries(new URLSearchParams(String(sent[0].init.body))),
+    ).toEqual({
+      grant_type: "client_credentials",
+      client_id: "app-1",
+      client_secret: "s3cret&more",
+      scope: "https://graph.microsoft.com/.default",
+    });
+    expect(sent[1].headers.get("authorization")).toBe("Bearer graph-token");
+  });
+
+  it("reports a refused Entra sign-in as a rejected credential", async () => {
+    const { result, sent } = await run(
+      "entra-id",
+      { tenantId: "tenant-1", clientId: "app-1" },
+      { clientSecret: "wrong" },
+      () => Response.json({ error: "invalid_client" }, { status: 401 }),
+    );
+
+    expect(sent).toHaveLength(1);
+    expect(result).toMatchObject({
+      ok: false,
+      checks: [{ id: "auth", ok: false, observed: 401 }],
+      remediation: { codeKey: "PROBE$REMEDIATION_UNAUTHORIZED" },
+    });
+  });
+
+  it("sends an Azure SAS token the only way Azure reads it, and never reports it", async () => {
+    const sas = "?sv=2024-11-04&sr=c&sp=rl&sig=a%2Bb%2Fc%3D";
+    const config = {
+      accountHost: "acme.blob.core.windows.net",
+      container: "docs",
+    };
+    const { result, sent } = await run(
+      "azure-blob",
+      config,
+      { sasToken: sas },
+      ok,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(sent[0].url).toBe(
+      "https://acme.blob.core.windows.net/docs?restype=container&comp=list&maxresults=1&sv=2024-11-04&sr=c&sp=rl&sig=a%2Bb%2Fc%3D",
+    );
+    expect(sent[0].headers.has("authorization")).toBe(false);
+
+    // Deno's network errors quote the whole URL.
+    const failed = await run("azure-blob", config, { sasToken: sas }, (r) => {
+      throw new TypeError(`error sending request for url (${r.url})`);
+    });
+    expect(failed.result.ok).toBe(false);
+    expect(JSON.stringify(failed.result)).not.toContain("a%2Bb%2Fc%3D");
+  });
+});

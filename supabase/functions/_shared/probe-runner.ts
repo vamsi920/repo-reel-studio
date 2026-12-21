@@ -1,4 +1,5 @@
 import type { ConnectorManifest } from "./connector-registry/index.ts";
+import { signAwsRequest } from "./aws-sigv4.ts";
 import {
   fetchAllowed,
   interpolateHeaders,
@@ -73,6 +74,8 @@ function authHeaders(
   if (manifest.id === "okta") {
     return { Authorization: `SSWS ${credentials.apiToken ?? ""}` };
   }
+  // Its SAS token is not a header credential, see `sasUrl`.
+  if (manifest.id === "azure-blob") return {};
   switch (manifest.authKind) {
     case "oauth2-pkce":
     case "oauth2-client-credentials":
@@ -108,6 +111,66 @@ function authHeaders(
     default:
       return {};
   }
+}
+
+/** Signing names of the AWS services in the registry. */
+const AWS_SERVICES: Record<string, string> = {
+  "aws-s3": "s3",
+  "aws-bedrock": "bedrock",
+  "aws-secrets-manager": "secretsmanager",
+};
+
+/**
+ * An Azure SAS token is the signed part of a query string; Azure reads it
+ * nowhere else. This is the one credential that goes into a URL, here and not
+ * through a manifest template (`template.ts` still refuses those). The URL is
+ * only handed to `fetch`: results carry the one without the token, and error
+ * messages, which quote the requested URL, go through `withoutSas`.
+ */
+function sasUrl(url: string, sasToken: string): string {
+  const sas = sasToken.trim().replace(/^\?/, "").replace(/#.*$/, "");
+  return `${url}${url.includes("?") ? "&" : "?"}${sas}`;
+}
+
+function withoutSas(message: string, sasToken: string | undefined): string {
+  if (!sasToken) return message;
+  return message
+    .replace(/\?[^\s)"']*/g, "?…")
+    .replaceAll(sasToken.trim(), "…");
+}
+
+const ENTRA_TOKEN_URL =
+  "https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token";
+
+/** Client credentials flow: Graph takes an access token, never the secret. */
+async function signInToEntra(
+  config: Record<string, string>,
+  credentials: Record<string, string>,
+  signal: AbortSignal,
+): Promise<{ status: number; accessToken?: string }> {
+  const response = await fetchAllowed(
+    interpolatePath(ENTRA_TOKEN_URL, { config, credentials, params: {} }),
+    {
+      method: "POST",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: config.clientId ?? "",
+        client_secret: credentials.clientSecret ?? "",
+        scope: "https://graph.microsoft.com/.default",
+      }).toString(),
+      signal,
+    },
+    "entra-id",
+  );
+  const body = await response.json().catch(() => null);
+  return {
+    status: response.status,
+    accessToken: response.ok ? body?.access_token : undefined,
+  };
 }
 
 function extractScopes(
@@ -245,18 +308,61 @@ export async function runConnectorProbe(
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
   try {
-    const response = await fetchAllowed(url, {
-      method: spec.request.method,
-      headers: {
-        Accept: "application/json",
-        ...authHeaders(manifest, config, credentials),
-        ...interpolateHeaders(spec.request.headers, context),
+    let requestCredentials = credentials;
+    if (manifest.id === "entra-id") {
+      const { status, accessToken } = await signInToEntra(
+        config,
+        credentials,
+        controller.signal,
+      );
+      if (!accessToken) {
+        return {
+          ok: false,
+          vantage: "edge",
+          latencyMs: Date.now() - started,
+          checks: [
+            { id: "auth", labelKey: "PROBE$CHECK_AUTH", ok: false, observed: status },
+          ],
+          // Entra answers 400 for an unknown tenant or app, 401 for the secret.
+          remediation: remediationForStatus(status === 400 ? 401 : status),
+          probedAt,
+        };
+      }
+      requestCredentials = { accessToken };
+    }
+
+    const { method } = spec.request;
+    const requestBody = spec.request.bodyTemplate
+      ? interpolateValue(spec.request.bodyTemplate, context)
+      : undefined;
+    const ownHeaders = interpolateHeaders(spec.request.headers, context);
+    const awsService = AWS_SERVICES[manifest.id];
+    const headers = awsService
+      ? await signAwsRequest({
+          method,
+          url,
+          headers: ownHeaders,
+          body: requestBody,
+          service: awsService,
+          region: config.region ?? "",
+          accessKeyId: config.accessKeyId ?? "",
+          secretAccessKey: credentials.secretAccessKey ?? "",
+          sessionToken: credentials.sessionToken,
+        })
+      : { ...authHeaders(manifest, config, requestCredentials), ...ownHeaders };
+
+    const response = await fetchAllowed(
+      manifest.id === "azure-blob"
+        ? sasUrl(url, credentials.sasToken ?? "")
+        : url,
+      {
+        method,
+        headers: { Accept: "application/json", ...headers },
+        body: requestBody,
+        signal: controller.signal,
       },
-      body: spec.request.bodyTemplate
-        ? interpolateValue(spec.request.bodyTemplate, context)
-        : undefined,
-      signal: controller.signal,
-    }, manifest.id);
+      manifest.id,
+    );
     const latencyMs = Date.now() - started;
 
     let body: unknown = null;
@@ -364,7 +470,12 @@ export async function runConnectorProbe(
           id: "reachable",
           ok: false,
           labelKey: "PROBE$CHECK_REACHABLE",
-          detail: aborted ? "timeout" : String((error as Error)?.message ?? error),
+          detail: aborted
+            ? "timeout"
+            : withoutSas(
+                String((error as Error)?.message ?? error),
+                credentials.sasToken,
+              ),
         },
       ],
       remediation: {
