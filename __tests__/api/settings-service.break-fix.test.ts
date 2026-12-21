@@ -54,6 +54,30 @@ describe("SettingsService cache (break-fix)", () => {
     expect(settings.llm_model).toBe("model-B");
   });
 
+  it("does not keep an old encrypted key alive by reading the display settings", async () => {
+    // Arrange: a chat was started on key A; the key was then replaced from
+    // another tab, and this tab's settings page refetched after the expiry.
+    vi.useFakeTimers({ now: new Date("2026-12-21T09:00:00Z") });
+    const asResponse = (model: string) =>
+      responseFor(model) as Awaited<ReturnType<SettingsClient["getSettings"]>>;
+    vi.spyOn(SettingsClient.prototype, "getSettings")
+      .mockResolvedValueOnce(asResponse("model-A"))
+      .mockResolvedValue(asResponse("model-B"));
+    await SettingsService.getSettingsForConversation();
+    vi.setSystemTime(new Date("2026-12-21T09:06:00Z"));
+    await SettingsService.getSettings();
+
+    // Act
+    const { agentSettings } =
+      await SettingsService.getSettingsForConversation();
+    vi.useRealTimers();
+
+    // Assert
+    expect(agentSettings.llm).toMatchObject({
+      api_key: "enc-key-for-model-B",
+    });
+  });
+
   it("keeps typed defaults when the server reports unset app preferences as null", async () => {
     // Arrange: an agent-server with no stored preferences serialises every
     // AppPreferences field as null (see DEFAULT_APP_PREFERENCES in the MSW

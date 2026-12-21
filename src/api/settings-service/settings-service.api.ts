@@ -179,22 +179,30 @@ async function withRetry<T>(
  * In-memory cache for settings to avoid repeated network calls.
  * The cache is invalidated on save operations.
  */
+interface CachedSettings {
+  response: SettingsApiResponse;
+  /** Each copy ages on its own: refetching one says nothing about the other. */
+  fetchedAt: number;
+}
+
 let settingsCache: {
   /** Settings with redacted secrets for display */
-  redacted: SettingsApiResponse | null;
+  redacted: CachedSettings | null;
   /** Settings with encrypted secrets for conversation start */
-  encrypted: SettingsApiResponse | null;
-  /** Timestamp when the cache was last populated */
-  timestamp: number;
+  encrypted: CachedSettings | null;
 } = {
   redacted: null,
   encrypted: null,
-  timestamp: 0,
 };
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
-const isCacheValid = () => Date.now() - settingsCache.timestamp < CACHE_TTL_MS;
+const freshCopy = (kind: "redacted" | "encrypted") => {
+  const cached = settingsCache[kind];
+  return cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS
+    ? cached.response
+    : null;
+};
 
 /**
  * Bumped on every clear. A fetch captures it before awaiting and only writes
@@ -206,7 +214,7 @@ let cacheGeneration = 0;
 
 const clearCache = () => {
   cacheGeneration += 1;
-  settingsCache = { redacted: null, encrypted: null, timestamp: 0 };
+  settingsCache = { redacted: null, encrypted: null };
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -490,16 +498,14 @@ class SettingsService {
     }
 
     // Check cache first
-    if (isCacheValid() && settingsCache.redacted) {
-      return syncDerivedSettings(transformApiResponse(settingsCache.redacted));
-    }
+    const cached = freshCopy("redacted");
+    if (cached) return syncDerivedSettings(transformApiResponse(cached));
 
     try {
       const generation = cacheGeneration;
       const response = await this.fetchSettingsFromApi();
       if (generation === cacheGeneration) {
-        settingsCache.redacted = response;
-        settingsCache.timestamp = Date.now();
+        settingsCache.redacted = { response, fetchedAt: Date.now() };
       }
       return syncDerivedSettings(transformApiResponse(response));
     } catch (error) {
@@ -523,10 +529,11 @@ class SettingsService {
     secretsEncrypted: boolean;
   }> {
     // Check cache first
-    if (isCacheValid() && settingsCache.encrypted) {
+    const cached = freshCopy("encrypted");
+    if (cached) {
       return {
-        agentSettings: settingsCache.encrypted.agent_settings,
-        conversationSettings: settingsCache.encrypted.conversation_settings,
+        agentSettings: cached.agent_settings,
+        conversationSettings: cached.conversation_settings,
         secretsEncrypted: true,
       };
     }
@@ -536,10 +543,7 @@ class SettingsService {
     const generation = cacheGeneration;
     const response = await this.fetchSettingsFromApi("encrypted");
     if (generation === cacheGeneration) {
-      settingsCache.encrypted = response;
-      if (!settingsCache.timestamp) {
-        settingsCache.timestamp = Date.now();
-      }
+      settingsCache.encrypted = { response, fetchedAt: Date.now() };
     }
     return {
       agentSettings: response.agent_settings,
