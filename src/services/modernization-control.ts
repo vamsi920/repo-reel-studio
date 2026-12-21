@@ -1,3 +1,4 @@
+import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import type { ModernizationControlAction } from "#/types/agent-server/core";
 import {
@@ -924,7 +925,7 @@ export async function handleModernizationControlAction(
         title,
         prompt: str(payload.prompt),
         kind,
-        options,
+        options: withoutCatchAllOptions(options, payload.allow_other !== false),
         allowOther: payload.allow_other !== false,
         componentId: str(payload.component_id),
         status: "open",

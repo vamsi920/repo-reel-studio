@@ -1,3 +1,4 @@
+import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
@@ -1815,7 +1816,7 @@ export async function handleTestControlAction(
         title,
         prompt: str(payload.prompt),
         kind: payload.kind === "multi" ? "multi" : "single",
-        options,
+        options: withoutCatchAllOptions(options, payload.allow_other === true),
         allowOther: payload.allow_other === true,
         status: "open",
         selected: [],
