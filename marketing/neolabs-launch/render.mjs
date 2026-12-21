@@ -1,5 +1,6 @@
 // node render.mjs                 -> out/<id>.mp4, every film
 // node render.mjs --only=2        -> films whose id starts with "2"
+// node render.mjs --only=Launch-1-Data-In-AI-Out-with-tech -> that film with another track
 // node render.mjs --stills        -> out/stills/<id>-<frame>.jpg, one per second
 // node render.mjs --frames=30,90  -> those frames only (with --stills)
 import { bundle } from "@remotion/bundler";
@@ -22,6 +23,8 @@ const concurrency = Number(process.argv.find((a) => a.startsWith("--concurrency=
 const serveUrl = await bundle({ entryPoint: path.resolve("src/index.ts") });
 for (const c of await getCompositions(serveUrl, { chromiumOptions })) {
   if (only && !only.split(",").some((o) => c.id.startsWith(o))) continue;
+  // The same film with another track is rendered only when asked for by its full id.
+  if (c.id.includes("-with-") && !only?.split(",").includes(c.id)) continue;
   const composition = await selectComposition({ serveUrl, id: c.id, chromiumOptions });
   if (stills) {
     const list = frames ?? Array.from({ length: Math.floor(c.durationInFrames / 30) }, (_, i) => i * 30 + 15);

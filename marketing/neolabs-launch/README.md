@@ -13,6 +13,20 @@ Every cut sits on a beat of its track (`src/kit/score.tsx`). Music is cut on bar
 
 Numbers shown come from a real NeoLabs GPU run: held-back score 18% to 65%, loss 3.11 to 0.155 over 21 steps, estimate about $0.05-$0.10 and 5-10 minutes on an A40.
 
+## The launch films
+
+Five one-minute films about NeoLabs itself (what it is, what it does, how it works), in the style of `Cubes-1-Meet-NeoLabs`. No sample conversations. The name comes within three seconds, then one short claim and one picture at a time.
+
+| Composition | Idea | Default track |
+|---|---|---|
+| `Launch-1-Data-In-AI-Out` | The whole product, start to finish | `pop` |
+| `Launch-2-Four-Words` | Prepare, Train, Prove, Launch in giant cube words | `drive` |
+| `Launch-3-Then-And-Now` | It used to take a whole team; now it does not | `tech` |
+| `Launch-4-Build-Yours` | Everyone uses the same AI; build one that is yours | `rise` |
+| `Launch-5-Five-Reasons` | A countdown of five things to know | `dnb` |
+
+Any film works with any of the five tracks: `node render.mjs --only=Launch-1-Data-In-AI-Out-with-tech`. Films are written in seconds (`src/films/launch/index.tsx`); `makeLaunchFilm` puts the marked cut on the music's drop and every other cut on a strong beat.
+
 ## The cube films
 
 Five one-minute films (59 to 60 s) made with the same 3D cube scenes as the NeoLabs app. Each opens by introducing NeoLabs and is one continuous take: the cubes fly from scene to scene.
@@ -57,6 +71,14 @@ For the cube films (none showed a Content ID registration on its page, 2026-12-2
 - "Sunset Chill Nature" by finley-chill: https://pixabay.com/music/pop-sunset-chill-nature-529994/
 - "Future Bass" by MiroMaxMusic: https://pixabay.com/music/future-bass-future-bass-no-copyright-637821/
 - "Tech Circuit Data Stream" by alex-morgan: https://pixabay.com/music/techno-trance-tech-circuit-data-stream-578473/
+
+For the launch films (Pixabay marks each as made by a person and without YouTube Content ID, 2026-12-21):
+
+- `drive`: "Drive Breakbeat" by Rockot: https://pixabay.com/music/upbeat-drive-breakbeat-173062/
+- `pop`: "High Energy Pop" by 331music: https://pixabay.com/music/pop-high-energy-pop-600473/
+- `tech`: "Technology" by AtlasAudio: https://pixabay.com/music/beats-technology-636759/
+- `rise`: "Energetic Upbeat Future Bass" by prettyjohn1: https://pixabay.com/music/future-bass-energetic-upbeat-future-bass-525633/
+- `dnb`: "Epic Drum And Bass Breakbeat" by AudioDollar: https://pixabay.com/music/drum-n-bass-epic-drum-and-bass-breakbeat-576168/
 
 ## Before publishing
 

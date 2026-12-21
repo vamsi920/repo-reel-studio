@@ -7,7 +7,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AbsoluteFill, Easing, Sequence, continueRender, delayRender, useCurrentFrame } from "remotion";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { SceneCtx, Soundtrack, type TrackKey, beatFrames } from "../kit/score";
+import { LAUNCH_TRACKS, type LaunchTrack, SceneCtx, Soundtrack, TRACKS, type TrackKey, beatFrames } from "../kit/score";
 import { C, FPS, H, SANS, W, fontsReady } from "../kit/theme";
 import { AMBER, CUBES, type ActSpec, type Cube, TOTAL, WHITE, act, drift, paint, rgb } from "./extra";
 import { clamp01, rand } from "./math";
@@ -357,7 +357,40 @@ export function makeCubeFilm(list: Shot[], style: Style) {
     beats += s.beats;
     return { ...s, start, dur: Math.round(beats * bf) - start, tone: s.tone ?? style.tone, fly: s.fly ?? style.fly ?? [1.15, 0.5] };
   });
-  const frames = Math.round(beats * bf);
+  return assemble(shots, style, Math.round(beats * bf), bf, bf);
+}
+
+/** A launch film is written in seconds, so it fits any of the launch tracks: the
+ * cut marked `drop` lands exactly where the music drops, and every other cut
+ * moves to the nearest strong beat. */
+export type LaunchShot = Omit<Shot, "beats"> & { secs: number; drop?: boolean };
+export function makeLaunchFilm(list: LaunchShot[], style: Omit<Style, "track">, track: LaunchTrack) {
+  const bf = beatFrames(track);
+  const bars = TRACKS[track].segments.reduce((n, [, b]) => n + b, 0);
+  const end = bars * 4;
+  const dropBeat = LAUNCH_TRACKS[track].dropBar * 4;
+  const at = list.findIndex((s) => s.drop);
+  const sum = (a: LaunchShot[]) => a.reduce((n, s) => n + s.secs, 0);
+  const before = sum(list.slice(0, at));
+  const after = sum(list.slice(at));
+  const grid = bf < 11 ? 2 : bf < 17 ? 2 : 1;
+  const cuts: number[] = [];
+  let t = 0;
+  list.forEach((s, i) => {
+    const beat = i <= at ? (t / before) * dropBeat : dropBeat + ((t - before) / after) * (end - dropBeat);
+    cuts.push(Math.round(beat / grid) * grid);
+    t += s.secs;
+  });
+  cuts.push(end);
+  const shots: Laid[] = list.map(({ secs: _secs, drop: _drop, ...s }, i) => {
+    const start = Math.round(cuts[i]! * bf);
+    return { ...s, beats: cuts[i + 1]! - cuts[i]!, start, dur: Math.round(cuts[i + 1]! * bf) - start, tone: s.tone ?? style.tone, fly: s.fly ?? style.fly ?? [0.75, 0.3] };
+  });
+  // Words come in on one steady step whatever the tempo.
+  return assemble(shots, { ...style, track }, Math.round(end * bf), bf, 0.43 * FPS);
+}
+
+function assemble(shots: Laid[], style: Style, frames: number, bf: number, step: number) {
   function Film() {
     return (
       <AbsoluteFill style={{ background: "#fff", overflow: "hidden", fontFamily: SANS }}>
@@ -370,7 +403,7 @@ export function makeCubeFilm(list: Shot[], style: Style) {
           return (
             <Sequence key={i} from={s.start} durationInFrames={s.dur}>
               <AbsoluteFill style={{ color: s.tone === "light" ? C.ink : C.nightInk, zIndex: 2 }}>
-                <SceneCtx.Provider value={{ lead: 0, dur: s.dur, bf, start: s.start }}>
+                <SceneCtx.Provider value={{ lead: 0, dur: s.dur, bf: step, start: s.start }}>
                   <Ui />
                 </SceneCtx.Provider>
               </AbsoluteFill>
@@ -380,6 +413,6 @@ export function makeCubeFilm(list: Shot[], style: Style) {
       </AbsoluteFill>
     );
   }
-  return { Film, frames, beats };
+  return { Film, frames };
 }
 export { AMBER, WHITE, paint, rgb };

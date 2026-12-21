@@ -17,6 +17,12 @@ export const TRACKS = [
   { key: "sunset", title: "Sunset Chill Nature", by: "finley-chill", page: "https://pixabay.com/music/pop-sunset-chill-nature-529994/", url: "https://cdn.pixabay.com/download/audio/2026/05/06/audio_61d9dda1d4.mp3?filename=finley-chill-sunset-chill-nature-529994.mp3" },
   { key: "fbass", title: "Future Bass", by: "MiroMaxMusic", page: "https://pixabay.com/music/future-bass-future-bass-no-copyright-637821/", url: "https://cdn.pixabay.com/download/audio/2026/11/16/audio_b3ea77461f.mp3?filename=miromaxmusic-future-bass-no-copyright-637821.mp3" },
   { key: "circuit", title: "Tech Circuit Data Stream", by: "alex-morgan", page: "https://pixabay.com/music/techno-trance-tech-circuit-data-stream-578473/", url: "https://cdn.pixabay.com/download/audio/2026/08/01/audio_5d4086c86b.mp3?filename=alex-morgan-tech-circuit-data-stream-578473.mp3" },
+  // The launch films: high energy, made by people, no YouTube Content ID (Pixabay's own flags, 2026-12-21).
+  { key: "drive", title: "Drive Breakbeat", by: "Rockot", page: "https://pixabay.com/music/upbeat-drive-breakbeat-173062/", url: "https://cdn.pixabay.com/audio/2023/10/24/audio_9408f7326a.mp3" },
+  { key: "pop", title: "High Energy Pop", by: "331music", page: "https://pixabay.com/music/pop-high-energy-pop-600473/", url: "https://cdn.pixabay.com/audio/2026/09/09/audio_844ac533b9.mp3" },
+  { key: "tech", title: "Technology", by: "AtlasAudio", page: "https://pixabay.com/music/beats-technology-636759/", url: "https://cdn.pixabay.com/audio/2026/11/13/audio_bd3bba7bbc.mp3" },
+  { key: "rise", title: "Energetic Upbeat Future Bass", by: "prettyjohn1", page: "https://pixabay.com/music/future-bass-energetic-upbeat-future-bass-525633/", url: "https://cdn.pixabay.com/audio/2026/04/27/audio_08497a5dc7.mp3" },
+  { key: "dnb", title: "Epic Drum And Bass Breakbeat", by: "AudioDollar", page: "https://pixabay.com/music/drum-n-bass-epic-drum-and-bass-breakbeat-576168/", url: "https://cdn.pixabay.com/audio/2026/07/29/audio_f4b07cd761.mp3" },
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

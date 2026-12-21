@@ -8,7 +8,9 @@ import React, { createContext, useContext } from "react";
 import { AbsoluteFill, Audio, Easing, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { C, FPS, GRADIENT, H, W, clamp } from "./theme";
 
-export type TrackKey = "night" | "future" | "promo" | "deep" | "optim" | "orch" | "sunset" | "fbass" | "circuit";
+export type TrackKey = "night" | "future" | "promo" | "deep" | "optim" | "orch" | "sunset" | "fbass" | "circuit" | LaunchTrack;
+/** The five high-energy tracks; every launch film works with every one of them. */
+export type LaunchTrack = "drive" | "pop" | "tech" | "rise" | "dnb";
 
 /** bpm and first-beat phase measured from the audio (scripts/analyse-music.mjs);
  * segments are [first bar, number of bars] of the source track. */
@@ -23,6 +25,20 @@ export const TRACKS: Record<TrackKey, { bpm: number; phase: number; segments: [n
   sunset: { bpm: 100, phase: 0.573, segments: [[0, 19], [64, 6]], gain: 0.48 },
   fbass: { bpm: 150, phase: 0.794, segments: [[0, 29], [49, 8]], gain: 0.36 },
   circuit: { bpm: 109.05, phase: 0.021, segments: [[0, 19], [29, 8]], gain: 0.4 },
+  // High energy. Each edit opens on a short build and drops about six seconds in (LAUNCH_TRACKS).
+  drive: { bpm: 95, phase: 1.144, segments: [[6, 16], [34, 8]], gain: 0.6 },
+  pop: { bpm: 130, phase: 0.333, segments: [[1, 17], [36, 6], [61, 10]], gain: 0.5 },
+  tech: { bpm: 140, phase: 0.424, segments: [[5, 19], [32, 16]], gain: 0.62 },
+  rise: { bpm: 150, phase: 0.402, segments: [[4, 20], [40, 17]], gain: 0.5 },
+  dnb: { bpm: 174, phase: 0, segments: [[5, 29], [74, 14]], gain: 0.55 },
+};
+/** Bars before the music drops in each edit. */
+export const LAUNCH_TRACKS: Record<LaunchTrack, { name: string; dropBar: number }> = {
+  drive: { name: "Drive Breakbeat", dropBar: 2 },
+  pop: { name: "High Energy Pop", dropBar: 4 },
+  tech: { name: "Technology", dropBar: 3 },
+  rise: { name: "Energetic Upbeat Future Bass", dropBar: 4 },
+  dnb: { name: "Epic Drum and Bass Breakbeat", dropBar: 5 },
 };
 
 export const beatFrames = (track: TrackKey) => (60 / TRACKS[track].bpm) * FPS;
