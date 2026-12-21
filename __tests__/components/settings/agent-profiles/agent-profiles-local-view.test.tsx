@@ -1,7 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { useEffect } from "react";
+import { useEffect, useReducer } from "react";
+import { NavigationProvider } from "#/context/navigation-context";
 import type { AgentSettingsSaveControl } from "#/routes/agent-settings";
 import { AgentProfilesLocalView } from "#/components/features/settings/agent-profiles/agent-profiles-local-view";
 import AgentProfilesService from "#/api/agent-profiles-service/agent-profiles-service.api";
@@ -530,5 +531,83 @@ describe("AgentProfilesLocalView save mapping", () => {
     expect(saveMutate).toHaveBeenLastCalledWith(
       expect.objectContaining({ name: "renamed-default" }),
     );
+  });
+});
+
+// @spec BF-392 — Back from the form left Settings and lost what was typed
+describe("AgentProfilesLocalView browser history", () => {
+  const PATH = "/settings/agents";
+
+  function renderWithHistory(initialSearch = "") {
+    const history = { entries: [`${PATH}${initialSearch}`], index: 0 };
+    function Harness() {
+      const [, rerender] = useReducer((count: number) => count + 1, 0);
+      const goBack = () => {
+        history.index -= 1;
+        rerender();
+      };
+      const [path, query] = history.entries[history.index].split("?");
+      return (
+        <NavigationProvider
+          value={{
+            currentPath: path,
+            search: query ? `?${query}` : "",
+            conversationId: null,
+            isNavigating: false,
+            goBack,
+            navigate: (to, options) => {
+              if (options?.replace) {
+                history.entries[history.index] = to;
+              } else {
+                history.entries = history.entries.slice(0, history.index + 1);
+                history.entries.push(to);
+                history.index += 1;
+              }
+              rerender();
+            },
+          }}
+        >
+          <AgentProfilesLocalView />
+          <button type="button" data-testid="browser-back" onClick={goBack} />
+        </NavigationProvider>
+      );
+    }
+    render(<Harness />);
+    return history;
+  }
+
+  it("returns to the list when Back is pressed in the form", async () => {
+    const history = renderWithHistory();
+
+    const user = await openCreateAndName("mine");
+    expect(history.index).toBe(1);
+    await user.click(screen.getByTestId("browser-back"));
+
+    expect(screen.getByTestId("add-agent-profile")).toBeInTheDocument();
+  });
+
+  it("steps back over its own entry when the form is closed", async () => {
+    const history = renderWithHistory();
+
+    const user = await openCreateAndName("mine");
+    await user.click(screen.getByTestId("back-to-agent-profiles"));
+
+    expect(history.index).toBe(0);
+    expect(screen.getByTestId("add-agent-profile")).toBeInTheDocument();
+  });
+
+  it("reopens the create form after a reload", async () => {
+    renderWithHistory("?profile-view=create");
+
+    expect(
+      await screen.findByTestId("agent-profile-name-input"),
+    ).toBeInTheDocument();
+  });
+
+  it("falls back to the list when the URL names an unknown profile", async () => {
+    const history = renderWithHistory("?profile-view=edit&profile=missing");
+
+    await waitFor(() => expect(history.entries).toEqual([PATH]));
+    expect(screen.getByTestId("add-agent-profile")).toBeInTheDocument();
   });
 });

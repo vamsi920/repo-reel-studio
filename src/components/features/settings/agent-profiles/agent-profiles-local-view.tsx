@@ -29,6 +29,12 @@ import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message"
 import { SettingsValue } from "#/types/settings";
 import { BackNavButton } from "#/components/shared/buttons/back-nav-button";
 import { Typography } from "#/ui/typography";
+import { useNavigation } from "#/context/navigation-context";
+import {
+  buildProfileRouteSearch,
+  readProfileRoute,
+  type ProfileRoute,
+} from "#/components/features/settings/llm-profiles/llm-settings-local-view";
 import { useSettingsSectionHeader } from "#/contexts/settings-section-header-context";
 import { parseCommand } from "#/utils/acp-command";
 
@@ -67,6 +73,12 @@ function toAgentSettingsOverride(
 export function AgentProfilesLocalView() {
   const { t } = useTranslation("openhands");
   const { setHideSectionHeader } = useSettingsSectionHeader();
+  const { currentPath, search = "", navigate, goBack } = useNavigation();
+  // True while the open form has its own history entry pushed by this view.
+  const pushedFormEntryRef = useRef(false);
+  const route = useMemo(() => readProfileRoute(search), [search]);
+  const routeKey =
+    route.mode === "edit" ? `${route.mode}:${route.name}` : route.mode;
   const saveProfile = useSaveAgentProfile();
   const renameProfile = useRenameAgentProfile();
   const { data: profilesData } = useAgentProfiles();
@@ -121,7 +133,19 @@ export function AgentProfilesLocalView() {
     return true;
   }, [profileName, viewMode, existingNames, editingProfile?.name]);
 
-  const handleAddProfile = useCallback(() => {
+  // The open form is in the URL, as on the LLM profiles page: browser Back
+  // returns to the list instead of leaving Settings, a reload reopens it.
+  const goToRoute = useCallback(
+    (next: ProfileRoute, options?: { replace?: boolean }) => {
+      navigate(`${currentPath}${buildProfileRouteSearch(search, next)}`, {
+        replace: options?.replace,
+      });
+    },
+    [currentPath, search, navigate],
+  );
+
+  const openCreateForm = useCallback(() => {
+    editRequestRef.current = null;
     setProfileName("");
     setEditingProfile(null);
     setOverride({ agent_kind: "openhands" });
@@ -130,8 +154,15 @@ export function AgentProfilesLocalView() {
     setViewMode("create");
   }, [defaultLlmProfileRef]);
 
-  const handleEditProfile = useCallback(
-    async (summary: AgentProfileSummary) => {
+  const handleAddProfile = useCallback(() => {
+    openCreateForm();
+    goToRoute({ mode: "create" });
+    pushedFormEntryRef.current = true;
+  }, [openCreateForm, goToRoute]);
+
+  // `pushRoute` is false when the URL already names this profile.
+  const loadProfileForEdit = useCallback(
+    async (summary: Pick<AgentProfileSummary, "name">, pushRoute: boolean) => {
       editRequestRef.current = summary.name;
       try {
         // Fetch with encrypted secret exposure so any `skills[].mcp_tools`
@@ -169,22 +200,74 @@ export function AgentProfilesLocalView() {
         setProfileName(profile.name);
         setSaveControl(null);
         setViewMode("edit");
+        if (pushRoute) {
+          goToRoute({ mode: "edit", name: profile.name });
+          pushedFormEntryRef.current = true;
+        }
       } catch (error) {
         if (editRequestRef.current !== summary.name) return;
         console.error("Failed to fetch agent profile:", error);
         displayErrorToast(t(I18nKey.ERROR$GENERIC));
+        if (!pushRoute) goToRoute({ mode: "list" }, { replace: true });
       }
     },
-    [t, llmProfiles, isLlmProfilesLoading, defaultLlmProfileRef],
+    [t, llmProfiles, isLlmProfilesLoading, defaultLlmProfileRef, goToRoute],
   );
 
-  const handleBackToList = useCallback(() => {
+  const handleEditProfile = useCallback(
+    (summary: AgentProfileSummary) => loadProfileForEdit(summary, true),
+    [loadProfileForEdit],
+  );
+
+  const resetToList = useCallback(() => {
+    editRequestRef.current = null;
     setViewMode("list");
     setEditingProfile(null);
     setProfileName("");
     setOverride(null);
     setSaveControl(null);
   }, []);
+
+  // Cancel / Save: step Back over the entry this view pushed, or replace it
+  // when the form was opened from the URL.
+  const handleBackToList = useCallback(() => {
+    resetToList();
+    if (route.mode === "list") return;
+    if (pushedFormEntryRef.current && goBack) {
+      pushedFormEntryRef.current = false;
+      goBack();
+      return;
+    }
+    goToRoute({ mode: "list" }, { replace: true });
+  }, [resetToList, route.mode, goToRoute, goBack]);
+
+  // Follow the URL when it changes underneath the view (Back, Forward,
+  // reload). Clicks set the state first, so this acts only on a difference.
+  useEffect(() => {
+    if (route.mode === "list") {
+      pushedFormEntryRef.current = false;
+      if (viewMode !== "list") resetToList();
+    } else if (route.mode === "create" && viewMode !== "create") {
+      openCreateForm();
+    }
+  }, [routeKey]);
+
+  // The lists arrive after a reload that reopened the create form.
+  useEffect(() => {
+    if (viewMode === "create" && !llmProfileRef && defaultLlmProfileRef)
+      setLlmProfileRef(defaultLlmProfileRef);
+  }, [viewMode, llmProfileRef, defaultLlmProfileRef]);
+
+  useEffect(() => {
+    // Already loading or loaded (a rename keeps the original name here).
+    if (route.mode !== "edit" || editRequestRef.current === route.name) return;
+    if (!profilesData) return;
+    if (existingNames.has(route.name)) {
+      loadProfileForEdit({ name: route.name }, false);
+    } else {
+      goToRoute({ mode: "list" }, { replace: true });
+    }
+  }, [routeKey, profilesData]);
 
   const handleSave = useCallback(async () => {
     if (!saveControl || !isNameValid) return;
