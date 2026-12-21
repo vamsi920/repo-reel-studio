@@ -116,7 +116,13 @@ function HitCard({
   );
 }
 
-function AnswerView({ result }: { result: RagAnswerResponse }) {
+function AnswerView({
+  result,
+  hasPassages,
+}: {
+  result: RagAnswerResponse;
+  hasPassages: boolean;
+}) {
   const { t } = useTranslation("openhands");
   const [focus, setFocus] = React.useState<number | null>(null);
   const segments = segmentAnswer(result.answer, result.sources.length);
@@ -174,14 +180,14 @@ function AnswerView({ result }: { result: RagAnswerResponse }) {
           })}
         </p>
       ) : null}
+      {matchedByKeywordsOnly(result.sources, hasPassages) ? (
+        <KeywordOnlyNote />
+      ) : null}
       {result.sources.length ? (
         <>
           <h3 className="text-sm font-medium text-[var(--text-primary)]">
             {t(I18nKey.RAG$SOURCES_USED)}
           </h3>
-          {matchedByKeywordsOnly(result.sources, false) ? (
-            <KeywordOnlyNote />
-          ) : null}
           <ol className="flex flex-col gap-2">
             {result.sources.map((hit, i) => (
               <HitCard
@@ -321,7 +327,9 @@ export function RagAskTab({ collection }: { collection: RagCollection }) {
         <p className={ragMutedClassName}>{t(I18nKey.RAG$THINKING)}</p>
       ) : null}
       <ErrorNote error={error} />
-      {answer ? <AnswerView result={answer} /> : null}
+      {answer ? (
+        <AnswerView result={answer} hasPassages={collection.chunk_count > 0} />
+      ) : null}
       {search &&
       matchedByKeywordsOnly(search.results, collection.chunk_count > 0) ? (
         <KeywordOnlyNote />

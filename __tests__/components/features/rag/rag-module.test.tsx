@@ -419,6 +419,28 @@ describe("RagAskTab", () => {
     expect(screen.getByTestId("rag-keyword-only")).toBeInTheDocument();
   });
 
+  it("says an answer found nothing by keywords alone", async () => {
+    ragService.answer.mockResolvedValue({
+      query: "",
+      answer: "",
+      generated: true,
+      found: false,
+      cited: [],
+      invalid_citations: [],
+      sources: [],
+      timings: {},
+    });
+    renderWithProviders(<RagAskTab collection={COLLECTION} />);
+    fireEvent.change(screen.getByTestId("rag-question"), {
+      target: { value: "deploy" },
+    });
+
+    fireEvent.click(screen.getByTestId("rag-ask"));
+
+    await screen.findByTestId("rag-not-found");
+    expect(screen.getByTestId("rag-keyword-only")).toBeInTheDocument();
+  });
+
   it("shows every rank of a result found both ways", async () => {
     const why = await searchFor([HIT, { ...KEYWORD_HIT, chunk_id: "ch-2" }]);
 
