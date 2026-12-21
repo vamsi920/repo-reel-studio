@@ -70,5 +70,11 @@
     "title": "Pricing AME",
     "state": "Proposal",
     "summary": "Three ways to charge for our modernization engine, priced on the same 48,000-line COBOL app. Paying per AI token costs about $2.1K and a team subscription $2.6K; an annual licence costs $156K but suits large estates that want a fixed price."
+  },
+  {
+    "href": "ame-testing/",
+    "title": "Testing AME, round 2",
+    "state": "Published",
+    "summary": "We rechecked all 85 reported problems and ran 54 scenarios. 33 problems are fixed, 27 partly and 21 not. 13 scenarios passed and 20 failed. AME is good at explaining and planning software, but no app it built or converted runs yet."
   }
 ]
