@@ -11,6 +11,7 @@ import {
   isObservationEvent,
   isStreamingDeltaEvent,
 } from "#/types/agent-server/type-guards";
+import { ACPToolCallEvent } from "#/types/agent-server/core/events/acp-tool-call-event";
 import { StreamingDeltaEvent } from "#/types/agent-server/core/events/streaming-delta-event";
 import {
   getReasoningContent,
@@ -312,6 +313,9 @@ const supersedeStreamedReasoningWithAction = (
   return nextUiEvents;
 };
 
+const isFinishedACPToolCall = (event: ACPToolCallEvent): boolean =>
+  event.is_error || event.status === "completed" || event.status === "failed";
+
 /**
  * Handles adding an event to the UI events array
  * Replaces actions with observations when they arrive (so UI shows observation instead of action)
@@ -413,6 +417,16 @@ export const handleEventForUI = (
         uiEvent.tool_call_id === event.tool_call_id,
     );
     if (existingIndex !== -1) {
+      const existing = newUiEvents[existingIndex];
+      // The started event can arrive after the terminal one (an older history
+      // page); it must not turn a finished card back into a running one.
+      if (
+        isACPToolCallEvent(existing) &&
+        isFinishedACPToolCall(existing) &&
+        !isFinishedACPToolCall(event)
+      ) {
+        return newUiEvents;
+      }
       newUiEvents[existingIndex] = event;
     } else {
       newUiEvents.push(event);

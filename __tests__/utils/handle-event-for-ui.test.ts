@@ -275,6 +275,17 @@ describe("handleEventForUI", () => {
       expect(result).toEqual([mockMessageEvent, mockCompleted]);
     });
 
+    it("keeps the finished call when its started event arrives afterwards", () => {
+      // Scrolling up loads the page that holds only the started event.
+      const result = handleEventForUI(
+        mockInProgress,
+        [mockCompleted, mockMessageEvent],
+        { isBackfill: true },
+      );
+
+      expect(result).toEqual([mockCompleted, mockMessageEvent]);
+    });
+
     it("leaves tool calls with different tool_call_ids untouched", () => {
       const other: ACPToolCallEvent = {
         ...mockInProgress,

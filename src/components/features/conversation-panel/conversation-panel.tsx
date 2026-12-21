@@ -402,17 +402,23 @@ export function ConversationPanel({
     // conversation just because it isn't among the most-recently-updated
     // `limit` rows yet. Archived IDs are intentionally not pruned here at
     // all, for the same underlying reason.
-    if (!isFetched || hasNextPage) {
+    //
+    // `isFetched` is also true after a request that failed, and then there is
+    // no data: a backend that is down would read as "no conversation exists"
+    // and wipe every pin.
+    if (!data || isPlaceholderData || !isFetched || hasNextPage) {
       return;
     }
-    const loadedIds =
-      data?.pages.flatMap((page) => page.items.map((item) => item.id)) ?? [];
+    const loadedIds = data.pages.flatMap((page) =>
+      page.items.map((item) => item.id),
+    );
     pruneMissingPinnedConversations(activeBackend.id, loadedIds);
   }, [
     activeBackend.id,
     data,
     hasNextPage,
     isFetched,
+    isPlaceholderData,
     pruneMissingPinnedConversations,
   ]);
 

@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import EventService from "#/api/event-service/event-service.api";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { useEventStore } from "#/stores/use-event-store";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 
 /**
@@ -8,6 +9,10 @@ import type { OpenHandsEvent } from "#/types/agent-server/core";
  * subsequent "scroll-up" page. The agent server caps `limit` at 100.
  */
 export const INITIAL_HISTORY_PAGE_SIZE = 50;
+
+/** Page size and page limit when catching up on events missed while away. */
+const CATCH_UP_PAGE_SIZE = 100;
+const MAX_CATCH_UP_PAGES = 20;
 
 export interface ConversationHistoryPage {
   /** Events in chronological (oldest → newest) order. */
@@ -28,6 +33,7 @@ export interface ConversationHistoryPage {
  * the latest event's timestamp so we don't re-receive history we already have.
  */
 export const useConversationHistory = (conversationId?: string) => {
+  const queryClient = useQueryClient();
   const { data: conversation } = useUserConversation(conversationId ?? null);
 
   return useQuery<ConversationHistoryPage>({
@@ -40,34 +46,71 @@ export const useConversationHistory = (conversationId?: string) => {
       conversation?.session_api_key ?? null,
     ],
     enabled: !!conversationId && !!conversation,
-    queryFn: async () => {
+    queryFn: async ({ queryKey }) => {
       if (!conversationId) {
         return { events: [], hasMore: false, nextPageId: null };
       }
 
-      const page = await EventService.searchEvents(
-        conversationId,
-        conversation?.conversation_url ?? null,
-        conversation?.session_api_key ?? null,
-        {
-          limit: INITIAL_HISTORY_PAGE_SIZE,
-          sortOrder: "TIMESTAMP_DESC",
-        },
-      );
-
-      if (!Array.isArray(page.items)) {
-        throw new Error(
-          "Invalid conversation history response: expected page.items to be an array.",
+      const fetchPage = async (limit: number, timestampLt?: string) => {
+        const page = await EventService.searchEvents(
+          conversationId,
+          conversation?.conversation_url ?? null,
+          conversation?.session_api_key ?? null,
+          {
+            limit,
+            sortOrder: "TIMESTAMP_DESC",
+            ...(timestampLt ? { timestampLt } : {}),
+          },
         );
+        if (!Array.isArray(page.items)) {
+          throw new Error(
+            "Invalid conversation history response: expected page.items to be an array.",
+          );
+        }
+        return {
+          items: page.items,
+          nextPageId: page.next_page_id ?? null,
+          hasMore: !!page.next_page_id || page.items.length >= limit,
+        };
+      };
+
+      // Events the chat already shows, or is about to show from the cache.
+      const cached =
+        queryClient.getQueryData<ConversationHistoryPage>(queryKey);
+      const store = useEventStore.getState();
+      const knownIds = new Set<string | number | undefined>([
+        ...(cached?.events.map((event) => event.id) ?? []),
+        ...(store.loadedConversationId === conversationId
+          ? store.eventIds
+          : []),
+      ]);
+
+      let page = await fetchPage(INITIAL_HISTORY_PAGE_SIZE);
+      const newestFirst = [...page.items];
+
+      // When more than a page of events arrived while the user was away, the
+      // new tail does not reach the events already shown. Nothing else would
+      // ever load what lies between: scrolling up starts from the oldest
+      // event and the socket resends only what is newer than this tail.
+      for (
+        let caughtUp = 0;
+        knownIds.size > 0 &&
+        page.hasMore &&
+        caughtUp < MAX_CATCH_UP_PAGES &&
+        !page.items.some((event) => knownIds.has(event.id));
+        caughtUp += 1
+      ) {
+        const oldestTimestamp = page.items.at(-1)?.timestamp;
+        if (!oldestTimestamp) break;
+        page = await fetchPage(CATCH_UP_PAGE_SIZE, oldestTimestamp);
+        newestFirst.push(...page.items);
       }
 
-      // Reverse so callers can append in chronological order.
-      const events = [...page.items].reverse();
       return {
-        events,
-        hasMore:
-          !!page.next_page_id || page.items.length >= INITIAL_HISTORY_PAGE_SIZE,
-        nextPageId: page.next_page_id ?? null,
+        // Reverse so callers can append in chronological order.
+        events: newestFirst.reverse(),
+        hasMore: page.hasMore,
+        nextPageId: page.nextPageId,
       };
     },
     // Keep the cached page so returning to a conversation renders the

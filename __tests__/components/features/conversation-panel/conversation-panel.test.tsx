@@ -2508,10 +2508,33 @@ describe("ConversationPanel", () => {
 
     await waitFor(() => {
       expect(
-        usePinnedConversationsStore.getState().pinsByBackendId[
-          "default-local"
-        ],
+        usePinnedConversationsStore.getState().pinsByBackendId["default-local"],
       ).not.toContain("deleted-conversation");
     });
+  });
+
+  it("keeps every pin when the conversation list cannot be loaded", async () => {
+    // Arrange: the backend is down when the app opens, so nothing is known
+    // about which conversations still exist.
+    const search = vi
+      .spyOn(AgentServerConversationService, "searchConversations")
+      .mockRejectedValue(new Error("Failed to fetch"));
+    usePinnedConversationsStore
+      .getState()
+      .pinConversation("default-local", "2");
+
+    // Act
+    const { container } = renderConversationPanel();
+    await waitFor(() => expect(search).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-testid="conversation-card-skeleton"]'),
+      ).toBeNull(),
+    );
+
+    // Assert
+    expect(
+      usePinnedConversationsStore.getState().pinsByBackendId["default-local"],
+    ).toEqual(["2"]);
   });
 });

@@ -201,7 +201,6 @@ describe("useConversationHistory", () => {
       "Invalid conversation history response: expected page.items to be an array.",
     );
   });
-
 });
 
 describe("useConversationHistory cache key stability", () => {
@@ -319,6 +318,74 @@ describe("useConversationHistory cache key stability", () => {
       wrapper: localWrapper,
     });
     await waitFor(() => expect(v1Spy).toHaveBeenCalledTimes(2));
+  });
+
+  describe("when more than a page of events arrived while away", () => {
+    // Serves `total` events (evt-0 oldest), newest first, like the server.
+    const serveEvents = (total: () => number) =>
+      vi
+        .spyOn(EventService, "searchEvents")
+        .mockImplementation(async (_id, _url, _key, options = {}) => {
+          const all = Array.from({ length: total() }, (_, index) =>
+            makeEvent(
+              `evt-${index}`,
+              new Date(Date.UTC(2024, 0, 1, 0, 0, index)).toISOString(),
+            ),
+          ).reverse();
+          const older = all.filter(
+            (event) =>
+              !options.timestampLt || event.timestamp! < options.timestampLt,
+          );
+          return makePage(older.slice(0, options.limit));
+        });
+
+    const reopenAfter = async (
+      conversationId: string,
+      before: number,
+      after: number,
+    ) => {
+      vi.mocked(useUserConversation).mockReturnValue({
+        data: makeConversation("V1"),
+      } as any);
+      let total = before;
+      const search = serveEvents(() => total);
+      const first = renderHook(() => useConversationHistory(conversationId), {
+        wrapper: localWrapper,
+      });
+      await waitFor(() => expect(first.result.current.data).toBeDefined());
+      first.unmount();
+
+      total = after;
+      search.mockClear();
+      const { result } = renderHook(
+        () => useConversationHistory(conversationId),
+        { wrapper: localWrapper },
+      );
+      await waitFor(() =>
+        expect(result.current.data?.events.at(-1)?.id).toBe(`evt-${after - 1}`),
+      );
+      return { result, search };
+    };
+
+    it("loads the events between the page already shown and the newest one", async () => {
+      const { result } = await reopenAfter("conv-gap", 50, 230);
+
+      const ids = result.current.data!.events.map((event) => event.id);
+      expect(ids).toEqual(
+        Array.from(
+          { length: ids.length },
+          (_, i) => `evt-${230 - ids.length + i}`,
+        ),
+      );
+      // evt-49 was the newest event shown before leaving.
+      expect(ids).toContain("evt-49");
+    });
+
+    it("asks for one page when the new tail still overlaps the old one", async () => {
+      const { search } = await reopenAfter("conv-overlap", 50, 70);
+
+      expect(search).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("keeps the page cached (no window-focus refetch) so the gated WebSocket doesn't churn", async () => {
