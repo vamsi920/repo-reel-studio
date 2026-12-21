@@ -9,8 +9,8 @@ import {
 import { Link } from "react-router";
 import { ArrowRight } from "lucide-react";
 import { LandingConsoleLink } from "./landing-console-link";
-import { LandingProductWindow } from "./landing-product-window";
 import { HERO } from "./landing-copy";
+import { LandingStage } from "./landing-stage";
 import { BotsAnnouncement } from "./bots-page-hero";
 import { BOTS_PAGE_PATH } from "./bots-page-copy";
 
@@ -43,28 +43,29 @@ function Words({ text, delay }: { text: string; delay: number }) {
 export function LandingHero() {
   const reduce = useReducedMotion();
   const heroRef = React.useRef<HTMLElement>(null);
-  const windowRef = React.useRef<HTMLDivElement>(null);
+  const stageProgress = React.useRef(0);
 
   const { scrollYProgress: heroProgress } = useScroll({
     target: heroRef,
     offset: ["start start", "end start"],
   });
-  const { scrollYProgress: windowProgress } = useScroll({
-    target: windowRef,
-    offset: ["start end", "center center"],
-  });
-  const smooth = useSpring(windowProgress, { stiffness: 90, damping: 24 });
+  React.useEffect(
+    () =>
+      heroProgress.on("change", (value) => {
+        stageProgress.current = value;
+      }),
+    [heroProgress],
+  );
+  const smooth = useSpring(heroProgress, { stiffness: 90, damping: 24 });
 
-  const textY = useTransform(heroProgress, [0, 0.5], [0, -120]);
-  const textOpacity = useTransform(heroProgress, [0, 0.35], [1, 0]);
-  const rotateX = useTransform(smooth, [0, 1], [reduce ? 0 : 32, 0]);
-  const scale = useTransform(smooth, [0, 1], [reduce ? 1 : 0.84, 1]);
-  const windowY = useTransform(smooth, [0, 1], [reduce ? 0 : 60, 0]);
+  const textY = useTransform(smooth, [0, 0.5], [0, reduce ? 0 : -80]);
+  const textOpacity = useTransform(heroProgress, [0, 0.4], [1, 0]);
+  const stageScale = useTransform(smooth, [0, 0.6], [1, reduce ? 1 : 1.04]);
 
   return (
     <section
       ref={heroRef}
-      className="relative overflow-hidden px-4 pt-36 pb-24 md:pt-44 md:pb-32"
+      className="relative overflow-hidden px-4 pt-36 pb-16 md:pt-44 md:pb-24"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="lp-grid-bg absolute inset-0" />
@@ -158,19 +159,15 @@ export function LandingHero() {
         </motion.div>
       </motion.div>
 
-      <div
-        ref={windowRef}
-        className="mx-auto mt-20 max-w-6xl [perspective:1400px]"
+      <motion.div
+        initial={{ opacity: 0, y: reduce ? 0 : 40 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 1.1, delay: 0.6, ease: EASE }}
+        style={{ scale: stageScale }}
+        className="mx-auto mt-12 max-w-6xl md:mt-14"
       >
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 1, delay: 1 }}
-          style={{ rotateX, scale, y: windowY, transformOrigin: "50% 0%" }}
-        >
-          <LandingProductWindow />
-        </motion.div>
-      </div>
+        <LandingStage scrollRef={stageProgress} />
+      </motion.div>
     </section>
   );
 }

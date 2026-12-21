@@ -1,6 +1,7 @@
 import { MotionConfig } from "framer-motion";
 import { LandingNav } from "#/components/features/landing/landing-nav";
 import { LandingHero } from "#/components/features/landing/landing-hero";
+import { LandingShowcase } from "#/components/features/landing/landing-showcase";
 import { LandingMarquee } from "#/components/features/landing/landing-marquee";
 import { LandingStatement } from "#/components/features/landing/landing-statement";
 import { LandingStory } from "#/components/features/landing/landing-story";
@@ -26,6 +27,7 @@ export default function Welcome() {
         <LandingNav />
         <main>
           <LandingHero />
+          <LandingShowcase />
           <LandingBots />
           <LandingMarquee />
           <LandingStatement />
