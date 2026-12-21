@@ -418,3 +418,61 @@ describe("break-fix: room, unit and seat codes", () => {
     ).toBe("passport_number");
   });
 });
+
+// BF-389 / BF-390: a clinic FRD on the live site. Record numbers broke their
+// own format, once through a rule and once through the fix for a duplicate.
+describe("break-fix: values with a declared format", () => {
+  const record: Field = {
+    name: "record_no",
+    type: "string",
+    maxLength: 12,
+    unique: true,
+    pattern: "^MR-\\d{4}-\\d{4}$",
+  };
+  const patients = (
+    field: Field,
+    rules: DataModel["rules"] = [],
+  ): DataModel => ({
+    ...one({
+      id: "patient",
+      name: "Patient",
+      evidence: [],
+      fields: [{ name: "id", type: "integer", primaryKey: true }, field],
+    }),
+    rules,
+  });
+  const failures = (model: DataModel, count: number) =>
+    validateDataset(
+      model,
+      generateDataset(model, scenario({ patient: count }), {
+        seed: 42,
+        now: NOW,
+      }),
+    )
+      .checks.filter((check) => check.failures > 0)
+      .map((check) => [check.kind, check.failures]);
+
+  it("follow a format given as a rule, not only one on the column", () => {
+    const rule = {
+      id: "mr",
+      entity: "patient",
+      description: "record_no format MR-YYYY-####",
+      spec: {
+        kind: "pattern" as const,
+        field: "record_no",
+        pattern: "^MR-(19|20)\\d{2}-\\d{4}$",
+      },
+    };
+
+    expect(failures(patients(record, [rule]), 200)).toEqual([]);
+    expect(
+      failures(patients({ ...record, pattern: undefined }, [rule]), 200),
+    ).toEqual([]);
+  });
+
+  it("keep the format when a duplicate is replaced", () => {
+    const narrow = { ...record, pattern: "^MR-2016-0\\d{2}$" };
+
+    expect(failures(patients(narrow), 60)).toEqual([]);
+  });
+});

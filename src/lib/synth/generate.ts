@@ -18,6 +18,7 @@ import { inferSemantic } from "./semantics";
 import { clampScenario } from "./scenarios";
 import { applyTreatments } from "./privacy";
 import { nextUnitCode } from "./unit-code";
+import { valueFromPattern } from "./pattern";
 import {
   edgeValueFor,
   personaFrom,
@@ -86,12 +87,15 @@ function applyOverride(
   return current;
 }
 
-/** Make `value` unique within `seen` by appending a counter, type-aware. */
+/**
+ * Another value to try when `value` is taken: type-aware, and drawn afresh
+ * from the field's format when it has one (a counter would break it).
+ */
 function uniquify(
   value: unknown,
   field: Field,
-  seen: Set<string>,
   attempt: number,
+  rng: Rng,
 ): unknown {
   if (value === null || value === undefined) return value;
   if (typeof value === "number") {
@@ -123,6 +127,10 @@ function uniquify(
     }
   }
   if (typeof value === "string") {
+    const formatted = field.pattern
+      ? valueFromPattern(field.pattern, rng)
+      : null;
+    if (formatted !== null) return formatted;
     if (semanticOf(field) === "email") {
       const [local, domain] = value.split("@");
       return `${local}+${attempt}@${domain ?? "example.com"}`;
@@ -311,9 +319,10 @@ function generateEntityRows(
         const seen = seenUnique.get(field.name)!;
         let candidate: unknown = value;
         let attempt = 0;
+        const retryRng = rowRng.fork(`uq-${field.name}`);
         while (seen.has(keyOf(candidate)) && attempt < 50) {
           attempt += 1;
-          candidate = uniquify(value, field, seen, attempt);
+          candidate = uniquify(value, field, attempt, retryRng);
         }
         if (seen.has(keyOf(candidate))) {
           warnings.push(
@@ -485,7 +494,7 @@ function enforceUniqueTogether(
         const name = plainFields[plainFields.length - 1];
         const field = entity.fields.find((f) => f.name === name);
         if (!field) break;
-        row[name] = uniquify(row[name], field, seen, attempt);
+        row[name] = uniquify(row[name], field, attempt, rng);
       } else {
         break;
       }
@@ -595,32 +604,60 @@ function enforceRule(
     }
     case "pattern":
     default:
-      // Patterns are reported by the validator; there is no generic way to
-      // synthesise a string for an arbitrary regular expression.
+      // Values are drawn from the format (withRules); one outside the
+      // supported dialect is reported by the validator.
       break;
   }
 }
 
 /**
- * The entity with every "between A and B" rule written into its fields, so
- * values are drawn inside the range. Enforcing the rule afterwards only moved
+ * The format to draw a field's values from when a rule states one too: the
+ * rule's, as long as its values also match the format of the field itself.
+ */
+function formatFromRule(field: Field, pattern: string): string | undefined {
+  const own = field.pattern;
+  if (!own || own === pattern) return pattern;
+  const rng = createRng(1);
+  try {
+    const known = new RegExp(own);
+    for (let draw = 0; draw < 20; draw += 1) {
+      const value = valueFromPattern(pattern, rng);
+      if (value === null || !known.test(value)) return own;
+    }
+    return pattern;
+  } catch {
+    return own;
+  }
+}
+
+/**
+ * The entity with every "between A and B" and format rule written into its
+ * fields, so values are drawn to fit. Enforcing a range afterwards only moved
  * the outsiders to the limit: most rows held the same boundary value.
  */
-function withRuleRanges(entity: Entity, rules: readonly Rule[]): Entity {
-  const ranged = new Map<string, Pick<Field, "min" | "max">>();
+function withRules(entity: Entity, rules: readonly Rule[]): Entity {
+  const ranged = new Map<string, Pick<Field, "min" | "max" | "pattern">>();
   for (const rule of rules) {
     const { spec } = rule;
-    if (rule.entity !== entity.id || spec.kind !== "range") continue;
+    if (rule.entity !== entity.id) continue;
+    if (spec.kind !== "range" && spec.kind !== "pattern") continue;
     const field = entity.fields.find((f) => f.name === spec.field);
     if (!field) continue;
-    const known = ranged.get(field.name) ?? field;
+    const known = { ...field, ...ranged.get(field.name) };
+    if (spec.kind === "pattern") {
+      ranged.set(field.name, {
+        ...ranged.get(field.name),
+        pattern: formatFromRule(known, spec.pattern),
+      });
+      continue;
+    }
     const mins = [known.min, spec.min].filter((n) => n !== undefined);
     const maxs = [known.max, spec.max].filter((n) => n !== undefined);
     const min = mins.length ? Math.max(...mins) : undefined;
     const max = maxs.length ? Math.min(...maxs) : undefined;
     // Contradicting limits: the validator names them, nothing to draw from.
     if (min !== undefined && max !== undefined && min > max) continue;
-    ranged.set(field.name, { min, max });
+    ranged.set(field.name, { ...ranged.get(field.name), min, max });
   }
   if (ranged.size === 0) return entity;
   return {
@@ -657,7 +694,7 @@ export function generateDataset(
     const entity = byId.get(id)!;
     const count = scenario.counts[id] ?? scenario.defaultCount ?? 10;
     const { rows, edgeRows, warnings } = generateEntityRows(
-      withRuleRanges(entity, model.rules),
+      withRules(entity, model.rules),
       count,
       scenario,
       rng.fork(`entity-${id}`),

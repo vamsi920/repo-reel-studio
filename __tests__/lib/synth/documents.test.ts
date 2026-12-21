@@ -300,6 +300,41 @@ describe("requirements after an unfinished line", () => {
   });
 });
 
+describe("requirements on consecutive lines without full stops or colons", () => {
+  const DOC = [
+    "REQ-1 A patient has many appointments and each appointment belongs to one doctor",
+    "REQ-2 The duration of an appointment is between 10 and 60",
+    "REQ-3 Doctors and clinics are many-to-many",
+  ].join("\n");
+
+  it("reads each line as its own requirement, with every relation it states", () => {
+    const { requirements, entities } = extractFromDocument(DOC);
+
+    expect(requirements.map((r) => [r.id, r.mapped.length > 0])).toEqual([
+      ["REQ-1", true],
+      ["REQ-2", true],
+      ["REQ-3", true],
+    ]);
+    const links = entities.flatMap((e) =>
+      e.fields.flatMap((f) => (f.references ? [`${e.id}.${f.name}`] : [])),
+    );
+    expect(links.sort()).toEqual([
+      "appointment.doctor_id",
+      "appointment.patient_id",
+      "clinic_doctor.clinic_id",
+      "clinic_doctor.doctor_id",
+    ]);
+  });
+
+  it("does not take a standard's number at the start of a wrapped line for one", () => {
+    const { requirements } = extractFromDocument(
+      "REQ-1: Each invoice belongs to one customer, as asked by\nISO-9001 and the auditors",
+    );
+
+    expect(requirements.map((r) => r.id)).toEqual(["REQ-1"]);
+  });
+});
+
 describe("FRD edge cases", () => {
   const result = extractFromDocument(FRD, { docName: "frd.md" });
 

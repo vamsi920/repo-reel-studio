@@ -94,6 +94,25 @@ function startsRequirement(line: string): boolean {
   return opening !== undefined && /[\])}:.–—-]\s+$/.test(opening);
 }
 
+/** The letters of a requirement id: "REQ" of "REQ-12". */
+function requirementPrefix(line: string): string | null {
+  return REQ_ID.exec(line)?.[1].match(/^[A-Z]+/)?.[0] ?? null;
+}
+
+/**
+ * The id prefixes a document numbers its requirements with. Two lines opening
+ * with one make it a numbering; a single "ISO-9001 ..." may be a wrapped line.
+ */
+function requirementPrefixes(lines: string[]): Set<string> {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const line of lines) {
+    const prefix = requirementPrefix(line);
+    if (prefix) (seen.has(prefix) ? repeated : seen).add(prefix);
+  }
+  return repeated;
+}
+
 function splitRow(line: string): string[] {
   const inner = line.trim().replace(/^\|/, "").replace(/\|$/, "");
   return inner.split("|").map((c) => c.trim());
@@ -118,6 +137,7 @@ export function toBlocks(text: string): Block[] {
     }
   };
   const lines = text.split("\n");
+  const numbering = requirementPrefixes(lines);
   for (let i = 0; i < lines.length; i += 1) {
     const raw = lines[i];
     const line = raw.trim();
@@ -202,7 +222,8 @@ export function toBlocks(text: string): Block[] {
     }
     // "BR-6: ..." opens a requirement of its own, even when the line above
     // did not end its sentence ("Contact: Jane"); joined, it was lost.
-    if (startsRequirement(line)) flushPara();
+    if (startsRequirement(line) || numbering.has(requirementPrefix(line) ?? ""))
+      flushPara();
     para.push(line);
   }
   flushPara();
@@ -308,6 +329,9 @@ const ENTITY_PREFIX =
 function singularWord(word: string): string {
   const w = word.toLowerCase();
   if (w.length <= 3) return w;
+  // "statistics" has no singular, "clinics" does.
+  if (/(clinics|topics|mechanics|medics|critics|fabrics|comics)$/.test(w))
+    return w.slice(0, -1);
   if (/(ss|us|is|ics|ous)$/.test(w)) return w;
   if (/ies$/.test(w)) return `${w.slice(0, -3)}y`;
   if (/(sses|shes|ches|xes|zes)$/.test(w)) return w.slice(0, -2);
@@ -2166,7 +2190,7 @@ function tryRelation(
     }
   }
   const m2m =
-    /^(?:a|an|the)?\s*(.{2,40}?)\s+and\s+(?:a|an|the)?\s*(.{2,40}?)\s+(?:have|has|share|are in)\s+(?:a\s+)?many[- ]to[- ]many\b/i.exec(
+    /^(?:(?:the\s+)?relation(?:ship)?\s+between\s+)?(?:a\s|an\s|the\s)?\s*(.{2,40}?)\s+and\s+(?:a\s|an\s|the\s)?\s*(.{2,40}?)\s+(?:have|has|share|are in|are|is)\s+(?:a\s+)?many[- ]to[- ]many\b/i.exec(
       s,
     );
   if (m2m) {
@@ -2723,14 +2747,18 @@ export function extractFromDocument(
       const nextBlock = idx >= 0 ? blocks[idx + 1] : undefined;
       return nextBlock?.kind === "list" ? nextBlock.items : null;
     })();
-    if (!tryRelation(ctx, rest, s.req)) {
-      tryAttributes(
-        ctx,
-        normaliseSentence(rest),
-        sectionDraft(s.section),
-        nextBlockList,
-        s.req,
-      );
+    // "A patient has many visits and each visit belongs to one doctor"
+    // states two facts.
+    for (const clause of rest.split(/,?\s+and\s+(?=(?:each|every)\s)/i)) {
+      if (!tryRelation(ctx, clause, s.req)) {
+        tryAttributes(
+          ctx,
+          normaliseSentence(clause),
+          sectionDraft(s.section),
+          nextBlockList,
+          s.req,
+        );
+      }
     }
   }
   let focus: Draft | null = null;
