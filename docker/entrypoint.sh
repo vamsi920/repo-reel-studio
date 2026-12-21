@@ -268,12 +268,19 @@ node /opt/agent-canvas/install-harness.mjs /opt/agent-canvas/harness \
 # ── 1. Start Agent Server ────────────────────────────────────────────────────
 log "Starting agent-server on port $AGENT_SERVER_PORT..."
 
+# One chat that would not close froze the whole server (2026-12-21).
+AGENT_SERVER_ARGS=(
+  --port "$AGENT_SERVER_PORT"
+  --extra-python-path /opt/agent-canvas/tools
+  --import-modules neodevex_bounded_close
+)
+
 if command -v openhands-agent-server >/dev/null 2>&1; then
   # Binary build (production image)
-  openhands-agent-server --port "$AGENT_SERVER_PORT" &
+  openhands-agent-server "${AGENT_SERVER_ARGS[@]}" &
 elif [ -x /agent-server/.venv/bin/python ]; then
   # Source build (development image)
-  /agent-server/.venv/bin/python -m openhands.agent_server --port "$AGENT_SERVER_PORT" &
+  /agent-server/.venv/bin/python -m openhands.agent_server "${AGENT_SERVER_ARGS[@]}" &
 else
   log_error "Cannot find agent-server binary or source venv."
   exit 1

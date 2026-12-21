@@ -855,6 +855,15 @@ export function buildAgentServerEnv(config, env = process.env) {
 // now lives in ./runtime-services-info.mjs (imported at the top of this file).
 export { buildRuntimeServicesInfo };
 
+/**
+ * Loads tools/neodevex_bounded_close.py (found through OH_EXTRA_PYTHON_PATH):
+ * one chat that will not close must not freeze the whole server.
+ */
+export const AGENT_SERVER_PRELOAD_ARGS = [
+  "--import-modules",
+  "neodevex_bounded_close",
+];
+
 export function buildNpmScriptCommand(
   scriptName,
   platform = process.platform,
@@ -1021,6 +1030,7 @@ async function main() {
     agentServerCmd.command,
     [
       ...agentServerCmd.args,
+      ...AGENT_SERVER_PRELOAD_ARGS,
       "--host",
       "127.0.0.1",
       "--port",

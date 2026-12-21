@@ -57,6 +57,7 @@ import {
   assertPortsFree,
   buildAgentServerCommand,
   buildSafeDevConfig,
+  AGENT_SERVER_PRELOAD_ARGS,
   buildAgentServerEnv,
   buildNpmScriptCommand,
   buildRuntimeServicesInfo,
@@ -977,6 +978,7 @@ function startAgentServer(config) {
     agentServerCmd.command,
     [
       ...agentServerCmd.args,
+      ...AGENT_SERVER_PRELOAD_ARGS,
       "--host",
       "127.0.0.1",
       "--port",
