@@ -605,6 +605,130 @@ createServer((req, res) => {
       expect(diff).toMatchObject({ compared: 1, identical: 0 });
     });
 
+    it("compares what form controls hold and what their buttons say", async () => {
+      const page = (controls: string) => () => ({
+        type: "text/html",
+        body: `<form>${controls}</form>`,
+      });
+      const fieldsThatDiffer = async (left: string, right: string) =>
+        (await compare(page(left), page(right))).differences.map(
+          (d) => d.field,
+        );
+
+      expect(
+        await fieldsThatDiffer(
+          '<input name="title" value="First post">',
+          '<input name="title">',
+        ),
+      ).toEqual(["controls"]);
+      expect(
+        await fieldsThatDiffer(
+          '<input type="submit" value="Log In">',
+          '<input type="submit" value="Sign in">',
+        ),
+      ).toEqual(["controls"]);
+      expect(
+        await fieldsThatDiffer(
+          '<input type="checkbox" name="public" checked>',
+          '<input type="checkbox" name="public">',
+        ),
+      ).toEqual(["controls"]);
+      expect(
+        await fieldsThatDiffer(
+          '<select name="s"><option value="1">A<option value="2" selected>B</select>',
+          '<select name="s"><option value="1">A<option value="2">B</select>',
+        ),
+      ).toEqual(["controls"]);
+    });
+
+    it("accepts the same form spelled differently and generated hidden values", async () => {
+      const report = await compare(
+        () => ({
+          type: "text/html",
+          body: `<!-- <input name="old" value="1"> --><form>
+            <input type="hidden" name="csrf_token" value="ImE1YjQi.aaaa">
+            <input type=hidden name=draft value="draft-81f2">
+            <input name="title" value="a &gt; b &#39;c&#39;">
+            <input type="submit">
+            <select name="s"><option value="1" selected>A</option></select>
+          </form>`,
+        }),
+        () => ({
+          type: "text/html",
+          body: `<!-- <input name="old" value="2"> --><form>
+            <input value='zzzz' name='csrf_token' type='hidden'>
+            <input value="draft-9c07" type="hidden" name="draft">
+            <input type="text" value="a &gt; b 'c'" name="title"/>
+            <input type="submit" value="Submit">
+            <select name="s"><option value="1">A</option></select>
+          </form>`,
+        }),
+        {
+          name: "form",
+          normalize: [{ pattern: "draft-\\w+", replace: "<draft>" }],
+          steps: [{ name: "home", path: "/" }],
+        },
+      );
+
+      expect(report.differences).toEqual([]);
+    });
+
+    it("compares binary bodies byte for byte, and text in its own charset", async () => {
+      const bytes = (type: string, ...body: number[]) =>
+        start(
+          createServer((_req, res) => {
+            res.writeHead(200, { "Content-Type": type });
+            res.end(Buffer.from(body));
+          }),
+        );
+      const differ = async (left: string, right: string, normalize = {}) =>
+        (
+          await replay({
+            legacy: left,
+            target: right,
+            files: [
+              scenarioFile({
+                name: "bytes",
+                steps: [{ name: "home", path: "/" }],
+                ...normalize,
+              }),
+            ],
+          })
+        ).differences.map((d) => d.field);
+
+      const png = await bytes("image/png", 0x89, 0x50, 0xff, 0xfe);
+      expect(
+        await differ(png, await bytes("image/png", 0x89, 0x50, 0xfe, 0xff)),
+      ).toEqual(["binary"]);
+      expect(
+        await differ(png, await bytes("image/png", 0x89, 0x50, 0xff, 0xfe)),
+      ).toEqual([]);
+
+      // "é" and "è" in Latin-1, then "é" in UTF-8.
+      const latin = await bytes("text/plain; charset=iso-8859-1", 0xe9);
+      expect(
+        await differ(
+          latin,
+          await bytes("text/plain; charset=iso-8859-1", 0xe8),
+        ),
+      ).toEqual(["text"]);
+      expect(
+        await differ(
+          latin,
+          await bytes("text/plain; charset=utf-8", 0xc3, 0xa9),
+        ),
+      ).toEqual([]);
+
+      // A random part of a binary file can still be declared.
+      expect(
+        await differ(
+          await bytes("application/pdf", 0xff, 0x49, 0x44, 0x31),
+          await bytes("application/pdf", 0xff, 0x49, 0x44, 0x32),
+          { normalize: [{ pattern: "ID\\d", replace: "<id>" }] },
+        ),
+      ).toEqual([]);
+    });
+
     it("does not count a step whose captured value never existed", async () => {
       const report = await compare(
         (path) => ({ status: path === "/" ? 200 : 404, body: "{}" }),

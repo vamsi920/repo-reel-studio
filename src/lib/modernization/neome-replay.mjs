@@ -4,9 +4,10 @@
 //
 // Sends every scenario step to the LEGACY app and to the TARGET app and
 // compares what a user or client would observe: status code, redirect target,
-// content type, and the visible text of HTML pages (plus their form field
-// names) or the canonical JSON body. Bodies of redirects are not compared
-// (browsers never show them). Differences are bugs in the target.
+// content type, and the visible text of HTML pages (plus their form fields:
+// names, values, what is ticked or selected, button labels), the canonical
+// JSON body, or the exact bytes of a binary one. Bodies of redirects are not
+// compared (browsers never show them). Differences are bugs in the target.
 //
 // Usage (preferred): let the harness run both apps.
 //   node .neome/replay.mjs --apps parity/apps.json parity/scenarios
@@ -91,8 +92,9 @@
 // path, headers and bodies is replaced with that app's own captured value,
 // so generated ids/slugs may differ between the apps. A step whose captured
 // value is missing is not sent and counts as a difference. JWTs, ISO timestamps
-// and UUIDs are normalised automatically; add "normalize" rules only for
-// values that are legitimately random. Never normalise away real output.
+// and UUIDs are normalised automatically, and hidden fields named like a CSRF
+// token or nonce are not compared; add "normalize" rules only for values that
+// are legitimately random. Never normalise away real output.
 //
 // Writes .neome/replay-report.json (or --report <file>) and exits non-zero
 // unless every step is identical.
@@ -109,6 +111,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
@@ -161,20 +164,25 @@ const ENTITIES = {
   nbsp: " ",
 };
 
+function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") {
+      const code =
+        e[1] === "x" || e[1] === "X"
+          ? parseInt(e.slice(2), 16)
+          : Number(e.slice(1));
+      return Number.isFinite(code) ? String.fromCodePoint(code) : m;
+    }
+    return ENTITIES[e.toLowerCase()] ?? m;
+  });
+}
+
 export function visibleText(html) {
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
-      if (e[0] === "#") {
-        const code =
-          e[1] === "x" || e[1] === "X"
-            ? parseInt(e.slice(2), 16)
-            : Number(e.slice(1));
-        return Number.isFinite(code) ? String.fromCodePoint(code) : m;
-      }
-      return ENTITIES[e.toLowerCase()] ?? m;
-    })
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+      .replace(/<[^>]+>/g, " "),
+  )
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -182,11 +190,120 @@ export function visibleText(html) {
 export function formFields(html) {
   const names = new Set();
   for (const m of html.matchAll(
-    /<(?:input|textarea|select)\b[^>]*\bname\s*=\s*["']([^"']+)["']/gi,
+    /<(?:input|textarea|select)\b[^>]*\bname\s*=\s*(?:["']([^"']+)["']|([^\s"'>]+))/gi,
   )) {
-    names.add(m[1]);
+    names.add(m[1] ?? m[2]);
   }
   return [...names].sort();
+}
+
+function attributes(source) {
+  const out = {};
+  for (const m of source.matchAll(
+    /([^\s=/>"']+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g,
+  )) {
+    const name = m[1].toLowerCase();
+    out[name] ??= decodeEntities(m[2] ?? m[3] ?? m[4] ?? "");
+  }
+  return out;
+}
+
+/** Hidden fields a framework fills with a new random value for every page. */
+const GENERATED_FIELD =
+  /csrf|xsrf|nonce|authenticity_?token|requestverificationtoken|^_?token$|^__(viewstate|eventvalidation)/i;
+/** What a browser writes on a button whose value is not given. */
+const DEFAULT_LABELS = { submit: "Submit", reset: "Reset" };
+
+/**
+ * What a page's controls hold: input values, ticked boxes, selected options
+ * and the labels of <input> buttons. None of it is in the visible text, and a
+ * user sees or submits all of it. (<button> labels and textarea contents are
+ * visible text.)
+ */
+export function formControls(html, norm = (s) => s) {
+  const source = html.replace(
+    /<!--[\s\S]*?-->|<(script|style|template)\b[\s\S]*?<\/\1>/gi,
+    " ",
+  );
+  const attrs = `((?:"[^"]*"|'[^']*'|[^'">])*)`;
+  const controls = [];
+  for (const [, raw] of source.matchAll(
+    new RegExp(`<input\\b${attrs}>`, "gi"),
+  )) {
+    const a = attributes(raw);
+    const type = (a.type || "text").toLowerCase();
+    if (type === "hidden" && GENERATED_FIELD.test(a.name ?? "")) continue;
+    const label = a.name || type;
+    if (type === "checkbox" || type === "radio") {
+      const state = "checked" in a ? " (checked)" : "";
+      controls.push(`${label}=${norm(a.value ?? "on")}${state}`);
+    } else {
+      controls.push(`${label}=${norm(a.value ?? DEFAULT_LABELS[type] ?? "")}`);
+    }
+  }
+  for (const [, raw] of source.matchAll(
+    new RegExp(`<button\\b${attrs}>`, "gi"),
+  )) {
+    const a = attributes(raw);
+    if (a.name) controls.push(`${a.name}=${norm(a.value ?? "")}`);
+  }
+  for (const [, raw, body] of source.matchAll(
+    new RegExp(`<select\\b${attrs}>([\\s\\S]*?)</select>`, "gi"),
+  )) {
+    const a = attributes(raw);
+    const options = [
+      ...body.matchAll(new RegExp(`<option\\b${attrs}>([^<]*)`, "gi")),
+    ].map(([, optionRaw, text]) => {
+      const o = attributes(optionRaw);
+      return {
+        value: o.value ?? visibleText(text),
+        selected: "selected" in o,
+        disabled: "disabled" in o,
+      };
+    });
+    let chosen = options.filter((o) => o.selected);
+    if (!("multiple" in a)) {
+      // One choice: the last one marked, else the first a browser can pick.
+      chosen = chosen.length
+        ? chosen.slice(-1)
+        : options.filter((o) => !o.disabled).slice(0, 1);
+    }
+    controls.push(
+      `${a.name || "select"}=${chosen.map((o) => norm(o.value)).join(", ")}`,
+    );
+  }
+  return controls.sort();
+}
+
+function decodeWith(charset, bytes) {
+  try {
+    return new TextDecoder(charset, { fatal: true }).decode(bytes);
+  } catch {
+    // An unknown charset, or bytes that are not in it.
+    return null;
+  }
+}
+
+/**
+ * A body as text, or null when it is not text. Decoding any bytes as UTF-8
+ * turns each invalid one into the same U+FFFD, which made different images
+ * and different Latin-1 pages look identical.
+ */
+function bodyText(bytes, contentType) {
+  const charset = /charset\s*=\s*"?([^\s;"]+)/i.exec(contentType)?.[1];
+  const text =
+    (charset ? decodeWith(charset, bytes) : null) ?? decodeWith("utf-8", bytes);
+  if (text !== null) return text;
+  // Like a browser: a page of text that is not UTF-8 is read as Latin-1.
+  return /^\s*text\/|json|xml|javascript/i.test(contentType)
+    ? decodeWith("windows-1252", bytes)
+    : null;
+}
+
+/** Identifies a binary body; `norm` sees each byte as one character. */
+function binaryDigest(bytes, norm) {
+  const content = Buffer.from(norm(bytes.toString("latin1")), "latin1");
+  return `sha256:${createHash("sha256").update(content).digest("hex")} (${bytes.length} bytes)`;
 }
 
 const BUILTIN_RULES = [
@@ -363,7 +480,7 @@ async function runScenario(base, scenario) {
     const cookie = jar.header();
     if (cookie) headers.Cookie = cookie;
     let res;
-    let text = "";
+    let bytes;
     try {
       res = await fetch(new URL(step.path, base), {
         method: step.method ?? "GET",
@@ -371,7 +488,7 @@ async function runScenario(base, scenario) {
         body,
         redirect: "manual",
       });
-      text = await res.text();
+      bytes = Buffer.from(await res.arrayBuffer());
     } catch (error) {
       observed.push({
         name: step.name,
@@ -380,10 +497,10 @@ async function runScenario(base, scenario) {
       continue;
     }
     jar.store(res.headers);
-    const type = (res.headers.get("content-type") ?? "")
-      .split(";")[0]
-      .trim()
-      .toLowerCase();
+    const contentType = res.headers.get("content-type") ?? "";
+    const type = contentType.split(";")[0].trim().toLowerCase();
+    const decoded = bodyText(bytes, contentType);
+    const text = decoded ?? bytes.toString("utf8");
     const isRedirect = res.status >= 300 && res.status < 400;
     const location = locationPath(res.headers.get("location"), base);
     const view = {
@@ -394,7 +511,8 @@ async function runScenario(base, scenario) {
       type: isRedirect ? null : type || null,
     };
     if (!isRedirect) {
-      if (type.includes("json")) {
+      if (decoded === null) view.binary = binaryDigest(bytes, norm);
+      else if (type.includes("json")) {
         try {
           view.json = canonicalJson(parseJson(text), norm);
         } catch {
@@ -403,6 +521,7 @@ async function runScenario(base, scenario) {
       } else if (type.includes("html")) {
         view.text = norm(visibleText(text));
         view.fields = formFields(text);
+        view.controls = formControls(text, norm);
       } else view.text = norm(text.trim());
     }
     for (const [name, spec] of Object.entries(step.capture ?? {})) {
@@ -434,7 +553,7 @@ function diffStep(a, b) {
   for (const f of ["status", "location", "type"]) {
     if (a[f] !== b[f]) out.push({ field: f, legacy: a[f], target: b[f] });
   }
-  for (const f of ["text", "json", "fields"]) {
+  for (const f of ["text", "json", "fields", "controls", "binary"]) {
     const x = JSON.stringify(a[f] ?? null);
     const y = JSON.stringify(b[f] ?? null);
     if (x !== y)
