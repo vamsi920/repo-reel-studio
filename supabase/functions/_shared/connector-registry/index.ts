@@ -1687,30 +1687,18 @@ export const CONNECTOR_MANIFESTS: ConnectorManifest[] = [
       ],
       "request": {
         "method": "GET",
-        "pathTemplate": "/sys/health"
+        "pathTemplate": "/sys/internal/ui/mounts/{{mountPath}}"
       },
       "checks": [
         {
-          "id": "reachable",
-          "labelKey": "PROBE$CHECK_REACHABLE",
+          "id": "auth",
+          "labelKey": "PROBE$CHECK_AUTH",
           "kind": "status-in",
           "statuses": [
-            200,
-            429
+            200
           ]
-        },
-        {
-          "id": "unsealed",
-          "labelKey": "PROBE$CHECK_VAULT_UNSEALED",
-          "kind": "json-pointer-equals",
-          "pointer": "/sealed",
-          "value": false
         }
-      ],
-      "versionSource": {
-        "from": "json",
-        "pointer": "/version"
-      }
+      ]
     },
     "egress": [],
     "docsUrl": "https://developer.hashicorp.com/vault/api-docs",
@@ -2689,17 +2677,20 @@ export const CONNECTOR_MANIFESTS: ConnectorManifest[] = [
         "runtime"
       ],
       "request": {
-        "method": "GET",
-        "pathTemplate": "/decide?v=3"
+        "method": "POST",
+        "pathTemplate": "/flags?v=2",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "bodyTemplate": "{\"token\":\"{{projectApiKey}}\",\"distinct_id\":\"neodevx-connection-test\",\"disable_flags\":true}"
       },
       "checks": [
         {
-          "id": "reachable",
-          "labelKey": "PROBE$CHECK_REACHABLE",
+          "id": "auth",
+          "labelKey": "PROBE$CHECK_AUTH",
           "kind": "status-in",
           "statuses": [
-            200,
-            401
+            200
           ]
         }
       ]

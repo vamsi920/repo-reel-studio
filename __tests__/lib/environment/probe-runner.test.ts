@@ -337,4 +337,40 @@ describe("runConnectorProbe for providers that need more than a header", () => {
     expect(failed.result.ok).toBe(false);
     expect(JSON.stringify(failed.result)).not.toContain("a%2Bb%2Fc%3D");
   });
+
+  it.each([
+    [
+      "posthog",
+      { instanceHost: "us.i.posthog.com" },
+      (key: string) => ({ projectApiKey: key }),
+      ({ url, init }: Sent) =>
+        new URL(url).pathname === "/flags" &&
+        JSON.parse(String(init.body)).token !== "right"
+          ? 401
+          : 200,
+    ],
+    [
+      "hashicorp-vault",
+      { instanceHost: "vault.example.com", mountPath: "secret" },
+      (key: string) => ({ token: key }),
+      // Health is public: Vault answers it whatever the token.
+      ({ url, headers }: Sent) =>
+        !url.endsWith("/sys/health") &&
+        headers.get("authorization") !== "Bearer right"
+          ? 403
+          : 200,
+    ],
+  ])(
+    "passes the %s test with the right key only",
+    async (id, config, credentials, status) => {
+      const answer = (request: Sent) =>
+        Response.json({ sealed: false }, { status: status(request) });
+
+      const right = await run(id, config, credentials("right"), answer);
+      const wrong = await run(id, config, credentials("wrong"), answer);
+
+      expect(right.result.ok).toBe(true);
+      expect(wrong.result.ok).toBe(false);
+    },
+  );
 });

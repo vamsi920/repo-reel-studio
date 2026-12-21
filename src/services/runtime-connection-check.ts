@@ -11,6 +11,7 @@ import {
   connectionEnvValues,
   evaluateRuntimeProbe,
   runtimeAuthHeaderLines,
+  runtimeProbeBody,
   runtimeProbeUrls,
   type RuntimeProbeAttempt,
 } from "#/lib/environment/runtime-connection";
@@ -126,20 +127,27 @@ export async function checkConnectionFromRuntime(args: {
   const bash = new BashClient(options);
   const id = crypto.randomUUID();
   const headerFile = `/tmp/neodevex-probe-${id}.h`;
+  const requestBody = runtimeProbeBody(manifest, config, credentials);
+  const dataFile =
+    requestBody === null ? undefined : `/tmp/neodevex-probe-${id}.data`;
   const attempts: RuntimeProbeAttempt[] = [];
   try {
     // The credential goes browser -> agent-server as a file, never as part
     // of a command, so it is not in the runtime's bash event log.
-    await new FileClient(options).uploadTextFile(
+    const files = new FileClient(options);
+    await files.uploadTextFile(
       `${runtimeAuthHeaderLines(manifest, credentials, config).join("\n")}\n`,
       headerFile,
     );
+    if (dataFile && requestBody !== null)
+      await files.uploadTextFile(requestBody, dataFile);
     for (const url of urls) {
       const output = await bash.executeCommand({
         command: buildRuntimeProbeCommand({
           url,
           method: manifest.probe.request.method,
           headerFile,
+          dataFile,
           bodyFile: `/tmp/neodevex-probe-${id}.body`,
           errorFile: `/tmp/neodevex-probe-${id}.err`,
         }),
@@ -159,7 +167,10 @@ export async function checkConnectionFromRuntime(args: {
     });
   } finally {
     await bash
-      .executeCommand({ command: `rm -f '${headerFile}'`, timeout: 10 })
+      .executeCommand({
+        command: `rm -f '${headerFile}'${dataFile ? ` '${dataFile}'` : ""}`,
+        timeout: 10,
+      })
       .catch(() => undefined);
   }
 

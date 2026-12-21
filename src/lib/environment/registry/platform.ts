@@ -358,25 +358,22 @@ export const PLATFORM_MANIFESTS: ConnectorManifest[] = [
         params: ["mountPath", "path"],
       },
     ],
+    // Not /sys/health: Vault answers that one without looking at the token.
+    // Not a token lookup either, whose answer repeats the token.
     probe: {
       vantage: ["runtime"],
-      request: { method: "GET", pathTemplate: "/sys/health" },
+      request: {
+        method: "GET",
+        pathTemplate: "/sys/internal/ui/mounts/{{mountPath}}",
+      },
       checks: [
         {
-          id: "reachable",
-          labelKey: "PROBE$CHECK_REACHABLE",
+          id: "auth",
+          labelKey: "PROBE$CHECK_AUTH",
           kind: "status-in",
-          statuses: [200, 429],
-        },
-        {
-          id: "unsealed",
-          labelKey: "PROBE$CHECK_VAULT_UNSEALED",
-          kind: "json-pointer-equals",
-          pointer: "/sealed",
-          value: false,
+          statuses: [200],
         },
       ],
-      versionSource: { from: "json", pointer: "/version" },
     },
     egress: [],
     docsUrl: "https://developer.hashicorp.com/vault/api-docs",
@@ -482,15 +479,23 @@ export const PLATFORM_MANIFESTS: ConnectorManifest[] = [
         redact: "last4",
       },
     ],
+    // PostHog reads the project key from the body, and answers 401 when it is
+    // wrong. No flags are evaluated, so the test is not a billed request.
     probe: {
       vantage: ["edge", "runtime"],
-      request: { method: "GET", pathTemplate: "/decide?v=3" },
+      request: {
+        method: "POST",
+        pathTemplate: "/flags?v=2",
+        headers: { "Content-Type": "application/json" },
+        bodyTemplate:
+          '{"token":"{{projectApiKey}}","distinct_id":"neodevx-connection-test","disable_flags":true}',
+      },
       checks: [
         {
-          id: "reachable",
-          labelKey: "PROBE$CHECK_REACHABLE",
+          id: "auth",
+          labelKey: "PROBE$CHECK_AUTH",
           kind: "status-in",
-          statuses: [200, 401],
+          statuses: [200],
         },
       ],
     },

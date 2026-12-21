@@ -173,6 +173,22 @@ export function runtimeAuthHeaderLines(
   }
 }
 
+/**
+ * What the probe sends as its body, for a provider that reads its key there
+ * (PostHog), or null. It holds the credential, so it travels as a file too.
+ */
+export function runtimeProbeBody(
+  manifest: ConnectorManifest,
+  config: Record<string, string>,
+  credentials: Record<string, string>,
+): string | null {
+  const { bodyTemplate } = manifest.probe.request;
+  if (!bodyTemplate) return null;
+  return bodyTemplate.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+    JSON.stringify(config[name] ?? credentials[name] ?? "").slice(1, -1),
+  );
+}
+
 /** Single-quotes a value for a POSIX shell. */
 function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -191,12 +207,16 @@ export function buildRuntimeProbeCommand(args: {
   url: string;
   method: string;
   headerFile: string;
+  /** Holds the request body, when there is one. */
+  dataFile?: string;
+  /** Where the answer is written. */
   bodyFile: string;
   errorFile: string;
 }): string {
-  const { url, method, headerFile, bodyFile, errorFile } = args;
+  const { url, method, headerFile, dataFile, bodyFile, errorFile } = args;
+  const data = dataFile ? ` --data-binary @${shellQuote(dataFile)}` : "";
   return [
-    `code=$(curl -sS -m 12 -X ${shellQuote(method)} -o ${shellQuote(bodyFile)} -w '%{http_code}' -H @${shellQuote(headerFile)} ${shellQuote(url)} 2>${shellQuote(errorFile)})`,
+    `code=$(curl -sS -m 12 -X ${shellQuote(method)} -o ${shellQuote(bodyFile)} -w '%{http_code}' -H @${shellQuote(headerFile)}${data} ${shellQuote(url)} 2>${shellQuote(errorFile)})`,
     `rc=$?`,
     `printf 'RC=%s CODE=%s\\n' "$rc" "$code"`,
     `head -c 300 ${shellQuote(errorFile)} 2>/dev/null`,

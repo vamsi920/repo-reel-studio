@@ -6,6 +6,7 @@ import {
   isPrivateNetworkHost,
   RUNTIME_PROBE_BODY_MARKER,
   runtimeAuthHeaderLines,
+  runtimeProbeBody,
   runtimeProbeUrls,
 } from "#/lib/environment/runtime-connection";
 import { getConnectorManifest } from "#/lib/environment/registry";
@@ -87,6 +88,26 @@ describe("runtime connection check", () => {
     });
     expect(command).toContain("-H @'/tmp/h'");
     expect(command).not.toContain(TOKEN);
+  });
+
+  it("sends a key that belongs in the body from a file, not the command", () => {
+    const body = runtimeProbeBody(
+      getConnectorManifest("posthog")!,
+      { instanceHost: "posthog.corp" },
+      { projectApiKey: 'phc_"quoted"' },
+    );
+    expect(JSON.parse(body!)).toMatchObject({ token: 'phc_"quoted"' });
+    expect(runtimeProbeBody(gitlab, {}, { accessToken: TOKEN })).toBeNull();
+
+    const command = buildRuntimeProbeCommand({
+      url: "https://posthog.corp/flags?v=2",
+      method: "POST",
+      headerFile: "/tmp/h",
+      dataFile: "/tmp/d",
+      bodyFile: "/tmp/b",
+      errorFile: "/tmp/e",
+    });
+    expect(command).toContain("--data-binary @'/tmp/d'");
   });
 
   it("passes when the manifest's checks pass", () => {
