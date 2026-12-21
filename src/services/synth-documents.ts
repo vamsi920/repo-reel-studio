@@ -249,6 +249,7 @@ export function projectCoverage(project: SynthProject) {
   return requirementCoverage(
     project.requirements ?? [],
     modelEvidence(project),
+    project.model,
   );
 }
 

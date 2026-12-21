@@ -963,6 +963,51 @@ describe("document projects", () => {
     expect(requirements.covered).toBe(requirements.data);
   });
 
+  it("reports a requirement as a gap again once its field left the model", async () => {
+    await ingestDocument(
+      projectId,
+      {
+        name: "loans-brd.md",
+        bytes: new TextEncoder().encode(
+          `${BRD}\nBR-6: The purpose of a loan is mandatory.`,
+        ),
+      },
+      { addedBy: "user" },
+    );
+    const uncovered = async () => {
+      const [described] = await dispatch("describe");
+      const { uncovered: gaps } = described.requirements as {
+        uncovered: { id: string }[];
+      };
+      return gaps.map((r) => r.id);
+    };
+    expect(await uncovered()).toEqual(["BR-5"]);
+
+    const { entities } =
+      useSynthStudioStore.getState().projects[projectId].model;
+    const loan = entities.find((e) => e.id === "loan")!;
+    const kept = loan.fields.filter((f) => !f.name.includes("purpose"));
+    expect(kept.length).toBeLessThan(loan.fields.length);
+    useSynthStudioStore.getState().upsertEntities(
+      projectId,
+      entities.map((e) =>
+        // The agent's own version of the table, key renamed, nothing cited.
+        e.id === "loan"
+          ? {
+              ...e,
+              evidence: [],
+              fields: kept.map((f) =>
+                f.name === "id" ? { ...f, name: "loan_id" } : f,
+              ),
+            }
+          : e,
+      ),
+      { replace: true },
+    );
+
+    expect(await uncovered()).toEqual(["BR-5", "BR-6"]);
+  });
+
   it("import_schema reads requirement documents from the workspace and keeps originals it cannot read", async () => {
     const ws = fakeWorkspace();
     const files: Record<string, string> = {

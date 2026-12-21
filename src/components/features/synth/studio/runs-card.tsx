@@ -232,19 +232,23 @@ function RunBlock({
               className="text-xs text-[var(--text-secondary)]"
             >
               <ShieldCheck size={12} aria-hidden className="mr-1 inline" />
-              {run.verification.loadedInto
-                ? `${run.verification.loadedInto} · `
-                : ""}
-              {run.verification.rowsLoaded
-                ? `${t(I18nKey.SYNTH$ROWS_LOADED, { count: run.verification.rowsLoaded })} · `
-                : ""}
-              {run.verification.testsTotal
-                ? t(I18nKey.SYNTH$TESTS_RESULT, {
-                    passing: run.verification.testsPassing ?? 0,
-                    total: run.verification.testsTotal,
-                  })
-                : ""}
-              {run.verification.notes ? ` · ${run.verification.notes}` : ""}
+              {[
+                run.verification.loadedInto,
+                run.verification.rowsLoaded
+                  ? t(I18nKey.SYNTH$ROWS_LOADED, {
+                      count: run.verification.rowsLoaded,
+                    })
+                  : null,
+                run.verification.testsTotal
+                  ? t(I18nKey.SYNTH$TESTS_RESULT, {
+                      passing: run.verification.testsPassing ?? 0,
+                      total: run.verification.testsTotal,
+                    })
+                  : null,
+                run.verification.notes,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
           ) : null}
 

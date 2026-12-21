@@ -282,6 +282,24 @@ describe("BRD to data model", () => {
   });
 });
 
+describe("requirements after an unfinished line", () => {
+  it("keeps a numbered requirement whose previous line has no full stop", () => {
+    const result = extractFromDocument(
+      [
+        "BR-1: Each customer can have many loans.",
+        "Contact for questions: Jane",
+        "BR-2: The loan purpose is mandatory and follows",
+        "ISO-27001 rules for wording.",
+      ].join("\n"),
+      { docName: "brd.md" },
+    );
+
+    // A wrapped line that merely starts like an id stays with its sentence.
+    expect(result.requirements.map((r) => r.id)).toEqual(["BR-1", "BR-2"]);
+    expect(field(result, "loan", "purpose").nullable).toBe(false);
+  });
+});
+
 describe("FRD edge cases", () => {
   const result = extractFromDocument(FRD, { docName: "frd.md" });
 

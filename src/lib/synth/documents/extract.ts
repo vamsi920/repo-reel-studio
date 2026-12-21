@@ -1,4 +1,5 @@
 import {
+  primaryKeyOf,
   slugId,
   type Entity,
   type Field,
@@ -82,6 +83,15 @@ function stripNumbering(text: string): string {
     .replace(/^\s*\d{1,2}(?:\.\d{1,2}){0,4}\.?\s+/, "")
     .replace(/[:\s]+$/, "")
     .trim();
+}
+
+const REQ_ID =
+  /^\s*[[(]?((?:[A-Z]{1,6}[-_.]?)+\d{1,5}(?:[.-]\d{1,4}){0,3})[\])]?\s*[:.)\-–—]?\s+(?=\S)/;
+
+/** A line opening with a requirement id and its separator: "BR-6: ...". */
+function startsRequirement(line: string): boolean {
+  const opening = REQ_ID.exec(line)?.[0];
+  return opening !== undefined && /[\])}:.–—-]\s+$/.test(opening);
 }
 
 function splitRow(line: string): string[] {
@@ -190,6 +200,9 @@ export function toBlocks(text: string): Block[] {
       last.items[last.items.length - 1] += ` ${line}`;
       continue;
     }
+    // "BR-6: ..." opens a requirement of its own, even when the line above
+    // did not end its sentence ("Contact: Jane"); joined, it was lost.
+    if (startsRequirement(line)) flushPara();
     para.push(line);
   }
   flushPara();
@@ -937,9 +950,6 @@ export function typeFromFieldName(name: string): TypeSpec {
 }
 
 /* ── Requirement ids ───────────────────────────────────────────────────── */
-
-const REQ_ID =
-  /^\s*[[(]?((?:[A-Z]{1,6}[-_.]?)+\d{1,5}(?:[.-]\d{1,4}){0,3})[\])]?\s*[:.)\-–—]?\s+(?=\S)/;
 
 function requirementId(text: string): { id: string | null; rest: string } {
   const m = REQ_ID.exec(text);
@@ -2841,16 +2851,42 @@ function personalNote(found: number): string | null {
     : null;
 }
 
-/** Share of data requirements that became part of the model. */
+/** Whether what a requirement became ("field:loan.amount") is still there. */
+function isInModel(
+  mapped: string,
+  model: { entities: Entity[]; rules: Rule[] },
+): boolean {
+  const [kind, target] = [
+    mapped.slice(0, mapped.indexOf(":")),
+    mapped.slice(mapped.indexOf(":") + 1),
+  ];
+  if (kind === "rule") return model.rules.some((r) => r.id === target);
+  const [entityId, fieldName] = target.split(".");
+  const entity = model.entities.find((e) => e.id === entityId);
+  if (!entity || !fieldName) return Boolean(entity);
+  return (
+    entity.fields.some((f) => f.name === fieldName) ||
+    // The key the document names `loan_id` is extracted as `id`; giving it
+    // its own name back does not lose the requirement.
+    (fieldName === "id" && Boolean(primaryKeyOf(entity)))
+  );
+}
+
+/**
+ * Share of data requirements that are part of the model. With `model`, what a
+ * requirement became must still exist: a field or rule that was removed since
+ * the document was read no longer covers it.
+ */
 export function requirementCoverage(
   requirements: DocRequirement[],
   evidence: string[] = [],
+  model?: { entities: Entity[]; rules: Rule[] },
 ): { data: number; covered: number; uncovered: DocRequirement[] } {
   const cited = evidence.join(" \n ");
   const data = requirements.filter((r) => r.kind === "data");
   const uncovered = data.filter(
     (r) =>
-      r.mapped.length === 0 &&
+      !r.mapped.some((m) => !model || isInModel(m, model)) &&
       !new RegExp(
         String.raw`(^|[\s(])${r.id.replace(/[.*+?^${}()|[\]\\#]/g, "\\$&")}($|[\s),:;])`,
       ).test(cited),
