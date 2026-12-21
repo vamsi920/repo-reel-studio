@@ -13,17 +13,25 @@ export function useDeleteLlmProfile() {
   return useMutation({
     mutationFn: (name: string) => ProfilesService.deleteProfile(name),
     onSuccess: async (_response, name) => {
-      if (getActiveBackend().backend.kind === "local") {
-        const settings = await SettingsService.getSettings();
-        if (settings?.title_llm_profile === name) {
-          await SettingsService.saveSettings({ title_llm_profile: null });
+      // The profile is already deleted: a preference that could not follow is
+      // no reason to report a failure or to leave the old list on screen.
+      try {
+        if (getActiveBackend().backend.kind === "local") {
+          const settings = await SettingsService.getSettings();
+          if (settings?.title_llm_profile === name) {
+            await SettingsService.saveSettings({ title_llm_profile: null });
+          }
+          const excluded = settings?.model_routing_excluded_profiles ?? [];
+          if (excluded.includes(name)) {
+            await SettingsService.saveSettings({
+              model_routing_excluded_profiles: excluded.filter(
+                (p) => p !== name,
+              ),
+            });
+          }
         }
-        const excluded = settings?.model_routing_excluded_profiles ?? [];
-        if (excluded.includes(name)) {
-          await SettingsService.saveSettings({
-            model_routing_excluded_profiles: excluded.filter((p) => p !== name),
-          });
-        }
+      } catch (error) {
+        console.error("Failed to update profile preferences:", error);
       }
       // Invalidate the SettingsService internal cache so getSettingsForConversation
       // fetches fresh settings after the profile is deleted (backend may have

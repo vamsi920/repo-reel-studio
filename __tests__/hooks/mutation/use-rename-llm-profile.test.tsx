@@ -134,6 +134,28 @@ describe("useRenameLlmProfile", () => {
     });
   });
 
+  it("still counts as renamed when the settings follow-up fails", async () => {
+    vi.mocked(ProfilesService.renameProfile).mockResolvedValue({
+      name: "New",
+      message: "Profile renamed",
+    });
+    vi.mocked(SettingsService.getSettings).mockRejectedValueOnce(
+      new Error("Internal Server Error"),
+    );
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useRenameLlmProfile(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync({ name: "Old", newName: "New" });
+    });
+
+    // Without the refresh the list kept the old name, which no longer exists.
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: LLM_PROFILES_QUERY_KEYS.all,
+    });
+  });
+
   it("handles rename errors (e.g., name conflict)", async () => {
     const error = new Error("Profile name already exists");
     vi.mocked(ProfilesService.renameProfile).mockRejectedValue(error);

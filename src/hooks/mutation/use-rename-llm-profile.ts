@@ -19,22 +19,28 @@ export function useRenameLlmProfile() {
     mutationFn: ({ name, newName }: RenameLlmProfileVariables) =>
       ProfilesService.renameProfile(name, newName),
     onSuccess: async (_response, { name, newName }) => {
-      if (getActiveBackend().backend.kind === "local") {
-        const settings = await SettingsService.getSettings();
-        if (settings?.title_llm_profile === name) {
-          await SettingsService.saveSettings({
-            title_llm_profile: newName,
-          });
+      // The profile is already renamed: a preference that could not follow is
+      // no reason to report a failure or to leave the old list on screen.
+      try {
+        if (getActiveBackend().backend.kind === "local") {
+          const settings = await SettingsService.getSettings();
+          if (settings?.title_llm_profile === name) {
+            await SettingsService.saveSettings({
+              title_llm_profile: newName,
+            });
+          }
+          // Keep Auto's exclusion list pointing at the renamed profile.
+          const excluded = settings?.model_routing_excluded_profiles ?? [];
+          if (excluded.includes(name)) {
+            await SettingsService.saveSettings({
+              model_routing_excluded_profiles: excluded.map((p) =>
+                p === name ? newName : p,
+              ),
+            });
+          }
         }
-        // Keep Auto's exclusion list pointing at the renamed profile.
-        const excluded = settings?.model_routing_excluded_profiles ?? [];
-        if (excluded.includes(name)) {
-          await SettingsService.saveSettings({
-            model_routing_excluded_profiles: excluded.map((p) =>
-              p === name ? newName : p,
-            ),
-          });
-        }
+      } catch (error) {
+        console.error("Failed to update profile preferences:", error);
       }
       // Invalidate SettingsService internal cache to ensure fresh settings
       // (backend references in agent_settings may change when renaming active profile)

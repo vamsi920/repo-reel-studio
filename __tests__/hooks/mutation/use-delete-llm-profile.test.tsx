@@ -111,6 +111,28 @@ describe("useDeleteLlmProfile", () => {
     });
   });
 
+  it("still counts as deleted when the settings follow-up fails", async () => {
+    vi.mocked(ProfilesService.deleteProfile).mockResolvedValue({
+      name: "Titles",
+      message: "Profile deleted",
+    });
+    vi.mocked(SettingsService.getSettings).mockRejectedValueOnce(
+      new Error("Internal Server Error"),
+    );
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const { result } = renderHook(() => useDeleteLlmProfile(), { wrapper });
+
+    await act(async () => {
+      await result.current.mutateAsync("Titles");
+    });
+
+    // Without the refresh the deleted profile stayed in the list.
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: LLM_PROFILES_QUERY_KEYS.all,
+    });
+  });
+
   it("handles delete errors", async () => {
     const error = new Error("Profile not found");
     vi.mocked(ProfilesService.deleteProfile).mockRejectedValue(error);
