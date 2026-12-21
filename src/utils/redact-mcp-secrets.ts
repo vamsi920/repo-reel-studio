@@ -18,6 +18,9 @@ const NAMED_ARGUMENT = /^([\w.-]+)(?:=|:\s+)([\s\S]+)$/;
 const OPAQUE_ARGUMENT =
   /^(?=[^\s]*\d)(?=[^\s]*[A-Za-z])[A-Za-z0-9_+=.~-]{16,}$/;
 
+/** Words and numbers, as in `context-server-2025`: a name, not a key. */
+const READABLE_SLUG = /^(?:[a-z]+|v?\d+)(?:[_.~-](?:[a-z]+|v?\d+))*$/i;
+
 const AUTH_SCHEME = /^(?:Bearer|Basic|Token|ApiKey)\s+/i;
 
 /**
@@ -71,6 +74,13 @@ function addUrlSecrets(values: Set<string>, rawUrl: string | undefined): void {
       if (!SECRETLIKE_NAME.test(name)) return;
       addValue(values, value);
       addValue(values, encodeURIComponent(value));
+    });
+    // Hosted servers (Zapier, Composio, ...) put the key in the address.
+    url.pathname.split("/").forEach((segment) => {
+      const decoded = decodeURIComponent(segment);
+      if (!OPAQUE_ARGUMENT.test(decoded) || READABLE_SLUG.test(decoded)) return;
+      addValue(values, segment);
+      addValue(values, decoded);
     });
   } catch {
     // Not a parseable URL — nothing to collect.

@@ -91,6 +91,38 @@ describe("redactMcpSecrets", () => {
     expect(redacted).not.toContain("a%2Fb%2Bsecret");
   });
 
+  it.each([
+    ["/api/mcp/s/Zk9aQ2xLbW5vcDEyMzQ1/mcp", "Zk9aQ2xLbW5vcDEyMzQ1"],
+    [
+      "/v1/3f2b8c1e-9d4a-4e6f-8a7b-1c2d3e4f5a6b/sse",
+      "3f2b8c1e-9d4a-4e6f-8a7b-1c2d3e4f5a6b",
+    ],
+    ["/s/abc%3D12345678901234/mcp", "abc%3D12345678901234"],
+  ])("masks a key that is part of the server's address: %s", (path, secret) => {
+    const url = `https://mcp.example.com${path}`;
+    const asUrl: MCPServerConfig = { id: "shttp-0", type: "shttp", url };
+    const asArgument: MCPServerConfig = {
+      id: "stdio-0",
+      type: "stdio",
+      command: "npx",
+      args: ["mcp-remote", url],
+    };
+
+    for (const server of [asUrl, asArgument]) {
+      const redacted = redactMcpSecrets(`404 for url ${url}`, server);
+      expect(redacted).not.toContain(secret);
+      expect(redacted).toContain("https://mcp.example.com/");
+    }
+  });
+
+  it("keeps an ordinary address readable", () => {
+    const url = "https://example.com/teams/model-context-server-2025/v2/mcp";
+
+    expect(
+      redactMcpSecrets(`404 for ${url}`, { id: "s", type: "shttp", url }),
+    ).toBe(`404 for ${url}`);
+  });
+
   it("masks well-known token shapes even without a server config", () => {
     const redacted = redactMcpSecrets(
       "rejected github_pat_ABCDEFGHIJKLMNOPQRSTUV and xoxb-1234-abcd " +
