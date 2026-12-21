@@ -249,7 +249,7 @@ export function BotsPageHero() {
         </motion.div>
       </div>
 
-      <div className="relative mx-auto mt-16 max-w-6xl lg:mt-[min(5rem,9svh)]">
+      <div className="relative mx-auto mt-28 max-w-6xl md:mt-16 lg:mt-[min(5rem,9svh)]">
         <BotsCrewStage size={104} />
         <div
           aria-hidden
