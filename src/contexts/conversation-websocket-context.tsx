@@ -782,6 +782,12 @@ export function ConversationWebSocketProvider({
                     `${conversationId}:${errorEvent.timestamp ?? ""}`,
                   detail: errorEvent.detail,
                   timestamp: errorEvent.timestamp,
+                  stillStopped: () =>
+                    findUnresolvedConversationError(
+                      useEventStore
+                        .getState()
+                        .events.filter(isAgentServerEvent),
+                    )?.id === errorEvent.id,
                   send: (text) =>
                     AgentServerConversationService.sendMessage(conversationId, {
                       role: "user",

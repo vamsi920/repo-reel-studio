@@ -486,7 +486,11 @@ export class Gateway {
       res.end(
         JSON.stringify({
           type: "error",
-          error: { type: "authentication_error", message },
+          error: {
+            // An outage named after a bad key reads as "do not try again".
+            type: status >= 500 ? "api_error" : "authentication_error",
+            message,
+          },
         }),
       );
     };

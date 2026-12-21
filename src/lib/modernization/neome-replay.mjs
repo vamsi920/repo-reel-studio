@@ -43,8 +43,8 @@
 //
 // "start" must keep the app in the foreground. Nothing waits without a limit
 // (seconds): NEOME_STEP_TIMEOUT_S 30, NEOME_START_TIMEOUT_S 90,
-// NEOME_RESET_TIMEOUT_S 300, NEOME_CAPTURE_TIMEOUT_S 150,
-// NEOME_BROWSER_CHECK_TIMEOUT_S 60.
+// NEOME_RESET_TIMEOUT_S 300, NEOME_CAPTURE_TIMEOUT_S 300,
+// NEOME_BROWSER_CHECK_TIMEOUT_S 240.
 //
 // After every scenario the harness also compares the two SQLite stores table
 // by table (same table name and columns on both sides; password/hash/token
@@ -72,7 +72,7 @@
 // .neome/rea-characterize-report.json). Captures and evidence ids are kept
 // under .neome/rea/. Before the first scenario the harness opens a page of its
 // own with each installed browser until one works. When none does it writes
-// the report with "blocked" and exits 3 within minutes: that is the machine's
+// the report with "blocked" and exits 3: that is the machine's
 // limit, not a bug to chase.
 //
 // First, before any migration code exists, characterize the legacy app:
@@ -153,9 +153,10 @@ const limits = () => ({
   /** An app's reset command. */
   reset: seconds("NEOME_RESET_TIMEOUT_S", 300),
   /** One REA browser capture (or comparison). */
-  capture: seconds("NEOME_CAPTURE_TIMEOUT_S", 150),
+  capture: seconds("NEOME_CAPTURE_TIMEOUT_S", 300),
   /** Opening one tiny page of the harness's own with a browser. */
-  browserCheck: seconds("NEOME_BROWSER_CHECK_TIMEOUT_S", 60),
+  // A 2 GB server with 250 MB free took 83 s for this and then worked.
+  browserCheck: seconds("NEOME_BROWSER_CHECK_TIMEOUT_S", 240),
 });
 
 /** Every process as { pid, ppid, args }; empty when `ps` is missing. */
@@ -1514,8 +1515,14 @@ async function runRea(command, args, { cwd, timeoutMs = limits().capture }) {
   const base = tmpdir().length > 40 && existsSync("/tmp") ? "/tmp" : tmpdir();
   const tmp = mkdtempSync(join(base, "nme-"));
   try {
+    // When memory runs out Linux must end the browser, not Neo's own server:
+    // the whole backend went down for two minutes during a capture.
+    const first =
+      process.platform === "linux"
+        ? "{ echo 1000 > /proc/self/oom_score_adj; } 2>/dev/null; "
+        : "";
     const r = await runShell(
-      `${command} ${args.map((a) => `"${a}"`).join(" ")}`,
+      `${first}${command} ${args.map((a) => `"${a}"`).join(" ")}`,
       {
         cwd,
         env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
@@ -1655,6 +1662,22 @@ async function openTestPage(rea, root) {
 }
 
 const MAX_BROWSER_ATTEMPTS = 5;
+/** Crashes are quick to try again; these cost minutes each. */
+const MAX_SLOW_ATTEMPTS = 2;
+/** Below this the plain browser is not tried first (Linux only). */
+const LOW_MEMORY_MB = 700;
+
+/** Memory programs can still get, in MB; null where Linux does not tell. */
+function freeMemoryMb() {
+  try {
+    const kb = /^MemAvailable:\s+(\d+)/m.exec(
+      readFileSync("/proc/meminfo", "utf8"),
+    )?.[1];
+    return kb ? Math.round(Number(kb) / 1024) : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Finds a browser REA can really drive here, before any app is started: the
@@ -1688,10 +1711,17 @@ export async function findWorkingBrowser(rea, root) {
         Number(b.program === known?.program && b.light === known?.light) -
         Number(a.program === known?.program && a.light === known?.light),
     );
+  const free = freeMemoryMb();
+  if (free !== null && free < LOW_MEMORY_MB) {
+    progress(`only ${free} MB of memory is free: the browser will be slow`);
+    if (!known) candidates.sort((a, b) => Number(b.light) - Number(a.light));
+  }
+  let slow = 0;
   const commands = [...new Set([rea.command, resolveReaCommand(null)])];
   for (const command of commands) {
     for (const { program, light } of candidates) {
-      if (attempts.length >= MAX_BROWSER_ATTEMPTS) break;
+      if (attempts.length >= MAX_BROWSER_ATTEMPTS || slow >= MAX_SLOW_ATTEMPTS)
+        break;
       const executable = light ? lightBrowser(root, program) : program;
       const label = `${program}${light ? " (light launcher)" : ""}`;
       progress(`browser check: ${label}`);
@@ -1704,9 +1734,10 @@ export async function findWorkingBrowser(rea, root) {
         );
         return { command, executable_path: executable, label, attempts };
       } catch (error) {
+        if (error instanceof CaptureTimeout) slow += 1;
         attempts.push({
           browser: label,
-          error: String(error?.message ?? error),
+          error: `${error?.message ?? error}${free === null ? "" : ` (${free} MB of memory was free)`}`,
           seconds: Math.round((Date.now() - began) / 1000),
         });
       }

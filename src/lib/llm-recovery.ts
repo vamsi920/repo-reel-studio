@@ -7,6 +7,11 @@
  * next request goes through. So instead of leaving the run dead with a red
  * banner, the app sends that message itself -- once per error event, a few
  * times per conversation at most, and only for errors that just happened.
+ *
+ * The second case is an outage: the model service or Neo's own gateway in
+ * front of it answers 502/503/504 for a minute (a hosted server short of
+ * memory did, 2026-12-21) and the run stayed in Error for good. It gets the
+ * same message after a pause that grows with every try.
  */
 
 /** What the app sends to pick the run back up. Studios hide it. */
@@ -20,6 +25,16 @@ export const RECENT_ERROR_MS = 2 * 60_000;
 
 const INVALID_ARGUMENT =
   /INVALID_ARGUMENT|Request contains an invalid argument/i;
+
+const OUTAGE =
+  /BadGatewayError|ServiceUnavailableError|GatewayTimeout|model service did not answer|\b50[234] (?:Bad Gateway|Service Unavailable|Gateway Time-?out)/i;
+
+/** Pauses before the first, second and third try after an outage. */
+export const OUTAGE_DELAYS_MS = [20_000, 60_000, 120_000];
+
+export function isModelOutage(detail: string | null | undefined): boolean {
+  return Boolean(detail && OUTAGE.test(detail));
+}
 
 const STORAGE_PREFIX = "neo-llm-recovery:";
 
@@ -44,8 +59,11 @@ export function shouldRecover({
   now: number;
   previous: number[];
 }): boolean {
-  if (!isRecoverableProviderRejection(detail)) return false;
-  if (errorAt !== null && now - errorAt > RECENT_ERROR_MS) return false;
+  if (!isRecoverableProviderRejection(detail) && !isModelOutage(detail))
+    return false;
+  // The page may only hear of an outage once the server is back.
+  const fresh = isModelOutage(detail) ? RECOVERY_WINDOW_MS : RECENT_ERROR_MS;
+  if (errorAt !== null && now - errorAt > fresh) return false;
   const recent = previous.filter((t) => now - t < RECOVERY_WINDOW_MS);
   return recent.length < MAX_RECOVERIES;
 }
@@ -108,6 +126,8 @@ export async function maybeRecoverFromProviderRejection(args: {
   detail: string | null | undefined;
   timestamp: string | null | undefined;
   send: (text: string) => Promise<unknown>;
+  /** False once the run goes on by other means (the user wrote, a fallback). */
+  stillStopped?: () => boolean;
   now?: number;
 }): Promise<boolean> {
   const now = args.now ?? Date.now();
@@ -123,7 +143,19 @@ export async function maybeRecoverFromProviderRejection(args: {
     return false;
   }
   handledInMemory.add(args.eventId);
+  const earlier = readRecoveries(args.conversationId).filter(
+    (t) => now - t < RECOVERY_WINDOW_MS,
+  ).length;
   if (!claim(args.conversationId, args.eventId, now)) return false;
+  if (isModelOutage(args.detail)) {
+    await new Promise((resolve) => {
+      setTimeout(
+        resolve,
+        OUTAGE_DELAYS_MS[Math.min(earlier, OUTAGE_DELAYS_MS.length - 1)],
+      );
+    });
+    if (args.stillStopped?.() === false) return false;
+  }
   try {
     await args.send(LLM_RECOVERY_MESSAGE);
     return true;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   LLM_RECOVERY_MESSAGE,
   MAX_RECOVERIES,
+  OUTAGE_DELAYS_MS,
   eventTime,
   maybeRecoverFromProviderRejection,
   shouldRecover,
@@ -10,6 +11,41 @@ import {
 const GEMINI_400 =
   "litellm.BadRequestError: Vertex_ai_betaException BadRequestError - INVALID_ARGUMENT - Request contains an invalid argument.";
 const NOW = Date.parse("2026-10-30T15:00:00Z");
+
+const OUTAGE =
+  'litellm.BadGatewayError: BadGatewayError: AnthropicException - {"type":"error","error":{"type":"authentication_error","message":"The model service did not answer"}}';
+
+describe("after a model outage", () => {
+  const recover = async (conversationId: string, stopped: boolean) => {
+    vi.useFakeTimers();
+    const send = vi.fn().mockResolvedValue(undefined);
+    const done = maybeRecoverFromProviderRejection({
+      conversationId,
+      eventId: `${conversationId}-error`,
+      detail: OUTAGE,
+      timestamp: new Date().toISOString(),
+      stillStopped: () => stopped,
+      send,
+    });
+    await vi.advanceTimersByTimeAsync(OUTAGE_DELAYS_MS[0] - 1);
+    expect(send).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    const recovered = await done;
+    vi.useRealTimers();
+    return { recovered, sent: send.mock.calls.length };
+  };
+
+  it("waits, then picks the run up again unless it already goes on", async () => {
+    expect(await recover("outage-1", true)).toEqual({
+      recovered: true,
+      sent: 1,
+    });
+    expect(await recover("outage-2", false)).toEqual({
+      recovered: false,
+      sent: 0,
+    });
+  });
+});
 
 describe("shouldRecover", () => {
   it("recovers only from Gemini's transient INVALID_ARGUMENT, only while fresh, a few times", () => {
