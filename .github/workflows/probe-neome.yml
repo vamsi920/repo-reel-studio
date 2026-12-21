@@ -1,0 +1,21 @@
+name: Probe Neo ME browser
+on:
+  push:
+    branches: ["probe/neome-browser"]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t probe .probe
+      - name: 2 cpu 2 GB
+        run: docker run --rm --cpus 2 --memory 2g --memory-swap 2g -v "$PWD/.probe:/probe:ro" --entrypoint bash probe /probe/inside.sh
+      - name: slow (0.3 cpu, 1200 MB)
+        if: always()
+        run: docker run --rm --cpus 0.3 --memory 1200m --memory-swap 1200m -v "$PWD/.probe:/probe:ro" --entrypoint bash probe /probe/inside.sh
+      - name: privileged
+        if: always()
+        run: docker run --rm --privileged --cpus 2 --memory 2g -v "$PWD/.probe:/probe:ro" --entrypoint bash probe /probe/inside.sh

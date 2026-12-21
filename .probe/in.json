@@ -1,0 +1,1 @@
+{"start_url":{"url":"http://127.0.0.1:5987/"},"actions":[{"step_id":"b","action":"goto","destination":{"url":"http://127.0.0.1:5987/b"},"wait_until":"load"}],"browser":{"mode":"launch","executable_path":"EXE","headless":true},"capture":{"at_end":["dom","url","screenshot"],"events":["console","page-errors","network"]}}
