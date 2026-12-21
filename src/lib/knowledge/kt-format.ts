@@ -33,7 +33,11 @@ export interface BuildKtFilesOptions {
   rootDir?: string;
 }
 
-/** Page ids come from DeepWiki; never trust them as path segments. */
+/**
+ * The plain file name of a page id. Ids come from DeepWiki; never trust them
+ * as path segments. Two ids can share a plain name: write and link through
+ * `ktPageFileNames`, which tells those apart.
+ */
 export function ktPageFileName(pageId: string): string {
   const safe = pageId
     .toLowerCase()
@@ -42,8 +46,57 @@ export function ktPageFileName(pageId: string): string {
   return `${safe || "page"}.md`;
 }
 
-export function ktPagePath(pageId: string, rootDir = KT_DIR): string {
-  return `${rootDir}/pages/${ktPageFileName(pageId)}`;
+/** Short FNV-1a hash; Node and the browser share this file, so no crypto. */
+function shortHash(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * Page id -> file name, one file per id. `Auth/Flow` and `auth-flow` have the
+ * same plain name and used to overwrite each other: the id that is exactly
+ * that name keeps it, the others get a suffix from their own id, so names do
+ * not depend on page order. Any other id keeps its plain name.
+ */
+export function ktPageFileNames(
+  pages: readonly { id: string }[],
+): Map<string, string> {
+  const ids = [...new Set(pages.map((page) => page.id))].sort();
+  const sharing = new Map<string, number>();
+  ids.forEach((id) => {
+    const plain = ktPageFileName(id);
+    sharing.set(plain, (sharing.get(plain) ?? 0) + 1);
+  });
+  const taken = new Set(sharing.keys());
+  return new Map(
+    ids.map((id) => {
+      const plain = ktPageFileName(id);
+      if (sharing.get(plain) === 1 || plain === `${id}.md`) return [id, plain];
+      const stem = plain.slice(0, -".md".length);
+      let name = `${stem}-${shortHash(id)}.md`;
+      for (let n = 2; taken.has(name); n += 1) {
+        name = `${stem}-${shortHash(`${id}#${n}`)}.md`;
+      }
+      taken.add(name);
+      return [id, name];
+    }),
+  );
+}
+
+/** Page id -> path of the file its page is written to. */
+export function ktPagePaths(
+  pages: readonly { id: string }[],
+  rootDir = KT_DIR,
+): Map<string, string> {
+  return new Map(
+    [...ktPageFileNames(pages)].map(([id, name]) => [
+      id,
+      `${rootDir}/pages/${name}`,
+    ]),
+  );
 }
 
 export function shortSha(sha: string): string {
@@ -84,6 +137,7 @@ function buildIndex(
 ): string {
   const commitSha = knowledge.commitSha || snapshot.commitSha;
   const pagesById = new Map(knowledge.pages.map((page) => [page.id, page]));
+  const fileNames = ktPageFileNames(knowledge.pages);
   const listed = new Set<string>();
   const lines: string[] = [
     `# KT docs: ${knowledge.title || `${snapshot.owner}/${snapshot.repo}`}`,
@@ -107,7 +161,7 @@ function buildIndex(
     listed.add(page.id);
     const files = page.relevantFiles.slice(0, 5).map(formatFileRef);
     lines.push(
-      `- [${page.title}](pages/${ktPageFileName(page.id)}) (${page.importance})${
+      `- [${page.title}](pages/${fileNames.get(page.id)}) (${page.importance})${
         page.description ? ` - ${page.description}` : ""
       }`,
     );
@@ -140,6 +194,7 @@ function buildPage(
   knowledge: KnowledgeRepository,
 ): string {
   const titles = new Map(knowledge.pages.map((p) => [p.id, p.title]));
+  const fileNames = ktPageFileNames(knowledge.pages);
   const lines: string[] = [`# ${page.title}`, ""];
   if (page.description) lines.push(`> ${page.description}`, "");
   lines.push(`Importance: ${page.importance}`, "");
@@ -171,7 +226,7 @@ function buildPage(
   if (related.length > 0) {
     lines.push("## Related pages", "");
     related.forEach((id) => {
-      lines.push(`- [${titles.get(id)}](${ktPageFileName(id)})`);
+      lines.push(`- [${titles.get(id)}](${fileNames.get(id)})`);
     });
     lines.push("");
   }
@@ -186,6 +241,7 @@ export function buildKtFiles(
   options: BuildKtFilesOptions = {},
 ): KtFile[] {
   const rootDir = options.rootDir ?? KT_DIR;
+  const paths = ktPagePaths(knowledge.pages, rootDir);
   const meta = {
     repositoryId: snapshot.repositoryId,
     owner: snapshot.owner,
@@ -201,7 +257,7 @@ export function buildKtFiles(
       content: buildIndex(knowledge, snapshot, rootDir),
     },
     ...knowledge.pages.map((page) => ({
-      path: ktPagePath(page.id, rootDir),
+      path: paths.get(page.id)!,
       content: buildPage(page, knowledge),
     })),
     {

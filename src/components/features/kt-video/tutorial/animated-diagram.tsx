@@ -68,7 +68,7 @@ function cameraFor(diagram: TutorialDiagram, focusNodes: string[]): Camera {
       if (focusNodes.includes(e.from)) framed.add(e.to);
       if (focusNodes.includes(e.to)) framed.add(e.from);
     }
-    for (const n of diagram.nodes) {
+    for (const n of [...diagram.nodes, ...diagram.groups]) {
       if (!framed.has(n.id)) continue;
       minX = Math.min(minX, n.x);
       minY = Math.min(minY, n.y);
@@ -255,13 +255,21 @@ export function AnimatedDiagram({
   const appear = enter(relativeFrame, fps);
   const flowOffset = -(relativeFrame * 1.6);
 
+  const nodeById = new Map(diagram.nodes.map((n) => [n.id, n]));
+  const groupIds = new Set(diagram.groups.map((g) => g.id));
+  const isDrawn = (id: string) => nodeById.has(id) || groupIds.has(id);
+
+  /** A subgraph's arrows appear with the first node inside it. */
+  const revealIndex = (id: string) =>
+    nodeById.has(id)
+      ? order.indexOf(id)
+      : order.findIndex((n) => nodeById.get(n)?.group === id);
+
   const nodeReveal = (id: string) => {
     if (!introduce) return 1;
-    const index = Math.max(0, order.indexOf(id));
+    const index = Math.max(0, revealIndex(id));
     return enter(relativeFrame, fps, 6 + index * REVEAL_STAGGER);
   };
-
-  const nodeById = new Map(diagram.nodes.map((n) => [n.id, n]));
 
   return (
     <div
@@ -372,9 +380,8 @@ export function AnimatedDiagram({
                 </g>
               ))}
               {diagram.edges.map((e) => {
-                const a = nodeById.get(e.from);
-                const b = nodeById.get(e.to);
-                if (!a || !b || e.points.length < 2) return null;
+                if (!isDrawn(e.from) || !isDrawn(e.to) || e.points.length < 2)
+                  return null;
                 const hot = hasFocus && (focus.has(e.from) || focus.has(e.to));
                 const bothHot =
                   hasFocus && focus.has(e.from) && focus.has(e.to);
@@ -383,10 +390,10 @@ export function AnimatedDiagram({
                   ? easeOut(
                       relativeFrame,
                       10 +
-                        Math.max(order.indexOf(e.from), order.indexOf(e.to)) *
+                        Math.max(revealIndex(e.from), revealIndex(e.to)) *
                           REVEAL_STAGGER,
                       24 +
-                        Math.max(order.indexOf(e.from), order.indexOf(e.to)) *
+                        Math.max(revealIndex(e.from), revealIndex(e.to)) *
                           REVEAL_STAGGER,
                     )
                   : 1;

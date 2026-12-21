@@ -62,6 +62,51 @@ describe("buildKtFiles", () => {
   it("sanitizes page ids into safe file names", () => {
     expect(ktPageFileName("../../etc/passwd")).toBe("etc-passwd.md");
   });
+
+  it("gives ids that differ only by case or punctuation their own files", () => {
+    const [template] = KT_KNOWLEDGE.pages;
+    const ids = ["auth-flow", "Auth/Flow", "auth.flow", "認証", "支払い"];
+    const knowledge = {
+      ...KT_KNOWLEDGE,
+      sections: [{ id: "s", title: "S", pageIds: ids }],
+      pages: ids.map((id) => ({
+        ...template,
+        id,
+        title: `Page ${id}`,
+        relatedPageIds: ids.filter((other) => other !== id),
+      })),
+    };
+
+    const files = buildKtFiles(knowledge, KT_SNAPSHOT);
+    const pages = files.filter((file) => file.path.includes("/pages/"));
+    const fileOf = (title: string) =>
+      pages
+        .find((file) => file.content.startsWith(`# ${title}\n`))
+        ?.path.split("/")
+        .pop();
+
+    expect(new Set(pages.map((file) => file.path.toLowerCase())).size).toBe(5);
+    // The id that already is a file name keeps it.
+    expect(fileOf("Page auth-flow")).toBe("auth-flow.md");
+    for (const id of ids) {
+      expect(files[0].content).toContain(
+        `[Page ${id}](pages/${fileOf(`Page ${id}`)})`,
+      );
+      for (const page of pages) {
+        if (page.content.startsWith(`# Page ${id}\n`)) continue;
+        expect(page.content).toContain(`[Page ${id}](${fileOf(`Page ${id}`)})`);
+      }
+    }
+
+    // The same pages in another order get the same names.
+    const reversed = buildKtFiles(
+      { ...knowledge, pages: [...knowledge.pages].reverse() },
+      KT_SNAPSHOT,
+    );
+    expect(reversed.map((file) => file.path).sort()).toEqual(
+      files.map((file) => file.path).sort(),
+    );
+  });
 });
 
 describe("shell safety", () => {

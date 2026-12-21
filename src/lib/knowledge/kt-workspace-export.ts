@@ -34,7 +34,7 @@ export {
   KT_META_FILE,
   KT_PAGES_DIR,
   ktPageFileName,
-  ktPagePath,
+  ktPagePaths,
   ktUsageGuidance,
 } from "./kt-format";
 export type { KtFile } from "./kt-format";
@@ -64,7 +64,7 @@ function encodePayload(text: string): string {
 
 /**
  * Commands that write one file. Paths are built only from the KT constants
- * and `ktPageFileName`'s sanitized output, so they are safe to inline;
+ * and `ktPageFileNames`' sanitized output, so they are safe to inline;
  * content only ever appears base64-encoded. Chunks are split on 4-char
  * boundaries so each decodes independently.
  */

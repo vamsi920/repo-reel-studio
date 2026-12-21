@@ -4,6 +4,7 @@ import {
   KtTutorialComposition,
   buildBeatContexts,
 } from "#/components/features/kt-video/tutorial/tutorial-composition";
+import { AnimatedDiagram } from "#/components/features/kt-video/tutorial/animated-diagram";
 import type {
   KtTutorial,
   TutorialBeat,
@@ -359,5 +360,47 @@ describe("KtTutorialComposition", () => {
 
     render(<KtTutorialComposition tutorial={tutorialOf([])} />);
     expect(screen.getByText("KT$VIDEO_NO_ELIGIBLE_SCENES")).toBeInTheDocument();
+  });
+});
+
+describe("AnimatedDiagram", () => {
+  it("draws an arrow that ends on a subgraph's frame", () => {
+    const box = { x: 0, y: 0, width: 100, height: 40 };
+    const { container } = render(
+      <AnimatedDiagram
+        diagram={{
+          id: "d",
+          kind: "flowchart",
+          direction: "DOWN",
+          mermaid: "",
+          nodes: [
+            { ...box, id: "User", label: "User", shape: "rect" },
+            { ...box, id: "Api", label: "Api", shape: "rect", group: "g" },
+          ],
+          edges: [
+            {
+              id: "e0",
+              from: "User",
+              to: "g",
+              style: "solid",
+              points: [
+                { x: 50, y: 40 },
+                { x: 50, y: 90 },
+              ],
+            },
+          ],
+          groups: [{ ...box, id: "g", label: "Backend" }],
+          messages: [],
+          width: 100,
+          height: 200,
+        }}
+        visual={{ kind: "diagram", diagramId: "d", focusNodes: ["User"] }}
+        previous={null}
+        introduce
+        relativeFrame={200}
+      />,
+    );
+
+    expect(container.querySelectorAll("path[marker-end]")).toHaveLength(1);
   });
 });

@@ -6,6 +6,7 @@ import {
   findKnowledgeForConversation,
   KT_DOCS_SUFFIX_MAX_CHARS,
 } from "#/lib/knowledge/kt-agent-context";
+import { buildKtFiles } from "#/lib/knowledge/kt-format";
 import { KT_KNOWLEDGE, KT_SNAPSHOT } from "./kt-fixtures";
 
 describe("buildKnowledgeSystemSuffix", () => {
@@ -46,6 +47,22 @@ describe("buildKtPagePointers", () => {
 
     expect(pointers).toContain(".neodevex/kt/pages/payments-flow.md");
     expect(pointers).not.toContain("checkout.md");
+  });
+
+  it("points at the file a page with a clashing id was written to", () => {
+    const [payments, checkout] = KT_KNOWLEDGE.pages;
+    const knowledge = {
+      ...KT_KNOWLEDGE,
+      pages: [payments, { ...checkout, id: "Payments.Flow" }],
+    };
+    const written = buildKtFiles(knowledge, KT_SNAPSHOT).map((f) => f.path);
+
+    const pointed = ["payments capture", "checkout cart"].map(
+      (task) => /-> (\S+)/.exec(buildKtPagePointers(knowledge, task))?.[1],
+    );
+
+    expect(new Set(pointed).size).toBe(2);
+    expect(written).toEqual(expect.arrayContaining(pointed));
   });
 
   it("adds nothing when no page matches", () => {

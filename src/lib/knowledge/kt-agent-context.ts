@@ -11,7 +11,7 @@ import {
   KT_DOCS_BLOCK_END,
   KT_DOCS_BLOCK_START,
   KT_INDEX_FILE,
-  ktPagePath,
+  ktPagePaths,
   ktUsageGuidance,
   shortSha,
 } from "./kt-format";
@@ -47,10 +47,11 @@ export function buildKnowledgeSystemSuffix(
   const pages = [...knowledge.pages].sort(
     (a, b) => rank[a.importance] - rank[b.importance],
   );
+  const paths = ktPagePaths(knowledge.pages);
   const lines: string[] = [];
   let length = header.length + KT_DOCS_BLOCK_END.length + 2;
   for (const page of pages) {
-    const line = `- ${page.title} -> ${ktPagePath(page.id)}`;
+    const line = `- ${page.title} -> ${paths.get(page.id)}`;
     if (length + line.length + 1 > KT_DOCS_SUFFIX_MAX_CHARS) break;
     lines.push(line);
     length += line.length + 1;
@@ -172,11 +173,12 @@ export function buildKtPagePointers(
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_RELEVANT_PAGES);
   if (scored.length === 0) return "";
+  const paths = ktPagePaths(knowledge.pages);
 
   return [
     KT_DOCS_BLOCK_START,
     `Relevant KT docs (see ${KT_INDEX_FILE}; written at commit ${shortSha(knowledge.commitSha)}, trust the code if they disagree):`,
-    ...scored.map(({ page }) => `- ${page.title} -> ${ktPagePath(page.id)}`),
+    ...scored.map(({ page }) => `- ${page.title} -> ${paths.get(page.id)}`),
     KT_DOCS_BLOCK_END,
   ].join("\n");
 }

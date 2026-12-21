@@ -16,7 +16,7 @@ import {
   exportKtToWorkspace,
   readWorkspaceKtCommit,
 } from "#/lib/knowledge/kt-workspace-export";
-import { KT_INDEX_FILE, ktPagePath } from "#/lib/knowledge/kt-format";
+import { KT_INDEX_FILE, ktPagePaths } from "#/lib/knowledge/kt-format";
 import { loadPersistedKnowledge } from "#/lib/knowledge/persisted-knowledge";
 import { generateKnowledge } from "#/lib/knowledge/generate-knowledge";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
@@ -101,6 +101,7 @@ export function summarizeKnowledge(
   from: TestKtState["from"],
 ): TestKtState {
   const rank = { high: 0, medium: 1, low: 2 } as const;
+  const paths = ktPagePaths(knowledge.pages);
   return {
     status: "available",
     from,
@@ -113,7 +114,7 @@ export function summarizeKnowledge(
       .map((p) => ({
         id: p.id,
         title: p.title,
-        path: ktPagePath(p.id),
+        path: paths.get(p.id)!,
         importance: p.importance,
       })),
     indexPath: KT_INDEX_FILE,

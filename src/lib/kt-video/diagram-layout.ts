@@ -133,6 +133,9 @@ export async function layoutGraph(
     })),
   ];
 
+  const nodeIds = new Set(parsed.nodes.map((n) => n.id));
+  const elkId = (id: string) => (nodeIds.has(id) ? id : `group:${id}`);
+
   const graph = {
     id: "root",
     layoutOptions: {
@@ -150,8 +153,8 @@ export async function layoutGraph(
     children,
     edges: parsed.edges.map((e) => ({
       id: e.id,
-      sources: [e.from],
-      targets: [e.to],
+      sources: [elkId(e.from)],
+      targets: [elkId(e.to)],
     })),
   };
 
@@ -233,8 +236,9 @@ export async function layoutGraph(
         section.endPoint,
       ];
     } else {
-      const a = nodes.find((n) => n.id === e.from);
-      const b = nodes.find((n) => n.id === e.to);
+      const boxes = [...nodes, ...groups];
+      const a = boxes.find((n) => n.id === e.from);
+      const b = boxes.find((n) => n.id === e.to);
       points =
         a && b
           ? [
@@ -308,9 +312,17 @@ export async function layoutDiagram(
  */
 export function revealOrder(diagram: TutorialDiagram): string[] {
   if (diagram.kind === "sequence") return diagram.nodes.map((n) => n.id);
+  const nodeIds = new Set(diagram.nodes.map((n) => n.id));
+  // An arrow to or from a subgraph reaches every node inside it.
+  const nodesAt = (id: string) =>
+    nodeIds.has(id)
+      ? [id]
+      : diagram.nodes.filter((n) => n.group === id).map((n) => n.id);
   const inDegree = new Map<string, number>(diagram.nodes.map((n) => [n.id, 0]));
   for (const e of diagram.edges) {
-    inDegree.set(e.to, (inDegree.get(e.to) ?? 0) + 1);
+    for (const id of nodesAt(e.to)) {
+      inDegree.set(id, (inDegree.get(id) ?? 0) + 1);
+    }
   }
   const byPosition = [...diagram.nodes].sort((a, b) =>
     diagram.direction === "RIGHT"
@@ -327,8 +339,8 @@ export function revealOrder(diagram: TutorialDiagram): string[] {
     seen.add(id);
     order.push(id);
     diagram.edges
-      .filter((e) => e.from === id)
-      .map((e) => e.to)
+      .filter((e) => nodesAt(e.from).includes(id))
+      .flatMap((e) => nodesAt(e.to))
       .forEach((next) => queue.push(next));
   };
   while (queue.length) visit(queue.shift() as string);

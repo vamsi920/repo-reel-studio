@@ -134,6 +134,7 @@ export interface DiagramNode {
 
 export interface DiagramEdge {
   id: string;
+  /** A node id, or a group id for an arrow to or from a whole subgraph. */
   from: string;
   to: string;
   label?: string;

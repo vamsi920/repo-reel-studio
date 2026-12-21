@@ -935,9 +935,10 @@ export function buildDeterministicScript(ctx: ScriptContext): GeneratedScript {
         const parts = ids.map((nodeId) => {
           const node = diagram.nodes.find((n) => n.id === nodeId)!;
           const outgoing = diagram.edges.filter((e) => e.from === nodeId);
+          const boxes = [...diagram.nodes, ...diagram.groups];
           const targets = outgoing.map(
             (e) =>
-              `${diagram.nodes.find((n) => n.id === e.to)?.label.split("\n")[0] ?? e.to}${e.label ? ` (${e.label})` : ""}`,
+              `${boxes.find((n) => n.id === e.to)?.label.split("\n")[0] ?? e.to}${e.label ? ` (${e.label})` : ""}`,
           );
           const doc = sentencesMentioning(
             ctx.pageMarkdown,

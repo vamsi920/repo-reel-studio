@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { layoutDiagram, revealOrder } from "#/lib/kt-video/diagram-layout";
 import { cleanLabel, parseMermaid } from "#/lib/kt-video/mermaid-parse";
 
 describe("parseMermaid", () => {
@@ -117,6 +118,80 @@ B -.maybe.-> D`;
       "A>C",
       "B>C",
     ]);
+  });
+
+  it("connects an arrow to a subgraph to its frame, not to an extra box", async () => {
+    const source = `graph TD
+  User --> api
+  subgraph api [API layer]
+    Router --> Handler
+  end
+  subgraph data [Data]
+    Store
+  end
+  api -->|reads| data
+  data --> Backup`;
+    const parsed = parseMermaid(source)!;
+
+    expect(parsed.nodes.map((n) => n.id)).toEqual([
+      "User",
+      "Router",
+      "Handler",
+      "Store",
+      "Backup",
+    ]);
+    expect(parsed.edges.map((e) => `${e.from}>${e.to}`)).toEqual([
+      "User>api",
+      "Router>Handler",
+      "api>data",
+      "data>Backup",
+    ]);
+
+    const laid = await layoutDiagram("d", parsed, source);
+    expect(laid.nodes).toHaveLength(5);
+    // The arrow ends on the frame's border.
+    const frame = laid.groups.find((g) => g.id === "api")!;
+    const end = laid.edges[0].points.at(-1)!;
+    const near = (a: number, b: number) => Math.abs(a - b) < 1;
+    expect(
+      near(end.x, frame.x) ||
+        near(end.x, frame.x + frame.width) ||
+        near(end.y, frame.y) ||
+        near(end.y, frame.y + frame.height),
+    ).toBe(true);
+    // Only real boxes are revealed, still in the direction of the flow.
+    expect(revealOrder(laid)).toEqual([
+      "User",
+      "Router",
+      "Handler",
+      "Store",
+      "Backup",
+    ]);
+  });
+
+  it("keeps an arrow to a subgraph that has no frame of its own", async () => {
+    const source = `graph TD
+  User --> cloud
+  subgraph cloud [Cloud]
+    subgraph vpc [VPC]
+      App --> Db
+    end
+  end
+  App --> later
+  subgraph later [Coming later]
+  end`;
+    const parsed = parseMermaid(source)!;
+
+    // Only `vpc` is framed; an empty subgraph is drawn as a box, as Mermaid does.
+    expect(parsed.edges.map((e) => `${e.from}>${e.to}`)).toEqual([
+      "User>vpc",
+      "App>Db",
+      "App>later",
+    ]);
+    expect(parsed.nodes.find((n) => n.id === "later")?.label).toBe(
+      "Coming later",
+    );
+    await expect(layoutDiagram("d", parsed, source)).resolves.toBeDefined();
   });
 
   it("reads a sequence diagram with participants, blocks and reply arrows", () => {

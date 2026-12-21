@@ -269,6 +269,55 @@ const FLOW_IGNORED =
 const STATE_DECL_RE =
   /^state\s+(?:"([^"]*)"\s+as\s+)?([\p{L}\p{N}_.-]+)\s*(<<\w+>>)?\s*(\{)?$/u;
 
+/**
+ * An arrow can name a subgraph (`User --> api`), also before the subgraph is
+ * declared, so the id was read as a node and drawn as an extra box. Removes
+ * those nodes and leaves the arrow on the subgraph's frame. Returns the ids
+ * of the subgraphs that get a frame: those holding nodes of their own.
+ */
+function connectSubgraphs(
+  scan: FlowchartScan,
+  parentOf: Map<string, string | undefined>,
+): Set<string> {
+  const mentioned = new Map<string, string>();
+  for (const { id, label } of scan.groups) {
+    const node = scan.nodes.get(id);
+    // `subgraph Api` with a node `Api` inside it: that node is a real box.
+    if (node && node.group !== id) {
+      mentioned.set(id, label);
+      scan.nodes.delete(id);
+    }
+  }
+  const framed = new Set<string>();
+  for (const node of scan.nodes.values()) {
+    if (node.group) framed.add(node.group);
+  }
+
+  const isWithin = (id: string, outer: string): boolean => {
+    const parent = parentOf.get(id);
+    return (
+      parent !== undefined && (parent === outer || isWithin(parent, outer))
+    );
+  };
+  const endpoint = new Map<string, string>();
+  for (const [id, label] of mentioned) {
+    if (framed.has(id)) continue;
+    // Only frames around nodes are drawn; one that just wraps other
+    // subgraphs is stood for by the first of those.
+    const inner = scan.groups.find(
+      (g) => framed.has(g.id) && isWithin(g.id, id),
+    );
+    if (inner) endpoint.set(id, inner.id);
+    // Mermaid draws an empty subgraph as a plain box.
+    else scan.nodes.set(id, { id, label, shape: "rect" });
+  }
+  for (const edge of scan.edges) {
+    edge.from = endpoint.get(edge.from) ?? edge.from;
+    edge.to = endpoint.get(edge.to) ?? edge.to;
+  }
+  return framed;
+}
+
 function parseFlowchart(
   lines: string[],
   kind: "flowchart" | "state",
@@ -287,6 +336,7 @@ function parseFlowchart(
     groups: [],
   };
   const groupStack: string[] = [];
+  const parentOf = new Map<string, string | undefined>();
   let inNote = false;
 
   for (const raw of lines.slice(1)) {
@@ -301,6 +351,7 @@ function parseFlowchart(
         const label = cleanLabel(titled ? titled[2] : spec);
         if (!scan.groups.some((g) => g.id === id)) {
           scan.groups.push({ id, label });
+          parentOf.set(id, groupStack[groupStack.length - 1]);
         }
         groupStack.push(id);
         continue;
@@ -367,6 +418,7 @@ function parseFlowchart(
     }
   }
 
+  const framed = connectSubgraphs(scan, parentOf);
   const nodes = [...scan.nodes.values()];
   if (nodes.length < 2) return null;
   return {
@@ -374,7 +426,7 @@ function parseFlowchart(
     direction,
     nodes,
     edges: scan.edges,
-    groups: scan.groups.filter((g) => nodes.some((n) => n.group === g.id)),
+    groups: scan.groups.filter((g) => framed.has(g.id)),
     messages: [],
   };
 }
