@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { resolveImportPath } from "#/lib/codegraph/import-resolution";
+import {
+  createPythonImportResolver,
+  resolveImportPath,
+} from "#/lib/codegraph/import-resolution";
 
 describe("resolveImportPath", () => {
   it("returns null for a non-relative specifier", () => {
@@ -129,5 +132,102 @@ describe("resolveImportPath", () => {
     );
 
     expect(result).toBe(file);
+  });
+});
+
+describe("createPythonImportResolver", () => {
+  /** `files` maps each repository file to the modules it imports. */
+  const resolve = (
+    files: Record<string, string[]>,
+    from: string,
+    source: string,
+    names: string[] = [],
+  ) => {
+    const paths = Object.keys(files);
+    const resolver = createPythonImportResolver(
+      paths,
+      paths.flatMap((path) => files[path].map((s) => ({ path, source: s }))),
+      (path) => path.endsWith(".py") && paths.includes(path),
+    );
+    return resolver(from, source, names);
+  };
+
+  const app = {
+    "app/__init__.py": [],
+    "app/main.py": ["app.models", "redis"],
+    "app/models.py": [],
+    "app/redis.py": ["redis"],
+    "app/db/__init__.py": [],
+    "app/db/session.py": [],
+    "tests/test_main.py": ["app.main"],
+  };
+
+  it.each([
+    ["app.models", ["User"], ["app/models.py"]],
+    ["app.models", [], ["app/models.py"]],
+    ["app.db", ["engine"], ["app/db/__init__.py"]],
+    ["app", ["models", "db"], ["app/models.py", "app/db/__init__.py"]],
+    ["app", ["models", "VERSION"], ["app/models.py", "app/__init__.py"]],
+    ["app.missing", ["x"], []],
+  ])("resolves %s (%j) from the repository root", (source, names, expected) => {
+    expect(resolve(app, "app/main.py", source, names)).toEqual(expected);
+    expect(resolve(app, "tests/test_main.py", source, names)).toEqual(expected);
+  });
+
+  it("finds src/ layouts, nested projects and sibling projects of a monorepo", () => {
+    const repo = {
+      "src/shop/__init__.py": [],
+      "src/shop/cart.py": [],
+      "tests/test_cart.py": [],
+      "services/api/orders/views.py": ["orders.models"],
+      "services/api/orders/models.py": [],
+      "packages/core/pyproject.toml": [],
+      "packages/core/src/core/log.py": [],
+    };
+
+    expect(resolve(repo, "tests/test_cart.py", "shop.cart")).toEqual([
+      "src/shop/cart.py",
+    ]);
+    expect(
+      resolve(repo, "services/api/orders/views.py", "orders.models"),
+    ).toEqual(["services/api/orders/models.py"]);
+    expect(resolve(repo, "services/api/orders/views.py", "core.log")).toEqual([
+      "packages/core/src/core/log.py",
+    ]);
+  });
+
+  it("lets a plain script import the file next to it", () => {
+    const repo = { "scripts/run.py": ["helpers"], "scripts/helpers.py": [] };
+
+    expect(resolve(repo, "scripts/run.py", "helpers")).toEqual([
+      "scripts/helpers.py",
+    ]);
+  });
+
+  it("draws nothing for the standard library or an installed package", () => {
+    // `app/redis.py` is `app.redis`; `import redis` is the installed client,
+    // with or without an `__init__.py` to say so.
+    expect(resolve(app, "app/main.py", "redis")).toEqual([]);
+    const { "app/__init__.py": _init, ...namespaced } = app;
+    expect(resolve(namespaced, "app/main.py", "redis")).toEqual([]);
+
+    const shadowing = { "run.py": ["logging"], "logging.py": [] };
+    expect(resolve(shadowing, "run.py", "logging")).toEqual([]);
+
+    // Two projects could provide it, so neither is guessed.
+    const twins = {
+      "main.py": [],
+      "a/setup.py": [],
+      "a/util.py": [],
+      "b/setup.py": [],
+      "b/util.py": [],
+    };
+    expect(resolve(twins, "main.py", "util")).toEqual([]);
+  });
+
+  it("resolves the submodule named by a relative import", () => {
+    expect(resolve(app, "app/main.py", ".", ["models"])).toEqual([
+      "app/models.py",
+    ]);
   });
 });

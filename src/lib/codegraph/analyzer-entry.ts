@@ -29,7 +29,10 @@ import {
   type SubsystemHint,
 } from "./hierarchy";
 import { resolveCalleeFile } from "./call-resolution";
-import { resolveImportPath } from "./import-resolution";
+import {
+  createPythonImportResolver,
+  resolveImportPath,
+} from "./import-resolution";
 import { shardName } from "./shard-name";
 import { selectFilesToAnalyze } from "./file-selection";
 import { walk } from "./repo-walk";
@@ -130,7 +133,8 @@ async function main(): Promise<void> {
   const analysed: {
     path: string;
     functions: string[];
-    imports: { source: string }[];
+    /** `names`: what a Python `from … import …` takes from the module. */
+    imports: { source: string; names: string[] }[];
     calls: { caller: string; callee: string }[];
   }[] = [];
 
@@ -178,10 +182,16 @@ async function main(): Promise<void> {
             : "simple",
     });
 
+    const lines = path.endsWith(".py") ? content.split("\n") : [];
     analysed.push({
       path,
       functions: structure.functions.map((fn) => fn.name),
-      imports: structure.imports.map((imp) => ({ source: imp.source })),
+      imports: structure.imports.map((imp) => ({
+        source: imp.source,
+        names: /^\s*from\b/.test(lines[imp.lineNumber - 1] ?? "")
+          ? imp.specifiers
+          : [],
+      })),
       calls: callGraph.map((entry) => ({
         caller: entry.caller,
         callee: entry.callee,
@@ -202,14 +212,27 @@ async function main(): Promise<void> {
     }
   }
 
+  const isAnalysed = (candidate: string) => byPath.has(candidate);
+  const resolvePythonImport = createPythonImportResolver(
+    allFiles.map((file) => relative(repoRoot, file)),
+    analysed
+      .filter((file) => file.path.endsWith(".py"))
+      .flatMap(({ path, imports }) =>
+        imports.map(({ source }) => ({ path, source })),
+      ),
+    isAnalysed,
+  );
+
   for (const file of analysed) {
-    for (const imp of file.imports) {
-      const target = resolveImportPath(file.path, imp.source, (candidate) =>
-        byPath.has(candidate),
-      );
-      if (target && target !== file.path)
-        builder.addImportEdge(file.path, target);
-    }
+    const targets = new Set(
+      file.imports.flatMap((imp) =>
+        file.path.endsWith(".py")
+          ? resolvePythonImport(file.path, imp.source, imp.names)
+          : (resolveImportPath(file.path, imp.source, isAnalysed) ?? []),
+      ),
+    );
+    targets.delete(file.path);
+    for (const target of targets) builder.addImportEdge(file.path, target);
     for (const call of file.calls) {
       // Prefer the calling file's own definition over the ambiguous
       // cross-file map -- see call-resolution.ts.

@@ -25408,25 +25408,114 @@ function withoutCompiledExtension(path) {
   }
   return null;
 }
-function resolvePythonImport(fromDir, source, hasFile) {
+function pythonRelativeBase(fromDir, source) {
   const [, dots, rest] = /^(\.+)(.*)$/.exec(source);
-  const joined = resolvePath(
+  return resolvePath(
     "/",
     fromDir,
     "../".repeat(dots.length - 1),
     rest.replace(/\./g, "/")
   ).slice(1);
-  const candidates = [
-    ...rest ? [`${joined}.py`] : [],
-    joined ? `${joined}/__init__.py` : "__init__.py"
-  ];
+}
+function pythonModuleFile(base, hasFile) {
+  const candidates = base ? [`${base}.py`, `${base}/__init__.py`] : ["__init__.py"];
   return candidates.find(hasFile) ?? null;
+}
+var dirOf2 = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+var inDir = (dir, name) => dir ? `${dir}/${name}` : name;
+function withAncestors(dir) {
+  const dirs = [dir];
+  while (dirs[dirs.length - 1]) dirs.push(dirOf2(dirs[dirs.length - 1]));
+  return dirs;
+}
+var PYTHON_STDLIB = new Set(
+  `__future__ abc aifc annotationlib antigravity argparse array ast asynchat
+  asyncio asyncore atexit audioop base64 bdb binascii binhex bisect builtins bz2
+  cProfile calendar cgi cgitb chunk cmath cmd code codecs codeop collections
+  colorsys compileall compression concurrent configparser contextlib contextvars
+  copy copyreg crypt csv ctypes curses dataclasses datetime dbm decimal difflib
+  dis distutils doctest dummy_threading email encodings ensurepip enum errno
+  faulthandler fcntl filecmp fileinput fnmatch formatter fractions ftplib
+  functools gc genericpath getopt getpass gettext glob graphlib grp gzip hashlib
+  heapq hmac html http idlelib imaplib imghdr imp importlib inspect io ipaddress
+  itertools json keyword lib2to3 linecache locale logging lzma macpath mailbox
+  mailcap marshal math mimetypes mmap modulefinder msilib msvcrt multiprocessing
+  netrc nis nntplib nt ntpath nturl2path numbers opcode operator optparse os
+  ossaudiodev parser pathlib pdb pickle pickletools pipes pkgutil platform
+  plistlib poplib posix posixpath pprint profile pstats pty pwd py_compile pyclbr
+  pydoc pydoc_data pyexpat queue quopri random re readline reprlib resource
+  rlcompleter runpy sched secrets select selectors shelve shlex shutil signal
+  site smtpd smtplib sndhdr socket socketserver spwd sqlite3 sre_compile
+  sre_constants sre_parse ssl stat statistics string stringprep struct subprocess
+  sunau symbol symtable sys sysconfig syslog tabnanny tarfile telnetlib tempfile
+  termios textwrap this threading time timeit tkinter token tokenize tomllib
+  trace traceback tracemalloc tty turtle turtledemo types typing unicodedata
+  unittest urllib uu uuid venv warnings wave weakref webbrowser winreg winsound
+  wsgiref xdrlib xml xmlrpc zipapp zipfile zipimport zlib zoneinfo`.split(
+    /\s+/
+  )
+);
+var PYTHON_PROJECT_FILES = ["pyproject.toml", "setup.py", "setup.cfg"];
+function createPythonImportResolver(files, imports, hasFile) {
+  const pythonDirs = new Set(
+    files.filter((file2) => file2.endsWith(".py")).flatMap((file2) => withAncestors(dirOf2(file2)))
+  );
+  const packages = new Set(
+    files.filter((file2) => /(^|\/)__init__\.py$/.test(file2)).map(dirOf2)
+  );
+  for (const { path, source } of imports) {
+    if (source.startsWith(".")) {
+      packages.add(dirOf2(path));
+      continue;
+    }
+    for (const root of withAncestors(dirOf2(path))) {
+      let dir = root;
+      for (const segment of source.split(".")) {
+        dir = inDir(dir, segment);
+        if (!pythonDirs.has(dir)) break;
+        packages.add(dir);
+      }
+    }
+  }
+  packages.delete("");
+  const withSrc = (dir) => [dir, inDir(dir, "src")].filter((root) => !packages.has(root));
+  const projectRoots = [
+    ...new Set(
+      files.filter(
+        (file2) => PYTHON_PROJECT_FILES.includes(file2.slice(file2.lastIndexOf("/") + 1))
+      ).map(dirOf2)
+    )
+  ].flatMap(withSrc);
+  const filesAt = (base, names) => {
+    const submodules = names.map(
+      (name) => pythonModuleFile(inDir(base, name), hasFile)
+    );
+    const found = submodules.filter((file2) => file2 !== null);
+    if (names.length === 0 || submodules.includes(null)) {
+      const own = pythonModuleFile(base, hasFile);
+      if (own) found.push(own);
+    }
+    return found;
+  };
+  return (fromPath, source, names) => {
+    const fromDir = dirOf2(fromPath);
+    if (source.startsWith("."))
+      return filesAt(pythonRelativeBase(fromDir, source), names);
+    if (!source || PYTHON_STDLIB.has(source.split(".")[0])) return [];
+    const modulePath = source.replace(/\./g, "/");
+    for (const root of withAncestors(fromDir).flatMap(withSrc)) {
+      const found = filesAt(inDir(root, modulePath), names);
+      if (found.length > 0) return found;
+    }
+    const elsewhere = projectRoots.map((root) => filesAt(inDir(root, modulePath), names)).filter((found) => found.length > 0);
+    return elsewhere.length === 1 ? elsewhere[0] : [];
+  };
 }
 function resolveImportPath(fromPath, source, hasFile) {
   if (!source.startsWith(".")) return null;
-  const fromDir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
+  const fromDir = dirOf2(fromPath);
   if (fromPath.endsWith(".py"))
-    return resolvePythonImport(fromDir, source, hasFile);
+    return pythonModuleFile(pythonRelativeBase(fromDir, source), hasFile);
   const joined = resolvePath("/", fromDir, source).slice(1);
   const candidates = [
     joined,
@@ -25827,10 +25916,14 @@ async function main() {
       tags: [],
       complexity: content.length > 4e4 ? "complex" : content.length > 8e3 ? "moderate" : "simple"
     });
+    const lines = path.endsWith(".py") ? content.split("\n") : [];
     analysed.push({
       path,
       functions: structure.functions.map((fn) => fn.name),
-      imports: structure.imports.map((imp) => ({ source: imp.source })),
+      imports: structure.imports.map((imp) => ({
+        source: imp.source,
+        names: /^\s*from\b/.test(lines[imp.lineNumber - 1] ?? "") ? imp.specifiers : []
+      })),
       calls: callGraph.map((entry) => ({
         caller: entry.caller,
         callee: entry.callee
@@ -25845,16 +25938,22 @@ async function main() {
       if (!functionOwner.has(name)) functionOwner.set(name, file2.path);
     }
   }
+  const isAnalysed = (candidate) => byPath.has(candidate);
+  const resolvePythonImport = createPythonImportResolver(
+    allFiles.map((file2) => relative(repoRoot, file2)),
+    analysed.filter((file2) => file2.path.endsWith(".py")).flatMap(
+      ({ path, imports }) => imports.map(({ source }) => ({ path, source }))
+    ),
+    isAnalysed
+  );
   for (const file2 of analysed) {
-    for (const imp of file2.imports) {
-      const target = resolveImportPath(
-        file2.path,
-        imp.source,
-        (candidate) => byPath.has(candidate)
-      );
-      if (target && target !== file2.path)
-        builder.addImportEdge(file2.path, target);
-    }
+    const targets = new Set(
+      file2.imports.flatMap(
+        (imp) => file2.path.endsWith(".py") ? resolvePythonImport(file2.path, imp.source, imp.names) : resolveImportPath(file2.path, imp.source, isAnalysed) ?? []
+      )
+    );
+    targets.delete(file2.path);
+    for (const target of targets) builder.addImportEdge(file2.path, target);
     for (const call of file2.calls) {
       const calleeFile = resolveCalleeFile(
         file2.path,
