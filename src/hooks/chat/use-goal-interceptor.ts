@@ -5,6 +5,7 @@ import { startGoal } from "#/hooks/mutation/conversation-mutation-utils";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { I18nKey } from "#/i18n/declaration";
 import { GOAL_COMMAND } from "#/utils/constants";
+import { setConversationState } from "#/utils/conversation-local-storage";
 
 const GOAL_PREFIX = `${GOAL_COMMAND} `;
 
@@ -52,6 +53,10 @@ export const useGoalInterceptor = (
       if (maxIterations && maxIterations >= 1) {
         request.max_iterations = maxIterations;
       }
+
+      // No chat message comes back for this command, so nothing else clears
+      // its saved draft and a reload would put it back in the box.
+      setConversationState(conversationId, { draftMessage: null });
 
       startGoal(conversationId, request).catch((err: unknown) => {
         const fallback = t(I18nKey.GOAL$START_FAILED);

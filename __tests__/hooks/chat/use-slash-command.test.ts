@@ -10,6 +10,14 @@ import {
 } from "#/api/backend-registry/active-store";
 import type { Backend } from "#/api/backend-registry/types";
 
+// The menu in Spanish, so copy that skips translation shows up as English.
+vi.mock("react-i18next", async () => {
+  const { default: translations } = await import("#/i18n/translation.json");
+  const t = (key: keyof typeof translations, values?: { model?: string }) =>
+    (translations[key]?.es ?? key).replace("{{model}}", values?.model ?? "");
+  return { useTranslation: () => ({ t }) };
+});
+
 const mockSkills = vi.hoisted(() => ({
   data: undefined as unknown[] | undefined,
   isLoading: false,
@@ -280,7 +288,21 @@ describe("useSlashCommand", () => {
     expect(
       result.current.filteredItems.find((i) => i.command === "/model free")
         ?.skill.content,
-    ).toBe("Switch to OpenHands GLM-5.2 (free)");
+    ).toBe("Cambiar a OpenHands GLM-5.2 (free)");
+  });
+
+  it("describes the built-in commands in the user's language", () => {
+    const ref = makeChatInputRef();
+
+    const { result } = renderHook(() => useSlashCommand(ref));
+
+    expect(
+      result.current.filteredItems.map((i) => [i.command, i.skill.content]),
+    ).toEqual([
+      ["/btw", expect.stringContaining("Haz una pregunta aparte")],
+      ["/model", expect.stringContaining("Muestra los perfiles LLM")],
+      ["/goal", expect.stringContaining("Guía al agente")],
+    ]);
   });
 
   it("filters saved LLM profile suggestions by profile name or model", () => {

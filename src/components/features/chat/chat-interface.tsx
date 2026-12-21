@@ -58,6 +58,7 @@ import {
 } from "#/components/features/thinking-graph/chat-view-toggle";
 import { GraphTranscript } from "#/components/features/thinking-graph/graph-transcript";
 import { useChatSurface } from "#/context/chat-surface-context";
+import { setConversationState } from "#/utils/conversation-local-storage";
 
 function getEntryPoint(
   hasRepository: boolean | null,
@@ -70,7 +71,12 @@ function getEntryPoint(
 
 export function ChatInterface() {
   const { trackInitialQuerySubmitted, trackUserMessageSent } = useTracking();
-  const { setMessageToSend } = useConversationStore();
+  const {
+    setMessageToSend,
+    restoreMessageToInputIfEmpty,
+    addImages,
+    addFiles,
+  } = useConversationStore();
   const { errorMessage, errorCode, removeErrorMessage, setErrorMessage } =
     useErrorMessageStore();
   const authRecoveryPath = getAuthRecoveryPath(errorCode);
@@ -174,6 +180,8 @@ export function ChatInterface() {
 
   const { selectedRepository, replayJson } = useInitialQueryStore();
   const { conversationId } = useOptionalConversationId();
+  const currentConversationIdRef = React.useRef(conversationId);
+  currentConversationIdRef.current = conversationId;
 
   // The live goal banner renders in the scroll stream but advances via store
   // updates (in-progress goal events are filtered out of `renderableEvents`),
@@ -319,6 +327,27 @@ export function ChatInterface() {
   const isHistoryLoading = !showConversationMessages;
   const isChatLoading = isHistoryLoading && !isTask;
 
+  /**
+   * The composer empties itself on submit, so a message that could not be sent
+   * is put back with its attachments. In another chat by now, only the text is
+   * kept, as the draft of the chat it was written in.
+   */
+  const restoreUnsentMessage = (
+    content: string,
+    images: File[],
+    files: File[],
+  ) => {
+    if (currentConversationIdRef.current !== conversationId) {
+      if (conversationId && content.trim()) {
+        setConversationState(conversationId, { draftMessage: content });
+      }
+      return;
+    }
+    if (content) restoreMessageToInputIfEmpty(content);
+    if (images.length > 0) addImages(images);
+    if (files.length > 0) addFiles(files);
+  };
+
   const handleSendMessage = async (
     content: string,
     originalImages: File[],
@@ -371,8 +400,12 @@ export function ChatInterface() {
       // English baked outside any JSX subtree (invisible to the jsx-only
       // i18next lint rule) and redundant with that styling.
       displayErrorToast(validation.errorMessage);
+      restoreUnsentMessage(content, images, files);
       return; // Stop processing if validation fails
     }
+
+    // Before the uploads: afterwards the user may already be typing again.
+    setMessageToSend("");
 
     let imageUrls: string[];
     let skippedFiles: { reason: string }[];
@@ -391,12 +424,23 @@ export function ChatInterface() {
           ? attachmentError.message
           : t(I18nKey.CHAT_INTERFACE$FAILED_TO_SEND_MESSAGE);
       displayErrorToast(attachmentErrorMessage);
+      restoreUnsentMessage(content, images, files);
       return;
     }
 
     const timestamp = new Date().toISOString();
 
     skippedFiles.forEach((f) => displayErrorToast(f.reason));
+
+    // Nothing survived the upload: there is no message to send.
+    if (
+      !content.trim() &&
+      imageUrls.length === 0 &&
+      uploadedFiles.length === 0
+    ) {
+      restoreUnsentMessage(content, images, files);
+      return;
+    }
 
     const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
     const prompt =
@@ -423,7 +467,6 @@ export function ChatInterface() {
     // latest message even if the user had scrolled up. This also re-arms
     // autoScroll so the streamed agent reply auto-follows.
     scrollDomToBottom();
-    setMessageToSend("");
 
     try {
       await send(

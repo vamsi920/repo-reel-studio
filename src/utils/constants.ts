@@ -1,4 +1,5 @@
 import { SlashCommandItem } from "#/hooks/chat/use-slash-command";
+import { I18nKey } from "#/i18n/declaration";
 
 export const JSON_VIEW_THEME = {
   base00: "transparent", // background
@@ -46,13 +47,16 @@ export const MODEL_AUTO_ARG = "auto";
 /** The /goal slash command — drives the agent toward an objective, judging completion each round. */
 export const GOAL_COMMAND = "/goal";
 
-/** Built-in slash commands surfaced in the menu for V1 conversations. */
+/**
+ * Built-in slash commands surfaced in the menu for V1 conversations. `content`
+ * is a translation key; `useSlashCommand` turns it into the visible text.
+ */
 export const BUILT_IN_COMMANDS: SlashCommandItem[] = [
   {
     skill: {
       name: "new",
       type: "agentskills",
-      content: "Creates a new conversation using the same runtime",
+      content: I18nKey.SLASH_COMMAND$NEW_DESCRIPTION,
       triggers: ["/new"],
     },
     command: "/new",
@@ -61,7 +65,7 @@ export const BUILT_IN_COMMANDS: SlashCommandItem[] = [
     skill: {
       name: "btw",
       type: "agentskills",
-      content: "Ask the agent a side question without derailing the main task",
+      content: I18nKey.SLASH_COMMAND$BTW_DESCRIPTION,
       triggers: [BTW_COMMAND],
     },
     command: BTW_COMMAND,
@@ -70,8 +74,7 @@ export const BUILT_IN_COMMANDS: SlashCommandItem[] = [
     skill: {
       name: "model",
       type: "agentskills",
-      content:
-        "List saved LLM profiles, or switch the conversation LLM profile with /model <name>",
+      content: I18nKey.SLASH_COMMAND$MODEL_DESCRIPTION,
       triggers: [MODEL_COMMAND],
     },
     command: MODEL_COMMAND,
@@ -80,8 +83,7 @@ export const BUILT_IN_COMMANDS: SlashCommandItem[] = [
     skill: {
       name: "goal",
       type: "agentskills",
-      content:
-        "Drive the agent toward an objective until a judge says it's done — /goal <objective> or /goal --max <n> <objective>",
+      content: I18nKey.SLASH_COMMAND$GOAL_DESCRIPTION,
       triggers: [GOAL_COMMAND],
     },
     command: GOAL_COMMAND,

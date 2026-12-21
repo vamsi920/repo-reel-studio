@@ -51,8 +51,9 @@ export function InteractiveChatBox({
       images,
       imagesMarkedUploadAsFile,
     );
-    onSubmit(message, imagesToEmbed, [...files, ...imagesAsFiles]);
+    // Cleared first: a send that fails its checks puts the attachments back.
     clearAllFiles();
+    onSubmit(message, imagesToEmbed, [...files, ...imagesAsFiles]);
   });
   const handleAfterModel = useGoalInterceptor(conversationId, handleAfterGoal);
   const handleSubmit = useModelInterceptor(conversationId, handleAfterModel);

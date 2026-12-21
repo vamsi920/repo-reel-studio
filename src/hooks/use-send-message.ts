@@ -43,14 +43,17 @@ export function useSendMessage() {
           };
         };
 
-        if (action === "message" && args?.content) {
+        const text = args?.content ?? "";
+        const imageUrls = args?.image_urls ?? [];
+
+        // An image on its own is a message too.
+        if (action === "message" && (text || imageUrls.length > 0)) {
           // Workspace memory rides above the user's text. Resends already
           // carry a block, so never stack a second one.
           const memory =
-            containsMemoryBlock(args.content) ||
-            args.content.includes(KT_DOCS_BLOCK_START)
+            containsMemoryBlock(text) || text.includes(KT_DOCS_BLOCK_START)
               ? ""
-              : buildMemoryContext(args.content);
+              : buildMemoryContext(text);
 
           // Auto mode: pick the model for this turn (and switch to it) before
           // sending. Scored on the user's own text, never the memory block.
@@ -59,25 +62,20 @@ export function useSendMessage() {
           if (conversationId) {
             await routeTurn({
               conversationId,
-              text: args.content,
-              hasImages: (args.image_urls?.length ?? 0) > 0,
+              text,
+              hasImages: imageUrls.length > 0,
             });
           }
 
           // Build agent-server message content array
-          const content: Array<MessageContent> = [
-            {
-              type: "text",
-              text: memory ? `${memory}\n\n${args.content}` : args.content,
-            },
-          ];
+          const content: Array<MessageContent> = [];
+          const fullText = memory ? `${memory}\n\n${text}` : text;
+          // Model providers refuse an empty text part.
+          if (fullText) content.push({ type: "text", text: fullText });
 
           // Add images if present - using SDK's ImageContent format
-          if (args.image_urls && args.image_urls.length > 0) {
-            content.push({
-              type: "image",
-              image_urls: args.image_urls,
-            });
+          if (imageUrls.length > 0) {
+            content.push({ type: "image", image_urls: imageUrls });
           }
 
           // Send via WebSocket context (uses correct host/port)

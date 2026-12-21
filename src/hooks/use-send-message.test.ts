@@ -108,6 +108,21 @@ describe("useSendMessage", () => {
     expect(message.content.map((part) => part.type)).toEqual(["text", "image"]);
   });
 
+  it("sends an image that has no text with it", async () => {
+    const { result } = renderHook(() => useSendMessage());
+
+    await result.current.send({
+      action: "message",
+      args: { content: "", image_urls: ["data:image/png;base64,x"] },
+    });
+
+    // No empty text part: model providers refuse those.
+    expect(sendMessage).toHaveBeenCalledWith({
+      role: "user",
+      content: [{ type: "image", image_urls: ["data:image/png;base64,x"] }],
+    });
+  });
+
   // @spec MR-014 — Route before send
   it("routes the turn on the user's own text before sending it", async () => {
     buildMemoryContext.mockReturnValue(MEMORY_BLOCK);

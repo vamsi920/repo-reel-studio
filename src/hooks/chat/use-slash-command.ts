@@ -69,7 +69,10 @@ export const useSlashCommand = (
     const items: SlashCommandItem[] = BUILT_IN_COMMANDS.filter((cmd) => {
       if (cmd.command === "/new") return isCloud;
       return true;
-    });
+    }).map((cmd) => ({
+      ...cmd,
+      skill: { ...cmd.skill, content: t(cmd.skill.content as I18nKey) },
+    }));
 
     // Wait for skills to finish initial load so all commands appear together
     if (isSkillsLoading) return items;
@@ -95,7 +98,7 @@ export const useSlashCommand = (
       if (!known.has(item.command)) items.push(item);
     });
     return items;
-  }, [skills, isSkillsLoading, isCloud, pluginItems]);
+  }, [skills, isSkillsLoading, isCloud, pluginItems, t]);
 
   const modelProfileItems = useMemo<SlashCommandItem[]>(() => {
     const autoCommand = `${MODEL_COMMAND} ${MODEL_AUTO_ARG}`;
@@ -117,8 +120,10 @@ export const useSlashCommand = (
             name: profile.name,
             type: "agentskills",
             content: profile.model
-              ? `Switch to ${formatModelNameForDisplay(profile.model)}`
-              : "Switch to this LLM profile",
+              ? t(I18nKey.SLASH_COMMAND$SWITCH_TO_MODEL, {
+                  model: formatModelNameForDisplay(profile.model),
+                })
+              : t(I18nKey.SLASH_COMMAND$SWITCH_TO_PROFILE),
             triggers: [command],
           },
         };

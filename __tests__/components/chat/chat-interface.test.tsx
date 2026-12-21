@@ -852,6 +852,8 @@ describe("ChatInterface - Pending message queue", () => {
 
   beforeEach(() => {
     mockSend.mockReset();
+    mockDisplayErrorToast.mockReset();
+    useConversationStore.getState().clearAllFiles();
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -1004,6 +1006,81 @@ describe("ChatInterface - Pending message queue", () => {
     });
     expect(screen.queryByTestId("user-message")).not.toBeInTheDocument();
     expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      failure: "the upload is refused",
+      upload: () => Promise.reject(new Error("upload failed")),
+      size: 8,
+    },
+    {
+      failure: "every file is skipped",
+      upload: () =>
+        Promise.resolve({
+          uploaded_files: [],
+          skipped_files: [{ name: "notes.txt", reason: "disk full" }],
+        }),
+      size: 8,
+      text: "",
+    },
+    {
+      failure: "the file is too large",
+      upload: () => Promise.resolve({ uploaded_files: [], skipped_files: [] }),
+      size: 4 * 1024 * 1024,
+    },
+  ])(
+    "gives the message and its attachments back when $failure",
+    async ({ upload, size, text = "a long message" }) => {
+      vi.mocked(useUnifiedUploadFiles).mockReturnValue({
+        mutateAsync: vi.fn(upload),
+      } as never);
+      renderInterface();
+      const file = new File(["contents"], "notes.txt", { type: "text/plain" });
+      Object.defineProperty(file, "size", { value: size });
+      act(() => useConversationStore.setState({ files: [file] }));
+
+      if (text) submitMessage(text);
+      else fireEvent.click(screen.getByTestId("submit-button"));
+
+      await waitFor(() => expect(mockDisplayErrorToast).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(useConversationStore.getState().files).toEqual([file]),
+      );
+      expect(screen.getByTestId("chat-input").textContent).toBe(text);
+      expect(mockSend).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("user-message")).not.toBeInTheDocument();
+    },
+  );
+
+  it("keeps what the user types while an attachment is still uploading", async () => {
+    let finishUpload: ((value: unknown) => void) | undefined;
+    vi.mocked(useUnifiedUploadFiles).mockReturnValue({
+      mutateAsync: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            finishUpload = resolve;
+          }),
+      ),
+    } as never);
+    mockSend.mockResolvedValue({ queued: false });
+    renderInterface();
+    act(() =>
+      useConversationStore.setState({
+        files: [new File(["contents"], "notes.txt", { type: "text/plain" })],
+      }),
+    );
+    submitMessage("see attached");
+
+    await waitFor(() => expect(finishUpload).toBeDefined());
+    const input = screen.getByTestId("chat-input");
+    input.textContent = "my next question";
+    await act(async () =>
+      finishUpload?.({ uploaded_files: ["notes.txt"], skipped_files: [] }),
+    );
+
+    await waitFor(() => expect(mockSend).toHaveBeenCalled());
+    expect(input.textContent).toBe("my next question");
   });
 
   it("queues multiple submitted messages, each with its own pending entry", async () => {

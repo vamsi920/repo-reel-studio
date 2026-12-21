@@ -1,6 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useGoalInterceptor } from "#/hooks/chat/use-goal-interceptor";
+import {
+  getConversationState,
+  setConversationState,
+} from "#/utils/conversation-local-storage";
 
 const mockStartGoal = vi.hoisted(() =>
   vi.fn<
@@ -74,6 +78,15 @@ describe("useGoalInterceptor", () => {
     expect(mockStartGoal).toHaveBeenCalledWith(CONV, {
       objective: "--max abc do the thing",
     });
+  });
+
+  it("forgets the saved draft, so a reload does not bring the command back", () => {
+    setConversationState(CONV, { draftMessage: "/goal ship it" });
+    const { result } = renderHook(() => useGoalInterceptor(CONV, vi.fn()));
+
+    act(() => result.current("/goal ship it"));
+
+    expect(getConversationState(CONV).draftMessage).toBeNull();
   });
 
   it("does nothing for a bare /goal with no objective", () => {
