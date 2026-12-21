@@ -89,7 +89,8 @@
 // "capture" takes a value from the response ({ "json": "a.b.0.c" },
 // { "header": "location" } or { "regex": "...(group)..." }); "{{name}}" in
 // path, headers and bodies is replaced with that app's own captured value,
-// so generated ids/slugs may differ between the apps. JWTs, ISO timestamps
+// so generated ids/slugs may differ between the apps. A step whose captured
+// value is missing is not sent and counts as a difference. JWTs, ISO timestamps
 // and UUIDs are normalised automatically; add "normalize" rules only for
 // values that are legitimately random. Never normalise away real output.
 //
@@ -211,6 +212,32 @@ function normaliser(scenario) {
   return (s) => rules.reduce((acc, [re, rep]) => acc.replace(re, rep), s);
 }
 
+const BIG_INT_KEY = "<integer>";
+const BIG_INT_MARK = "\u0001neome-integer:";
+
+/**
+ * JSON.parse that keeps integers a JavaScript number cannot hold. Python,
+ * Java and SQLite use 64-bit ids; an app moved to Node that rounds them is a
+ * real defect, and plain JSON.parse would round both sides and hide it. Such
+ * an integer becomes { "<integer>": "<digits>" }; every other value is as
+ * JSON.parse gives it.
+ */
+export function parseJson(text) {
+  if (!/\d{16}/.test(text)) return JSON.parse(text);
+  const marked = text.replace(
+    /"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g,
+    (token) =>
+      /^-?[1-9]\d{15,}$/.test(token) && BigInt(token) !== BigInt(Number(token))
+        ? JSON.stringify(`${BIG_INT_MARK}${token}`)
+        : token,
+  );
+  return JSON.parse(marked, (_key, value) =>
+    typeof value === "string" && value.startsWith(BIG_INT_MARK)
+      ? { [BIG_INT_KEY]: value.slice(BIG_INT_MARK.length) }
+      : value,
+  );
+}
+
 function canonicalJson(value, norm) {
   if (Array.isArray(value)) return value.map((v) => canonicalJson(v, norm));
   if (value && typeof value === "object") {
@@ -225,6 +252,28 @@ function canonicalJson(value, norm) {
 
 function getPath(obj, path) {
   return path.split(".").reduce((o, k) => (o == null ? undefined : o[k]), obj);
+}
+
+/** Names used as {{name}} anywhere in a step's request. */
+function placeholders(value) {
+  return [...(JSON.stringify(value) ?? "").matchAll(/\{\{(\w+)\}\}/g)].map(
+    (m) => m[1],
+  );
+}
+
+/**
+ * Placeholders of a step that no response supplied. Sending "{{id}}" as it is
+ * makes both apps answer the same 404, which would count as parity. Outside
+ * the path only names an earlier step meant to capture count: a body may
+ * hold {{braces}} of its own.
+ */
+function unresolvedPlaceholders(step, vars, declared) {
+  const { path, headers, form, json, body } = step;
+  const missing = [
+    ...placeholders(path),
+    ...placeholders([headers, form, json, body]).filter((n) => declared.has(n)),
+  ].filter((n) => !(n in vars));
+  return [...new Set(missing)];
 }
 
 function substitute(value, vars) {
@@ -275,7 +324,8 @@ function locationPath(location, base) {
   try {
     const u = new URL(location, base);
     const b = new URL(base);
-    return u.origin === b.origin ? `${u.pathname}${u.search}` : u.href;
+    // The fragment counts: it is the page itself in a hash-routed app.
+    return u.origin === b.origin ? `${u.pathname}${u.search}${u.hash}` : u.href;
   } catch {
     return location;
   }
@@ -285,8 +335,18 @@ async function runScenario(base, scenario) {
   const norm = normaliser(scenario);
   const jars = new Map();
   const vars = {};
+  const declared = new Set();
   const observed = [];
   for (const raw of scenario.steps ?? []) {
+    const unresolved = unresolvedPlaceholders(raw, vars, declared);
+    for (const name of Object.keys(raw.capture ?? {})) declared.add(name);
+    if (unresolved.length) {
+      observed.push({
+        name: raw.name,
+        error: `not sent: no earlier step captured a value for ${unresolved.map((n) => `{{${n}}}`).join(", ")}; fix that step's "capture"`,
+      });
+      continue;
+    }
     const step = substitute(raw, vars);
     const label = step.session ?? "default";
     if (!jars.has(label)) jars.set(label, new CookieJar());
@@ -325,17 +385,18 @@ async function runScenario(base, scenario) {
       .trim()
       .toLowerCase();
     const isRedirect = res.status >= 300 && res.status < 400;
+    const location = locationPath(res.headers.get("location"), base);
     const view = {
       name: step.name,
       status: res.status,
-      location: locationPath(res.headers.get("location"), base),
+      location: location === null ? null : norm(location),
       // A redirect's own body and type are never shown to anyone.
       type: isRedirect ? null : type || null,
     };
     if (!isRedirect) {
       if (type.includes("json")) {
         try {
-          view.json = canonicalJson(JSON.parse(text), norm);
+          view.json = canonicalJson(parseJson(text), norm);
         } catch {
           view.text = norm(text.trim());
         }
@@ -349,7 +410,8 @@ async function runScenario(base, scenario) {
       if (spec.header) value = res.headers.get(spec.header);
       else if (spec.json) {
         try {
-          value = getPath(JSON.parse(text), spec.json);
+          value = getPath(parseJson(text), spec.json);
+          value = value?.[BIG_INT_KEY] ?? value;
         } catch {
           value = undefined;
         }
@@ -700,10 +762,14 @@ function sqliteJson(store, sql) {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
   });
-  return out.trim() ? JSON.parse(out) : [];
+  return out.trim() ? parseJson(out) : [];
 }
 
-/** Every ordinary table of a SQLite store with its columns and rows. */
+/**
+ * Every ordinary table of a SQLite store with its columns and rows.
+ * @param {string} store
+ * @returns {Record<string, { columns: string[], rows: Record<string, unknown>[] }>}
+ */
 export function snapshotSqlite(store) {
   const tables = {};
   const names = sqliteJson(
@@ -844,6 +910,9 @@ export async function replayManaged({ apps, files, root = process.cwd() }) {
       const a = snapshots.legacy;
       const b = snapshots.target;
       if (!a || !b || a.error || b.error) {
+        // Counted, so that an unread store can never look identical: the
+        // studio and the exit code go by compared and identical.
+        store.compared += 1;
         store.differences.push({
           scenario: scenario.name,
           table: "*",

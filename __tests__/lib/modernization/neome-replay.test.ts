@@ -18,6 +18,7 @@ import {
   reaLane,
   replay,
   replayManaged,
+  snapshotSqlite,
   stripResponseHeaderNames,
 } from "#/lib/modernization/neome-replay.mjs";
 import { execFileSync } from "node:child_process";
@@ -500,5 +501,182 @@ createServer((req, res) => {
         files: [scenarioFile(journey)],
       }),
     ).rejects.toThrow(/only for apps with no HTTP surface/);
+  });
+
+  describe("differences that used to pass as identical", () => {
+    const answering = (
+      answer: (path: string) => {
+        status?: number;
+        location?: string;
+        type?: string;
+        body?: string;
+      },
+    ) =>
+      start(
+        createServer((req, res) => {
+          const a = answer(req.url ?? "/");
+          res.writeHead(a.status ?? 200, {
+            "Content-Type": a.type ?? "application/json",
+            ...(a.location ? { Location: a.location } : {}),
+          });
+          res.end(a.body ?? "");
+        }),
+      );
+    const compare = async (
+      left: Parameters<typeof answering>[0],
+      right: Parameters<typeof answering>[0],
+      scenario: object = { name: "s", steps: [{ name: "home", path: "/" }] },
+    ) =>
+      replay({
+        legacy: await answering(left),
+        target: await answering(right),
+        files: [scenarioFile(scenario)],
+      });
+
+    it("compares the fragment of a redirect, and normalises generated ids in it", async () => {
+      const drift = await compare(
+        () => ({ status: 302, location: "/#/home" }),
+        () => ({ status: 302, location: "/#/login" }),
+      );
+      expect(drift.differences).toEqual([
+        expect.objectContaining({ field: "location" }),
+      ]);
+
+      const generated = await compare(
+        () => ({
+          status: 302,
+          location: "/orders/0b8e1f5c-3d0a-4b57-9a55-0f6a3f1c2d11",
+        }),
+        () => ({
+          status: 302,
+          location: "/orders/7c1d2e3f-aaaa-4bbb-8ccc-1234567890ab",
+        }),
+      );
+      expect(generated.differences).toEqual([]);
+    });
+
+    it("sees a 64-bit id that the new app rounded, and reads it back exactly", async () => {
+      const app64 = (id: string) => (path: string) =>
+        path === "/"
+          ? { body: `{"id": ${id}, "note": "9007199254740993"}` }
+          : { body: JSON.stringify({ path }) };
+      const scenario = {
+        name: "ids",
+        steps: [
+          { name: "create", path: "/", capture: { id: { json: "id" } } },
+          { name: "read", path: "/items/{{id}}" },
+        ],
+      };
+
+      const drift = await compare(
+        app64("9007199254740993"),
+        app64("9007199254740992"),
+        scenario,
+      );
+      expect(drift.differences.map((d) => `${d.step} ${d.field}`)).toEqual([
+        "create json",
+        "read json",
+      ]);
+      expect(drift.differences[1].legacy).toContain("/items/9007199254740993");
+
+      // Two spellings of the same exact number are not a difference.
+      const same = await compare(
+        () => ({ body: "[1000000000000000000000, 9007199254740993]" }),
+        () => ({ body: "[1e+21, 9007199254740993]" }),
+      );
+      expect(same.differences).toEqual([]);
+    });
+
+    it("sees a 64-bit id that the new app stored rounded", () => {
+      const dir = mkdtempSync(join(tmpdir(), "neome-int-"));
+      const storeWith = (id: string) => {
+        const file = join(dir, `${id}.sqlite`);
+        execFileSync("sqlite3", [file], {
+          input: `create table t (ext integer); insert into t values (${id});`,
+        });
+        return snapshotSqlite(file);
+      };
+
+      const diff = compareStores(
+        storeWith("9007199254740993"),
+        storeWith("9007199254740992"),
+      );
+
+      expect(diff).toMatchObject({ compared: 1, identical: 0 });
+    });
+
+    it("does not count a step whose captured value never existed", async () => {
+      const report = await compare(
+        (path) => ({ status: path === "/" ? 200 : 404, body: "{}" }),
+        (path) => ({ status: path === "/" ? 200 : 404, body: "{}" }),
+        {
+          name: "wrong capture",
+          steps: [
+            {
+              name: "create",
+              path: "/",
+              capture: { id: { json: "item.id" } },
+            },
+            { name: "read back", path: "/items/{{id}}" },
+            {
+              name: "literal braces",
+              path: "/",
+              method: "POST",
+              json: { template: "Hello {{name}}" },
+            },
+          ],
+        },
+      );
+
+      expect(report.identical).toBe(2);
+      expect(report.differences).toEqual([
+        expect.objectContaining({
+          step: "read back",
+          legacy: expect.stringContaining("{{id}}"),
+        }),
+      ]);
+    });
+
+    it("counts a store it could not read as not identical", async () => {
+      const root = mkdtempSync(join(tmpdir(), "neome-badstore-"));
+      execFileSync("sqlite3", [join(root, "fixture.sqlite")], {
+        input: "create table t (id integer); insert into t values (1);",
+      });
+      writeFileSync(
+        join(root, "server.mjs"),
+        `import { createServer } from "node:http";
+import { writeFileSync } from "node:fs";
+createServer((req, res) => {
+  if (req.method === "POST") writeFileSync(process.env.STORE, "garbage".repeat(500));
+  res.writeHead(200, { "Content-Type": "text/html" });
+  res.end("<p>ok</p>");
+}).listen(Number(process.env.PORT), "127.0.0.1");`,
+      );
+      const side = (port: number, store: string) => ({
+        start: "node server.mjs",
+        url: `http://127.0.0.1:${port}`,
+        store,
+        env: { STORE: join(root, store) },
+      });
+
+      const report = await replayManaged({
+        root,
+        apps: {
+          fixture: "fixture.sqlite",
+          legacy: side(5961, "legacy.sqlite"),
+          target: side(5962, "target.sqlite"),
+        },
+        files: [
+          scenarioFile({ name: "read", steps: [{ name: "r", path: "/" }] }),
+          scenarioFile({
+            name: "write",
+            steps: [{ name: "w", method: "POST", path: "/" }],
+          }),
+        ],
+      });
+
+      // The studio decides from these two numbers.
+      expect(report.store).toMatchObject({ compared: 2, identical: 1 });
+    });
   });
 });
