@@ -5,7 +5,7 @@
  * `flaky`, never `passed`.
  */
 import type { CaseStatus, TestCase } from "../model";
-import { slugId } from "../model";
+import { slugId, withUniqueIds } from "../model";
 import { child, num, parseXml, type XmlNode } from "./xml";
 
 const MAX_DETAILS = 1200;
@@ -16,6 +16,9 @@ function clip(text: string | undefined, max = MAX_DETAILS): string | undefined {
   if (!t) return undefined;
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
+
+/** What tells two cases apart, before any of it is lost in a slug. */
+const rawKey = (...parts: (string | undefined)[]) => JSON.stringify(parts);
 
 function caseId(parts: (string | undefined)[]): string {
   return slugId(parts.filter(Boolean).join(" ")) || "case";
@@ -73,8 +76,9 @@ export function parseJunit(text: string): {
         message = skipped.attrs.message;
       }
       const id = caseId([classname ?? suiteName, name]);
+      const key = rawKey(classname ?? suiteName, name, file);
       // Playwright/JUnit retries repeat the same case; failed-then-passed is flaky.
-      const prior = seen.get(id);
+      const prior = seen.get(key);
       if (prior) {
         prior.retries = (prior.retries ?? 0) + 1;
         if (prior.status !== "passed" && status === "passed")
@@ -108,12 +112,12 @@ export function parseJunit(text: string): {
       ) {
         result.status = result.status === "passed" ? "flaky" : result.status;
       }
-      seen.set(id, result);
+      seen.set(key, result);
       cases.push(result);
     }
   }
   if (cases.length === 0) warnings.push("junit: no <testcase> elements");
-  return { cases, warnings };
+  return { cases: withUniqueIds(cases, [...seen.keys()]), warnings };
 }
 
 /* ── Jest / Vitest JSON ────────────────────────────────────────────────── */
@@ -210,7 +214,13 @@ export function parseJest(json: JestJson): {
     }
   }
   if (cases.length === 0) warnings.push("jest: no assertion results");
-  return { cases, warnings };
+  return {
+    cases: withUniqueIds(
+      cases,
+      cases.map((c) => rawKey(c.file, c.name)),
+    ),
+    warnings,
+  };
 }
 
 /* ── pytest-json-report ────────────────────────────────────────────────── */
@@ -296,7 +306,10 @@ export function parsePytest(json: PytestJson): {
     });
   }
   return {
-    cases,
+    cases: withUniqueIds(
+      cases,
+      cases.map((c) => rawKey(c.file, c.name)),
+    ),
     warnings: cases.length ? [] : ["pytest: no tests in report"],
   };
 }
@@ -383,5 +396,5 @@ export function parseGoTest(text: string): {
     cases.push(rest);
   }
   if (cases.length === 0) warnings.push("gotest: no test events");
-  return { cases, warnings };
+  return { cases: withUniqueIds(cases, [...byKey.keys()]), warnings };
 }

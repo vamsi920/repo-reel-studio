@@ -5,6 +5,7 @@ import {
   parseAutocannon,
   parseAxe,
   parseCobertura,
+  parseCtrf,
   parseGoTest,
   parseGreatExpectations,
   parseIstanbulSummary,
@@ -17,6 +18,7 @@ import {
   parsePytest,
   parseStryker,
 } from "#/lib/testing/parsers";
+import { countCases } from "#/lib/testing/model";
 import { parseXml } from "#/lib/testing/parsers/xml";
 
 const JUNIT = `<?xml version="1.0"?>
@@ -60,6 +62,76 @@ describe("test-result parsers", () => {
     expect(byName["skipped one"].status).toBe("skipped");
     expect(byName.retried.status).toBe("flaky");
     expect(byName.retried.retries).toBe(1);
+  });
+
+  it("keeps long, non-ASCII and same-looking JUnit names apart, with ids that repeat across runs", () => {
+    const classname =
+      "tests.integration.api.test_orders_endpoint.TestCreateOrderEndpoint";
+    const long = Array.from({ length: 20 }, (_, i) =>
+      i === 7
+        ? `<testcase classname="${classname}" name="test_${i}"><failure message="x"/></testcase>`
+        : `<testcase classname="${classname}" name="test_${i}"/>`,
+    );
+    const xml = `<testsuite name="pytest">${long.join("")}
+      <testcase classname="cart" name="合計を計算する"/>
+      <testcase classname="cart" name="割引を適用する"><failure message="x"/></testcase>
+      <testcase classname="cmp" name="a &lt; b"/>
+      <testcase classname="cmp" name="a &gt; b"><failure message="x"/></testcase>
+      <testcase classname="test" name="works" file="a.test.js"/>
+      <testcase classname="test" name="works" file="b.test.js"><failure message="x"/></testcase>
+      <testcase classname="cart" name="adds an item"/>
+    </testsuite>`;
+
+    const { cases } = parseJunit(xml);
+
+    expect(countCases(cases)).toMatchObject({ total: 27, failed: 4, flaky: 0 });
+    const ids = cases.map((c) => c.id);
+    expect(new Set(ids).size).toBe(27);
+    expect(ids.at(-1)).toBe("cart-adds-an-item");
+    expect(parseJunit(xml).cases.map((c) => c.id)).toEqual(ids);
+  });
+
+  it("gives every Jest, pytest, go and CTRF case its own id", () => {
+    const deep = "a-very-long-directory-name/".repeat(4);
+    const parsed = [
+      parseJest({
+        numTotalTests: 3,
+        testResults: [
+          {
+            name: `/repo/${deep}cart.test.ts`,
+            assertionResults: ["adds", "removes", "removes"].map(
+              (fullName) => ({ fullName, status: "passed" }),
+            ),
+          },
+        ],
+      }),
+      parsePytest({
+        tests: ["test_a", "test_b", "test_c"].map((name) => ({
+          nodeid: `${deep}test_cart.py::${name}`,
+          outcome: "passed",
+        })),
+      }),
+      parseGoTest(
+        ["TestA", "TestB", "TestC"]
+          .map((Test) =>
+            JSON.stringify({ Action: "pass", Package: `x.io/${deep}`, Test }),
+          )
+          .join("\n"),
+      ),
+      parseCtrf({
+        results: {
+          summary: {},
+          tests: ["追加", "削除", "a"].map((name) => ({
+            name,
+            status: "passed",
+          })),
+        },
+      }),
+    ];
+
+    expect(parsed.map((r) => new Set(r.cases.map((c) => c.id)).size)).toEqual([
+      3, 3, 3, 3,
+    ]);
   });
 
   it("reads Node's junit reporter, which puts top-level cases straight under <testsuites>", () => {
@@ -233,7 +305,8 @@ describe("quality parsers", () => {
       duration: 5,
     });
     expect(p.p95Ms).toBe(11);
-    expect(p.errorRate).toBe(1);
+    // Autocannon counts connection errors apart from the 500 responses.
+    expect(p.errorRate).toBeCloseTo((5 / 505) * 100);
     expect(p.rps).toBe(100);
   });
 

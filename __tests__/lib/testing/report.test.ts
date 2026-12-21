@@ -6,6 +6,7 @@ import {
   reportMarkdown,
   tallyOf,
 } from "#/lib/testing/report";
+import { toCtrf } from "#/lib/testing/ctrf";
 import { parseArtifact } from "#/lib/testing/parsers";
 import {
   DEFAULT_GATES,
@@ -269,6 +270,44 @@ describe("buildReport", () => {
     expect(current.gates.verdict).toBe("warned");
   });
 
+  it("does not compare cases of different suites that share a name", () => {
+    const suite = (id: string, caseStatus: "passed" | "failed") => ({
+      ...build({ executed: ["unit"], unit: [caseStatus] }).suites[0],
+      id,
+    });
+    const run = {
+      ...build(),
+      suites: [suite("unit", "failed"), suite("e2e", "passed")],
+    };
+
+    expect(flakyAcrossRuns(run, run)).toEqual([]);
+  });
+
+  it("counts every case of a large suite and keeps the failed and flaky ones when it trims", () => {
+    const statuses = Array.from({ length: 600 }, (_, i) =>
+      i === 450 ? ("failed" as const) : ("passed" as const),
+    );
+    const previous = build({
+      unit: statuses.map((s, i) => (i === 500 ? "failed" : s)),
+    });
+
+    const report = build({ unit: statuses, previous });
+
+    expect(report.counts).toMatchObject({ total: 600, passed: 599, failed: 1 });
+    expect(report.gates.verdict).toBe("failed");
+    expect(report.flaky.map((c) => c.id)).toEqual(["t500"]);
+    const [unit] = report.suites;
+    expect(unit.status).toBe("failed");
+    expect(unit.cases).toHaveLength(400);
+    expect(unit.cases.slice(0, 2).map((c) => c.id)).toEqual(["t450", "t500"]);
+    expect(toCtrf(report).results.summary).toMatchObject({
+      tests: 600,
+      passed: 599,
+      failed: 1,
+    });
+    expect(reportMarkdown(report, "shop")).toContain("| 600 | 599 | 1 |");
+  });
+
   it("does not call a flip flaky when the working tree changed, even on the same commit", () => {
     const previous = { ...build({ unit: ["failed"] }), treeHash: "tree-a" };
     const current = { ...build({ unit: ["passed"] }), treeHash: "tree-b" };
@@ -395,6 +434,28 @@ describe("gates", () => {
       },
     ]);
     expect(rejected).toHaveLength(2);
+  });
+
+  it("does not measure a latency or error rate no tool reported", () => {
+    const report = build();
+    report.perf = [
+      { name: "k6", requests: 10, p95Ms: 90, thresholds: [], source: "k6" },
+    ];
+
+    const { results } = evaluateGates(
+      report,
+      normalizeGates([
+        { metric: "p95_ms", threshold: 100 },
+        { metric: "p99_ms", threshold: 100 },
+        { metric: "error_rate", threshold: 1 },
+      ]).rules,
+    );
+
+    expect(results.map((r) => r.verdict)).toEqual([
+      "passed",
+      "not_measured",
+      "not_measured",
+    ]);
   });
 
   it("scopes a latency rule to one scenario", () => {

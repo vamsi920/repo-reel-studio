@@ -14,7 +14,7 @@ import type {
   TestKind,
   TestReport,
 } from "./model";
-import { GATE_METRICS, passRate, round } from "./model";
+import { GATE_METRICS, passRate, round, worstPerf } from "./model";
 
 export const DEFAULT_GATES: GateRule[] = [
   {
@@ -147,17 +147,11 @@ export function readMetric(
     case "coverage_delta":
       return report.trend?.lineCoverage;
     case "p95_ms":
-      return perf.length
-        ? Math.max(...perf.map((p) => p.p95Ms ?? 0))
-        : undefined;
+      return worstPerf(perf, "p95Ms");
     case "p99_ms":
-      return perf.length
-        ? Math.max(...perf.map((p) => p.p99Ms ?? 0))
-        : undefined;
+      return worstPerf(perf, "p99Ms");
     case "error_rate":
-      return perf.some((p) => p.errorRate !== undefined)
-        ? Math.max(...perf.map((p) => p.errorRate ?? 0))
-        : undefined;
+      return worstPerf(perf, "errorRate");
     case "critical_data_checks_failed":
       return hasKind(report, ["data"]) || report.checks.length
         ? report.checks.filter(

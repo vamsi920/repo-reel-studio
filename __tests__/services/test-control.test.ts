@@ -376,10 +376,12 @@ describe("test_control dispatcher", () => {
         ...PLAN.suites,
         { kind: "e2e", name: "no command" },
         { kind: "bogus", name: "x", command: "y" },
+        // Would silently replace the unit suite above.
+        { id: "Unit", kind: "unit", name: "other", command: "npm run other" },
       ],
     });
     expect(receipt.status).toBe("ok");
-    expect((receipt.rejected as string[]).length).toBe(2);
+    expect((receipt.rejected as string[]).length).toBe(3);
     const plan = useTestStudioStore.getState().projects[projectId].plan;
     expect(plan.map((s) => s.id)).toEqual(["unit", "api", "accessibility-axe"]);
     expect(plan[2].notApplicable).toBe("CLI tool, no pages");

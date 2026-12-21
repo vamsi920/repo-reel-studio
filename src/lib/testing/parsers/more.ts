@@ -13,7 +13,7 @@ import type {
   Severity,
   TestCase,
 } from "../model";
-import { slugId } from "../model";
+import { slugId, withUniqueIds } from "../model";
 
 type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json =>
@@ -68,20 +68,24 @@ export function parseOha(json: Json, name = "oha"): PerfScenario[] {
         0,
       )
     : 0;
+  // Percentiles over no responses say nothing about latency.
+  const answered = total > 0 || !isObj(json.statusCodeDistribution);
+  const latency = (v: unknown) => (answered ? secToMs(asNum(v)) : undefined);
   return [
     {
       name,
-      requests: total || (asNum(summary.total) ?? 0),
+      // `summary.total` is the duration in seconds, not a count.
+      requests: total,
       rps: asNum(summary.requestsPerSec),
       errorRate:
         total + errorCount > 0
           ? ((bad + errorCount) / (total + errorCount)) * 100
           : undefined,
-      p50Ms: secToMs(asNum(pct.p50)),
-      p90Ms: secToMs(asNum(pct.p90)),
-      p95Ms: secToMs(asNum(pct.p95)),
-      p99Ms: secToMs(asNum(pct.p99)),
-      maxMs: secToMs(asNum(summary.slowest)),
+      p50Ms: latency(pct.p50),
+      p90Ms: latency(pct.p90),
+      p95Ms: latency(pct.p95),
+      p99Ms: latency(pct.p99),
+      maxMs: latency(summary.slowest),
       durationMs: secToMs(asNum(summary.total)),
       thresholds: [],
       source: "oha",
@@ -104,17 +108,25 @@ export function parseVegeta(json: Json, name = "vegeta"): PerfScenario[] {
   const lat = json.latencies as Json;
   const requests = asNum(json.requests) ?? 0;
   const success = asNum(json.success);
+  // Vegeta times failed connections too and files them under status code 0.
+  const answered = isObj(json.status_codes)
+    ? Object.entries(json.status_codes as Json).some(
+        ([code, n]) => code !== "0" && (asNum(n) ?? 0) > 0,
+      )
+    : requests > 0;
+  const latency = (v: unknown) => (answered ? nsToMs(asNum(v)) : undefined);
   return [
     {
       name,
       requests,
       rps: asNum(json.throughput) ?? asNum(json.rate),
-      errorRate: success !== undefined ? (1 - success) * 100 : undefined,
-      p50Ms: nsToMs(asNum(lat["50th"])),
-      p90Ms: nsToMs(asNum(lat["90th"])),
-      p95Ms: nsToMs(asNum(lat["95th"])),
-      p99Ms: nsToMs(asNum(lat["99th"])),
-      maxMs: nsToMs(asNum(lat.max)),
+      errorRate:
+        success !== undefined && requests > 0 ? (1 - success) * 100 : undefined,
+      p50Ms: latency(lat["50th"]),
+      p90Ms: latency(lat["90th"]),
+      p95Ms: latency(lat["95th"]),
+      p99Ms: latency(lat["99th"]),
+      maxMs: latency(lat.max),
       durationMs: nsToMs(asNum(json.duration)),
       thresholds: [],
       source: "vegeta",
@@ -145,11 +157,16 @@ export function parseBombardier(
   const bad =
     (asNum(result.req1xx) ?? 0) +
     (asNum(result.req4xx) ?? 0) +
-    (asNum(result.req5xx) ?? 0) +
-    (asNum(result.others) ?? 0);
-  const total = ok + bad;
+    (asNum(result.req5xx) ?? 0);
+  const listedErrors = (Array.isArray(result.errors) ? result.errors : [])
+    .filter(isObj)
+    .reduce((sum, e) => sum + (asNum(e.count) ?? 0), 0);
+  // Requests without a response are in `others` and listed again in `errors`.
+  const unanswered = Math.max(asNum(result.others) ?? 0, listedErrors);
+  const responses = ok + bad;
+  const total = responses + unanswered;
   const us = (v: number | undefined) =>
-    v === undefined ? undefined : v / 1000;
+    v === undefined || responses === 0 ? undefined : v / 1000;
   return [
     {
       name: asStr(spec.url) ?? name,
@@ -158,7 +175,7 @@ export function parseBombardier(
         asNum(result.rps) !== undefined
           ? asNum((result.rps as Json).mean)
           : undefined,
-      errorRate: total > 0 ? (bad / total) * 100 : undefined,
+      errorRate: total > 0 ? ((bad + unanswered) / total) * 100 : undefined,
       p50Ms: us(asNum(pct["50"])),
       p90Ms: us(asNum(pct["90"])),
       p95Ms: us(asNum(pct["95"])),
@@ -521,7 +538,7 @@ export function looksLikeBackstop(json: unknown): json is Json {
 }
 
 export function parseBackstop(json: Json): TestCase[] {
-  return (json.tests as Json[]).map((t) => {
+  const cases = (json.tests as Json[]).map((t): TestCase => {
     const pair = t.pair as Json;
     const label =
       `${asStr(pair.label) ?? "scenario"} @ ${asStr(pair.viewportLabel) ?? ""}`.trim();
@@ -537,6 +554,10 @@ export function parseBackstop(json: Json): TestCase[] {
           : `${diff.misMatchPercentage !== undefined && diff.misMatchPercentage !== null ? `${diff.misMatchPercentage}% mismatch` : "visual difference"} (${asStr(pair.diffImage) ?? asStr(pair.test) ?? ""})`,
     };
   });
+  return withUniqueIds(
+    cases,
+    cases.map((c) => c.name),
+  );
 }
 
 /* ── CTRF ──────────────────────────────────────────────────────────────── */
@@ -581,5 +602,11 @@ export function parseCtrf(json: Json): {
       details: asStr(t.trace)?.slice(0, 1200),
     };
   });
-  return { cases, warnings: cases.length ? [] : ["ctrf: no tests"] };
+  return {
+    cases: withUniqueIds(
+      cases,
+      cases.map((c) => JSON.stringify([c.suite, c.file, c.name])),
+    ),
+    warnings: cases.length ? [] : ["ctrf: no tests"],
+  };
 }

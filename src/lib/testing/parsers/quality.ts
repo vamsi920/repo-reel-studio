@@ -64,22 +64,23 @@ export function parseK6(json: Json, name = "k6"): PerfScenario[] {
   }
   const state = isObj(json.state) ? (json.state as Json) : {};
   const durationMs = asNum(state.testRunDurationMs);
+  const requests = asNum(reqs.count);
+  // k6 times a refused connection as 0 ms, so a maximum of 0 is no response.
+  const answered = requests !== 0 && asNum(dur.max) !== 0;
+  const latency = (v: unknown) => (answered ? asNum(v) : undefined);
+  const failedShare =
+    requests === 0 ? undefined : (asNum(failed.value) ?? asNum(failed.rate));
   return [
     {
       name,
-      requests: asNum(reqs.count) ?? 0,
+      requests: requests ?? 0,
       rps: asNum(reqs.rate),
-      errorRate:
-        asNum(failed.value) !== undefined
-          ? asNum(failed.value)! * 100
-          : asNum(failed.rate) !== undefined
-            ? asNum(failed.rate)! * 100
-            : undefined,
-      p50Ms: asNum(dur.med) ?? asNum(dur["p(50)"]),
-      p90Ms: asNum(dur["p(90)"]),
-      p95Ms: asNum(dur["p(95)"]),
-      p99Ms: asNum(dur["p(99)"]),
-      maxMs: asNum(dur.max),
+      errorRate: failedShare === undefined ? undefined : failedShare * 100,
+      p50Ms: latency(dur.med) ?? latency(dur["p(50)"]),
+      p90Ms: latency(dur["p(90)"]),
+      p95Ms: latency(dur["p(95)"]),
+      p99Ms: latency(dur["p(99)"]),
+      maxMs: latency(dur.max),
       vus: asNum(vus.max) ?? asNum(vus.value),
       durationMs,
       thresholds,
@@ -106,18 +107,22 @@ export function parseAutocannon(
   const latency = json.latency as Json;
   const requests = json.requests as Json;
   const total = asNum(requests.total) ?? 0;
-  const errors = (asNum(json.errors) ?? 0) + (asNum(json.non2xx) ?? 0);
+  // `total` counts responses; connection errors and timeouts come on top.
+  const unanswered = asNum(json.errors) ?? 0;
+  const sent = total + unanswered;
+  const errors = unanswered + (asNum(json.non2xx) ?? 0);
+  const ms = (v: unknown) => (total > 0 ? asNum(v) : undefined);
   return [
     {
       name: asStr(json.url) ?? name,
       requests: total,
       rps: asNum(requests.average),
-      errorRate: total > 0 ? (errors / total) * 100 : undefined,
-      p50Ms: asNum(latency.p50),
-      p90Ms: asNum(latency.p90),
-      p95Ms: asNum(latency.p95) ?? asNum(latency.p97_5),
-      p99Ms: asNum(latency.p99),
-      maxMs: asNum(latency.max),
+      errorRate: sent > 0 ? (errors / sent) * 100 : undefined,
+      p50Ms: ms(latency.p50),
+      p90Ms: ms(latency.p90),
+      p95Ms: ms(latency.p95) ?? ms(latency.p97_5),
+      p99Ms: ms(latency.p99),
+      maxMs: ms(latency.max),
       vus: asNum(json.connections),
       durationMs:
         asNum(json.duration) !== undefined

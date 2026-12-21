@@ -18,7 +18,7 @@ import {
 } from "#/lib/testing/parsers";
 import { toCtrf } from "#/lib/testing/ctrf";
 import { TOOL_CATALOG, catalogByKind, catalogFor } from "#/lib/testing/catalog";
-import { TEST_KINDS, type TestReport } from "#/lib/testing/model";
+import { TEST_KINDS, countCases, type TestReport } from "#/lib/testing/model";
 
 describe("load-test parsers", () => {
   it("reads oha (seconds) into milliseconds with an error rate from status codes", () => {
@@ -75,6 +75,75 @@ describe("load-test parsers", () => {
     expect(b.errorRate).toBeCloseTo(0.99, 1);
     expect(b.vus).toBe(25);
   });
+
+  it.each([
+    [
+      "autocannon",
+      {
+        latency: { p50: 0, p95: 0, p99: 0, max: 0 },
+        requests: { total: 0, average: 0 },
+        errors: 500,
+        non2xx: 0,
+      },
+    ],
+    [
+      "bombardier",
+      {
+        result: {
+          req2xx: 0,
+          req5xx: 0,
+          others: 0,
+          errors: [{ description: "connection refused", count: 500 }],
+          latency: { max: 0, percentiles: { "95": 0, "99": 0 } },
+        },
+      },
+    ],
+    [
+      "vegeta",
+      {
+        latencies: { "50th": 9, "95th": 9, "99th": 9, max: 9 },
+        requests: 500,
+        success: 0,
+        status_codes: { "0": 500 },
+      },
+    ],
+    [
+      "oha",
+      {
+        summary: { requestsPerSec: 50, total: 10, slowest: 0 },
+        latencyPercentiles: { p95: 0, p99: 0 },
+        statusCodeDistribution: {},
+        errorDistribution: { "connection refused": 500 },
+      },
+    ],
+    [
+      "k6",
+      {
+        metrics: {
+          http_req_duration: { med: 0, "p(95)": 0, "p(99)": 0, max: 0 },
+          http_reqs: { count: 500 },
+          http_req_failed: { value: 1 },
+        },
+      },
+    ],
+  ] as const)(
+    "%s: errors without any response are a full error rate and no latency",
+    (format, json) => {
+      const [p] = parseArtifact(
+        "r/load.json",
+        JSON.stringify(json),
+        format,
+      ).perf!;
+
+      expect(p.errorRate).toBe(100);
+      expect([p.p50Ms, p.p95Ms, p.p99Ms, p.maxMs]).toEqual([
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ]);
+    },
+  );
 });
 
 describe("accessibility parsers", () => {
@@ -312,7 +381,9 @@ describe("mutation, visual and CTRF parsers", () => {
       accessibility: [],
       checks: [],
       gates: { verdict: "failed", results: [] },
-      suites: [{ kind: "unit", name: "Unit", cases: cases }],
+      suites: [
+        { kind: "unit", name: "Unit", cases, counts: countCases(cases) },
+      ],
     } as unknown as TestReport;
     const ctrf = toCtrf(report, "shop");
     expect(ctrf.results.summary).toEqual(

@@ -4,7 +4,12 @@ import { TrendingUp } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import type { TestProject, TestRun } from "#/stores/test-studio-store";
-import { passRate, round, type GateVerdict } from "#/lib/testing/model";
+import {
+  passRate,
+  round,
+  worstPerf,
+  type GateVerdict,
+} from "#/lib/testing/model";
 import { formatMs, formatPct, formatRunTime } from "./cards";
 
 /** Inline SVG sparkline; frame-driven, no library. */
@@ -81,11 +86,7 @@ export function TrendCard({ project }: { project: TestProject }) {
   const latest = runs[runs.length - 1].report;
   const rates = runs.map((r) => passRate(r.report.counts));
   const coverage = runs.map((r) => r.report.coverage?.lines.pct);
-  const p95 = runs.map((r) =>
-    r.report.perf.length
-      ? Math.max(...r.report.perf.map((p) => p.p95Ms ?? 0))
-      : undefined,
-  );
+  const p95 = runs.map((r) => worstPerf(r.report.perf, "p95Ms"));
   const rows = [
     {
       key: "pass",

@@ -479,15 +479,66 @@ export function isArtifactFormat(value: unknown): value is ArtifactFormat {
   );
 }
 
-/** Stable id from a path-ish string: lowercase, non-word runs to `-`. */
+const MAX_SLUG = 64;
+
+/** Short stable hash (64-bit FNV-1a) of a text, for ids. */
+function hashText(text: string): string {
+  let hash = 0xcbf29ce484222325n;
+  for (const byte of new TextEncoder().encode(text)) {
+    hash = BigInt.asUintN(64, (hash ^ BigInt(byte)) * 0x100000001b3n);
+  }
+  return hash.toString(36);
+}
+
+function withHash(slug: string, text: string): string {
+  const suffix = `-${hashText(text)}`;
+  return `${slug.slice(0, MAX_SLUG - suffix.length)}${suffix}`;
+}
+
+/**
+ * Stable id from a path-ish string: lowercase, non-word runs to `-`. A text
+ * the slug cannot hold (too long, or not ASCII) ends in a hash of all of it,
+ * so two of them never share an id.
+ */
 export function slugId(text: string): string {
-  return (
+  const slug =
     text
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .slice(0, 64) || "x"
-  );
+      .replace(/^-+|-+$/g, "") || "x";
+  const lossy = slug.length > MAX_SLUG || /[^\p{ASCII}]/u.test(text);
+  return lossy ? withHash(slug, text) : slug;
+}
+
+/**
+ * Gives cases whose slugs coincide ("a < b" and "a > b", a title used twice)
+ * ids of their own. `keys` are what really tells the cases apart, so the ids
+ * are the same in the next run; an id nobody shares stays as it is.
+ */
+export function withUniqueIds(
+  cases: TestCase[],
+  keys: readonly string[],
+): TestCase[] {
+  const sharing = new Map<string, number>();
+  for (const c of cases) sharing.set(c.id, (sharing.get(c.id) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return cases.map((c, i) => {
+    if (sharing.get(c.id) === 1) return c;
+    const nth = (seen.get(keys[i]) ?? 0) + 1;
+    seen.set(keys[i], nth);
+    return { ...c, id: withHash(c.id, JSON.stringify([keys[i], nth])) };
+  });
+}
+
+/** The highest value any scenario reported; undefined when none did. */
+export function worstPerf(
+  perf: readonly PerfScenario[],
+  field: "p95Ms" | "p99Ms" | "errorRate",
+): number | undefined {
+  const values = perf
+    .map((p) => p[field])
+    .filter((v): v is number => v !== undefined);
+  return values.length ? Math.max(...values) : undefined;
 }
 
 export function round(value: number, digits = 1): number {

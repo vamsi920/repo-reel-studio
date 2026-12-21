@@ -30,6 +30,7 @@ import {
   metric,
   passRate,
   round,
+  worstPerf,
 } from "./model";
 import { isRunnableSuite } from "./command";
 import { evaluateGates, suiteVerdict } from "./gates";
@@ -84,23 +85,26 @@ export function flakyAcrossRuns(
   // very code count, including those the previous report carried itself.
   const code = codeOf(current);
   if (!previous || !code) return flaky;
-  const prevById = new Map(
+  // Two suites may both have a "health ok"; only the same suite's compares.
+  const keyOf = (s: SuiteResult, c: TestCase) => `${s.id} ${c.id}`;
+  const prevByKey = new Map(
     previous.suites
       .filter(
         (s) => (s.carriedFrom ? s.carriedCode : codeOf(previous)) === code,
       )
-      .flatMap((s) => s.cases)
-      .map((c) => [c.id, c.status] as const),
+      .flatMap((s) => s.cases.map((c) => [keyOf(s, c), c.status] as const)),
   );
+  const flipsSeen = new Set<string>();
   for (const suite of current.suites.filter((s) => !s.carriedFrom)) {
     for (const c of suite.cases) {
-      const before = prevById.get(c.id);
+      const before = prevByKey.get(keyOf(suite, c));
       if (!before || c.status === "flaky" || c.status === "skipped") continue;
       const flipped =
         (before === "passed" &&
           (c.status === "failed" || c.status === "error")) ||
         ((before === "failed" || before === "error") && c.status === "passed");
-      if (flipped && !flaky.some((f) => f.id === c.id)) {
+      if (flipped && !flipsSeen.has(keyOf(suite, c))) {
+        flipsSeen.add(keyOf(suite, c));
         flaky.push({
           ...c,
           retries: c.retries,
@@ -113,14 +117,13 @@ export function flakyAcrossRuns(
   return flaky;
 }
 
+/** With every case; buildReport trims them once all is counted. */
 export function buildSuiteResult(
   plan: SuitePlan,
   status: HarnessStatus["suites"][number] | undefined,
   artifacts: ParsedArtifact[],
 ): SuiteResult {
-  const cases = artifacts
-    .flatMap((a) => a.cases ?? [])
-    .slice(0, MAX_CASES_PER_SUITE);
+  const cases = artifacts.flatMap((a) => a.cases ?? []);
   const coverage = mergeCoverage(
     artifacts.map((a) => a.coverage).filter((c): c is CoverageSummary => !!c),
   );
@@ -173,6 +176,22 @@ export function buildSuiteResult(
     stderrTail: status?.stderrTail?.slice(-MAX_TAIL),
     warnings,
     origin: plan.origin,
+  };
+}
+
+/** Bounds what is stored of a suite: failed cases first, then flaky ones. */
+function trimCases(suite: SuiteResult, flaky: TestCase[]): SuiteResult {
+  if (suite.cases.length <= MAX_CASES_PER_SUITE) return suite;
+  const flakyIds = new Set(flaky.map((c) => c.id));
+  const rank = (c: TestCase) => {
+    if (c.status === "failed" || c.status === "error") return 0;
+    return c.status === "flaky" || flakyIds.has(c.id) ? 1 : 2;
+  };
+  return {
+    ...suite,
+    cases: [...suite.cases]
+      .sort((a, b) => rank(a) - rank(b))
+      .slice(0, MAX_CASES_PER_SUITE),
   };
 }
 
@@ -339,8 +358,7 @@ export function computeTrend(
   if (!previous) return undefined;
   const d = (a: number | undefined, b: number | undefined) =>
     a !== undefined && b !== undefined ? round(a - b, 2) : undefined;
-  const p95 = (r: TestReport) =>
-    r.perf.length ? Math.max(...r.perf.map((p) => p.p95Ms ?? 0)) : undefined;
+  const p95 = (r: TestReport) => worstPerf(r.perf, "p95Ms");
   return {
     passRate: d(passRate(current.counts), passRate(previous.counts)),
     lineCoverage: d(current.coverage?.lines.pct, previous.coverage?.lines.pct),
@@ -450,6 +468,7 @@ export function buildReport(input: BuildReportInput): TestReport {
     ...carriedFlaky.filter((c) => !report.flaky.some((f) => f.id === c.id)),
   );
   report.counts = { ...report.counts, flaky: report.flaky.length };
+  report.suites = suites.map((s) => trimCases(s, report.flaky));
   report.trend = computeTrend(report, input.previous);
   report.gates = evaluateGates(report, input.gates);
   return report;

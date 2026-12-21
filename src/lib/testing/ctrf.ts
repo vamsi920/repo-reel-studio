@@ -3,7 +3,7 @@
  * report, so every other CTRF consumer (GitHub summaries, Slack reporters,
  * dashboards) can read what Neo measured. One schema across all kinds.
  */
-import type { TestReport } from "./model";
+import { EMPTY_COUNTS, addCounts, worstPerf, type TestReport } from "./model";
 
 export interface CtrfReport {
   results: {
@@ -59,16 +59,20 @@ export function toCtrf(report: TestReport, appName?: string): CtrfReport {
       type: s.kind,
     })),
   );
+  // A large suite stores only some of its cases; its counts cover them all.
+  const counts = report.suites.reduce((acc, s) => addCounts(acc, s.counts), {
+    ...EMPTY_COUNTS,
+  });
   return {
     results: {
       tool: { name: "neo-test" },
       summary: {
-        tests: tests.length,
-        passed: tests.filter((t) => t.status === "passed").length,
-        failed: tests.filter((t) => t.status === "failed").length,
-        skipped: tests.filter((t) => t.status === "skipped").length,
+        tests: counts.total,
+        passed: counts.passed + counts.flaky,
+        failed: counts.failed + counts.error,
+        skipped: counts.skipped,
         pending: 0,
-        other: tests.filter((t) => t.status === "other").length,
+        other: 0,
         start: Date.parse(report.startedAt) || 0,
         stop: Date.parse(report.finishedAt) || 0,
       },
@@ -85,9 +89,7 @@ export function toCtrf(report: TestReport, appName?: string): CtrfReport {
           .filter((s) => s.carriedFrom)
           .map((s) => ({ id: s.id, runId: s.carriedFrom })),
         coverageLinesPct: report.coverage?.lines.pct,
-        p95Ms: report.perf.length
-          ? Math.max(...report.perf.map((p) => p.p95Ms ?? 0))
-          : undefined,
+        p95Ms: worstPerf(report.perf, "p95Ms"),
         mutationScore: report.mutation?.score,
         findings: {
           security: report.security.length,

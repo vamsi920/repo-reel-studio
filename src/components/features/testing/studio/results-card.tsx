@@ -14,6 +14,7 @@ import { cn } from "#/utils/utils";
 import {
   KIND_LABELS,
   passRate,
+  worstPerf,
   round,
   type GateVerdict,
   type SuiteResult,
@@ -328,9 +329,7 @@ export function ResultsCard({
       mimeType: "application/json",
     });
   const rate = passRate(report.counts);
-  const p95 = report.perf.length
-    ? Math.max(...report.perf.map((p) => p.p95Ms ?? 0))
-    : undefined;
+  const p95 = worstPerf(report.perf, "p95Ms");
   const carried = report.suites.filter((s) => s.carriedFrom);
   const failedChecks = report.checks.filter((c) => c.status !== "pass");
   const sec = report.security.filter(

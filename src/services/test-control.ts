@@ -33,6 +33,7 @@ import {
   isTestKind,
   passRate,
   slugId,
+  worstPerf,
   type GateRule,
   type MutationProof,
   type ParsedArtifact,
@@ -378,6 +379,13 @@ function parseSuites(raw: unknown): {
       );
       return;
     }
+    const id = slugId(str(s.id) ?? `${s.kind}-${name}`);
+    if (suites.some((other) => other.id === id)) {
+      rejected.push(
+        `#${i} (${name}): another suite in this call has the id ${id}; give each suite its own id`,
+      );
+      return;
+    }
     const results: SuitePlan["results"] = [];
     if (Array.isArray(s.results)) {
       for (const r of s.results) {
@@ -393,7 +401,7 @@ function parseSuites(raw: unknown): {
     }
     const env = obj(s.env);
     suites.push({
-      id: str(s.id) ? slugId(str(s.id)!) : slugId(`${s.kind}-${name}`),
+      id,
       kind: s.kind,
       name,
       command: command ?? "",
@@ -1281,9 +1289,7 @@ function summarizeReport(report: TestReport) {
     tests: report.counts,
     pass_rate: passRate(report.counts),
     line_coverage: report.coverage?.lines.pct,
-    p95_ms: report.perf.length
-      ? Math.max(...report.perf.map((p) => p.p95Ms ?? 0))
-      : undefined,
+    p95_ms: worstPerf(report.perf, "p95Ms"),
     data_checks: report.checks.length
       ? {
           total: report.checks.length,
