@@ -335,6 +335,9 @@ function CodeGraphCanvasInner({
       proOptions={{ hideAttribution: false }}
       minZoom={0.05}
       maxZoom={2}
+      // One click opens a node, so the second click of a double-click would
+      // zoom the level that just opened out of view.
+      zoomOnDoubleClick={false}
       fitView
     >
       <Background gap={20} size={1} color="var(--oh-border)" />

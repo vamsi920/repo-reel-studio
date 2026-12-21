@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -155,6 +155,32 @@ describe("CodeGraphCanvas layout failure", () => {
       "CODEGRAPH$LAYOUT_FAILED",
     );
     expect(screen.queryByTestId(`rf__node-${LEAF.id}`)).not.toBeInTheDocument();
+  });
+});
+
+describe("CodeGraphCanvas double-click", () => {
+  // One click opens a node; the second click of a double-click then zoomed
+  // the level that had just opened out of view.
+  it("does not zoom the canvas", async () => {
+    await renderCanvas();
+    const viewport = document.querySelector<HTMLElement>(
+      ".react-flow__viewport",
+    )!;
+    // Let the fit-to-view after the layout finish first.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+    const before = viewport.style.transform;
+
+    fireEvent.dblClick(document.querySelector(".react-flow__pane")!, {
+      clientX: 40,
+      clientY: 40,
+    });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 400);
+    });
+
+    expect(viewport.style.transform).toBe(before);
   });
 });
 
