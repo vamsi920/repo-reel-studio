@@ -29,6 +29,7 @@ export interface ParsedDiagram {
 type Shape = DiagramNode["shape"];
 
 const SHAPE_OPENERS: { open: string; close: string; shape: Shape }[] = [
+  { open: "(((", close: ")))", shape: "circle" },
   { open: "((", close: "))", shape: "circle" },
   { open: "([", close: "])", shape: "round" },
   { open: "[(", close: ")]", shape: "cylinder" },
@@ -42,6 +43,13 @@ const SHAPE_OPENERS: { open: string; close: string; shape: Shape }[] = [
   { open: ">", close: "]", shape: "rect" },
 ];
 
+const ENTITIES: Record<string, string> = {
+  quot: '"',
+  amp: "&",
+  lt: "<",
+  gt: ">",
+};
+
 export function cleanLabel(raw: string): string {
   let text = raw.trim();
   if (
@@ -52,12 +60,12 @@ export function cleanLabel(raw: string): string {
   }
   text = text
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/&quot;/g, '"')
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/#quot;/g, '"')
+    // Tags go before entities are decoded: `List&lt;String&gt;` is text.
     .replace(/<[^>]+>/g, "")
+    .replace(/[&#](quot|amp|lt|gt);/g, (_, name: string) => ENTITIES[name])
+    .replace(/&?#(\d{1,5});/g, (_, code: string) =>
+      String.fromCharCode(Number(code)),
+    )
     .replace(/\\n/g, "\n");
   // Mermaid markdown-ish emphasis inside labels
   text = text.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1");
@@ -79,11 +87,45 @@ function stripComments(source: string): string[] {
 // Flowchart / graph / stateDiagram
 // ---------------------------------------------------------------------------
 
-const ID_RE = /^[A-Za-z0-9_$][A-Za-z0-9_$.-]*/;
+/** A dash or dot belongs to an id only between id characters: `web-app` is
+ * one id, `A-->B` and `A-.->B` are two joined by an arrow. */
+const ID_RE = /^[\p{L}\p{N}_$](?:[\p{L}\p{N}_$]|[.-](?=[\p{L}\p{N}_$]))*/u;
+/** `-- text -->`, also written tight: `--text-->`, `--"text"-->`. */
 const ARROW_TEXT_RE =
-  /^\s*(--|==|-\.)\s+([^\n]*?)\s+(-->|---|==>|===|\.->|\.-)\s*/;
+  /^\s*(--|==|-\.)(?:\s+|(?![-=.>|]|[ox]\s))("[^"]*"|[^\n]*?)\s*(-->|---|==>|===|\.->|\.-)\s*/;
 const ARROW_RE =
   /^\s*(<)?(-{2,}|={2,}|-\.+-?|\.-+)(>|o|x)?\s*(?:\|([^|]*)\|)?\s*/;
+
+/**
+ * Splits a line on the semicolons that end a statement, not on those inside
+ * a quoted label or closing an entity (`&lt;`, `#40;`).
+ */
+function splitStatements(line: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (const ch of line) {
+    if (ch === '"') quoted = !quoted;
+    if (ch === ";" && !quoted && !/[&#]#?\w+$/.test(current)) {
+      parts.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  parts.push(current);
+  return parts;
+}
+
+/** Where a label ends; brackets inside a quoted label do not close it. */
+function labelEnd(text: string, open: string, close: string): number {
+  const quoted = /^\s*"[^"]*"\s*/.exec(text.slice(open.length));
+  if (quoted) {
+    const end = open.length + quoted[0].length;
+    if (text.startsWith(close, end)) return end;
+  }
+  return text.indexOf(close, open.length);
+}
 
 interface FlowchartScan {
   direction: "DOWN" | "RIGHT";
@@ -114,7 +156,7 @@ function readNode(
   const afterId = stmt.slice(next);
   const opener = SHAPE_OPENERS.find((o) => afterId.startsWith(o.open));
   if (opener) {
-    const closeIdx = afterId.indexOf(opener.close, opener.open.length);
+    const closeIdx = labelEnd(afterId, opener.open, opener.close);
     if (closeIdx >= 0) {
       label = cleanLabel(afterId.slice(opener.open.length, closeIdx));
       shape = opener.shape;
@@ -219,8 +261,13 @@ function parseFlowStatement(
   flush();
 }
 
+/** Keywords are lower case; `Click[...]` and `Class` are ordinary node ids. */
 const FLOW_IGNORED =
-  /^(style|classDef|class|linkStyle|click|direction|accTitle|accDescr|title)\b/i;
+  /^(style|classDef|class|linkStyle|click|direction|accTitle|accDescr|title)\b/;
+
+/** `state "Label" as id`, `state id <<choice>>`, `state id {`. */
+const STATE_DECL_RE =
+  /^state\s+(?:"([^"]*)"\s+as\s+)?([\p{L}\p{N}_.-]+)\s*(<<\w+>>)?\s*(\{)?$/u;
 
 function parseFlowchart(
   lines: string[],
@@ -240,9 +287,10 @@ function parseFlowchart(
     groups: [],
   };
   const groupStack: string[] = [];
+  let inNote = false;
 
   for (const raw of lines.slice(1)) {
-    for (const stmtRaw of raw.split(";")) {
+    for (const stmtRaw of splitStatements(raw)) {
       const stmt = stmtRaw.trim();
       if (!stmt) continue;
       const sub = /^subgraph\s+(.+)$/i.exec(stmt);
@@ -257,12 +305,35 @@ function parseFlowchart(
         groupStack.push(id);
         continue;
       }
-      if (/^end$/i.test(stmt)) {
+      if (/^end$/.test(stmt)) {
         groupStack.pop();
         continue;
       }
-      if (FLOW_IGNORED.test(stmt)) continue;
+      if (!inNote && FLOW_IGNORED.test(stmt)) continue;
       if (kind === "state") {
+        if (inNote) {
+          inNote = !/^end\s+note$/i.test(stmt);
+          continue;
+        }
+        const note = /^note\s+(?:left|right)\s+of\s+[^:]+(:)?/i.exec(stmt);
+        if (note) {
+          inNote = !note[1];
+          continue;
+        }
+        const declared = STATE_DECL_RE.exec(stmt);
+        if (declared) {
+          const [, label, id, stereotype, opens] = declared;
+          // A composite's box is its inner states; only a label is kept.
+          if (label || !opens) {
+            scan.nodes.set(id, {
+              id,
+              label: cleanLabel(label ?? id),
+              shape: stereotype === "<<choice>>" ? "diamond" : "rect",
+              group: groupStack[groupStack.length - 1],
+            });
+          }
+          continue;
+        }
         // `A : description` names a state without an edge.
         const desc = /^([A-Za-z0-9_\-[\]*]+)\s*:\s*(.+)$/.exec(stmt);
         if (desc && !stmt.includes("-->")) {
@@ -313,7 +384,7 @@ function parseFlowchart(
 // ---------------------------------------------------------------------------
 
 const MESSAGE_RE =
-  /^(.+?)\s*(-->>|->>|-->|->|--\)|-\)|--x|-x)\s*([^:]+?)\s*:\s*(.*)$/;
+  /^(.+?)\s*(<<-->>|<<->>|-->>|->>|-->|->|--\)|-\)|--x|-x)\s*([^:]+?)\s*:\s*(.*)$/;
 
 function parseSequence(lines: string[]): ParsedDiagram | null {
   const participants = new Map<string, string>();
@@ -331,7 +402,9 @@ function parseSequence(lines: string[]): ParsedDiagram | null {
   for (const raw of lines.slice(1)) {
     const stmt = raw.trim();
     const participant =
-      /^(?:participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/i.exec(stmt);
+      /^(?:create\s+)?(?:participant|actor)\s+(.+?)(?:\s+as\s+(.+))?$/i.exec(
+        stmt,
+      );
     if (participant) {
       ensure(participant[1], participant[2]);
       continue;
@@ -340,7 +413,12 @@ function parseSequence(lines: string[]): ParsedDiagram | null {
       stmt,
     );
     if (block) {
-      blockStack.push(cleanLabel(`${block[1]} ${block[2]}`.trim()));
+      // A `rect` only colours the background; it has no text of its own.
+      blockStack.push(
+        /^rect$/i.test(block[1])
+          ? (blockStack[blockStack.length - 1] ?? "")
+          : cleanLabel(`${block[1]} ${block[2]}`.trim()),
+      );
       continue;
     }
     if (/^(else|and|option)\b/i.test(stmt)) {
@@ -368,8 +446,8 @@ function parseSequence(lines: string[]): ParsedDiagram | null {
       from,
       to,
       text: cleanLabel(message[4]),
-      style: message[2].startsWith("--") ? "dotted" : "solid",
-      block: blockStack[blockStack.length - 1],
+      style: /^(<<)?--/.test(message[2]) ? "dotted" : "solid",
+      block: blockStack[blockStack.length - 1] || undefined,
     });
   }
 
@@ -392,8 +470,10 @@ function parseSequence(lines: string[]): ParsedDiagram | null {
 // Class diagram
 // ---------------------------------------------------------------------------
 
+/** `Repo~T~` and `Repo:::style` are both the class `Repo`. */
+const CLASS_SUFFIX_RE = /([\w.])(?:~[^\s:{]*~|:::[\w-]+)+/g;
 const CLASS_REL_RE =
-  /^([\w.]+)(?:\s+"[^"]*")?\s*(<\|--|<\|\.\.|\*--|o--|-->|\.\.>|\.\.\|>|--\*|--o|--|\.\.|<--|<\.\.)\s*(?:"[^"]*"\s+)?([\w.]+)(?:\s*:\s*(.*))?$/;
+  /^([\w.]+)(?:\s+"[^"]*")?\s*(<\|--|<\|\.\.|\*--|o--|--\|>|-->|\.\.>|\.\.\|>|--\*|--o|--|\.\.|<--|<\.\.)\s*(?:"[^"]*"\s+)?([\w.]+)(?:\s*:\s*(.*))?$/;
 
 function parseClass(lines: string[]): ParsedDiagram | null {
   const nodes = new Map<
@@ -423,15 +503,15 @@ function parseClass(lines: string[]): ParsedDiagram | null {
       members.set(openClass, list);
       continue;
     }
-    const classDecl = /^class\s+([\w.]+)(?:\["([^"]*)"\])?\s*(\{)?\s*$/.exec(
-      stmt,
-    );
+    const bare = stmt.replace(CLASS_SUFFIX_RE, "$1");
+    const classDecl =
+      /^class\s+([\w.]+)(?:\["([^"]*)"\])?\s*(?:\{\s*\}|(\{))?\s*$/.exec(bare);
     if (classDecl) {
       ensure(classDecl[1], classDecl[2]);
       if (classDecl[3]) openClass = classDecl[1];
       continue;
     }
-    const memberLine = /^([\w.]+)\s*:\s*(.+)$/.exec(stmt);
+    const memberLine = /^([\w.]+)\s*:(?!:)\s*(.+)$/.exec(stmt);
     if (memberLine && !/[<>-]/.test(memberLine[1])) {
       ensure(memberLine[1]);
       const list = members.get(memberLine[1]) ?? [];
@@ -439,7 +519,7 @@ function parseClass(lines: string[]): ParsedDiagram | null {
       members.set(memberLine[1], list);
       continue;
     }
-    const rel = CLASS_REL_RE.exec(stmt);
+    const rel = CLASS_REL_RE.exec(bare);
     if (rel) {
       const [, a, op, b, label] = rel;
       ensure(a);
@@ -478,6 +558,9 @@ function parseClass(lines: string[]): ParsedDiagram | null {
 export function parseMermaid(source: string): ParsedDiagram | null {
   const lines = stripComments(source);
   if (!lines.length) return null;
+  // `graph LR; A-->B; B-->C` puts statements on the header line.
+  const [head, ...inline] = splitStatements(lines[0]);
+  lines.splice(0, 1, head, ...inline);
   const header = lines[0].trim().toLowerCase();
   try {
     if (/^(flowchart|graph)\b/.test(header))

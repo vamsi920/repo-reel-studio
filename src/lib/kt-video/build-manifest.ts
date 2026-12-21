@@ -306,6 +306,10 @@ function rankFiles(
     .map((x) => x.p);
 }
 
+/** A line that is only a comment (`#[...]` is a Rust attribute). The C-like
+ * patterns match anywhere in a line, so prose would yield symbols. */
+const COMMENT_LINE_RE = /^(?:\/\/|\/\*|\*|#(?!\[))/;
+
 export function extractSymbols(path: string, content: string): FileSymbol[] {
   const lines = content.split("\n");
   const ext = extOf(path);
@@ -393,7 +397,8 @@ export function extractSymbols(path: string, content: string): FileSymbol[] {
         "cpp",
         "h",
         "hpp",
-      ].includes(ext)
+      ].includes(ext) &&
+      !COMMENT_LINE_RE.test(trimmed)
     ) {
       if (
         (m = trimmed.match(

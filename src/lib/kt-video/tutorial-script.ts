@@ -74,6 +74,14 @@ function cap(text: string, max: number): string {
   return `${text.slice(0, max)}\n…[truncated]`;
 }
 
+/** Shortens text shown on screen, at a word, to at most `max` characters. */
+function clip(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > max / 2 ? cut.slice(0, space) : cut).trimEnd()}…`;
+}
+
 function regionLine(r: CodeRegion): string {
   const what = r.symbol
     ? `${r.kind} ${r.symbol}`
@@ -169,11 +177,15 @@ function parseJsonObject(text: string): unknown {
   try {
     return JSON.parse(candidate);
   } catch {
-    // Common model slips: trailing commas, smart quotes.
-    const repaired = candidate
-      .replace(/,\s*([}\]])/g, "$1")
-      .replace(/[“”]/g, '"');
-    return JSON.parse(repaired);
+    // Common model slips: trailing commas, smart quotes as delimiters. Smart
+    // quotes are tried last: inside narration they are ordinary text, and
+    // replacing those would break JSON that is otherwise fine.
+    const repaired = candidate.replace(/,\s*([}\]])/g, "$1");
+    try {
+      return JSON.parse(repaired);
+    } catch {
+      return JSON.parse(repaired.replace(/[“”]/g, '"'));
+    }
   }
 }
 
@@ -210,8 +222,8 @@ function normalizePlan(raw: unknown, ctx: ScriptContext): PlannedChapter[] {
     chapters.push({
       id: `c${i + 1}`,
       kind,
-      title: cap(title, 70),
-      goal: typeof c.goal === "string" ? cap(c.goal.trim(), 180) : "",
+      title: clip(title, 70),
+      goal: typeof c.goal === "string" ? clip(c.goal.trim(), 180) : "",
       regions,
       diagram,
       words: Math.max(120, Math.min(360, Number(c.words) || 220)),
@@ -347,13 +359,17 @@ Respond with ONLY this JSON (no prose, no fences):
 // ---------------------------------------------------------------------------
 
 function plainSpeech(text: string): string {
-  return text
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/[*_#>]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    text
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`([^`]*)`/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      // `_emphasis_` goes, `snake_case` and `__init__` stay.
+      .replace(/(^|[\s(])_([^_\s][^_]*)_(?=[\s).,!?;:]|$)/g, "$1$2")
+      .replace(/[*#>]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function clampRange(
@@ -487,7 +503,7 @@ function stringList(
     .map((v) => plainSpeech(String(v)))
     .filter(Boolean)
     .slice(0, maxItems)
-    .map((s) => cap(s, maxLen));
+    .map((s) => clip(s, maxLen));
 }
 
 export function validateVisual(
@@ -499,7 +515,7 @@ export function validateVisual(
   const type = String(s.type ?? "").toLowerCase();
   const callout =
     typeof s.callout === "string" && s.callout.trim()
-      ? cap(plainSpeech(s.callout), 60)
+      ? clip(plainSpeech(s.callout), 60)
       : undefined;
 
   if (type === "code") {
@@ -543,14 +559,14 @@ export function validateVisual(
   }
   if (type === "title") {
     const heading =
-      typeof s.heading === "string" ? cap(plainSpeech(s.heading), 80) : "";
+      typeof s.heading === "string" ? clip(plainSpeech(s.heading), 80) : "";
     if (!heading) return null;
     return {
       kind: "title",
       heading,
       subtitle:
         typeof s.subtitle === "string"
-          ? cap(plainSpeech(s.subtitle), 120)
+          ? clip(plainSpeech(s.subtitle), 120)
           : undefined,
       bullets: stringList(s.bullets, 5, 110),
     };
@@ -571,7 +587,7 @@ export function validateVisual(
           symbol: region.symbol,
           label:
             typeof st.label === "string"
-              ? cap(plainSpeech(st.label), 40)
+              ? clip(plainSpeech(st.label), 40)
               : undefined,
         };
       })
@@ -588,9 +604,9 @@ export function validateVisual(
       .map((item): CardItem | null => {
         const it = item as Record<string, unknown>;
         const title =
-          typeof it.title === "string" ? cap(plainSpeech(it.title), 60) : "";
+          typeof it.title === "string" ? clip(plainSpeech(it.title), 60) : "";
         const body =
-          typeof it.body === "string" ? cap(plainSpeech(it.body), 160) : "";
+          typeof it.body === "string" ? clip(plainSpeech(it.body), 160) : "";
         if (!title) return null;
         const path =
           typeof it.path === "string"

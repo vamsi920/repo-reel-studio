@@ -1,3 +1,4 @@
+import { forgetClips } from "./tts";
 import type { KtTutorial, TutorialChapter } from "./tutorial-types";
 
 /**
@@ -34,9 +35,21 @@ export function setCachedTutorial(key: string, tutorial: KtTutorial): void {
       const evicted = cache.get(oldest);
       cache.delete(oldest);
       if (evicted?.audio && typeof URL !== "undefined" && URL.revokeObjectURL) {
-        Object.values(evicted.audio).forEach((clip) => {
+        // Tutorials with the same narration share a clip.
+        const inUse = new Set(
+          [...cache.values(), tutorial].flatMap((t) =>
+            Object.values(t.audio ?? {}).map((clip) => clip.url),
+          ),
+        );
+        const unused = new Set(
+          Object.values(evicted.audio)
+            .map((clip) => clip.url)
+            .filter((url) => !inUse.has(url)),
+        );
+        forgetClips(unused);
+        unused.forEach((url) => {
           try {
-            URL.revokeObjectURL(clip.url);
+            URL.revokeObjectURL(url);
           } catch {
             // best effort
           }

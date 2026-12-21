@@ -27,6 +27,13 @@ const CONCURRENCY = 4;
 
 const clipCache = new Map<string, TutorialAudioClip>();
 
+/** Drops clips whose blob URLs were revoked, so they are synthesised again. */
+export function forgetClips(urls: ReadonlySet<string>): void {
+  for (const [key, clip] of clipCache) {
+    if (urls.has(clip.url)) clipCache.delete(key);
+  }
+}
+
 export function getTtsApiKey(): string | null {
   const key = import.meta.env.VITE_GOOGLE_TTS_API_KEY as string | undefined;
   return key?.trim() ? key.trim() : null;

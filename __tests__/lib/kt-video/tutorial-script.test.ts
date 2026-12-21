@@ -120,6 +120,26 @@ describe("buildRegionIndex", () => {
       ["function", "stop", 19, 21],
     ]);
   });
+
+  it("does not take a word in a comment for a class or function", () => {
+    const regions = buildRegionIndex({
+      "src/Greeter.java": `package demo;
+
+import java.util.List;
+
+/**
+ * The class that greets people.
+ */
+public class Greeter {
+  // class helper methods
+}
+`,
+    });
+
+    expect(regions.filter((r) => r.symbol).map((r) => r.symbol)).toEqual([
+      "Greeter",
+    ]);
+  });
 });
 
 describe("validateVisual", () => {
@@ -202,6 +222,23 @@ describe("validateVisual", () => {
     });
   });
 
+  it("shortens long on-screen text cleanly and keeps snake_case names", () => {
+    const visual = validateVisual(
+      {
+        type: "code",
+        region: "R2",
+        callout:
+          "parse_url runs first and **rejects** every request that matches no known route",
+      },
+      ctx,
+      chapter,
+    ) as { callout: string };
+
+    expect(visual.callout).toMatch(/^parse_url runs first and rejects /);
+    expect(visual.callout).not.toMatch(/truncated|\n/);
+    expect(visual.callout.length).toBeLessThanOrEqual(60);
+  });
+
   it("rejects unknown visual types and flows with fewer than two real steps", () => {
     expect(validateVisual({ type: "hologram" }, ctx, chapter)).toBeNull();
     expect(
@@ -245,6 +282,28 @@ describe("normalizeBeats", () => {
 });
 
 describe("buildDeterministicScript", () => {
+  it("explains snake_case functions with the page's own sentences", () => {
+    const files = {
+      "app/loader.py":
+        "import os\nimport sys\n\ndef load_config(path):\n    return path\n",
+    };
+    const script = buildDeterministicScript({
+      ...contextOf(),
+      files,
+      fileTree: Object.keys(files),
+      regions: buildRegionIndex(files),
+      diagrams: {},
+      conceptHops: undefined,
+      pageMarkdown:
+        "# Config\n\nThe `load_config` helper reads the settings file once at startup.",
+    });
+
+    const beat = script.chapters
+      .flatMap((c) => c.beats)
+      .find((b) => b.narration.startsWith("Here is load_config"));
+    expect(beat?.narration).toContain("reads the settings file once");
+  });
+
   it("produces a full tutorial grounded in the real files, diagram and docs without an LLM", () => {
     const ctx = contextOf();
     const script = buildDeterministicScript(ctx);
@@ -380,6 +439,23 @@ describe("generateScript", () => {
     expect(script.chapters[0].kind).toBe("intro");
     expect(script.chapters[0].beats.length).toBeGreaterThan(0);
     expect(script.chapters[script.chapters.length - 1].kind).toBe("recap");
+  });
+
+  it("keeps a chapter whose JSON has a trailing comma and curly quotes in its narration", async () => {
+    const line =
+      "The server answers \u201cnot found\u201d when no route matches.";
+    const beat = `{"say":"${line}","show":{"type":"code","region":"R2"}}`;
+    const chat = vi
+      .fn()
+      .mockResolvedValueOnce(
+        '{"chapters":[{"kind":"deep-dive","title":"Routing","regions":["R2"]}]}',
+      )
+      .mockResolvedValue(`{"beats":[${beat},${beat},]}`);
+
+    const script = await generateScript(contextOf(), chat);
+
+    const chapter = script.chapters.find((c) => c.title === "Routing");
+    expect(chapter?.beats.map((b) => b.narration)).toEqual([line, line]);
   });
 
   it("throws when the plan itself is unusable so the caller can fall back", async () => {
