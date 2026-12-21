@@ -35,7 +35,7 @@ describe("custom-toast-handlers", () => {
         expect.anything(),
         expect.objectContaining({
           duration: 5000, // Should use minimum duration of 5000ms
-          position: "top-right",
+          position: "top-center",
           style: expect.objectContaining({
             borderRadius: "var(--oh-radius)",
             maxWidth: "400px",
@@ -54,7 +54,7 @@ describe("custom-toast-handlers", () => {
         expect.anything(),
         expect.objectContaining({
           duration: expect.any(Number),
-          position: "top-right",
+          position: "top-center",
           style: expect.objectContaining({
             borderRadius: "var(--oh-radius)",
             maxWidth: "400px",
@@ -167,7 +167,7 @@ describe("custom-toast-handlers", () => {
         expect.anything(),
         expect.objectContaining({
           duration: 4000, // Should use minimum duration of 4000ms for errors
-          position: "top-right",
+          position: "top-center",
           icon: null,
           style: expect.objectContaining({
             borderRadius: "var(--oh-radius)",
@@ -188,7 +188,7 @@ describe("custom-toast-handlers", () => {
         expect.anything(),
         expect.objectContaining({
           duration: expect.any(Number),
-          position: "top-right",
+          position: "top-center",
           icon: null,
           style: expect.objectContaining({
             borderRadius: "var(--oh-radius)",

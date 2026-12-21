@@ -29,7 +29,9 @@ const TOAST_STYLE: CSSProperties = {
 };
 
 export const TOAST_OPTIONS: ToastOptions = {
-  position: "top-right",
+  // Not top-right: page actions live there (an automation's on/off switch,
+  // Regenerate, Show chat), and a toast covered them while it was up.
+  position: "top-center",
   style: TOAST_STYLE,
 };
 

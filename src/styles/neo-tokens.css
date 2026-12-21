@@ -53,6 +53,13 @@
   --warning-500: #8f4700;
   --warning-bg-subtle: rgba(219, 119, 6, 0.12);
   --error-500: var(--oh-status-error);
+  /* Status text on tinted surfaces (Neo Test, Neo Synth). Aliases, so they
+     follow the theme; undefined, the components fell back to light-only hex. */
+  --success-600: var(--oh-color-success);
+  --warning-600: var(--warning-500);
+  --warning-700: var(--warning-500);
+  --danger-500: var(--oh-color-danger);
+  --danger-600: var(--oh-color-danger);
   --error-bg-subtle: rgba(211, 34, 34, 0.12);
 
   --neutral-300: var(--cool-grey-700);

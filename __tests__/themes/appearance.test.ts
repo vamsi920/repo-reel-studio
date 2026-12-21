@@ -93,10 +93,20 @@ describe("status and link colours", () => {
     "--oh-status-error",
     "--neo-link",
     "--warning-500",
+    "--primary-600",
+    "--success-600",
+    "--warning-600",
+    "--warning-700",
+    "--danger-500",
+    "--danger-600",
   ];
 
   const hexOf = (css: string, token: string) =>
     css.match(new RegExp(`${token}:\\s*(#[0-9a-f]{6})`, "i"))?.[1] ?? "";
+  /** The token whose value `token` takes (`--x: var(--y)`), else itself. */
+  const aliasOf = (token: string) =>
+    lightCss.match(new RegExp(`${token}:\\s*var\\((--[\\w-]+)\\)`))?.[1] ??
+    token;
   const luminance = (hex: string) => {
     const [r, g, b] = [1, 3, 5].map((i) => {
       const v = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -109,7 +119,8 @@ describe("status and link colours", () => {
     return (light + 0.05) / (dark + 0.05);
   };
 
-  it.each(TOKENS)("%s is readable as text in light and in dark", (token) => {
+  it.each(TOKENS)("%s is readable as text in light and in dark", (name) => {
+    const token = aliasOf(name);
     // The page canvas and the raised surface of each theme.
     for (const surface of ["#EEF2F7", "#DCE3EE"]) {
       expect(contrast(hexOf(lightCss, token), surface)).toBeGreaterThan(4.5);

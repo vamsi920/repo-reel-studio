@@ -113,6 +113,7 @@ export const DARK_PALETTE_TOKENS: Record<string, string> = {
   "--oh-danger": "#e76a5e",
   "--oh-status-error": "#FF684E",
   "--neo-link": "#22e0ff",
+  "--primary-600": "#38bdf8",
   "--warning-500": "#f5a524",
 };
 
