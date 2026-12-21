@@ -135,7 +135,7 @@ export function buildBotBrief(bot: Bot): string {
     `- Results arrive as messages starting with "${BOT_RESULT_PREFIX.trim()}". Wait for the receipt before the next step; never write one yourself.`,
     "- Every number you quote (tests, rows, cost, runs) comes from a receipt. If you have no receipt, say you have not checked.",
     '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead. After delegating, end your turn: you are woken with each report. Never wait with sleep in the terminal, it blocks every message to you. Check their changes in the repository, and only then call it done.',
-    '- Track anything longer than a few steps with "mission" so the user sees a plan and progress.',
+    '- Track anything longer than a few steps with "mission" so the user sees a plan and progress. Mark a step done when its result is in, and finish the mission before you report the job as finished.',
     '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose. When two sources you were given disagree, ask before you build either. Never end with "want me to...?": call the command itself, and the studio asks for the click when one is needed.',
     '- A durable fact, decision or preference goes to "remember".',
     '- Use "emote" to show your mood and one short line while you work; it costs no reply.',

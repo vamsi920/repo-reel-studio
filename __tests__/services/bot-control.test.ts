@@ -498,6 +498,94 @@ describe("bot_control dispatcher", () => {
     });
   });
 
+  it("reads the appearance without a card or budget, which only setting it needs", async () => {
+    const id = seedBot({ autonomy: "ask_first", budgetUsd: 1 });
+
+    const [read] = await dispatch(
+      "act",
+      { module: "app", action: "appearance" },
+      { costUsd: () => 5 },
+    );
+    const [set] = await dispatch("act", SET_DARK);
+
+    expect(read).toMatchObject({ status: "ok", action: "appearance" });
+    expect(set).toMatchObject({ status: "pending_user" });
+    expect(openDecisions(botOf(id))).toHaveLength(1);
+  });
+
+  it("does not put a teammate back to work once the budget is spent", async () => {
+    const id = seedBot({ autonomy: "autonomous", budgetUsd: 1 });
+    conversationApi.getRuntimeConversation.mockResolvedValue({
+      status: "finished",
+    });
+    useBotsStore.getState().saveTeammate(id, {
+      id: "mate-1",
+      botId: id,
+      role: "Engineer",
+      title: "Engineer",
+      task: "Fix it",
+      conversationId: "conv-mate",
+      model: "",
+      status: "finished",
+      lastMessage: "",
+      startedAt: new Date(NOW).toISOString(),
+      updatedAt: new Date(NOW).toISOString(),
+    });
+    const spent = { costUsd: () => 1 };
+
+    const [sent] = await dispatch(
+      "team",
+      { to: "mate-1", message: "Now do the rest" },
+      spent,
+    );
+    const [listed] = await dispatch("team", {}, spent);
+
+    expect(sent).toMatchObject({ reason: "budget_exhausted" });
+    expect(conversationApi.sendMessage).not.toHaveBeenCalled();
+    expect(listed).toMatchObject({ status: "ok" });
+  });
+
+  it("mission: steps get ids of their own and keep their progress when the plan is sent again", async () => {
+    seedBot();
+
+    const [first] = await dispatch("mission", {
+      title: "Ship it",
+      steps: [{ id: "s2", title: "Write tests" }, "Fix the bug"],
+    });
+    const [{ id: tests }, { id: fix }] = (
+      first.mission as { steps: { id: string }[] }
+    ).steps;
+    await dispatch("mission", { update: [{ id: tests, status: "done" }] });
+    const [again] = await dispatch("mission", {
+      steps: [{ id: "s2", title: "Write tests" }, "Fix the bug", "Deploy"],
+    });
+
+    expect(tests).not.toBe(fix);
+    expect(again.mission).toMatchObject({
+      steps: [
+        { title: "Write tests", status: "done" },
+        { title: "Fix the bug", status: "pending" },
+        { title: "Deploy", status: "pending" },
+      ],
+    });
+  });
+
+  it("ask: tells the bot the option that was clicked when it reused an id", async () => {
+    const id = seedBot();
+    await dispatch("ask", {
+      title: "Where to?",
+      options: [
+        { id: "a", label: "Staging" },
+        { id: "a", label: "Production" },
+      ],
+    });
+    const [decision] = openDecisions(botOf(id));
+
+    const [receipt] = await answer(id, decision.id, decision.options[1].id);
+
+    expect(receipt).toMatchObject({ status: "answered", label: "Production" });
+  });
+
   it("mission: a saved plan is the active job and cannot close with unfinished steps or an open decision", async () => {
     const id = seedBot();
 

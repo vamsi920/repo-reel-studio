@@ -14,6 +14,7 @@ import {
   type SavingsSummary,
   type SavingsTotals,
 } from "#/lib/workspace-memory";
+import { eventTokenTotal } from "#/lib/real-usage/event-tokens";
 import type { RealUsageEvent } from "#/lib/real-usage/types";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
 import useRealUsageStore from "#/stores/real-usage-store";
@@ -125,11 +126,6 @@ function inCurrentMonth(at: string, now: Date): boolean {
     timestamp.getFullYear() === now.getFullYear() &&
     timestamp.getMonth() === now.getMonth()
   );
-}
-
-/** Cached tokens are already part of the prompt count the runtime reports. */
-function eventTokenTotal(event: RealUsageEvent): number {
-  return event.usage.promptTokens + event.usage.completionTokens;
 }
 
 /**

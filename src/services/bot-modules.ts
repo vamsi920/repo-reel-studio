@@ -16,6 +16,8 @@ import { NEOTEST_SYSTEM_BRIEF } from "#/components/features/testing/brief";
 import { SYNTH_SYSTEM_BRIEF } from "#/components/features/synth/brief";
 import { NEOME_SYSTEM_BRIEF } from "#/components/features/modernization/brief";
 import { launchWithRea } from "#/lib/modernization/rea-mcp";
+import { eventTokenTotal } from "#/lib/real-usage/event-tokens";
+import { savingsMonthKey } from "#/lib/workspace-memory/savings";
 import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { listPending } from "#/services/neo-brain";
 import { resolveActiveTeam } from "#/lib/data-platform/repositories/repository-identity";
@@ -112,6 +114,11 @@ const text = (value: unknown): string =>
 
 const clip = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
+
+/** Dollars as a bot reads them out: summed floats end in ...0000001. */
+function usd(value: number | null | undefined): number | null {
+  return typeof value === "number" ? Math.round(value * 10000) / 10000 : null;
+}
 
 function limitOf(value: unknown, fallback: number, max: number): number {
   const n =
@@ -1210,7 +1217,7 @@ const automations: ModuleSpec = {
               status: run.status,
               started_at: run.started_at,
               completed_at: run.completed_at,
-              cost_usd: run.cost ?? null,
+              cost_usd: usd(run.cost),
               error: run.error_detail ? clip(run.error_detail, 240) : null,
               conversation_id: run.conversation_id,
             })),
@@ -1330,7 +1337,7 @@ const agentops: ModuleSpec = {
             waiting_for_approval: summary.waitingForApproval,
             failures: summary.failures,
             tokens_today: summary.tokensToday,
-            cost_today_usd: summary.costTodayUsd,
+            cost_today_usd: usd(summary.costTodayUsd),
             runs_without_reported_cost: summary.runsTodayWithoutReportedCost,
             collector: summary.collector.status,
             generated_at: summary.generatedAt,
@@ -1359,7 +1366,7 @@ const agentops: ModuleSpec = {
               status: run.status,
               phase: run.phase,
               model: run.model,
-              cost_usd: run.costUsd,
+              cost_usd: usd(run.costUsd),
               tokens: run.tokens.total,
               tool_calls: run.toolCallCount,
               errors: run.errorCount,
@@ -1388,7 +1395,7 @@ const agentops: ModuleSpec = {
               title: a.title,
               why: clip(a.why ?? "", 200),
               run_id: a.runId,
-              estimated_cost_usd: a.estimatedCostUsd,
+              estimated_cost_usd: usd(a.estimatedCostUsd),
               requested_at: a.requestedAt,
             })),
           },
@@ -1409,9 +1416,9 @@ const agentops: ModuleSpec = {
           data: {
             budgets: budgets.map((b) => ({
               workspace: b.workspaceId,
-              used_usd: b.usedUsd,
-              remaining_usd: b.remainingUsd,
-              projected_usd: b.projectedUsd,
+              used_usd: usd(b.usedUsd),
+              remaining_usd: usd(b.remainingUsd),
+              projected_usd: usd(b.projectedUsd),
               runs: b.runCount,
               runs_without_reported_cost: b.runsWithoutReportedCost,
             })),
@@ -1493,26 +1500,21 @@ const usage: ModuleSpec = {
         const events = Object.values(
           useRealUsageStore.getState().eventsByWorkspace,
         ).flat();
-        const month = new Date().toISOString().slice(0, 7);
+        // In the user's time zone, like the Usage page.
+        const month = savingsMonthKey(new Date());
         const total = (list: typeof events) => {
           const priced = list.filter((event) => event.costUsd !== null);
           return {
             model_calls: list.length,
             tokens: list.reduce(
-              (sum, event) =>
-                sum +
-                event.usage.promptTokens +
-                event.usage.completionTokens +
-                event.usage.cacheReadTokens +
-                event.usage.cacheWriteTokens,
+              (sum, event) => sum + eventTokenTotal(event),
               0,
             ),
             // Null, not zero, when no call reported a price.
             cost_usd: priced.length
-              ? Math.round(
-                  priced.reduce((sum, event) => sum + (event.costUsd ?? 0), 0) *
-                    10000,
-                ) / 10000
+              ? usd(
+                  priced.reduce((sum, event) => sum + (event.costUsd ?? 0), 0),
+                )
               : null,
             calls_without_price: list.length - priced.length,
           };
@@ -1527,7 +1529,9 @@ const usage: ModuleSpec = {
           summary: `Read usage (${events.length} model call(s) recorded)`,
           data: {
             all_time: total(events),
-            this_month: total(events.filter((e) => e.at.startsWith(month))),
+            this_month: total(
+              events.filter((e) => savingsMonthKey(new Date(e.at)) === month),
+            ),
             top_models: [...byModel.entries()]
               .sort((a, b) => b[1] - a[1])
               .slice(0, 5)
@@ -1643,6 +1647,7 @@ const app: ModuleSpec = {
       description: "Read the appearance, or set it when mode is given.",
       args: '{ mode?: "system"|"light"|"dark" }',
       effect: "change",
+      effectOf: (args) => (args.mode === undefined ? "read" : "change"),
       run: async (args) => {
         const mode = args.mode;
         if (mode === undefined) {

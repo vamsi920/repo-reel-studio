@@ -253,6 +253,28 @@ function note(
   });
 }
 
+/**
+ * An id for every entry of a list the bot wrote: its own where it gave a
+ * usable one, else numbered. Two entries never share one; a click or an
+ * update would then land on the wrong entry.
+ */
+function distinctIds(entries: readonly unknown[], prefix: string): string[] {
+  const taken = new Set<string>();
+  const own = entries.map((entry) => {
+    const id = text((entry as Record<string, unknown> | null)?.id);
+    if (taken.has(id)) return "";
+    taken.add(id);
+    return id;
+  });
+  return own.map((id, index) => {
+    if (id) return id;
+    let number = index + 1;
+    while (taken.has(`${prefix}${number}`)) number += 1;
+    taken.add(`${prefix}${number}`);
+    return `${prefix}${number}`;
+  });
+}
+
 /* ── Teammates ─────────────────────────────────────────────────────────── */
 
 export function teammateBrief(
@@ -665,6 +687,25 @@ function describeHeld(
   };
 }
 
+function refuseOverBudget(
+  bot: BotRecord,
+  command: BotControlCommand,
+  context: BotDispatchContext,
+): Record<string, unknown> {
+  note(bot.id, context, {
+    kind: "refused",
+    text: `Budget of $${bot.budgetUsd} is spent; held back "${command}"`,
+  });
+  useBotsStore.getState().setMood(bot.id, "alert");
+  return {
+    status: "rejected",
+    reason: "budget_exhausted",
+    budget_usd: bot.budgetUsd,
+    guidance:
+      "This bot's budget is spent. Stop, tell the user what is left to do, and let them raise the budget.",
+  };
+}
+
 /** Runs the command now, or holds it behind an approval card. */
 async function gate(
   bot: BotRecord,
@@ -676,20 +717,8 @@ async function gate(
 ): Promise<Record<string, unknown>> {
   // Its own setup costs nothing, and raising the budget is how it goes on.
   const spends = effect !== "read" && payload.module !== "self";
-  if (spends && budgetSpent(bot, currentCost(context))) {
-    note(bot.id, context, {
-      kind: "refused",
-      text: `Budget of $${bot.budgetUsd} is spent; held back "${command}"`,
-    });
-    useBotsStore.getState().setMood(bot.id, "alert");
-    return {
-      status: "rejected",
-      reason: "budget_exhausted",
-      budget_usd: bot.budgetUsd,
-      guidance:
-        "This bot's budget is spent. Stop, tell the user what is left to do, and let them raise the budget.",
-    };
-  }
+  if (spends && budgetSpent(bot, currentCost(context)))
+    return refuseOverBudget(bot, command, context);
   if (!needsApproval(bot.autonomy, effect)) {
     return runHeld(bot, command, payload, context);
   }
@@ -801,17 +830,24 @@ async function describeBot(
 
 /* ── Mission ───────────────────────────────────────────────────────────── */
 
-function stepsFrom(input: unknown): MissionStep[] {
+function stepsFrom(
+  input: unknown,
+  current: readonly MissionStep[],
+): MissionStep[] {
   if (!Array.isArray(input)) return [];
+  const ids = distinctIds(input, "s");
   return input
     .map((raw, index): MissionStep | null => {
       const step = raw as Record<string, unknown>;
       const title = text(typeof raw === "string" ? raw : step?.title);
       if (!title) return null;
       return {
-        id: text(step?.id) || `s${index + 1}`,
+        id: ids[index],
         title: clip(title, 140),
-        status: "pending",
+        // The plan sent again, say with a step added, loses no progress.
+        status:
+          current.find((known) => known.title === clip(title, 140))?.status ??
+          "pending",
       };
     })
     .filter((step): step is MissionStep => step !== null)
@@ -873,7 +909,7 @@ function applyMission(
   const at = iso(context);
   const store = useBotsStore.getState();
   const current = activeMission(bot);
-  const steps = stepsFrom(payload.steps);
+  const steps = stepsFrom(payload.steps, current?.steps ?? []);
   const title = text(payload.title);
   let mission: BotMission;
   let started = false;
@@ -1296,6 +1332,11 @@ export async function handleBotControlAction(
           });
           return;
         }
+        // Asking who is on the team is free; more work for them is not.
+        if (budgetSpent(bot, currentCost(context))) {
+          post(refuseOverBudget(bot, "team", context));
+          return;
+        }
         try {
           await AgentServerConversationService.sendMessage(
             mate.conversationId,
@@ -1324,6 +1365,9 @@ export async function handleBotControlAction(
 
     case "ask": {
       const title = text(payload.title);
+      const optionIds = Array.isArray(payload.options)
+        ? distinctIds(payload.options, "o")
+        : [];
       const options = Array.isArray(payload.options)
         ? payload.options
             .map((raw, index) => {
@@ -1331,7 +1375,7 @@ export async function handleBotControlAction(
               const label = text(typeof raw === "string" ? raw : option?.label);
               if (!label) return null;
               return {
-                id: text(option?.id) || `o${index + 1}`,
+                id: optionIds[index],
                 label: clip(label, 80),
                 ...(text(option?.detail)
                   ? { detail: clip(text(option.detail), 200) }

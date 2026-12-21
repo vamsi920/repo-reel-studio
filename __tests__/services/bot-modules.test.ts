@@ -11,6 +11,9 @@ import {
 } from "#/services/bot-modules";
 import { BOT_MODULES, type BotModule } from "#/lib/bots/model";
 import { useBotsStore, type BotRecord } from "#/stores/bots-store";
+import AgentOpsService from "#/api/agentops-service/agentops-service.api";
+import type { RealUsageEvent } from "#/lib/real-usage/types";
+import { useRealUsageStore } from "#/stores/real-usage-store";
 import { useTestStudioStore } from "#/stores/test-studio-store";
 
 const conversationApi = vi.hoisted(() => ({ sendMessage: vi.fn() }));
@@ -397,5 +400,52 @@ describe("bot module actions", () => {
       data: { automation_id: "auto-1", enabled: true },
     });
     expect(automationApi.toggleAutomation).toHaveBeenCalledTimes(1);
+  });
+
+  it("usage counts this month in the user's own time zone, each token once", async () => {
+    // Still 31 May where the user is, whichever side of UTC that is.
+    vi.useFakeTimers({ now: new Date(2026, 4, 31, 23, 30) });
+    try {
+      const at = (day: number, hour: number) =>
+        new Date(2026, 4, day, hour).toISOString();
+      const event = (id: string, when: string) =>
+        ({
+          id,
+          at: when,
+          model: "m",
+          costUsd: 1,
+          usage: {
+            promptTokens: 10,
+            completionTokens: 1,
+            // Part of the prompt tokens, not on top of them.
+            cacheReadTokens: 7,
+            cacheWriteTokens: 2,
+          },
+        }) as RealUsageEvent;
+      useRealUsageStore.setState({
+        eventsByWorkspace: {
+          w: [event("first", at(1, 0)), event("last", at(31, 23))],
+        },
+      });
+
+      const outcome = await run("usage", "summary", {}, seedBot("Forge"));
+
+      expect(outcome).toMatchObject({
+        data: { this_month: { model_calls: 2, tokens: 22 } },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("agentops reads a summed cost out as money, not as a float", async () => {
+    vi.spyOn(AgentOpsService, "getSummary").mockResolvedValue({
+      costTodayUsd: 8.529416900000001,
+      collector: { status: "ok" },
+    } as unknown as Awaited<ReturnType<typeof AgentOpsService.getSummary>>);
+
+    const outcome = await run("agentops", "summary", {}, seedBot("Forge"));
+
+    expect(outcome).toMatchObject({ data: { cost_today_usd: 8.5294 } });
   });
 });
