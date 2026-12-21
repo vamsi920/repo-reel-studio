@@ -13,13 +13,26 @@ type Row = Record<string, unknown>;
 const db = {
   rows: {} as Record<string, unknown>,
   inserted: {} as Record<string, unknown[]>,
+  deleted: {} as Record<string, unknown[]>,
+  /** Tables whose next insert the database refuses. */
+  failing: new Set<string>(),
   hits: [] as unknown[],
 };
 
 const fakeSupabase = () => {
   const from = (table: string) => {
-    const result = { data: db.rows[table] ?? null, error: null };
+    const stored = db.rows[table] ?? null;
+    const result: { data: unknown; error: { message: string } | null } = {
+      // PostgREST never returns more than this many rows at once.
+      data: Array.isArray(stored) ? stored.slice(0, 1000) : stored,
+      error: null,
+    };
+    let deleting = false;
     const write = (value: unknown) => {
+      if (db.failing.delete(table)) {
+        result.error = { message: "connection lost" };
+        return chain;
+      }
       (db.inserted[table] ??= []).push(value);
       return chain;
     };
@@ -35,10 +48,21 @@ const fakeSupabase = () => {
       single: one,
       then: (resolve: (value: unknown) => unknown) => resolve(result),
     };
-    for (const method of ["select", "eq", "in", "gte", "lte", "order"])
+    for (const method of ["select", "eq", "gte", "lte", "order"])
       chain[method] = () => chain;
     chain.update = () => chain;
-    chain.delete = () => chain;
+    chain.delete = () => {
+      deleting = true;
+      return chain;
+    };
+    chain.in = (_column: string, values: unknown[]) => {
+      if (deleting) (db.deleted[table] ??= []).push(...values);
+      return chain;
+    };
+    chain.range = (from: number, to: number) => {
+      if (Array.isArray(stored)) result.data = stored.slice(from, to + 1);
+      return chain;
+    };
     return chain;
   };
   return {
@@ -113,6 +137,8 @@ beforeEach(() => {
     rag_collections: [{ id: "col", org_id: "org", name: "Docs" }],
   };
   db.inserted = {};
+  db.deleted = {};
+  db.failing.clear();
   db.hits = [hit(1), hit(2)];
   vi.stubGlobal("Deno", {
     env: { get: (name: string) => env[name] },
@@ -259,5 +285,112 @@ describe("rag function without Gemini", () => {
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ generated: false, found: true });
     expect(result.body.sources).toHaveLength(2);
+  });
+});
+
+describe("rag function bookkeeping", () => {
+  it("indexes a document again after its passages could not be saved", async () => {
+    // Arrange: the first sync loses the database after the document row.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ embeddings: [{ values: [1] }] })),
+    );
+    const sync = {
+      action: "ingest",
+      source_id: "s1",
+      documents: [
+        {
+          external_id: "a",
+          title: "Runbook",
+          version_hash: "h1",
+          chunks: [{ content: "Roll back with heronctl." }],
+        },
+      ],
+    };
+    db.rows.rag_documents = { id: "doc-1" };
+    db.failing.add("rag_chunks");
+    const first = await call(sync);
+    db.rows.rag_documents = {
+      id: "doc-1",
+      ...(db.inserted.rag_documents[0] as Row),
+    };
+
+    // Act
+    const second = await call(sync);
+
+    // Assert
+    expect(first.status).toBe(500);
+    expect(second.body).toMatchObject({ written: 1, skipped: 0 });
+  });
+
+  it("removes vanished documents past the first thousand", async () => {
+    // Arrange
+    db.rows.rag_documents = Array.from({ length: 1200 }, (_, i) => ({
+      id: `doc-${i}`,
+      external_id: `file-${i}`,
+    }));
+    const keep = Array.from({ length: 1100 }, (_, i) => `file-${i}`);
+
+    // Act
+    const result = await call({
+      action: "finish_sync",
+      source_id: "s1",
+      keep_external_ids: keep,
+    });
+
+    // Assert
+    expect(result.body.removed).toBe(100);
+    expect(db.deleted.rag_documents).toHaveLength(100);
+  });
+
+  it("never sends a GitHub Enterprise login to github.com", async () => {
+    // Arrange
+    env.GITHUB_TOKEN_ENCRYPTION_KEY = "key";
+    db.rows.github_connections = {
+      encrypted_access_token: "cipher",
+      enterprise_host: "github.acme.com",
+    };
+    db.hits = "enterprise-token" as unknown as unknown[];
+    const sent: (string | undefined)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { headers: Record<string, string> }) => {
+        sent.push(init.headers.authorization);
+        return new Response("no", { status: 404 });
+      }),
+    );
+
+    // Act
+    await call({ action: "github_files", repository: "acme/app" });
+
+    // Assert
+    expect(sent).toEqual([undefined]);
+  });
+
+  it("tells a caller which API keys are their own", async () => {
+    db.rows.rag_api_keys = [
+      { id: "k1", name: "Neo agents", created_by: "user-1" },
+      { id: "k2", name: "Neo agents", created_by: "user-2" },
+    ];
+
+    const result = await call({ action: "list_keys", org_id: "org" });
+
+    expect(result.body.keys).toEqual([
+      { id: "k1", name: "Neo agents", mine: true },
+      { id: "k2", name: "Neo agents", mine: false },
+    ]);
+  });
+
+  it("refuses a private page address written with a final dot", async () => {
+    const send = vi.fn(async () => new Response("secret"));
+    vi.stubGlobal("fetch", send);
+
+    const result = await call({
+      action: "fetch_url",
+      url: "http://localhost./admin",
+    });
+
+    expect(result.body.error).toBe("blocked_host");
+    expect(send).not.toHaveBeenCalled();
   });
 });

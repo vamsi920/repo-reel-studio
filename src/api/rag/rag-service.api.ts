@@ -126,6 +126,8 @@ export interface RagApiKey {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  /** Created by the signed-in user; absent on older services. */
+  mine?: boolean;
 }
 
 export interface RagEvalCase {

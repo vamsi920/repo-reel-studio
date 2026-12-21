@@ -40,12 +40,21 @@ export async function isRagConnectedToAgents(): Promise<boolean> {
   return hasRagMcpServer(await storedMcpConfig());
 }
 
-/** Revokes the keys earlier connects created, so only one agent key is live. */
+/**
+ * Revokes the keys this user's earlier connects created, so only one of them
+ * is live. The list holds the whole team's keys: a teammate's agents have
+ * their own, and must stay connected.
+ */
 async function revokeAgentKeys(): Promise<void> {
   const keys = await RagService.listApiKeys();
   await Promise.all(
     keys
-      .filter((key) => key.name === RAG_AGENT_KEY_NAME && !key.revoked_at)
+      .filter(
+        (key) =>
+          key.name === RAG_AGENT_KEY_NAME &&
+          !key.revoked_at &&
+          key.mine !== false,
+      )
       .map((key) => RagService.revokeApiKey(key.id)),
   );
 }

@@ -24,7 +24,7 @@ import { supabasePublishableKey, supabaseSecretKey } from "../_shared/supabase-k
  * hop is re-checked by the caller.
  */
 const BLOCKED_HOSTS: RegExp[] = [
-  /^localhost$/i,
+  /(^|\.)localhost$/i,
   /^127\./,
   /^0\.0\.0\.0$/,
   /^0\./,
@@ -38,7 +38,8 @@ const BLOCKED_HOSTS: RegExp[] = [
   /^metadata(\.|$)/i,
 ];
 function assertHostAllowed(urlString: string): void {
-  const host = new URL(urlString).hostname.toLowerCase();
+  // `localhost.` is the same name, fully qualified.
+  const host = new URL(urlString).hostname.toLowerCase().replace(/\.$/, "");
   if (host.startsWith("[")) throw new Error("blocked_host"); // no IPv6 literals
   if (BLOCKED_HOSTS.some((p) => p.test(host))) throw new Error("blocked_host");
 }
@@ -56,6 +57,7 @@ const KEYWORD_ONLY_SUFFIX = "#keyword-only";
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/models";
 const MAX_REQUEST_BYTES = 3_000_000;
 const MAX_CHUNKS_PER_INGEST = 250;
+const DB_PAGE_ROWS = 1000;
 const MAX_CHUNK_CHARS = 8000;
 const MAX_QUERY_CHARS = 2000;
 const RATE_WINDOW_MS = 60_000;
@@ -481,7 +483,9 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
       mime: doc.mime ?? null,
       version_hash: vectors ? hash : `${hash}${KEYWORD_ONLY_SUFFIX}`,
       token_count: chunks.reduce((n, c) => n + c.tokens, 0),
-      chunk_count: chunks.length,
+      // Set once the chunks are in: a document with 0 chunks is never skipped
+      // as unchanged, so a failure below is repaired by the next sync.
+      chunk_count: 0,
       meta: doc.meta ?? {},
       updated_at: new Date().toISOString(),
     };
@@ -508,6 +512,11 @@ async function ingest(db: SupabaseClient, caller: Caller, body: Record<string, u
         })),
       );
       if (error) throw new RagError("db_error", 500, error.message);
+      const { error: countError } = await db
+        .from("rag_documents")
+        .update({ chunk_count: chunks.length })
+        .eq("id", saved.id);
+      if (countError) throw new RagError("db_error", 500, countError.message);
     }
     written += 1;
     chunksWritten += chunks.length;
@@ -521,11 +530,19 @@ async function finishSync(db: SupabaseClient, caller: Caller, body: Record<strin
   let removed = 0;
   if (Array.isArray(body.keep_external_ids)) {
     const keep = new Set(body.keep_external_ids.map(String));
-    const { data: docs } = await db
-      .from("rag_documents")
-      .select("id, external_id")
-      .eq("source_id", source.id);
-    const stale = (docs ?? []).filter((d) => !keep.has(d.external_id)).map((d) => d.id);
+    const stale: string[] = [];
+    // PostgREST returns at most 1000 rows, whatever the source holds.
+    for (let from = 0; ; from += DB_PAGE_ROWS) {
+      const { data: docs, error } = await db
+        .from("rag_documents")
+        .select("id, external_id")
+        .eq("source_id", source.id)
+        .order("id")
+        .range(from, from + DB_PAGE_ROWS - 1);
+      if (error) throw new RagError("db_error", 500, error.message);
+      for (const doc of docs ?? []) if (!keep.has(doc.external_id)) stale.push(doc.id);
+      if ((docs ?? []).length < DB_PAGE_ROWS) break;
+    }
     for (let i = 0; i < stale.length; i += 200) {
       await db.from("rag_documents").delete().in("id", stale.slice(i, i + 200));
     }
@@ -850,10 +867,15 @@ async function listKeys(db: SupabaseClient, caller: Caller, body: Record<string,
   await requireOrgRole(db, caller, orgId, "member");
   const { data } = await db
     .from("rag_api_keys")
-    .select("id, name, prefix, collection_ids, created_at, last_used_at, revoked_at")
+    .select("id, name, prefix, collection_ids, created_at, last_used_at, revoked_at, created_by")
     .eq("org_id", orgId)
     .order("created_at", { ascending: false });
-  return { keys: data ?? [] };
+  return {
+    keys: (data ?? []).map(({ created_by, ...key }) => ({
+      ...key,
+      mine: created_by === caller.userId,
+    })),
+  };
 }
 
 async function revokeKey(db: SupabaseClient, caller: Caller, body: Record<string, unknown>) {
@@ -929,11 +951,12 @@ async function githubToken(db: SupabaseClient, caller: Caller): Promise<string |
   try {
     const { data: connection } = await db
       .from("github_connections")
-      .select("encrypted_access_token")
+      .select("encrypted_access_token, enterprise_host")
       .eq("user_id", caller.userId)
       .maybeSingle();
     const encryptionKey = Deno.env.get("GITHUB_TOKEN_ENCRYPTION_KEY");
-    if (!connection || !encryptionKey) return null;
+    // A GitHub Enterprise login is not for github.com, the only host read here.
+    if (!connection || connection.enterprise_host || !encryptionKey) return null;
     const { data } = await db.rpc("decrypt_github_token", {
       ciphertext: connection.encrypted_access_token,
       encryption_key: encryptionKey,

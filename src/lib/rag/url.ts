@@ -5,7 +5,7 @@
  * redirect, which the browser cannot see.
  */
 const PRIVATE_HOSTS: RegExp[] = [
-  /^localhost$/i,
+  /(^|\.)localhost$/i,
   /^127\./,
   /^0\./,
   /^169\.254\./,
@@ -31,6 +31,7 @@ export function parseWebUrl(address: string): URL | null {
 }
 
 export function isPrivateUrl(address: string): boolean {
-  const host = parseWebUrl(address)?.hostname;
+  // `localhost.` is the same name, fully qualified.
+  const host = parseWebUrl(address)?.hostname.replace(/\.$/, "");
   return Boolean(host && PRIVATE_HOSTS.some((pattern) => pattern.test(host)));
 }
