@@ -13,11 +13,13 @@ import {
 } from "./components/providers";
 import { USER_SESSION_MARKER } from "./api/agent-server-config";
 import { installUserSessions } from "./api/hosted-session";
+import { installStaleBuildReload } from "./utils/stale-build-reload";
 import { sendWebSocketAuth } from "./utils/websocket-auth";
 import { waitForI18n } from "./i18n";
 import { shouldStartMockWorker } from "./mocks/should-start-mock-worker";
 
 async function prepareApp() {
+  installStaleBuildReload();
   installUserSessions((socket) =>
     sendWebSocketAuth(socket, USER_SESSION_MARKER),
   );
