@@ -8,7 +8,17 @@ import { REDACTED_MCP_SECRET_VALUE } from "#/utils/mcp-config";
  */
 const MIN_SECRET_LENGTH = 4;
 
-const SECRETLIKE_PARAM_NAME = /token|key|secret|auth/i;
+const SECRETLIKE_NAME =
+  /token|key|secret|auth|pass|pwd|credential|cookie|\bpat\b/i;
+
+/** `--flag=value`, `NAME=value` or `Header: value`. */
+const NAMED_ARGUMENT = /^([\w.-]+)(?:=|:\s+)([\s\S]+)$/;
+
+/** A long run of letters and digits with nothing to say what it is. */
+const OPAQUE_ARGUMENT =
+  /^(?=[^\s]*\d)(?=[^\s]*[A-Za-z])[A-Za-z0-9_+=.~-]{16,}$/;
+
+const AUTH_SCHEME = /^(?:Bearer|Basic|Token|ApiKey)\s+/i;
 
 /**
  * Token shapes that may appear in backend error text even when the browser
@@ -35,6 +45,9 @@ function addValue(values: Set<string>, value: unknown): void {
   if (value.length < MIN_SECRET_LENGTH) return;
   if (value === REDACTED_MCP_SECRET_VALUE) return;
   values.add(value);
+  // A server may repeat the token without the scheme in front of it.
+  const token = value.replace(AUTH_SCHEME, "");
+  if (token.length >= MIN_SECRET_LENGTH) values.add(token);
 }
 
 function addRecordValues(
@@ -55,11 +68,34 @@ function addUrlSecrets(values: Set<string>, rawUrl: string | undefined): void {
     addValue(values, decodeURIComponent(url.username));
     addValue(values, decodeURIComponent(url.password));
     url.searchParams.forEach((value, name) => {
-      if (SECRETLIKE_PARAM_NAME.test(name)) addValue(values, value);
+      if (!SECRETLIKE_NAME.test(name)) return;
+      addValue(values, value);
+      addValue(values, encodeURIComponent(value));
     });
   } catch {
     // Not a parseable URL — nothing to collect.
   }
+}
+
+/**
+ * Arguments are free text, so only those that carry a secret by their name or
+ * look are collected: masking every one would hide the package and the paths
+ * the message is about.
+ */
+function addArgumentSecrets(values: Set<string>, args: string[] = []): void {
+  args.forEach((arg, index) => {
+    const flag = args[index - 1] ?? "";
+    const [, name = "", value = ""] = NAMED_ARGUMENT.exec(arg) ?? [];
+    if (SECRETLIKE_NAME.test(name)) addValue(values, value);
+    else if (
+      !arg.startsWith("-") &&
+      ((/^--?[\w-]+$/.test(flag) && SECRETLIKE_NAME.test(flag)) ||
+        OPAQUE_ARGUMENT.test(arg))
+    ) {
+      addValue(values, arg);
+    }
+    addUrlSecrets(values, value.includes("://") ? value : arg);
+  });
 }
 
 function addAuthSecrets(
@@ -98,6 +134,7 @@ export function collectMcpSecretValues(server: MCPServerConfig): string[] {
   addRecordValues(values, server.headers);
   addAuthSecrets(values, server.auth);
   addUrlSecrets(values, server.url);
+  addArgumentSecrets(values, server.args);
   return [...values].sort((a, b) => b.length - a.length);
 }
 

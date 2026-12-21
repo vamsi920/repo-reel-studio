@@ -38,6 +38,59 @@ describe("redactMcpSecrets", () => {
     expect(redacted).not.toContain("querysecret456");
   });
 
+  it.each([
+    ["the value after a flag", ["--api-key", "argsecret99"]],
+    ["a flag=value pair", ["--token=argsecret99"]],
+    ["a KEY=value pair", ["-e", "DB_PASSWORD=argsecret99"]],
+    ["a header", ["--header", "Authorization: Bearer argsecret99"]],
+    ["URL credentials", ["postgres://admin:argsecret99@db.internal/shop"]],
+    [
+      "a URL parameter",
+      ["mcp-remote", "https://x.dev/mcp?api_key=argsecret99"],
+    ],
+    ["a bare value that looks like a token", ["argsecret99argsecret99"]],
+  ])("masks a secret passed as a command argument: %s", (_, args) => {
+    const redacted = redactMcpSecrets(
+      `npx exited with 1 (npx ${args.join(" ")})`,
+      { id: "stdio-0", type: "stdio", command: "npx", args },
+    );
+
+    expect(redacted).not.toContain("argsecret99");
+  });
+
+  it("keeps ordinary arguments readable", () => {
+    const text =
+      "npx -y @modelcontextprotocol/server-filesystem /Users/me/projects failed";
+
+    expect(
+      redactMcpSecrets(text, {
+        id: "stdio-0",
+        type: "stdio",
+        command: "npx",
+        args: [
+          "-y",
+          "@modelcontextprotocol/server-filesystem",
+          "/Users/me/projects",
+        ],
+      }),
+    ).toBe(text);
+  });
+
+  it("masks a header's token without its scheme and an encoded URL value", () => {
+    const redacted = redactMcpSecrets(
+      "token hdrsecret77 refused at https://x.dev/mcp?password=a%2Fb%2Bsecret",
+      {
+        id: "shttp-0",
+        type: "shttp",
+        url: "https://x.dev/mcp?password=a%2Fb%2Bsecret",
+        headers: { Authorization: "Bearer hdrsecret77" },
+      },
+    );
+
+    expect(redacted).not.toContain("hdrsecret77");
+    expect(redacted).not.toContain("a%2Fb%2Bsecret");
+  });
+
   it("masks well-known token shapes even without a server config", () => {
     const redacted = redactMcpSecrets(
       "rejected github_pat_ABCDEFGHIJKLMNOPQRSTUV and xoxb-1234-abcd " +
