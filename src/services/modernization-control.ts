@@ -374,9 +374,12 @@ export function shouldContinueMidPlan({
   nudgedForIdleAt,
   nudgesWithoutProgress,
   lastAgentText,
+  sawRunning,
   project,
 }: {
   agentIdle: boolean;
+  /** The agent worked while this page was open. */
+  sawRunning: boolean;
   idleAt: number | null;
   nudgedForIdleAt: number | null;
   nudgesWithoutProgress: number;
@@ -390,7 +393,9 @@ export function shouldContinueMidPlan({
   if (nudgesWithoutProgress >= MID_PLAN_MAX_NUDGES) return false;
   if (project.status === "done" || project.status === "paused") return false;
   // No plan yet is unfinished work too: a run stopped after reading the
-  // repository, before its first card, and stayed there.
+  // repository, before its first card, and stayed there. Opening a project
+  // left at that point long ago must not set it going again, though.
+  if (project.plan.length === 0 && !sawRunning) return false;
   if (
     project.plan.length > 0 &&
     !project.plan.some((s) => s.status === "pending" || s.status === "active")

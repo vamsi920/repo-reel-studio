@@ -139,6 +139,8 @@ function useStudioAutoContinue(
     stuck ||
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
+  const sawRunningRef = React.useRef(false);
+  if (executionStatus === ExecutionStatus.RUNNING) sawRunningRef.current = true;
   const [idleAt, setIdleAt] = React.useState<number | null>(null);
   React.useEffect(() => {
     setIdleAt(agentIdle ? Date.now() : null);
@@ -184,6 +186,7 @@ function useStudioAutoContinue(
     if (
       shouldContinueMidPlan({
         agentIdle,
+        sawRunning: sawRunningRef.current,
         idleAt,
         nudgedForIdleAt: midPlan.nudgedForIdleAt,
         nudgesWithoutProgress: midPlan.nudges,

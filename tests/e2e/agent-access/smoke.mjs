@@ -246,7 +246,8 @@ if (isolation) {
   await check("a person's agent can start the browser", async () => {
     const { output } = await shell(
       "ana",
-      "timeout 18 chromium --headless=new --no-sandbox --disable-gpu --dump-dom 'data:text/html,<h1>it opened</h1>' 2>&1 | tail -c 600",
+      // Chromium writes pages of graphics warnings; keep them off the answer.
+      `timeout 18 chromium --headless=new --no-sandbox --disable-gpu --dump-dom 'data:text/html,<h1>it opened</h1>' 2>"$TMPDIR/chromium.log"; echo "exit $?, TMPDIR $TMPDIR"; grep FATAL "$TMPDIR/chromium.log"`,
     );
     assert.match(output, /<h1>it opened<\/h1>/);
   });

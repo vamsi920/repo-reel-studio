@@ -958,6 +958,7 @@ describe("continue mid-plan when the agent stops early", () => {
     idleAt: 10_000,
     nudgedForIdleAt: null,
     nudgesWithoutProgress: 0,
+    sawRunning: true,
     lastAgentText: "Now I'll start writing the characterization tests.",
     project: {
       status: "planned" as const,
@@ -1041,7 +1042,15 @@ describe("continue mid-plan when the agent stops early", () => {
       }),
     ).toBe(false);
     expect(shouldContinueMidPlan({ ...base, agentIdle: false })).toBe(false);
-    // Stopping before there is a plan is stopping early too.
+    // Stopping before there is a plan is stopping early too, unless the
+    // project was only opened to look at.
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        sawRunning: false,
+        project: { ...base.project, plan: [] },
+      }),
+    ).toBe(false);
     expect(
       shouldContinueMidPlan({
         ...base,
