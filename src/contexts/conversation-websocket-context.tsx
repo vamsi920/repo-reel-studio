@@ -12,6 +12,7 @@ import { ConversationClient } from "@openhands/typescript-client/clients";
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useWebSocket, WebSocketHookOptions } from "#/hooks/use-websocket";
+import { useStaleStreamCheck } from "#/hooks/use-stale-stream-check";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
 import { useEventStore } from "#/stores/use-event-store";
 import { useErrorMessageStore } from "#/stores/error-message-store";
@@ -1328,6 +1329,14 @@ export function ConversationWebSocketProvider({
     websocketUrl || "",
     mainWebsocketOptions,
   );
+
+  useStaleStreamCheck({
+    enabled: Boolean(websocketUrl) && mainConnectionState === "OPEN",
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    reconnect: reconnectMain,
+  });
 
   const { socket: planningAgentSocket, reconnect: reconnectPlanning } =
     useWebSocket(planningAgentWsUrl || "", planningWebsocketOptions);

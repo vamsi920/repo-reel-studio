@@ -20,6 +20,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
@@ -30,11 +31,13 @@ import { pathToFileURL } from "node:url";
 
 import {
   OWNER_TENANT,
+  TENANT_TMP_DIR,
   isTenantId,
   listeningUid,
   maxTenants,
   tenantEnv,
   tenantRecord,
+  tenantTmp,
 } from "./tenants.mjs";
 
 const log = (...args) => console.log("[agent-access]", ...args);
@@ -207,6 +210,11 @@ export class Supervisor {
       mkdirSync(home, { mode: 0o700 });
       chownSync(home, record.uid, record.uid);
     }
+    // Root owns the link and its folder, so nobody can point it elsewhere.
+    mkdirSync(TENANT_TMP_DIR, { recursive: true, mode: 0o711 });
+    const link = tenantTmp(id, record, home);
+    rmSync(link, { force: true });
+    symlinkSync(path.join(home, ".tmp"), link);
     return { record, user, uid: record.uid, gid: record.uid, home };
   }
 
@@ -269,7 +277,7 @@ export class Supervisor {
         "--",
         "/bin/bash",
         "-c",
-        `umask 077; mkdir -p "$TMPDIR"; exec ${APP_DIR}/entrypoint.sh`,
+        `umask 077; mkdir -p "$HOME/.tmp"; exec ${APP_DIR}/entrypoint.sh`,
       ],
       {
         // The owner keeps the working folder the server always had.

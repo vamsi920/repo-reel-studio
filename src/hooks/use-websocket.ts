@@ -7,6 +7,8 @@ const WAKE_CHECK_INTERVAL_MS = 10_000;
  * the timers of a hidden tab to one a minute, so it must stay above that.
  */
 const WAKE_GAP_MS = 90_000;
+/** A connection still not open after this long is given up and tried again. */
+export const CONNECT_TIMEOUT_MS = 20_000;
 
 export interface WebSocketHookOptions {
   queryParams?: Record<string, string | boolean>;
@@ -68,7 +70,14 @@ export const useWebSocket = <T = string>(
     // while later; it must not mark the new connection as lost.
     const isSuperseded = () => wsRef.current !== null && wsRef.current !== ws;
 
+    // A handshake the network swallowed reports nothing for minutes. Closing
+    // it makes onclose run, which retries as after any other failure.
+    const connectTimer = setTimeout(() => {
+      if (ws.readyState === WebSocket.CONNECTING) ws.close();
+    }, CONNECT_TIMEOUT_MS);
+
     ws.onopen = (event) => {
+      clearTimeout(connectTimer);
       if (isSuperseded()) return;
       sendWebSocketAuth(ws, optionsRef.current?.sessionApiKey);
       setIsConnected(true);
@@ -85,6 +94,7 @@ export const useWebSocket = <T = string>(
     };
 
     ws.onclose = (event) => {
+      clearTimeout(connectTimer);
       if (isSuperseded()) return;
       // Check if this specific WebSocket instance is allowed to reconnect
       const canReconnect = allowedToReconnectRef.current.has(ws);

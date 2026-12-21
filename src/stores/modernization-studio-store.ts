@@ -142,6 +142,17 @@ export interface MigrationReport {
   at: string;
 }
 
+/** Running time and spend since the plan or its counters last moved. */
+export interface ProgressWatch {
+  /** What the plan and counters looked like (see progressMarker). */
+  marker: string;
+  /** The conversation's cost at that moment; null until it is known. */
+  costUsd: number | null;
+  runningMs: number;
+  /** Times the agent was told to step back since then. */
+  notices: number;
+}
+
 export interface ModernizationProject {
   id: string;
   name: string;
@@ -159,6 +170,9 @@ export interface ModernizationProject {
   report: MigrationReport | null;
   /** Spend the user approved for this project's runs (USD); see SPEND_STEP_USD. */
   spendLimitUsd?: number;
+  watch?: ProgressWatch;
+  /** Ids of the agent's commands this studio ran, newest last. */
+  handledActionIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -166,6 +180,7 @@ export interface ModernizationProject {
 /** Keep the live log bounded; older lines are still in the conversation. */
 export const MAX_LOG_ENTRIES = 400;
 export const MAX_CHECKPOINTS = 50;
+export const MAX_HANDLED_ACTIONS = 400;
 
 interface ModernizationStudioState {
   projects: Record<string, ModernizationProject>;
@@ -212,6 +227,10 @@ interface ModernizationStudioActions {
   ) => ApprovalRequest | null;
   mergeStats: (projectId: string, stats: ProgressStats) => void;
   setSpendLimit: (projectId: string, limitUsd: number) => void;
+  setWatch: (projectId: string, watch: ProgressWatch) => void;
+  markActionHandled: (projectId: string, actionId: string) => void;
+  /** Begins the list for a project from before it existed. */
+  startHandledActions: (projectId: string, actionIds: string[]) => void;
   appendLog: (projectId: string, entry: LogEntry) => void;
   addCheckpoint: (projectId: string, checkpoint: Checkpoint) => void;
   setReport: (projectId: string, report: MigrationReport | null) => void;
@@ -280,6 +299,7 @@ export function emptyProject(input: {
     log: [],
     checkpoints: [],
     report: null,
+    handledActionIds: [],
     createdAt: at,
     updatedAt: at,
   };
@@ -411,6 +431,29 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
             ],
           })),
 
+        setWatch: (projectId, watch) =>
+          patchProject(projectId, (p) => ({ ...p, watch })),
+        markActionHandled: (projectId, actionId) =>
+          patchProject(projectId, (p) =>
+            p.handledActionIds?.includes(actionId)
+              ? p
+              : {
+                  ...p,
+                  handledActionIds: [
+                    ...(p.handledActionIds ?? []),
+                    actionId,
+                  ].slice(-MAX_HANDLED_ACTIONS),
+                },
+          ),
+        startHandledActions: (projectId, actionIds) =>
+          patchProject(projectId, (p) =>
+            p.handledActionIds
+              ? p
+              : {
+                  ...p,
+                  handledActionIds: actionIds.slice(-MAX_HANDLED_ACTIONS),
+                },
+          ),
         setSpendLimit: (projectId, limitUsd) =>
           patchProject(projectId, (p) => ({ ...p, spendLimitUsd: limitUsd })),
         resolveApproval: (projectId, approvalId, status, comment) => {

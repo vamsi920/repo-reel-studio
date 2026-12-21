@@ -17,6 +17,7 @@ import {
 } from "#/stores/modernization-studio-store";
 import { useEventStore } from "#/stores/use-event-store";
 import { isActionEvent } from "#/types/agent-server/type-guards";
+import { useConversationWebSocket } from "#/contexts/conversation-websocket-context";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
 import { PHASE_LABEL_KEY } from "./cards";
 import { NeoOrb, ThinkingPhrase, useNeoMeThinking } from "./thinking";
@@ -95,6 +96,26 @@ function useEventLines(): LiveLine[] {
     }
     return lines.reverse();
   }, [events]);
+}
+
+/** Quiet below this is a normal model call or command. */
+const QUIET_NOTICE_MINUTES = 2;
+
+/** Whole minutes since the last event of a running agent, from two up. */
+function useQuietMinutes(running: boolean): number {
+  const eventCount = useEventStore((s) => s.events.length);
+  const [minutes, setMinutes] = React.useState(0);
+  React.useEffect(() => {
+    setMinutes(0);
+    if (!running) return undefined;
+    const since = Date.now();
+    const timer = setInterval(() => {
+      const quiet = Math.floor((Date.now() - since) / 60_000);
+      setMinutes(quiet >= QUIET_NOTICE_MINUTES ? quiet : 0);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [running, eventCount]);
+  return minutes;
 }
 
 function Stat({
@@ -238,6 +259,11 @@ export function LiveMigrationCard({
     useConversationStateStore((st) => st.execution_status) ===
     ExecutionStatus.STUCK;
 
+  const connection = useConversationWebSocket();
+  const disconnected =
+    connection !== null && connection.connectionState !== "OPEN";
+  const quietMinutes = useQuietMinutes(thinking);
+
   const fmtRatio = (done?: number, total?: number) =>
     total === undefined ? "—" : `${done ?? 0}/${total}`;
   const cost = metrics.cost != null ? `$${metrics.cost.toFixed(2)}` : "—";
@@ -277,6 +303,23 @@ export function LiveMigrationCard({
               className="text-xs font-medium text-[var(--warning-600,#b45309)]"
             >
               {t(I18nKey.NEOME$STUCK_NOTICE)}
+            </span>
+          ) : null}
+          {disconnected ? (
+            <span
+              role="status"
+              data-testid="neome-disconnected-notice"
+              className="text-xs font-medium text-[var(--warning-600,#b45309)]"
+            >
+              {t(I18nKey.NEOME$DISCONNECTED_NOTICE)}
+            </span>
+          ) : null}
+          {!disconnected && quietMinutes > 0 ? (
+            <span
+              data-testid="neome-quiet-notice"
+              className="text-xs text-[var(--text-tertiary)]"
+            >
+              {t(I18nKey.NEOME$QUIET_NOTICE, { minutes: quietMinutes })}
             </span>
           ) : null}
           <span

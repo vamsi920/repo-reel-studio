@@ -31,10 +31,7 @@ export const CHARACTERIZE_REPORT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 export const REPLAY_APPS_EXAMPLE = {
   fixture: "parity/fixture.sqlite",
   synth: { sql: "parity/synth/fixture.sql" },
-  rea: {
-    executable_path:
-      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  },
+  rea: {},
   legacy: {
     cwd: ".",
     start: ".venv/bin/flask --app app run --port 5911",
@@ -47,6 +44,27 @@ export const REPLAY_APPS_EXAMPLE = {
     url: "http://127.0.0.1:5912",
     store: "data/app.sqlite",
     env: { DATABASE_PATH: "data/app.sqlite" },
+  },
+};
+/** The same file for stores that are not SQLite (see the harness header). */
+export const REPLAY_APPS_SERVER_STORE_EXAMPLE = {
+  synth: { sql: "parity/synth/fixture.sql", loaded_by: "reset" },
+  rea: {},
+  legacy: {
+    cwd: ".",
+    start: ".venv/bin/python manage.py runserver --noreload $PORT",
+    url: "http://127.0.0.1:5911",
+    env: { DATABASE_NAME: "parity_legacy" },
+    reset:
+      "dropdb --if-exists parity_legacy && createdb parity_legacy && psql -q -v ON_ERROR_STOP=1 parity_legacy < parity/base.sql && psql -q -v ON_ERROR_STOP=1 parity_legacy < $NEOME_SYNTH_SQL",
+  },
+  target: {
+    cwd: "new-app",
+    start: "node server.js",
+    url: "http://127.0.0.1:5912",
+    env: { DATABASE_NAME: "parity_target" },
+    reset:
+      "dropdb --if-exists parity_target && createdb parity_target && psql -q -v ON_ERROR_STOP=1 parity_target < ../parity/base.sql && psql -q -v ON_ERROR_STOP=1 parity_target < $NEOME_SYNTH_SQL",
   },
 };
 export const REPLAY_SCENARIO_EXAMPLE = {
@@ -216,6 +234,14 @@ export interface ReaReport {
   unchanged: number;
   freshData: boolean;
   synthApplied?: boolean;
+  /**
+   * Set when the harness could not open even a page of its own with any
+   * installed browser: the machine's limit, not something the agent can fix.
+   */
+  blocked?: {
+    reason: string;
+    attempts: { browser: string; error: string; seconds: number }[];
+  } | null;
   harnessNormalization: string[];
   results: {
     scenario: string;
@@ -293,6 +319,8 @@ export type ReaVerdict =
   | {
       ok: false;
       reason: string;
+      /** No browser works on this machine: what was tried, in one line. */
+      blocked?: string;
       changed?: ReaReport["results"][number]["changed"];
     };
 
@@ -334,6 +362,16 @@ export function judgeReaReport(
     return { ok: false, reason: "rea_report_stale" };
   }
   if (report.scenarios <= 0) return { ok: false, reason: "rea_no_scenarios" };
+  if (report.blocked?.attempts?.length) {
+    return {
+      ok: false,
+      reason: "rea_browser_blocked",
+      blocked: report.blocked.attempts
+        .map((a) => `${a.browser}: ${a.error}`)
+        .join("; ")
+        .slice(0, 600),
+    };
+  }
   if (report.freshData !== true) {
     return { ok: false, reason: "rea_not_fresh_data" };
   }

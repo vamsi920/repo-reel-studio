@@ -34,6 +34,11 @@ import {
   START_MIGRATION_APPROVAL_ID,
   SPEND_STEP_USD,
   STUCK_CONTINUE_MESSAGE,
+  NO_PROGRESS_APPROVAL_PREFIX,
+  NO_PROGRESS_MESSAGE,
+  advanceProgressWatch,
+  noProgressAction,
+  progressMarker,
   shouldPauseForSpend,
   spendApprovalId,
   createModernizationResultPoster,
@@ -42,11 +47,14 @@ import {
   shouldContinueMidPlan,
 } from "#/services/modernization-control";
 import { useEventStore } from "#/stores/use-event-store";
+import { deliverReceipt } from "#/services/client-tool-receipts";
+import { catchUpOnMissedCommands } from "#/services/modernization-catch-up";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
 import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
+  newModernizationId,
   planProgress,
   useModernizationStudioStore,
   type ModernizationProject,
@@ -250,6 +258,123 @@ function useStudioSpendLimit(
   }, [approved]);
 }
 
+const WATCH_TICK_MS = 20_000;
+
+/**
+ * No-progress watch (see noProgressAction): counts running time and spend
+ * since the plan last moved, tells a busy agent that is going round in
+ * circles to step back, and in the end pauses the run and asks the user.
+ */
+function useStudioProgressWatch(
+  project: ModernizationProject,
+  conversationId: string,
+  sendUserMessage: (text: string) => Promise<unknown>,
+) {
+  const { t } = useTranslation("openhands");
+  const { cost } = useLiveConversationMetrics();
+  const running =
+    useConversationStateStore((s) => s.execution_status) ===
+    ExecutionStatus.RUNNING;
+  const costRef = React.useRef(cost);
+  costRef.current = cost;
+
+  React.useEffect(() => {
+    if (!running) return undefined;
+    let last = Date.now();
+    const tick = () => {
+      const now = Date.now();
+      const store = useModernizationStudioStore.getState();
+      const latest = store.projects[project.id];
+      if (!latest || latest.status === "done") return;
+      const spent = costRef.current;
+      const watch = advanceProgressWatch(latest.watch, {
+        marker: progressMarker(latest),
+        costUsd: spent,
+        elapsedMs: now - last,
+      });
+      last = now;
+      const action = noProgressAction(watch, spent);
+      if (action === "none") {
+        store.setWatch(project.id, watch);
+        return;
+      }
+      const minutes = Math.round(watch.runningMs / 60_000);
+      if (action === "notice") {
+        store.setWatch(project.id, { ...watch, notices: watch.notices + 1 });
+        store.appendLog(project.id, {
+          id: newModernizationId("log"),
+          level: "warn",
+          text: t(I18nKey.NEOME$NO_PROGRESS_LOG, { minutes }),
+          at: new Date().toISOString(),
+        });
+        void sendUserMessage(NO_PROGRESS_MESSAGE);
+        return;
+      }
+      if (
+        latest.approvals.some(
+          (a) =>
+            a.id.startsWith(NO_PROGRESS_APPROVAL_PREFIX) &&
+            a.status === "pending",
+        )
+      )
+        return;
+      store.requestApproval(project.id, {
+        id: `${NO_PROGRESS_APPROVAL_PREFIX}${now}`,
+        what: t(I18nKey.NEOME$NO_PROGRESS_WHAT),
+        why: t(I18nKey.NEOME$NO_PROGRESS_WHY, {
+          minutes,
+          spent: Math.max(0, (spent ?? 0) - (watch.costUsd ?? 0)).toFixed(2),
+        }),
+        status: "pending",
+        at: new Date().toISOString(),
+      });
+      void pauseConversation(conversationId).catch(() => {});
+    };
+    tick();
+    const timer = setInterval(tick, WATCH_TICK_MS);
+    return () => clearInterval(timer);
+  }, [running, project.id, conversationId, sendUserMessage, t]);
+
+  // Approving the card moves the marker, so the count starts again; the
+  // paused conversation still has to be set going.
+  const approvedCount = project.approvals.filter(
+    (a) =>
+      a.id.startsWith(NO_PROGRESS_APPROVAL_PREFIX) && a.status === "approved",
+  ).length;
+  const seenApprovedRef = React.useRef(approvedCount);
+  React.useEffect(() => {
+    if (approvedCount <= seenApprovedRef.current) return;
+    seenApprovedRef.current = approvedCount;
+    void AgentServerConversationService.resumeConversation(
+      conversationId,
+    ).catch(() => {});
+  }, [approvedCount, conversationId]);
+}
+
+/**
+ * Picks up commands the agent sent while no studio was open, once the loaded
+ * history stops changing.
+ */
+function useMissedCommands(conversationId: string) {
+  const { data: conversation } = useUserConversation(conversationId);
+  const eventCount = useEventStore((s) =>
+    s.loadedConversationId === conversationId ? s.events.length : 0,
+  );
+  const doneRef = React.useRef(false);
+  React.useEffect(() => {
+    if (doneRef.current || eventCount === 0 || !conversation) return undefined;
+    const timer = setTimeout(() => {
+      doneRef.current = true;
+      void catchUpOnMissedCommands({
+        conversationId,
+        conversationUrl: conversation.conversation_url,
+        sessionApiKey: conversation.session_api_key,
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [eventCount, conversationId, conversation]);
+}
+
 function StudioPanes({ project }: { project: ModernizationProject }) {
   const { t } = useTranslation("openhands");
   const isMobile = useBreakpoint();
@@ -283,9 +408,16 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
       }),
     [conversationId],
   );
+  // A nudge that is lost to one refused request leaves the run stopped.
+  const sendNudge = React.useCallback(
+    (text: string) => deliverReceipt(conversationId, text),
+    [conversationId],
+  );
 
-  useStudioAutoContinue(project, sendUserMessage);
+  useMissedCommands(conversationId);
+  useStudioAutoContinue(project, sendNudge);
   useStudioSpendLimit(project, conversationId);
+  useStudioProgressWatch(project, conversationId, sendNudge);
 
   const onStart = React.useCallback(async () => {
     setBusy(true);

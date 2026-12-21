@@ -76,6 +76,14 @@ describe("a person's stack", () => {
     }
   });
 
+  it("has a temp path short enough for a socket in it", () => {
+    // Chromium's own: <TMPDIR>/org.chromium.Chromium.XXXXXX/SingletonSocket.
+    const { env } = envOf(ANA);
+    const socket = `${env.TMPDIR}/org.chromium.Chromium.abcdef/SingletonSocket`;
+    expect(socket.length).toBeLessThan(80);
+    expect(env.TMPDIR).not.toBe(envOf(OWNER_TENANT).env.TMPDIR);
+  });
+
   it("passes the owner only what is named, never the platform's own keys", () => {
     const { env } = envOf(OWNER_TENANT);
     expect(env.OH_SECRET_KEY).toBe("owner-encryption-value");

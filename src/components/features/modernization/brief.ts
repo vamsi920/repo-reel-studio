@@ -86,7 +86,10 @@ modernization_control tool; the user watches that panel.
    starts the app, waits for it, replays, and stops exactly that process, so
    you never manage the two servers or their data by hand. Build the fixture
    through the legacy app itself (register users, create records with it),
-   so it holds legacy-written data. Use exactly the apps.json and scenario
+   so it holds legacy-written data. When either app keeps its data in
+   PostgreSQL, MySQL or another server, leave out "fixture"/"store" for it
+   and give it a "reset" command that recreates its database from a dump
+   (apps_json_server_store_example in describe). Use exactly the apps.json and scenario
    formats describe returns (unknown keys are rejected).
    SYNTH DATA (mandatory): dump the legacy store's DDL (sqlite3 <db> .schema
    > parity/schema.sql; pg_dump --schema-only; or schema.prisma / OpenAPI)
@@ -94,14 +97,16 @@ modernization_control tool; the user watches that panel.
    dataset for every table (foreign keys, uniques, enums respected) and
    writes parity/synth/fixture.sql; put "synth": {"sql": "parity/synth/
    fixture.sql"} in apps.json and the harness loads those rows into both
-   apps on top of the fixture before every scenario. Write scenarios with
+   apps on top of the fixture before every scenario. A store that is not
+   SQLite gets them from the app's own "reset", which loads
+   $NEOME_SYNTH_SQL, with "loaded_by": "reset" next to "sql". Write scenarios with
    "synthData": true that read the generated rows through the app (list
    pages, pagination, detail pages by the sample ids the receipt returns,
    searches, filters): data flows are tested on real volume, not on three
    hand-made records. Synth passwords are not real credentials; sign in with
    legacy-written users.
    STORE PARITY (automatic): after every scenario the harness compares the
-   two SQLite stores table by table (same table and columns on both sides;
+   two stores table by table when both are SQLite (same table and columns on both sides;
    password/hash/token columns by presence only). What the new app WRITES
    must match what the legacy app wrote, not only what it shows. Keep the
    legacy table and column names when the store is kept; otherwise map
@@ -112,10 +117,12 @@ modernization_control tool; the user watches that panel.
    click / press / select_option / check / uncheck / wait_for /
    wait_for_timeout with css or role locators) for the main user journeys:
    sign-up, sign-in, create/edit/delete a record, pages that render data,
-   an error page. Put "rea": {"executable_path": "<absolute path to Chrome
-   or Chromium: /Applications/Google Chrome.app/Contents/MacOS/Google
-   Chrome, /usr/bin/google-chrome, /usr/bin/chromium, or Playwright's
-   chromium binary>"} in apps.json. The harness runs each scenario with REA
+   an error page. Put "rea": {} in apps.json: the harness finds Chrome or
+   Chromium itself and checks that it starts. If it prints BROWSER CHECK
+   BLOCKED, no browser works on this machine. That is a finished answer:
+   mark the step done (the studio accepts that report for characterize and
+   asks the user at verify). Do not install browsers, write launcher
+   scripts, change the harness or read REA's source. The harness runs each scenario with REA
    in a real browser against the legacy app and then the new app on the
    same port and fresh fixture, and asks REA to compare the captures
    (compare-web-captures): DOM, URLs, console, every network request with
@@ -197,6 +204,14 @@ Three rules the studio enforces, so plan for them:
   hashes (all algorithms it may have written, e.g. werkzeug scrypt AND
   pbkdf2), date rendering (strftime formats in templates) and session
   cookies, instead of assuming.
+- The studio watches for progress. Report every counter and step that
+  moves. When something in the environment (a browser, an install, a tool,
+  a port) fails twice in the same way, stop working on it: write down what
+  fails, and do the next piece that does not need it, or ask the user with
+  ask_choice. Never read a tool's own source code to find out why it hangs.
+- Give every command that could hang a time limit (timeout 120 ...), run
+  servers in the background with their output in a file, and never wait with
+  long sleeps: poll with short ones for what you wait for.
 - complete is refused until a verify step is done with that green run and
   full parity, and at least one checkpoint exists.
 - Do not end your turn while the plan has work and nothing is waiting on

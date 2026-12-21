@@ -1,6 +1,16 @@
+import i18n from "i18next";
+import { OPENHANDS_I18N_NAMESPACE } from "#/i18n";
+import { I18nKey } from "#/i18n/declaration";
+import {
+  isActionEvent,
+  isMessageEvent,
+} from "#/types/agent-server/type-guards";
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import { deliverReceipt } from "#/services/client-tool-receipts";
-import type { ModernizationControlAction } from "#/types/agent-server/core";
+import type {
+  ModernizationControlAction,
+  OpenHandsEvent,
+} from "#/types/agent-server/core";
 import {
   CHARACTERIZE_REPORT_MAX_AGE_MS,
   CHARACTERIZE_REPORT_PATH,
@@ -13,6 +23,7 @@ import {
   REA_REPORT_PATH,
   REA_SCENARIOS_DIR,
   REPLAY_APPS_EXAMPLE,
+  REPLAY_APPS_SERVER_STORE_EXAMPLE,
   REPLAY_APPS_PATH,
   REPLAY_REPORT_MAX_AGE_MS,
   REPLAY_SCENARIO_EXAMPLE,
@@ -45,6 +56,7 @@ import {
   COMPONENT_KINDS,
   MIGRATION_PHASES,
   MODERNIZATION_CONTROL_COMMANDS,
+  MODERNIZATION_CONTROL_TOOL_NAME,
   MODERNIZATION_RESULT_PREFIX,
   STEP_STATUSES,
   type ComponentKind,
@@ -62,6 +74,7 @@ import {
   type PlanStep,
   type ApprovalRequest,
   type ProgressStats,
+  type ProgressWatch,
   type StackComponent,
 } from "#/stores/modernization-studio-store";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
@@ -84,6 +97,9 @@ import {
  * the browser does any work. A receipt that rejects a command always says
  * what would have been valid, so the agent can recover without guessing.
  */
+
+const translate = (key: I18nKey): string =>
+  i18n.t(key, { ns: OPENHANDS_I18N_NAMESPACE });
 
 export type PostResultFn = (message: string) => void;
 
@@ -211,18 +227,29 @@ export function findProjectForConversation(
   return activeProjectId ? (projects[activeProjectId] ?? null) : null;
 }
 
+/** The live box's counter for the browser check. */
+const REA_STAT = "REA browser scenarios";
+
 /** Phases that change the codebase; they need an approval first. */
 const BUILD_PHASES: readonly MigrationPhase[] = ["scaffold", "migrate", "data"];
 
 /** The Start migration button records this approval on the user's behalf. */
 export const START_MIGRATION_APPROVAL_ID = "start-migration";
 
+/** Finishing without the browser check, when no browser works there. */
+export const NO_BROWSER_APPROVAL_ID = "finish-without-browser-check";
+
 function hasApproval(projectId: string): boolean {
   const project = useModernizationStudioStore.getState().projects[projectId];
-  // A spend checkpoint approves money, not the start of building.
+  // The studio's own cards approve money, time or a missing browser check,
+  // not the start of building.
   return Boolean(
     project?.approvals.some(
-      (a) => a.status === "approved" && !a.id.startsWith(SPEND_APPROVAL_PREFIX),
+      (a) =>
+        a.status === "approved" &&
+        a.id !== NO_BROWSER_APPROVAL_ID &&
+        !a.id.startsWith(SPEND_APPROVAL_PREFIX) &&
+        !a.id.startsWith(NO_PROGRESS_APPROVAL_PREFIX),
     ),
   );
 }
@@ -336,7 +363,7 @@ export function shouldAutoContinue({
  */
 export const MID_PLAN_MAX_NUDGES = 3;
 export const MID_PLAN_CONTINUE_MESSAGE =
-  "You ended your turn but the plan still has work and nothing is waiting on me. Call describe if you need the state, then continue with the next step. Keep going until a card or approval needs me, or the migration is complete.";
+  "You ended your turn but there is still work to do and nothing is waiting on me. Call describe if you need the state, then continue with the next step. Keep going until a card or approval needs me, or the migration is complete.";
 
 export const STUCK_CONTINUE_MESSAGE =
   "The runtime stopped you for repeating the same actions. Step back instead of retrying: re-run the replay, read the differences it prints, decide whether each is a real behaviour difference in the new app or leftover data / a non-deterministic scenario (then fix the reset or the scenario), and change approach. Never edit the legacy app to make parity pass. Then continue with the plan.";
@@ -362,7 +389,10 @@ export function shouldContinueMidPlan({
   if (!agentIdle || idleAt === null || nudgedForIdleAt === idleAt) return false;
   if (nudgesWithoutProgress >= MID_PLAN_MAX_NUDGES) return false;
   if (project.status === "done" || project.status === "paused") return false;
+  // No plan yet is unfinished work too: a run stopped after reading the
+  // repository, before its first card, and stayed there.
   if (
+    project.plan.length > 0 &&
     !project.plan.some((s) => s.status === "pending" || s.status === "active")
   )
     return false;
@@ -402,10 +432,86 @@ export function shouldPauseForSpend({
   return !approvals.some((a) => a.id === spendApprovalId(limitUsd));
 }
 
+/**
+ * No-progress watch. An agent can stay busy for an hour on one obstacle (a
+ * browser that would not start: 47 minutes and $4 on step 3 of 13) without
+ * ever going idle, so none of the nudges above fire. Running time and spend
+ * since the last real progress are counted; past a limit the studio tells
+ * the agent to step back, once more later, and then pauses and asks the user.
+ */
+export const NO_PROGRESS_MS = 12 * 60_000;
+export const NO_PROGRESS_USD = 1.5;
+export const NO_PROGRESS_MAX_NOTICES = 2;
+export const NO_PROGRESS_APPROVAL_PREFIX = "no-progress-";
+export const NO_PROGRESS_MESSAGE =
+  "The studio has seen no step, counter, file count or checkpoint move for a while. If work did move, report it now with update_progress and carry on. If you are fighting a tool, a browser, an install or the environment: stop. Do not retry it a third time, read the tool's source code, write wrappers around it or wait in long sleep loops. Take the verdict you have, record the obstacle in a checkpoint and a log line, and go on with the next piece of work that does not need it. If nothing can go on without it, ask me with ask_choice.";
+
+/** What counts as progress: anything the plan or its counters show. */
+export function progressMarker(
+  project: Pick<
+    ModernizationProject,
+    "plan" | "stats" | "checkpoints" | "components" | "questions" | "approvals"
+  >,
+): string {
+  const { stats } = project;
+  return [
+    project.plan.map((s) => `${s.id}=${s.status}`).join(","),
+    project.checkpoints.at(-1)?.id ?? "",
+    project.components.length,
+    project.questions.filter((q) => q.status === "answered").length,
+    project.questions.length,
+    project.approvals.filter((a) => a.status !== "pending").length,
+    stats.filesDone,
+    stats.testsTotal,
+    stats.testsPassing,
+    stats.parityTotal,
+    stats.parityPassing,
+    stats.endpointsDone,
+  ].join("|");
+}
+
+/**
+ * The watch after `elapsedMs` more of running at `costUsd` in total. A gap
+ * longer than a couple of ticks (a sleeping laptop) is not running time.
+ */
+export function advanceProgressWatch(
+  watch: ProgressWatch | undefined,
+  {
+    marker,
+    costUsd,
+    elapsedMs,
+  }: { marker: string; costUsd: number | null; elapsedMs: number },
+): ProgressWatch {
+  if (watch?.marker !== marker) {
+    return { marker, costUsd, runningMs: 0, notices: 0 };
+  }
+  return {
+    ...watch,
+    costUsd: watch.costUsd ?? costUsd,
+    runningMs: watch.runningMs + Math.min(Math.max(elapsedMs, 0), 60_000),
+  };
+}
+
+export function noProgressAction(
+  watch: ProgressWatch,
+  costUsd: number | null,
+): "none" | "notice" | "ask" {
+  const spent =
+    costUsd === null || watch.costUsd === null ? 0 : costUsd - watch.costUsd;
+  const due = watch.notices + 1;
+  if (
+    watch.runningMs < NO_PROGRESS_MS * due &&
+    // A few long calls can cost a lot in a minute and be fine.
+    (spent < NO_PROGRESS_USD * due || watch.runningMs < 4 * 60_000 * due)
+  )
+    return "none";
+  return watch.notices >= NO_PROGRESS_MAX_NOTICES ? "ask" : "notice";
+}
+
 /** Payload shapes, handed to the agent by `describe`. */
 export const COMMAND_SHAPES = Object.freeze({
   describe:
-    "{} | {synth_data: {schema_path: 'parity/schema.sql' (SQL DDL, schema.prisma or OpenAPI JSON of the LEGACY store), scenario?: smoke|realistic|edge_cases (default realistic), counts?: {[entity]: number}, tables?: [only these], exclude?: [never these], seed?}} -> the project state; with synth_data it also writes parity/synth/{fixture.sql, dataset.json, model.json} and returns rows per entity, validation and sample primary keys",
+    "{} | {synth_data: {schema_path: 'parity/schema.sql' (SQL DDL, schema.prisma or OpenAPI JSON of the LEGACY store), scenario?: smoke|realistic|edge_cases (default realistic), counts?: {[entity]: number}, tables?: [only these], exclude?: [never these], seed?, dialect?: sqlite|postgres|mysql (of the legacy store; read from the DDL when left out), target_dialect?: sqlite|postgres|mysql (when the new app uses another store: also writes parity/synth/fixture.<dialect>.sql)}} -> the project state; with synth_data it also writes parity/synth/{fixture.sql, dataset.json, model.json} and returns rows per entity, validation and sample primary keys",
   record_discovery:
     "{components:[{id?, name, kind: frontend|backend|api|database|mobile|desktop|jobs|messaging|infra|tests|build|auth|other, language?, framework?, version?, logo?, summary?, evidence:[string], target?:{language?, framework?, logo?, note?}}]}",
   ask_choice:
@@ -609,6 +715,33 @@ function isFrameworkTable(table: string): boolean {
  * store's schema, written to parity/synth/ so the harness can load the same
  * rows into both apps. Rides on describe's payload (see the command list).
  */
+const SYNTH_DIALECTS = ["sqlite", "postgres", "mysql"] as const;
+type SynthDialect = (typeof SYNTH_DIALECTS)[number];
+
+function dialectOf(value: unknown): SynthDialect | null {
+  const text = str(value)?.toLowerCase();
+  if (text === "postgresql") return "postgres";
+  if (text === "mariadb") return "mysql";
+  return SYNTH_DIALECTS.find((d) => d === text) ?? null;
+}
+
+/** The dialect a schema dump is written in, from what only that one uses. */
+export function dialectOfDdl(ddl: string): SynthDialect {
+  if (
+    /postgresql database dump|provider\s*=\s*"postgres|\b(big|small)?serial\b|\bjsonb\b|\bcharacter varying\b|\btimestamptz\b|\bwith(out)? time zone\b|\bcreate extension\b|\bnextval\(/i.test(
+      ddl,
+    )
+  )
+    return "postgres";
+  if (
+    /mysql dump|provider\s*=\s*"mysql"|\bengine\s*=|\bauto_increment\b/i.test(
+      ddl,
+    )
+  )
+    return "mysql";
+  return "sqlite";
+}
+
 async function synthData(
   payload: Record<string, unknown>,
   project: ModernizationProject,
@@ -720,8 +853,18 @@ async function synthData(
         .slice(0, 3)
         .map((r) => r[pk]);
   }
+  const dialect = dialectOf(payload.dialect) ?? dialectOfDdl(content);
+  const targetDialect = dialectOf(payload.target_dialect);
   const files = [
-    { path: SYNTH_SQL_PATH, content: toSql(model, dataset, "sqlite") },
+    { path: SYNTH_SQL_PATH, content: toSql(model, dataset, dialect) },
+    ...(targetDialect && targetDialect !== dialect
+      ? [
+          {
+            path: `${SYNTH_DIR}/fixture.${targetDialect}.sql`,
+            content: toSql(model, dataset, targetDialect),
+          },
+        ]
+      : []),
     {
       path: `${SYNTH_DIR}/dataset.json`,
       content: `${JSON.stringify(dataset, null, 2)}\n`,
@@ -767,8 +910,13 @@ async function synthData(
     rows,
     sample_primary_keys: sampleIds,
     files: files.map((f) => f.path),
+    dialect,
     warnings: parsed.warnings.slice(0, 10),
-    next: `Add "synth": {"sql": "${SYNTH_SQL_PATH}"} to ${REPLAY_APPS_PATH} (the harness loads the rows into every SQLite store after the fixture; for other stores load it from the "reset" command), then write scenarios with "synthData": true that read these rows through the app (list pages, detail pages by the sample ids above, searches). The studio refuses characterize and verify without them.`,
+    next: `${
+      dialect === "sqlite"
+        ? `Add "synth": {"sql": "${SYNTH_SQL_PATH}"} to ${REPLAY_APPS_PATH} (the harness loads the rows into every SQLite store after the fixture; an app on another store loads them in its own "reset", with "loaded_by": "reset")`
+        : `Add "synth": {"sql": "${SYNTH_SQL_PATH}", "loaded_by": "reset"} to ${REPLAY_APPS_PATH} and make each app's "reset" recreate its database from a dump and then load $NEOME_SYNTH_SQL (see apps_json_server_store_example in describe)`
+    }, then write scenarios with "synthData": true that read these rows through the app (list pages, detail pages by the sample ids above, searches). The studio refuses characterize and verify without them.`,
   });
   return;
 }
@@ -820,9 +968,12 @@ export async function handleModernizationControlAction(
     });
     return;
   }
-  // Neo ME keeps no persistent handled list: a reconnect that re-sends the
-  // same event in this tab must not run the command twice.
+  // A reconnect that re-sends the same event in this tab must not run the
+  // command twice.
   if (!markActionSeen(context.conversationId, context.actionId)) return;
+  // Not for a project from before the list existed: replayMissed starts it.
+  if (context.actionId && project.handledActionIds)
+    store.markActionHandled(project.id, context.actionId);
   const projectId = project.id;
   const now = new Date().toISOString();
 
@@ -854,6 +1005,8 @@ export async function handleModernizationControlAction(
                 characterize: `node ${REPLAY_HARNESS_PATH} --characterize --apps ${REPLAY_APPS_PATH} ${REPLAY_SCENARIOS_DIR}`,
                 usage: `node ${REPLAY_HARNESS_PATH} --apps ${REPLAY_APPS_PATH} ${REPLAY_SCENARIOS_DIR}`,
                 apps_json_example: REPLAY_APPS_EXAMPLE,
+                apps_json_server_store_example:
+                  REPLAY_APPS_SERVER_STORE_EXAMPLE,
                 scenario_example: REPLAY_SCENARIO_EXAMPLE,
                 rea_lane: `node ${REPLAY_HARNESS_PATH} --rea --apps ${REPLAY_APPS_PATH} ${REA_SCENARIOS_DIR}  (add --characterize before building)`,
                 rea_browser_scenario_example: REA_BROWSER_SCENARIO_EXAMPLE,
@@ -1091,13 +1244,30 @@ export async function handleModernizationControlAction(
               maxAgeMs: CHARACTERIZE_REPORT_MAX_AGE_MS,
             },
           );
-          if (!rea.ok) {
+          if (!rea.ok && rea.blocked) {
+            // The harness tried every browser on a page of its own and none
+            // opened. Nothing the agent does changes that, and insisting made
+            // it debug the browser for half an hour. The HTTP replay above is
+            // proven; the gap is shown and decided on by the user at verify.
+            store.appendLog(projectId, {
+              id: newModernizationId("log"),
+              level: "warn",
+              text: translate(I18nKey.NEOME$BROWSER_BLOCKED_LOG),
+              stepId,
+              at: now,
+            });
+            store.mergeStats(projectId, {
+              extra: {
+                [REA_STAT]: translate(I18nKey.NEOME$BROWSER_NOT_RUN),
+              },
+            });
+          } else if (!rea.ok) {
             postReceipt(context, {
               status: "rejected",
               reason: "rea_characterization_not_proven",
               detail: rea.reason,
               changed: rea.changed,
-              guidance: `Record the legacy app's real browser behaviour with REA: write capture_browser_scenario inputs (format from describe, origin as {{BASE}}, no "browser" key) in ${REA_SCENARIOS_DIR} covering the main user journeys, put "rea": {"executable_path": "<absolute path to Chrome or Chromium>"} in ${REPLAY_APPS_PATH}, then run node ${REPLAY_HARNESS_PATH} --rea --characterize --apps ${REPLAY_APPS_PATH} ${REA_SCENARIOS_DIR}. REA must report every scenario unchanged between two fresh runs of the legacy app. Only a tool with no browser-facing surface (a CLI, a library) may set "rea": {"not_applicable": "<reason>"}.`,
+              guidance: `Record the legacy app's real browser behaviour with REA: write capture_browser_scenario inputs (format from describe, origin as {{BASE}}, no "browser" key) in ${REA_SCENARIOS_DIR} covering the main user journeys, put "rea": {} in ${REPLAY_APPS_PATH} (the harness finds the browser), then run node ${REPLAY_HARNESS_PATH} --rea --characterize --apps ${REPLAY_APPS_PATH} ${REA_SCENARIOS_DIR}. REA must report every scenario unchanged between two fresh runs of the legacy app. If the harness says BROWSER CHECK BLOCKED, do not debug the browser: mark this step done again and the studio accepts that report. Only a tool with no browser-facing surface (a CLI, a library) may set "rea": {"not_applicable": "<reason>"}.`,
             });
             return;
           }
@@ -1148,7 +1318,51 @@ export async function handleModernizationControlAction(
                 maxAgeMs: REPLAY_REPORT_MAX_AGE_MS,
               },
             );
-            if (!rea.ok) {
+            let reaLabel: string;
+            if (rea.ok) {
+              reaLabel = rea.skipped
+                ? `n/a (${rea.skipped})`
+                : `${rea.unchanged}/${rea.scenarios} unchanged`;
+            } else if (rea.blocked) {
+              // Read again: the user may have answered during the awaits.
+              const asked = useModernizationStudioStore
+                .getState()
+                .projects[
+                  projectId
+                ]?.approvals.find((a) => a.id === NO_BROWSER_APPROVAL_ID);
+              if (asked?.status !== "approved") {
+                if (!asked) {
+                  store.requestApproval(projectId, {
+                    id: NO_BROWSER_APPROVAL_ID,
+                    what: translate(I18nKey.NEOME$BROWSER_BLOCKED_WHAT),
+                    why: translate(I18nKey.NEOME$BROWSER_BLOCKED_WHY),
+                    status: "pending",
+                    at: now,
+                  });
+                }
+                postReceipt(
+                  context,
+                  asked?.status === "changes"
+                    ? {
+                        status: "rejected",
+                        reason: "browser_check_required_by_user",
+                        detail: rea.blocked,
+                        comment: asked.comment,
+                        guidance:
+                          "The user does not accept finishing without the browser check, and no browser works on this machine. Do what their comment asks. If it says nothing you can do here, mark the step failed with this reason, checkpoint, and tell the user the check has to run on a machine with a working browser.",
+                      }
+                    : {
+                        status: "pending_user",
+                        approval_id: NO_BROWSER_APPROVAL_ID,
+                        detail: rea.blocked,
+                        guidance:
+                          "No browser works on this machine, so the studio asked the user whether to finish without the browser check. Tell them so in one sentence and stop until the approval receipt arrives; then mark this step done again.",
+                      },
+                );
+                return;
+              }
+              reaLabel = translate(I18nKey.NEOME$BROWSER_NOT_RUN);
+            } else {
               postReceipt(context, {
                 status: "rejected",
                 reason: "rea_parity_not_proven",
@@ -1169,9 +1383,7 @@ export async function handleModernizationControlAction(
                 "Store tables identical": verdict.storeTables
                   ? `${verdict.storeTables}/${verdict.storeTables}`
                   : "n/a",
-                "REA browser scenarios": rea.skipped
-                  ? `n/a (${rea.skipped})`
-                  : `${rea.unchanged}/${rea.scenarios} unchanged`,
+                [REA_STAT]: reaLabel,
               },
             };
           } else {
@@ -1375,4 +1587,101 @@ export async function handleModernizationControlAction(
       });
     }
   }
+}
+
+function isControlAction(event: OpenHandsEvent): event is OpenHandsEvent & {
+  action: ModernizationControlAction;
+} {
+  return (
+    isActionEvent(event) && event.tool_name === MODERNIZATION_CONTROL_TOOL_NAME
+  );
+}
+
+function isReceiptMessage(event: OpenHandsEvent): boolean {
+  return (
+    isMessageEvent(event) &&
+    event.source === "user" &&
+    event.llm_message.content.some(
+      (part) =>
+        "text" in part && part.text.startsWith(MODERNIZATION_RESULT_PREFIX),
+    )
+  );
+}
+
+/** What a command changes; a later one on the same subject replaces it. */
+function subjectOf(action: ModernizationControlAction): string {
+  const payload = payloadOf(action);
+  const id =
+    str(payload.step_id) ??
+    str(payload.question_id) ??
+    str(payload.approval_id) ??
+    "";
+  return `${action.command}:${id}`;
+}
+
+/**
+ * Catch-up for commands sent while no studio was open (a closed or reloaded
+ * tab, a dropped connection): history is shown but never dispatched, so the
+ * card, plan or progress in them was lost and the run waited for an answer to
+ * a question nobody saw.
+ *
+ * A recent command the agent is still waiting on runs as usual. An older one,
+ * or one the agent has moved on from, only updates the studio: its receipt
+ * would wake the agent for nothing (BF-279). Returns the replayed ids.
+ */
+export async function replayMissedModernizationCommands(
+  events: readonly OpenHandsEvent[],
+  context: Omit<DispatchContext, "actionId" | "actionAt">,
+): Promise<string[]> {
+  const project = findProjectForConversation(context.conversationId, {
+    allowActiveFallback: false,
+  });
+  if (!project) return [];
+  const store = useModernizationStudioStore.getState();
+  const now = (context.now ?? Date.now)();
+  const actions = events.filter(isControlAction);
+  if (!project.handledActionIds) {
+    // From before the studio kept the list: what ran is unknown, and running
+    // it all again would undo later answers.
+    store.startHandledActions(
+      project.id,
+      actions.map((e) => String(e.id)),
+    );
+    return [];
+  }
+  const handled = new Set(project.handledActionIds);
+  const lastEvent = new Map<string, number>();
+  actions.forEach((e, i) => {
+    if (handled.has(String(e.id))) lastEvent.set(subjectOf(e.action), i);
+  });
+  const settled = new Set<string>();
+  let answeredLater = false;
+  for (const event of [...events].reverse()) {
+    if (isControlAction(event)) {
+      if (answeredLater) settled.add(String(event.id));
+    } else if (isReceiptMessage(event) || event.source === "agent") {
+      answeredLater = true;
+    }
+  }
+  const replayed: string[] = [];
+  for (const [i, event] of actions.entries()) {
+    const id = String(event.id);
+    if (handled.has(id)) continue;
+    const waiting =
+      !settled.has(id) &&
+      isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS);
+    const replaced = (lastEvent.get(subjectOf(event.action)) ?? -1) > i;
+    if (!waiting && (replaced || event.action.command === "describe")) {
+      store.markActionHandled(project.id, id);
+      continue;
+    }
+    // Sequential: a plan must land before the progress reported on it.
+    await handleModernizationControlAction(event.action, {
+      ...context,
+      actionId: id,
+      ...(waiting ? { actionAt: event.timestamp } : { postResult: () => {} }),
+    });
+    replayed.push(id);
+  }
+  return replayed;
 }

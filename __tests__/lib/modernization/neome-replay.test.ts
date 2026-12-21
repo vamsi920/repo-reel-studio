@@ -6,11 +6,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 // The harness Neo ME installs into project workspaces.
 import {
   characterize,
@@ -376,7 +377,13 @@ createServer((req, res) => {
 const [cmd, a, b] = process.argv.slice(2);
 if (cmd === "capture-browser-scenario") {
   const input = JSON.parse(readFileSync(a, "utf8"));
-  appendFileSync(process.env.REA_LOG, input.start_url.url + " " + input.browser.executable_path + "\\n");
+  if (process.env.FAKE_REA === "crash") {
+    console.error("FATAL: Socket path too long");
+    process.exit(1);
+  }
+  const own = !/:596[12]\\//.test(input.start_url.url);
+  if (process.env.FAKE_REA === "hang" && !own) await new Promise(() => setInterval(() => {}, 1000));
+  if (!own) appendFileSync(process.env.REA_LOG, input.start_url.url + " " + input.browser.executable_path + "\\n");
   const html = await (await fetch(input.start_url.url)).text();
   console.log(JSON.stringify({ evidence_id: "ev_" + Math.random().toString(16).slice(2),
     normalized_result: { completeness: { status: "complete" }, dom: html,
@@ -440,9 +447,9 @@ createServer((req, res) => {
     expect(
       lines.every((l) => l.startsWith("http://127.0.0.1:5961/ /usr/bin/true")),
     ).toBe(true);
-    expect(existsSync(join(root, ".neome/rea/home-target.evidence.json"))).toBe(
-      true,
-    );
+    expect(
+      existsSync(join(root, ".neome/rea/01_home-target.evidence.json")),
+    ).toBe(true);
 
     const drift = await reaLane({
       root,
@@ -453,6 +460,31 @@ createServer((req, res) => {
     expect(drift.results[0].changed).toEqual([
       { step: "home", artifact: "dom", status: "changed", reason: null },
     ]);
+
+    // A capture that never answers is stopped, and is not "no browser".
+    vi.stubEnv("FAKE_REA", "hang");
+    vi.stubEnv("NEOME_CAPTURE_TIMEOUT_S", "2");
+    const hung = await reaLane({
+      root,
+      apps: apps("hello"),
+      files: [join(root, "parity/browser/home.json")],
+    });
+    expect(hung).toMatchObject({ unchanged: 0, blocked: null });
+    expect(hung.results[0].error).toMatch(/2 ?s/);
+
+    // A browser that cannot open even the harness's own page is the machine's
+    // limit: reported once, with the reason, without starting the apps.
+    vi.stubEnv("FAKE_REA", "crash");
+    rmSync(join(root, ".neome"), { recursive: true });
+    const blocked = await reaLane({
+      root,
+      apps: apps("hello"),
+      files: [join(root, "parity/browser/home.json")],
+    });
+    expect(blocked.blocked?.reason).toBe("no_working_browser");
+    expect(blocked.blocked?.attempts[0].error).toMatch(/Socket path too long/);
+    expect(blocked.unchanged).toBe(0);
+    vi.unstubAllEnvs();
 
     // Response header names are the only thing the harness takes out.
     const stripped = stripResponseHeaderNames({
@@ -468,7 +500,84 @@ createServer((req, res) => {
         (i: { header_names: string[] }) => i.header_names,
       ),
     ).toEqual([[], ["accept"]]);
-  });
+  }, 40_000);
+
+  it("gives up on a page that never answers and leaves no process behind", async () => {
+    const root = mkdtempSync(join(tmpdir(), "neome-hang-"));
+    // The start command is a shell whose child holds the port, as with
+    // \`npm start\` or a reloader.
+    writeFileSync(
+      join(root, "server.mjs"),
+      `import { createServer } from "node:http";
+createServer((req, res) => { if (req.url === "/") res.end("up"); })
+  .listen(Number(process.env.PORT), "127.0.0.1");`,
+    );
+    vi.stubEnv("NEOME_STEP_TIMEOUT_S", "1");
+    const side = (port: number) => ({
+      start: "node server.mjs & wait",
+      url: `http://127.0.0.1:${port}`,
+    });
+    const report = await replayManaged({
+      root,
+      apps: { legacy: side(5971), target: side(5972) },
+      files: [
+        scenarioFile({
+          name: "hang",
+          steps: [{ name: "slow", path: "/slow" }],
+        }),
+      ],
+    });
+    vi.unstubAllEnvs();
+    expect(report.identical).toBe(0);
+    expect(JSON.stringify(report.differences[0])).toMatch(/1 ?s/);
+    await expect(fetch("http://127.0.0.1:5971/")).rejects.toThrow();
+    await expect(fetch("http://127.0.0.1:5972/")).rejects.toThrow();
+  }, 30_000);
+
+  it("says why a reset failed, and accepts Synth rows a server store loads itself", async () => {
+    const root = mkdtempSync(join(tmpdir(), "neome-reset-"));
+    writeFileSync(join(root, "synth.sql"), "ROWS");
+    writeFileSync(
+      join(root, "server.mjs"),
+      `import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+createServer((req, res) => res.end(readFileSync(process.env.DATA, "utf8")))
+  .listen(Number(process.env.PORT), "127.0.0.1");`,
+    );
+    const side = (port: number, data: string, reset: string) => ({
+      start: "node server.mjs",
+      url: `http://127.0.0.1:${port}`,
+      env: { DATA: join(root, data) },
+      reset,
+    });
+    const run = (reset: string) =>
+      replayManaged({
+        root,
+        apps: {
+          synth: { sql: "synth.sql", loaded_by: "reset" },
+          legacy: side(5973, "a.txt", 'cp "$NEOME_SYNTH_SQL" a.txt'),
+          target: side(5974, "b.txt", reset),
+        },
+        files: [
+          scenarioFile({
+            name: "rows",
+            synthData: true,
+            steps: [{ name: "rows", path: "/" }],
+          }),
+        ],
+      });
+    const ok = await run('cp "$NEOME_SYNTH_SQL" b.txt');
+    expect(ok).toMatchObject({
+      identical: 1,
+      freshData: true,
+      synthApplied: true,
+    });
+
+    const failed = await run("echo 'role parity does not exist' >&2; exit 3");
+    expect(JSON.stringify(failed.differences[0])).toMatch(
+      /role parity does not exist/,
+    );
+  }, 30_000);
 
   it("refuses to start an app on a port something else already answers on", async () => {
     const root = mkdtempSync(join(tmpdir(), "neome-port-"));

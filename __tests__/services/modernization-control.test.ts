@@ -4,11 +4,22 @@ import {
   withNextStep,
   RECEIPT_NEXT_STEP,
   COMMAND_SHAPES,
+  NO_PROGRESS_MAX_NOTICES,
+  NO_PROGRESS_MS,
+  NO_PROGRESS_USD,
+  advanceProgressWatch,
+  dialectOfDdl,
+  noProgressAction,
+  progressMarker,
+  replayMissedModernizationCommands,
 } from "#/services/modernization-control";
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
 import { useModernizationStudioStore } from "#/stores/modernization-studio-store";
-import type { ModernizationControlAction } from "#/types/agent-server/core";
+import type {
+  ModernizationControlAction,
+  OpenHandsEvent,
+} from "#/types/agent-server/core";
 
 vi.mock(
   "#/api/conversation-service/agent-server-conversation-service.api",
@@ -583,6 +594,90 @@ describe("parity proven by Neo ME's own replay", () => {
     });
   });
 
+  const noBrowser = {
+    unchanged: 0,
+    blocked: {
+      reason: "no_working_browser",
+      attempts: [
+        {
+          browser: "/usr/bin/chromium",
+          error: "Socket path too long",
+          seconds: 2,
+        },
+      ],
+    },
+  };
+
+  it("does not hold a run on a machine where no browser starts, and lets the user decide at verify", async () => {
+    await run("record_discovery", {
+      components: [{ name: "API", kind: "backend", evidence: ["app.py"] }],
+    });
+    await run("set_plan", {
+      steps: [
+        { id: "chars", phase: "characterize", title: "Characterize" },
+        { id: "port", phase: "migrate", title: "Port" },
+        { id: "check", phase: "verify", title: "Verify" },
+      ],
+    });
+    report = replayReport({ kind: "characterize", target: null });
+    reaReport = reaOk({ kind: "rea-characterize", target: null, ...noBrowser });
+    const [chars] = await run("update_progress", {
+      step_id: "chars",
+      status: "done",
+    });
+    expect(chars.status).toBe("ok");
+
+    const finish = () =>
+      run("update_progress", {
+        step_id: "check",
+        status: "done",
+        stats: { tests_total: 9, tests_passing: 9 },
+      });
+    report = replayReport();
+    reaReport = reaOk(noBrowser);
+    const [asked] = await finish();
+    expect(asked).toMatchObject({
+      status: "pending_user",
+      detail: "/usr/bin/chromium: Socket path too long",
+    });
+    const project = () =>
+      Object.values(useModernizationStudioStore.getState().projects)[0];
+    const [card] = project().approvals;
+    expect(card.status).toBe("pending");
+
+    // Asking again does not stack cards.
+    await finish();
+    expect(project().approvals).toHaveLength(1);
+
+    const store = useModernizationStudioStore.getState();
+    store.resolveApproval(project().id, card.id, "changes", "use my laptop");
+    const [refused] = await finish();
+    expect(refused).toMatchObject({
+      reason: "browser_check_required_by_user",
+      comment: "use my laptop",
+    });
+
+    // Approving the gap is not a go-ahead for building.
+    store.resolveApproval(project().id, card.id, "approved");
+    const [port] = await run("update_progress", {
+      step_id: "port",
+      status: "active",
+    });
+    expect(port).toMatchObject({ reason: "approval_required" });
+    const [done] = await finish();
+    expect(done.status).toBe("ok");
+    expect(project().stats.extra).toHaveProperty(["REA browser scenarios"]);
+    expect(JSON.stringify(project().stats.extra)).not.toMatch(/unchanged/);
+  });
+
+  it.each([
+    ["CREATE TABLE t (id serial PRIMARY KEY, at timestamptz);", "postgres"],
+    ["CREATE TABLE `t` (`id` int AUTO_INCREMENT) ENGINE=InnoDB;", "mysql"],
+    ["create table t (id integer primary key autoincrement);", "sqlite"],
+  ])("reads the store's SQL dialect from its DDL: %s", (ddl, dialect) => {
+    expect(dialectOfDdl(ddl)).toBe(dialect);
+  });
+
   it("generates Synth data from the legacy schema into parity/synth", async () => {
     const [missing] = await run("describe", { synth_data: {} });
     expect(missing).toMatchObject({
@@ -946,6 +1041,13 @@ describe("continue mid-plan when the agent stops early", () => {
       }),
     ).toBe(false);
     expect(shouldContinueMidPlan({ ...base, agentIdle: false })).toBe(false);
+    // Stopping before there is a plan is stopping early too.
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        project: { ...base.project, plan: [] },
+      }),
+    ).toBe(true);
   });
 });
 
@@ -1101,5 +1203,127 @@ describe("a fresh tab re-sent an old conversation's history (BF-279)", () => {
     expect(parseReceipt(postResult.mock.calls[0][0] as string).status).toBe(
       "ok",
     );
+  });
+});
+
+describe("no-progress watch", () => {
+  it("counts running time only, starts again on progress, and escalates to the user", () => {
+    const start = { marker: "a", costUsd: 2 };
+    let watch = advanceProgressWatch(undefined, { ...start, elapsedMs: 0 });
+    // A laptop asleep for an hour is not an hour of work.
+    watch = advanceProgressWatch(watch, { ...start, elapsedMs: 3_600_000 });
+    expect(watch.runningMs).toBe(60_000);
+    expect(noProgressAction(watch, 2)).toBe("none");
+
+    const late = { ...watch, runningMs: NO_PROGRESS_MS };
+    expect(noProgressAction(late, 2)).toBe("notice");
+    // Costly circles are noticed sooner, but not after a minute.
+    const costly = 2 + NO_PROGRESS_USD;
+    expect(noProgressAction(watch, costly)).toBe("none");
+    expect(noProgressAction({ ...watch, runningMs: 300_000 }, costly)).toBe(
+      "notice",
+    );
+
+    const told = { ...late, notices: NO_PROGRESS_MAX_NOTICES };
+    expect(noProgressAction(told, 2)).toBe("none");
+    expect(
+      noProgressAction(
+        { ...told, runningMs: NO_PROGRESS_MS * (NO_PROGRESS_MAX_NOTICES + 1) },
+        2,
+      ),
+    ).toBe("ask");
+
+    expect(
+      advanceProgressWatch(told, { marker: "b", costUsd: 5, elapsedMs: 9 }),
+    ).toEqual({ marker: "b", costUsd: 5, runningMs: 0, notices: 0 });
+  });
+
+  it("sees a counter move as progress, and a log line not", async () => {
+    const id = seedProject();
+    const marker = () =>
+      progressMarker(useModernizationStudioStore.getState().projects[id]);
+    const before = marker();
+    await dispatch("log", { message: "still trying the browser" });
+    expect(marker()).toBe(before);
+    await dispatch("update_progress", { stats: { files_done: 1 } });
+    expect(marker()).not.toBe(before);
+  });
+});
+
+describe("commands sent while no studio was open", () => {
+  const NOW = Date.parse("2026-12-19T14:00:00Z");
+  const event = (
+    id: string,
+    at: string,
+    command: string,
+    payload: Record<string, unknown>,
+  ) =>
+    ({
+      id,
+      timestamp: at,
+      source: "agent",
+      tool_name: "modernization_control",
+      tool_call_id: id,
+      action: action(command, payload),
+    }) as unknown as OpenHandsEvent;
+  const discovery = (id: string, at: string, name: string) =>
+    event(id, at, "record_discovery", {
+      components: [{ name, kind: "backend", evidence: ["app.py"] }],
+    });
+  const question = (id: string, at: string) =>
+    event(id, at, "ask_choice", {
+      question_id: "db",
+      title: "Database?",
+      options: [
+        { id: "pg", label: "PostgreSQL" },
+        { id: "my", label: "MySQL" },
+      ],
+    });
+  const replay = async (events: OpenHandsEvent[]) => {
+    const postResult = vi.fn();
+    const replayed = await replayMissedModernizationCommands(events, {
+      postResult,
+      conversationId: CONVERSATION,
+      now: () => NOW,
+    });
+    return { replayed, receipts: postResult.mock.calls.length };
+  };
+  const project = (id: string) =>
+    useModernizationStudioStore.getState().projects[id];
+
+  it("shows the card and answers the call the agent is waiting on, once", async () => {
+    const id = seedProject();
+    const events = [question("missed-1", "2026-12-19T13:58:00Z")];
+    expect(await replay(events)).toEqual({
+      replayed: ["missed-1"],
+      receipts: 1,
+    });
+    expect(project(id).questions).toHaveLength(1);
+    expect(await replay(events)).toEqual({ replayed: [], receipts: 0 });
+  });
+
+  it("catches up on old commands without waking the agent", async () => {
+    const id = seedProject();
+    const { receipts } = await replay([
+      discovery("missed-2", "2026-12-19T09:00:00Z", "API"),
+      question("missed-3", "2026-12-19T09:01:00Z"),
+    ]);
+    expect(receipts).toBe(0);
+    expect(project(id).components.map((c) => c.name)).toEqual(["API"]);
+    expect(project(id).questions[0].status).toBe("open");
+  });
+
+  it("does not run history again for a project from before the list was kept", async () => {
+    const id = seedProject();
+    useModernizationStudioStore.setState((s) => ({
+      projects: {
+        ...s.projects,
+        [id]: { ...s.projects[id], handledActionIds: undefined },
+      },
+    }));
+    const events = [discovery("missed-4", "2026-12-19T13:59:00Z", "API")];
+    expect((await replay(events)).replayed).toEqual([]);
+    expect(project(id).components).toEqual([]);
+    expect(project(id).handledActionIds).toEqual(["missed-4"]);
   });
 });

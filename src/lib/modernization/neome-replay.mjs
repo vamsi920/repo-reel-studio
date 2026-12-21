@@ -16,8 +16,9 @@
 //   "fixture": "parity/fixture.sqlite",   // optional: copied into each "store"
 //   "synth": { "sql": "parity/synth/fixture.sql" },   // Neo Synth rows, loaded into
 //                                         // every SQLite store after the fixture
-//   "rea": { "executable_path": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" },
-//                                         // or { "not_applicable": "<why: e.g. a CLI tool>" }
+//   "rea": {},                            // the harness finds Chrome/Chromium itself
+//                                         // ("executable_path" to name one), or
+//                                         // { "not_applicable": "<why: e.g. a CLI tool>" }
 //   "storeCompare": { "ignoreColumns": ["updated_at"] },   // optional
 //   "legacy": { "cwd": ".", "start": ".venv/bin/flask --app flaskr run --port 5911",
 //               "url": "http://127.0.0.1:5911", "store": "instance/flaskr.sqlite" },
@@ -31,6 +32,19 @@
 // answers (optional "readyPath"), replays the steps, then stops exactly that
 // process group. Every scenario therefore starts from the same fresh data in
 // both apps, and no app is left running. Logs: .neome/logs/<legacy|target>.log
+//
+// PostgreSQL, MySQL and other stores: no "fixture"/"store"; give each app a
+// "reset" that recreates its database from the dump, and with synth rows
+//   "synth": { "sql": "parity/synth/fixture.sql", "loaded_by": "reset" }
+// where the reset also loads them. A reset gets the app's env plus
+// NEOME_FIXTURE and NEOME_SYNTH_SQL (absolute paths), e.g.
+//   "reset": "dropdb --if-exists legacy && createdb legacy && psql -q -v ON_ERROR_STOP=1 legacy < parity/base.sql && psql -q -v ON_ERROR_STOP=1 legacy < $NEOME_SYNTH_SQL"
+// A reset that fails stops the scenario with its error.
+//
+// "start" must keep the app in the foreground. Nothing waits without a limit
+// (seconds): NEOME_STEP_TIMEOUT_S 30, NEOME_START_TIMEOUT_S 90,
+// NEOME_RESET_TIMEOUT_S 300, NEOME_CAPTURE_TIMEOUT_S 150,
+// NEOME_BROWSER_CHECK_TIMEOUT_S 60.
 //
 // After every scenario the harness also compares the two SQLite stores table
 // by table (same table name and columns on both sides; password/hash/token
@@ -56,7 +70,10 @@
 // users never see them); everything else is REA's verdict. Report:
 // .neome/rea-report.json (--characterize: legacy vs itself,
 // .neome/rea-characterize-report.json). Captures and evidence ids are kept
-// under .neome/rea/.
+// under .neome/rea/. Before the first scenario the harness opens a page of its
+// own with each installed browser until one works. When none does it writes
+// the report with "blocked" and exits 3 within minutes: that is the machine's
+// limit, not a bug to chase.
 //
 // First, before any migration code exists, characterize the legacy app:
 //   node .neome/replay.mjs --characterize --apps parity/apps.json parity/scenarios
@@ -104,18 +121,144 @@ import {
   createWriteStream,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { execFileSync, execSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { tmpdir } from "node:os";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { connect } from "node:net";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
 const VERSION = 1;
+
+/* Nothing here may wait without a limit: an app that accepts a connection
+   and never answers, or a browser that never finishes starting, otherwise
+   holds the whole run (a browser start did, for 25 minutes, on a small
+   hosted server). */
+const seconds = (name, fallback) => {
+  const value = Number(process.env[name]);
+  return (Number.isFinite(value) && value > 0 ? value : fallback) * 1000;
+};
+const limits = () => ({
+  /** One HTTP step, body included. */
+  step: seconds("NEOME_STEP_TIMEOUT_S", 30),
+  /** An app's start, from spawn to its first answer. */
+  start: seconds("NEOME_START_TIMEOUT_S", 90),
+  /** An app's reset command. */
+  reset: seconds("NEOME_RESET_TIMEOUT_S", 300),
+  /** One REA browser capture (or comparison). */
+  capture: seconds("NEOME_CAPTURE_TIMEOUT_S", 150),
+  /** Opening one tiny page of the harness's own with a browser. */
+  browserCheck: seconds("NEOME_BROWSER_CHECK_TIMEOUT_S", 60),
+});
+
+/** Every process as { pid, ppid, args }; empty when `ps` is missing. */
+function processTable() {
+  const r = spawnSync("ps", ["-eo", "pid=,ppid=,args="], {
+    encoding: "utf8",
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  return (r.stdout ?? "")
+    .split("\n")
+    .map((line) => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line))
+    .filter(Boolean)
+    .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), args: m[3] }));
+}
+
+/** `pid` and everything started below it, also in other process groups. */
+function processTree(pid, table = processTable()) {
+  const tree = [pid];
+  for (let i = 0; i < tree.length; i += 1) {
+    for (const p of table) {
+      if (p.ppid === tree[i] && !tree.includes(p.pid)) tree.push(p.pid);
+    }
+  }
+  return tree;
+}
+
+function signal(pid, name) {
+  try {
+    process.kill(pid, name);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Signals a process group we started plus the given members of its tree. */
+function signalAll(groupPid, pids, name) {
+  signal(-groupPid, name);
+  for (const pid of pids) signal(pid, name);
+}
+
+/** Groups to end when the harness itself is told to stop. */
+const running = new Set();
+function killRunning() {
+  for (const pid of running) signalAll(pid, processTree(pid), "SIGKILL");
+  running.clear();
+}
+
+/**
+ * Runs a shell command in its own process group. On the time limit the whole
+ * tree is killed: Chrome is started in a group of its own, so killing only
+ * the shell leaves it running and holding memory.
+ */
+function runShell(command, { cwd, env, timeoutMs }) {
+  return new Promise((done) => {
+    const child = spawn(command, {
+      cwd,
+      env,
+      shell: true,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    running.add(child.pid);
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    child.stdout.setEncoding("utf8").on("data", (d) => {
+      stdout += d;
+    });
+    child.stderr.setEncoding("utf8").on("data", (d) => {
+      stderr = `${stderr}${d}`.slice(-20_000);
+    });
+    let settled = false;
+    const finish = (status) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      running.delete(child.pid);
+      child.stdout.destroy();
+      child.stderr.destroy();
+      done({ status, stdout, stderr, timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      signalAll(child.pid, processTree(child.pid), "SIGKILL");
+      setTimeout(() => finish(null), 500);
+    }, timeoutMs);
+    child.on("error", (error) => {
+      stderr += String(error.message);
+      finish(127);
+    });
+    child.on("close", finish);
+    // "close" waits for the output pipes; a program the command left running
+    // in the background keeps them open for ever.
+    child.on("exit", (code) => setTimeout(() => finish(code), 1000));
+  });
+}
+
+const lastLines = (text, n = 3) =>
+  (text ?? "").trim().split("\n").slice(-n).join(" ").slice(0, 600);
+
+/** Progress for whoever watches a long run; the CLI turns it on. */
+let progress = () => {};
 
 function parseArgs(argv) {
   const out = {
@@ -487,12 +630,16 @@ async function runScenario(base, scenario) {
         headers,
         body,
         redirect: "manual",
+        signal: AbortSignal.timeout(limits().step),
       });
       bytes = Buffer.from(await res.arrayBuffer());
     } catch (error) {
       observed.push({
         name: step.name,
-        error: String(error?.cause?.code ?? error?.message ?? error),
+        error:
+          error?.name === "TimeoutError"
+            ? `no complete answer within ${limits().step / 1000}s`
+            : String(error?.cause?.code ?? error?.message ?? error),
       });
       continue;
     }
@@ -562,15 +709,32 @@ function diffStep(a, b) {
   return out;
 }
 
+async function runReset(command, { cwd, env }) {
+  const r = await runShell(command, { cwd, env, timeoutMs: limits().reset });
+  if (r.timedOut) {
+    throw new Error(
+      `reset did not finish within ${limits().reset / 1000}s: ${command}`,
+    );
+  }
+  if (r.status !== 0) {
+    throw new Error(
+      `reset failed (exit ${r.status}): ${command}: ${lastLines(r.stderr || r.stdout)}`,
+    );
+  }
+}
+
 async function resetApp(command, base) {
   if (!command) return;
-  execSync(command, { stdio: "ignore", shell: true });
+  await runReset(command, { env: process.env });
   for (let i = 0; i < 60; i += 1) {
     try {
-      await fetch(base, { redirect: "manual" });
+      await fetch(base, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(5000),
+      });
       return;
     } catch {
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(500);
     }
   }
 }
@@ -580,37 +744,137 @@ const sleep = (ms) =>
     setTimeout(r, ms);
   });
 
-async function portAnswers(url) {
-  try {
-    await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(1500) });
-    return true;
-  } catch (error) {
-    // A refused connection means free; a timeout or any HTTP answer means taken.
-    return error?.name === "TimeoutError";
-  }
+/** Whether anything listens on the url's port, HTTP or not. */
+function portTaken(url) {
+  const { hostname, port, protocol } = new URL(url);
+  return new Promise((done) => {
+    const socket = connect({
+      host: hostname.replace(/^\[|\]$/g, ""),
+      port: Number(port) || (protocol === "https:" ? 443 : 80),
+    });
+    const end = (taken) => {
+      socket.destroy();
+      done(taken);
+    };
+    socket.setTimeout(1500, () => end(true));
+    socket.once("connect", () => end(true));
+    socket.once("error", () => end(false));
+  });
 }
 
-async function waitUntilAnswers(url, child) {
-  for (let i = 0; i < 120; i += 1) {
-    if (child && child.exitCode !== null) {
+const exited = (child) => child.exitCode !== null || child.signalCode !== null;
+
+async function waitUntilAnswers(url, child, logTail) {
+  const limit = limits().start;
+  const deadline = Date.now() + limit;
+  let hung = false;
+  while (Date.now() < deadline) {
+    if (exited(child)) {
       throw new Error(
-        `app exited with code ${child.exitCode} before answering`,
+        child.exitCode === 0
+          ? `the start command ended (exit 0) before the app answered; it must keep the app in the foreground (no "&", no daemon or detach option)`
+          : `app exited with ${child.exitCode === null ? child.signalCode : `code ${child.exitCode}`} before answering: ${logTail()}`,
       );
     }
     try {
-      await fetch(url, { redirect: "manual" });
+      await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(
+          Math.max(1000, Math.min(15_000, deadline - Date.now())),
+        ),
+      });
       return;
-    } catch {
-      await sleep(500);
+    } catch (error) {
+      hung = error?.name === "TimeoutError";
+      await sleep(300);
     }
   }
-  throw new Error(`no answer from ${url} within 60s`);
+  throw new Error(
+    `no answer from ${url} within ${limit / 1000}s${hung ? " (it accepts the connection but never answers; set readyPath to a cheap page)" : ""}: ${logTail()}`,
+  );
+}
+
+const RUNNING_FILE = ".neome/running-apps.json";
+
+const startedAt = (pid) =>
+  (
+    spawnSync("ps", ["-o", "lstart=", "-p", String(pid)], { encoding: "utf8" })
+      .stdout ?? ""
+  ).trim();
+
+function readRunningApps(root) {
+  try {
+    const list = JSON.parse(readFileSync(resolve(root, RUNNING_FILE), "utf8"));
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeRunningApps(root, list) {
+  try {
+    mkdirSync(resolve(root, ".neome"), { recursive: true });
+    writeFileSync(resolve(root, RUNNING_FILE), JSON.stringify(list));
+  } catch {
+    // Only a convenience for the next run.
+  }
+}
+
+/** Same process, not another one that got its number since. */
+const isSame = (pid, started) => Boolean(started) && startedAt(pid) === started;
+
+/**
+ * Ends apps an earlier harness run left behind (it was killed outright).
+ * Returns the harness that still owns the port, if one is running.
+ */
+function clearLeftovers(root) {
+  const kept = [];
+  for (const app of readRunningApps(root)) {
+    if (app.harness === process.pid || isSame(app.harness, app.harnessStart)) {
+      kept.push(app);
+    } else if (isSame(app.pid, app.start)) {
+      signalAll(app.pid, processTree(app.pid), "SIGKILL");
+    }
+  }
+  writeRunningApps(root, kept);
+  return kept.find((app) => app.harness !== process.pid)?.harness ?? null;
 }
 
 /** Starts one side of apps.json on fresh data; returns a stop function. */
 export async function startManagedApp(side, name, { root, fixture, synthSql }) {
   const cwd = resolve(root, side.cwd ?? ".");
-  if (side.reset) execSync(side.reset, { cwd, stdio: "ignore", shell: true });
+  const { port } = new URL(side.url);
+  const env = {
+    ...process.env,
+    ...(port ? { PORT: port } : {}),
+    ...(side.env ?? {}),
+  };
+  // A port something else already answers on would make the harness measure
+  // that other server (seen with the Neo dev stack on 8000) and call it parity.
+  // Before any reset: a reset must not run under a live app either.
+  if (await portTaken(side.url)) {
+    const other = clearLeftovers(root);
+    for (let i = 0; i < 8 && (await portTaken(side.url)); i += 1) {
+      await sleep(250);
+    }
+    if (await portTaken(side.url)) {
+      throw new Error(
+        other
+          ? `another harness run (pid ${other}) is still using the apps: wait for it to finish, or stop it with kill ${other}. Never run two at once.`
+          : `${side.url} already answers before ${name} was started: another process owns port ${port}. Pick a free port in apps.json.`,
+      );
+    }
+  }
+  if (side.reset) {
+    await runReset(side.reset, {
+      cwd,
+      env: {
+        ...env,
+        ...(fixture ? { NEOME_FIXTURE: resolve(root, fixture) } : {}),
+        ...(synthSql ? { NEOME_SYNTH_SQL: resolve(root, synthSql) } : {}),
+      },
+    });
+  }
   if (fixture && side.store) {
     const store = resolve(cwd, side.store);
     mkdirSync(dirname(store), { recursive: true });
@@ -625,57 +889,72 @@ export async function startManagedApp(side, name, { root, fixture, synthSql }) {
       const load = spawnSync("sqlite3", ["-bail", store], {
         input: readFileSync(resolve(root, synthSql)),
         encoding: "utf8",
+        timeout: limits().reset,
       });
       if (load.status !== 0) {
         throw new Error(
-          `loading ${synthSql} into ${side.store} failed: ${(load.stderr || "").trim().split("\n")[0]}`,
+          `loading ${synthSql} into ${side.store} failed: ${load.error ? load.error.message : (load.stderr || "").trim().split("\n")[0]}`,
         );
       }
     }
-  }
-  const port = new URL(side.url).port;
-  // A port something else already answers on would make the harness measure
-  // that other server (seen with the Neo dev stack on 8000) and call it parity.
-  if (port && (await portAnswers(side.url))) {
-    throw new Error(
-      `${side.url} already answers before ${name} was started: another process owns port ${port}. Pick a free port in apps.json.`,
-    );
   }
   mkdirSync(resolve(root, ".neome/logs"), { recursive: true });
   const log = createWriteStream(resolve(root, `.neome/logs/${name}.log`), {
     flags: "a",
   });
+  let tail = "";
+  const keep = (chunk) => {
+    tail = `${tail}${chunk}`.slice(-2000);
+  };
   const child = spawn(side.start, {
     cwd,
     shell: true,
     detached: true,
-    env: {
-      ...process.env,
-      ...(port ? { PORT: port } : {}),
-      ...(side.env ?? {}),
-    },
+    env,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  child.stdout.pipe(log);
-  child.stderr.pipe(log);
+  running.add(child.pid);
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on("data", keep);
+    stream.pipe(log, { end: false });
+  }
+  child.on("error", (error) => keep(error.message));
+  writeRunningApps(root, [
+    ...readRunningApps(root),
+    {
+      pid: child.pid,
+      start: startedAt(child.pid),
+      harness: process.pid,
+      harnessStart: startedAt(process.pid),
+    },
+  ]);
   const stop = async () => {
-    if (child.exitCode !== null) return;
-    try {
-      process.kill(-child.pid, "SIGTERM");
-    } catch {
-      return;
+    // Always the whole tree, also when the shell itself is gone: a server it
+    // started would keep the port and fail every later scenario.
+    const tree = processTree(child.pid);
+    signalAll(child.pid, tree, "SIGTERM");
+    for (let i = 0; i < 20; i += 1) {
+      if (exited(child) && !signal(-child.pid, 0)) break;
+      await sleep(250);
     }
-    for (let i = 0; i < 20 && child.exitCode === null; i += 1) await sleep(250);
-    try {
-      process.kill(-child.pid, "SIGKILL");
-    } catch {
-      // already gone
+    signalAll(child.pid, tree, "SIGKILL");
+    running.delete(child.pid);
+    writeRunningApps(
+      root,
+      readRunningApps(root).filter((app) => app.pid !== child.pid),
+    );
+    for (let i = 0; i < 40 && (await portTaken(side.url)); i += 1) {
+      await sleep(250);
     }
+    log.end();
   };
   try {
     await waitUntilAnswers(
       new URL(side.readyPath ?? "/", side.url).href,
       child,
+      () =>
+        lastLines(tail) ||
+        `it printed nothing (full log: .neome/logs/${name}.log)`,
     );
   } catch (error) {
     await stop();
@@ -700,6 +979,18 @@ export function isSqliteStore(path) {
     Boolean(path) && SQLITE_SUFFIXES.some((s) => path.toLowerCase().endsWith(s))
   );
 }
+
+/** How the synth rows reach one app: the harness, its reset, or not at all. */
+function synthReaches(apps, side) {
+  if (!apps.synth?.sql) return false;
+  if (apps.fixture && isSqliteStore(side.store)) return true;
+  return apps.synth.loaded_by === "reset" && Boolean(side.reset);
+}
+
+/** Restored before every scenario; an app that names no store has none. */
+const isReset = (apps, side) =>
+  Boolean((apps.fixture && side.store) || side.reset || !side.store);
+
 const STEP_KEYS = [
   "name",
   "session",
@@ -732,10 +1023,22 @@ export function validateApps(apps, { needTarget = true } = {}) {
       errors.push(
         'apps.json: "synth" must be { "sql": "<path to the Neo Synth SQL file>" }',
       );
-    } else if (!apps.fixture) {
+    } else if (
+      apps.synth.loaded_by !== undefined &&
+      apps.synth.loaded_by !== "reset"
+    ) {
       errors.push(
-        'apps.json: "synth" needs a "fixture" store to load the rows into',
+        'apps.json: "synth.loaded_by" can only be "reset" (each app\'s own reset command loads the rows)',
       );
+    } else {
+      for (const name of needTarget ? ["legacy", "target"] : ["legacy"]) {
+        const side = apps[name];
+        if (side && typeof side === "object" && !synthReaches(apps, side)) {
+          errors.push(
+            `apps.json ${name}: the "synth" rows have no way in. For a SQLite store give "fixture" and this app's "store" (.sqlite, .sqlite3 or .db). For PostgreSQL, MySQL or another store set "synth": {"sql": ..., "loaded_by": "reset"} and let this app's "reset" recreate the database and load $NEOME_SYNTH_SQL into it.`,
+          );
+        }
+      }
     }
   }
   if (apps.rea !== undefined) {
@@ -745,8 +1048,9 @@ export function validateApps(apps, { needTarget = true } = {}) {
       typeof rea === "object" &&
       (typeof rea.not_applicable === "string"
         ? rea.not_applicable.trim().length > 0
-        : typeof rea.executable_path === "string" &&
-          rea.executable_path.startsWith("/"));
+        : rea.executable_path === undefined ||
+          (typeof rea.executable_path === "string" &&
+            rea.executable_path.startsWith("/")));
     if (
       ok &&
       typeof rea.not_applicable === "string" &&
@@ -754,12 +1058,12 @@ export function validateApps(apps, { needTarget = true } = {}) {
       /^https?:\/\//.test(apps.legacy.url)
     ) {
       errors.push(
-        'apps.json: "rea": {"not_applicable"} is only for apps with no HTTP surface (CLI tools, libraries). This app answers HTTP, so browsers reach it: set "rea": {"executable_path": "<absolute path to Chrome/Chromium>"} and add parity/browser scenarios.',
+        'apps.json: "rea": {"not_applicable"} is only for apps with no HTTP surface (CLI tools, libraries). This app answers HTTP, so browsers reach it: set "rea": {} (the harness finds the browser itself) and add parity/browser scenarios.',
       );
     }
     if (!ok) {
       errors.push(
-        'apps.json: "rea" must be { "executable_path": "<absolute path to Chrome/Chromium>" } (optional "command") or { "not_applicable": "<reason>" }',
+        'apps.json: "rea" must be {} (the harness finds Chrome/Chromium; optional "executable_path": "<absolute path>") or { "not_applicable": "<reason>" }',
       );
     }
   }
@@ -1053,8 +1357,9 @@ export async function replayManaged({ apps, files, root = process.cwd() }) {
       for (const d of r.differences)
         store.differences.push({ scenario: scenario.name, ...d });
     },
-    freshData: true,
-    synthApplied: Boolean(apps.synth?.sql && apps.fixture),
+    freshData: isReset(apps, sides.legacy) && isReset(apps, sides.target),
+    synthApplied:
+      synthReaches(apps, sides.legacy) && synthReaches(apps, sides.target),
     store,
   });
 }
@@ -1109,6 +1414,9 @@ export async function replay({
   for (const [index, file] of files.entries()) {
     const scenario = scenarios[index];
     report.scenarios += 1;
+    progress(
+      `[${index + 1}/${files.length}] ${scenario.name ?? file}: ${scenario.steps.length} step(s)`,
+    );
     const wrap = around ?? ((_which, run) => run());
     const a = await wrap("legacy", async () => {
       await resetApp(resetLegacy, legacy);
@@ -1178,40 +1486,240 @@ const BROWSER_SCENARIO_KEYS = [
   "capture",
 ];
 
+const REA_NPX = "npx -y rea-agents@6.7.0";
+
 /** The REA command for this machine: apps.rea.command, `rea` on PATH, or npx. */
 export function resolveReaCommand(rea) {
   if (rea?.command) return rea.command;
-  const probe = spawnSync("rea", ["--help"], { stdio: "ignore", shell: true });
-  if (probe.status === 0) return "rea";
-  return "npx -y rea-agents@6.7.0";
+  const probe = spawnSync("rea", ["--version"], {
+    stdio: "ignore",
+    shell: true,
+    timeout: 30_000,
+  });
+  return probe.status === 0 ? "rea" : REA_NPX;
 }
 
-function runRea(command, args, { cwd, timeoutMs = 10 * 60 * 1000 }) {
-  const r = spawnSync(`${command} ${args.map((a) => `"${a}"`).join(" ")}`, {
-    cwd,
-    shell: true,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    timeout: timeoutMs,
-  });
-  const text = (r.stdout ?? "").trim();
-  let parsed = null;
+/** Raised when REA did not finish within its time limit. */
+class CaptureTimeout extends Error {}
+
+/**
+ * Runs one REA command with a private temp folder and a time limit. REA
+ * starts Chrome without a limit of its own and leaves it running when it is
+ * killed; every browser process carries the temp folder in its arguments, so
+ * exactly this run's browsers are ended afterwards.
+ */
+async function runRea(command, args, { cwd, timeoutMs = limits().capture }) {
+  // Short on purpose: Chrome refuses to start when the path of its socket in
+  // there is longer than 107 characters, and home folders can be deep.
+  const base = tmpdir().length > 40 && existsSync("/tmp") ? "/tmp" : tmpdir();
+  const tmp = mkdtempSync(join(base, "nme-"));
   try {
-    parsed = JSON.parse(text);
+    const r = await runShell(
+      `${command} ${args.map((a) => `"${a}"`).join(" ")}`,
+      {
+        cwd,
+        env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp },
+        timeoutMs,
+      },
+    );
+    if (r.timedOut) {
+      throw new CaptureTimeout(
+        `rea ${args[0]}: not finished within ${timeoutMs / 1000}s; stopped`,
+      );
+    }
+    let parsed = null;
+    try {
+      parsed = JSON.parse(r.stdout.trim());
+    } catch {
+      parsed = null;
+    }
+    if (!parsed || parsed.error || parsed.code) {
+      const message =
+        [parsed?.message, parsed?.details?.reason].filter(Boolean).join(" ") ||
+        lastLines(r.stderr) ||
+        `exit ${r.status} without an answer`;
+      const issues = parsed?.details?.issues
+        ? ` ${JSON.stringify(parsed.details.issues).slice(0, 600)}`
+        : "";
+      throw new Error(`rea ${args[0]}: ${message}${issues}`);
+    }
+    return parsed;
+  } finally {
+    for (const p of processTable()) {
+      if (p.pid !== process.pid && p.args.includes(tmp)) {
+        signal(p.pid, "SIGKILL");
+      }
+    }
+    try {
+      rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
+    } catch {
+      // A dying browser may still write there; the folder is only temporary.
+    }
+  }
+}
+
+/** Chrome/Chromium programs on this machine, the likeliest first. */
+export function findBrowsers(home = homedir()) {
+  const cache = (dir, ...tails) => {
+    try {
+      return readdirSync(dir)
+        .filter((d) => /^chromium/.test(d))
+        .sort()
+        .reverse()
+        .flatMap((d) => tails.map((t) => join(dir, d, t)));
+    } catch {
+      return [];
+    }
+  };
+  return [
+    // The Debian program itself; /usr/bin/chromium is a script around it.
+    "/usr/lib/chromium/chromium",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/google-chrome",
+    "/opt/google/chrome/chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ...cache(
+      join(home, ".cache/ms-playwright"),
+      "chrome-linux/chrome",
+      "chrome-linux64/chrome",
+      "chrome-linux/headless_shell",
+    ),
+  ].filter((path) => existsSync(path));
+}
+
+const LIGHT_BROWSER = ".neome/bin/browser";
+const BROWSER_NOTE = ".neome/rea-browser.json";
+
+/**
+ * A small launcher around a browser for bare servers: no D-Bus (Chrome waits
+ * for a bus that is not there), no GPU, no use of a tiny /dev/shm.
+ */
+function lightBrowser(root, executable) {
+  const path = resolve(root, LIGHT_BROWSER);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(
+    path,
+    `#!/bin/sh\n# Written by Neo ME: starts the browser with what a small server can offer.\nexport DBUS_SESSION_BUS_ADDRESS=disabled:\nexec "${executable}" --disable-gpu --disable-dev-shm-usage --no-first-run --disable-extensions "$@"\n`,
+    { mode: 0o755 },
+  );
+  return path;
+}
+
+/** Opens one tiny page of the harness's own through REA. */
+async function openTestPage(rea, root) {
+  const server = createServer((_req, res) => {
+    res.setHeader("content-type", "text/html");
+    res.end("<!doctype html><title>check</title><h1>browser check</h1>");
+  });
+  await new Promise((done, fail) => {
+    server.once("error", fail);
+    server.listen(0, "127.0.0.1", done);
+  });
+  const base = `http://127.0.0.1:${/** @type {any} */ (server.address()).port}`;
+  const input = join(mkdtempSync(join(tmpdir(), "nme-check-")), "input.json");
+  try {
+    writeFileSync(
+      input,
+      JSON.stringify({
+        start_url: { url: `${base}/` },
+        actions: [
+          {
+            step_id: "open",
+            action: "goto",
+            destination: { url: `${base}/` },
+            wait_until: "load",
+          },
+        ],
+        browser: {
+          mode: "launch",
+          executable_path: rea.executable_path,
+          headless: true,
+        },
+        capture: { at_end: ["dom", "url"], events: ["console"] },
+      }),
+    );
+    await runRea(
+      rea.command,
+      ["capture-browser-scenario", input, "--format", "json"],
+      { cwd: root, timeoutMs: limits().browserCheck },
+    );
+  } finally {
+    rmSync(dirname(input), { recursive: true, force: true });
+    server.closeAllConnections?.();
+    server.close();
+  }
+}
+
+const MAX_BROWSER_ATTEMPTS = 5;
+
+/**
+ * Finds a browser REA can really drive here, before any app is started: the
+ * one apps.json names, then the ones installed, each as it is and then
+ * through the light launcher. Bounded, so a machine that cannot run a
+ * browser says so within minutes instead of stalling every scenario.
+ */
+export async function findWorkingBrowser(rea, root) {
+  const given = rea.executable_path;
+  const programs = [...new Set([given, ...findBrowsers()])].filter(
+    (path) => path && existsSync(path),
+  );
+  const attempts = [];
+  if (given && !existsSync(given)) {
+    attempts.push({ browser: given, error: "no such file", seconds: 0 });
+  }
+  let known = null;
+  try {
+    known = JSON.parse(readFileSync(resolve(root, BROWSER_NOTE), "utf8"));
   } catch {
-    parsed = null;
+    known = null;
   }
-  if (!parsed || parsed.error || parsed.code) {
-    const message =
-      parsed?.message ??
-      (r.stderr ?? "").trim().split("\n").slice(-3).join(" ") ??
-      "REA failed";
-    const issues = parsed?.details?.issues
-      ? ` ${JSON.stringify(parsed.details.issues).slice(0, 600)}`
-      : "";
-    throw new Error(`rea ${args[0]}: ${message}${issues}`);
+  const candidates = programs
+    .flatMap((program) => [
+      { program, light: false },
+      { program, light: true },
+    ])
+    // What worked last time first; a stable sort keeps the rest in order.
+    .sort(
+      (a, b) =>
+        Number(b.program === known?.program && b.light === known?.light) -
+        Number(a.program === known?.program && a.light === known?.light),
+    );
+  const commands = [...new Set([rea.command, resolveReaCommand(null)])];
+  for (const command of commands) {
+    for (const { program, light } of candidates) {
+      if (attempts.length >= MAX_BROWSER_ATTEMPTS) break;
+      const executable = light ? lightBrowser(root, program) : program;
+      const label = `${program}${light ? " (light launcher)" : ""}`;
+      progress(`browser check: ${label}`);
+      const began = Date.now();
+      try {
+        await openTestPage({ command, executable_path: executable }, root);
+        writeFileSync(
+          resolve(root, BROWSER_NOTE),
+          JSON.stringify({ program, light }),
+        );
+        return { command, executable_path: executable, label, attempts };
+      } catch (error) {
+        attempts.push({
+          browser: label,
+          error: String(error?.message ?? error),
+          seconds: Math.round((Date.now() - began) / 1000),
+        });
+      }
+    }
   }
-  return parsed;
+  if (!attempts.length) {
+    attempts.push({
+      browser: "none",
+      error: "no Chrome or Chromium is installed on this machine",
+      seconds: 0,
+    });
+  }
+  return { command: rea.command, executable_path: null, label: null, attempts };
 }
 
 /** Problems with one parity/browser scenario file. */
@@ -1303,15 +1811,40 @@ export function stripResponseHeaderNames(normalized) {
   return copy;
 }
 
+/**
+ * The same app on another origin. A start command that names its port
+ * instead of reading $PORT gets the number replaced, or it would come up on
+ * its own port and never answer on the shared one.
+ */
+export function onPort(side, origin) {
+  const from = new URL(side.url).port;
+  const { port } = new URL(origin);
+  if (!from || !port || from === port) return { ...side, url: origin };
+  const own = new RegExp(`(?<!\\d)${from}(?!\\d)`, "g");
+  return {
+    ...side,
+    url: origin,
+    start: side.start.replace(own, port),
+    ...(side.env
+      ? {
+          env: Object.fromEntries(
+            Object.entries(side.env).map(([k, v]) => [
+              k,
+              String(v).replace(own, port),
+            ]),
+          ),
+        }
+      : {}),
+  };
+}
+
 async function captureSide(
   side,
   which,
-  { shared, rea, scenario, name, port, outDir },
+  { shared, rea, scenario, name, origin, outDir },
 ) {
-  const url = new URL(side.url);
-  url.port = String(port);
-  const base = url.origin;
-  const started = await startManagedApp({ ...side, url: base }, which, shared);
+  const base = origin;
+  const started = await startManagedApp(onPort(side, base), which, shared);
   try {
     const input = {
       ...substituteBase(
@@ -1333,7 +1866,7 @@ async function captureSide(
     );
     writeFileSync(tmp, JSON.stringify(input));
     try {
-      const evidence = runRea(
+      const evidence = await runRea(
         rea.command,
         ["capture-browser-scenario", tmp, "--format", "json"],
         {
@@ -1360,6 +1893,8 @@ async function captureSide(
   }
 }
 
+const MAX_STALLS = 2;
+
 /**
  * Captures every parity/browser scenario with REA against the legacy app and
  * the target (or the legacy app again, for characterization) on the same
@@ -1373,36 +1908,68 @@ export async function reaLane({
 }) {
   const errors = validateApps(apps, { needTarget: !selfCheck });
   if (errors.length) throw new Error(errors.join("\n"));
-  if (!apps.rea || apps.rea.not_applicable) {
+  if (apps.rea?.not_applicable) {
     throw new Error(
-      'apps.json: the REA lane needs "rea": { "executable_path": "<Chrome/Chromium>" }',
+      'apps.json says "rea": {"not_applicable"}: there is no browser check to run',
     );
   }
-  const rea = { ...apps.rea, command: resolveReaCommand(apps.rea) };
+  const asked = {
+    executable_path: apps.rea?.executable_path,
+    command: resolveReaCommand(apps.rea),
+  };
   const scenarios = loadBrowserScenarios(files);
   const shared = { root, fixture: apps.fixture, synthSql: apps.synth?.sql };
   const outDir = resolve(root, ".neome/rea");
   mkdirSync(outDir, { recursive: true });
-  const port = new URL(apps.legacy.url).port || "80";
-  /** @type {{ version: number, kind: string, generatedAt: string, tool: string, legacy: string, target: string | null, scenarios: number, unchanged: number, freshData: boolean, synthApplied: boolean, harnessNormalization: string[], results: { scenario: string, status: string, error?: string, alignment?: unknown, evidence: Record<string, string>, changed: { step: string | null, artifact: string, status: string, reason?: string | null }[] }[] }} */
+  const { origin } = new URL(apps.legacy.url);
+  const rightSide = selfCheck ? apps.legacy : apps.target;
+  /** @type {{ version: number, kind: string, generatedAt: string, tool: string, legacy: string, target: string | null, scenarios: number, unchanged: number, freshData: boolean, synthApplied: boolean, blocked: { reason: string, attempts: { browser: string, error: string, seconds: number }[] } | null, harnessNormalization: string[], results: { scenario: string, status: string, error?: string, alignment?: unknown, evidence: Record<string, string>, changed: { step: string | null, artifact: string, status: string, reason?: string | null }[] }[] }} */
   const report = {
     version: VERSION,
     kind: selfCheck ? "rea-characterize" : "rea",
     generatedAt: new Date().toISOString(),
-    tool: rea.command,
+    tool: asked.command,
     legacy: apps.legacy.url,
     target: selfCheck ? null : apps.target.url,
     scenarios: 0,
     unchanged: 0,
-    freshData: Boolean(apps.fixture),
-    synthApplied: Boolean(apps.synth?.sql && apps.fixture),
+    freshData: isReset(apps, apps.legacy) && isReset(apps, rightSide),
+    synthApplied:
+      synthReaches(apps, apps.legacy) && synthReaches(apps, rightSide),
+    blocked: null,
     harnessNormalization: ["drop_response_header_names"],
     results: [],
   };
+  const checkBrowser = async () => {
+    const found = await findWorkingBrowser(asked, root);
+    if (!found.executable_path) {
+      report.blocked = {
+        reason: "no_working_browser",
+        attempts: found.attempts,
+      };
+    }
+    return found;
+  };
+  let rea = await checkBrowser();
+  if (!report.blocked) progress(`browser check: ${rea.label} works`);
+  let stalls = 0;
   for (const [index, file] of files.entries()) {
     const scenario = scenarios[index];
-    const name = (scenario.name ?? file).replace(/[^\w.-]+/g, "_");
+    const name = `${String(index + 1).padStart(2, "0")}_${(scenario.name ?? file).replace(/[^\w.-]+/g, "_")}`;
     report.scenarios += 1;
+    if (report.blocked || stalls >= MAX_STALLS) {
+      report.results.push({
+        scenario: scenario.name ?? file,
+        status: "not_run",
+        error: report.blocked
+          ? "no browser works on this machine"
+          : `skipped after ${stalls} captures in a row hung`,
+        changed: [],
+        evidence: {},
+      });
+      continue;
+    }
+    progress(`[${index + 1}/${files.length}] ${scenario.name ?? file}`);
     /** @type {(typeof report.results)[number]} */
     const entry = {
       scenario: scenario.name ?? file,
@@ -1416,17 +1983,16 @@ export async function reaLane({
         rea,
         scenario,
         name,
-        port,
+        origin,
         outDir,
       });
-      const rightSide = selfCheck ? apps.legacy : apps.target;
       const right = await captureSide(
         rightSide,
         selfCheck ? "legacy2" : "target",
-        { shared, rea, scenario, name, port, outDir },
+        { shared, rea, scenario, name, origin, outDir },
       );
       entry.evidence = { legacy: left.evidenceId, target: right.evidenceId };
-      const compare = runRea(
+      const compare = await runRea(
         rea.command,
         [
           "compare-web-captures",
@@ -1466,8 +2032,18 @@ export async function reaLane({
         });
       }
       if (entry.status === "unchanged") report.unchanged += 1;
+      stalls = 0;
     } catch (error) {
       entry.error = String(error?.message ?? error);
+      if (error instanceof CaptureTimeout) {
+        stalls += 1;
+        // The machine or the scenario? Its own page tells them apart.
+        rea = await checkBrowser();
+        if (!report.blocked) {
+          entry.error +=
+            ". The browser itself works, so this scenario waits for something that never comes: check its locators and waits, and that the page finishes loading.";
+        }
+      } else stalls = 0;
     }
     report.results.push(entry);
   }
@@ -1486,6 +2062,14 @@ function finishRea(report, reportPath) {
       );
     }
   }
+  if (report.blocked) {
+    for (const a of report.blocked.attempts)
+      console.log(`  tried ${a.browser} (${a.seconds}s): ${a.error}`);
+    console.log(
+      `\nBROWSER CHECK BLOCKED: no browser on this machine can be driven, tested with a page of the harness's own. This is the machine, not the app or your scenarios. Do not debug it, install browsers, write wrappers or read REA's source: the verdict is in ${reportPath} and the studio reads it. Report the step as done now; the studio decides what happens to the browser check.`,
+    );
+    process.exit(3);
+  }
   console.log(
     `\n${report.unchanged}/${report.scenarios} browser scenario(s) unchanged under REA. Report: ${reportPath}`,
   );
@@ -1495,6 +2079,15 @@ function finishRea(report, reportPath) {
 }
 
 async function main() {
+  progress = (line) => console.log(line);
+  for (const name of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(name, () => {
+      killRunning();
+      process.exit(130);
+    });
+  }
+  // Also on the ways out that skip the clean-up (an exit, a crash).
+  process.on("exit", killRunning);
   const args = parseArgs(process.argv.slice(2));
   if (!args.apps && !args.legacy && existsSync("parity/apps.json")) {
     args.apps = "parity/apps.json";

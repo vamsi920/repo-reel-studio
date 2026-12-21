@@ -89,6 +89,20 @@ const NEVER_PASSED = new Set([
 ]);
 
 /**
+ * A person's temp folder: a short link to the one in their home. Programs put
+ * sockets in there, and a socket's path may hold 107 characters at most. The
+ * home's own path is so long that Chromium refused to start for everyone but
+ * the owner ("Socket path too long"), which stalled every browser check.
+ */
+export const TENANT_TMP_DIR = "/run/neo/t";
+
+export function tenantTmp(id, record, home) {
+  return id === OWNER_TENANT
+    ? `${home}/.tmp`
+    : `${TENANT_TMP_DIR}/${record.uid}`;
+}
+
+/**
  * A stack's whole environment, built from nothing. `imageNames` are the
  * variables baked into the image (recorded at build time, before any host
  * secret exists), so a secret added to the host later is never passed on by
@@ -112,7 +126,7 @@ export function tenantEnv({ id, record, home, user, ports, env, imageNames }) {
     USER: user,
     LOGNAME: user,
     SHELL: "/bin/bash",
-    TMPDIR: `${home}/.tmp`,
+    TMPDIR: tenantTmp(id, record, home),
     LOCAL_BACKEND_API_KEY: record.key,
     // The bundled page is never served to visitors, and must not print the key.
     AGENT_CANVAS_AUTH_REQUIRED: "1",

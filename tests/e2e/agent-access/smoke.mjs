@@ -243,6 +243,13 @@ if (isolation) {
     }
     assert.notEqual(ids[0], ids[1]);
   });
+  await check("a person's agent can start the browser", async () => {
+    const { output } = await shell(
+      "ana",
+      "timeout 18 chromium --headless=new --no-sandbox --disable-gpu --dump-dom 'data:text/html,<h1>it opened</h1>' 2>&1 | tail -c 600",
+    );
+    assert.match(output, /<h1>it opened<\/h1>/);
+  });
   await check("no host secret is readable by an agent", async () => {
     const { output } = await shell(
       "ana",

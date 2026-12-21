@@ -18,7 +18,7 @@ import {
 } from "vitest";
 import { ws } from "msw";
 import { setupServer } from "msw/node";
-import { useWebSocket } from "#/hooks/use-websocket";
+import { CONNECT_TIMEOUT_MS, useWebSocket } from "#/hooks/use-websocket";
 
 describe("useWebSocket", () => {
   // MSW WebSocket mock setup
@@ -625,6 +625,21 @@ describe("useWebSocket", () => {
       );
       expect(result.current.isConnected).toBe(true);
       expect(result.current.error).toBeNull();
+      unmount();
+    });
+
+    it("gives up on a handshake that never finishes", () => {
+      SilentSocket.instances = [];
+      vi.useFakeTimers();
+      vi.stubGlobal("WebSocket", SilentSocket);
+      const { unmount } = renderHook(() =>
+        useWebSocket("ws://acme.com/ws", { reconnect: { enabled: true } }),
+      );
+      SilentSocket.instances[0].readyState = SilentSocket.CONNECTING;
+
+      act(() => void vi.advanceTimersByTime(CONNECT_TIMEOUT_MS));
+
+      expect(SilentSocket.instances[0].close).toHaveBeenCalled();
       unmount();
     });
 

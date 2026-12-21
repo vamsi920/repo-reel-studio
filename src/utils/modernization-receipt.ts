@@ -2,6 +2,7 @@ import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import {
   AUTO_CONTINUE_MESSAGE,
   MID_PLAN_CONTINUE_MESSAGE,
+  NO_PROGRESS_MESSAGE,
   STUCK_CONTINUE_MESSAGE,
 } from "#/services/modernization-control";
 import { LLM_RECOVERY_MESSAGE } from "#/lib/llm-recovery";
@@ -26,6 +27,7 @@ export function isModernizationReceiptEvent(event: OpenHandsEvent): boolean {
     text === AUTO_CONTINUE_MESSAGE ||
     text === MID_PLAN_CONTINUE_MESSAGE ||
     text === STUCK_CONTINUE_MESSAGE ||
+    text === NO_PROGRESS_MESSAGE ||
     text === LLM_RECOVERY_MESSAGE
   )
     return true;
