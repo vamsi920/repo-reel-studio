@@ -5,7 +5,7 @@
  */
 import type { CoverageSummary } from "../model";
 import { metric } from "../model";
-import { findAll, num, parseXml } from "./xml";
+import { child, findAll, num, parseXml } from "./xml";
 
 const MAX_HOTSPOTS = 10;
 
@@ -95,7 +95,9 @@ export function parseCobertura(text: string): CoverageSummary | null {
       total: 0,
     };
     if (!files.includes(entry)) files.push(entry);
-    for (const line of findAll(cls, "line")) {
+    // Coverlet and gcovr repeat a class's lines under each of its methods.
+    const own = child(cls, "lines");
+    for (const line of findAll(own?.children.length ? own : cls, "line")) {
       entry.total += 1;
       lineTotal += 1;
       if ((num(line.attrs.hits) ?? 0) > 0) {

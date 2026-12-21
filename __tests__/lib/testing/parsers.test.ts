@@ -474,3 +474,16 @@ describe("detection", () => {
     expect(unknown.warnings[0]).toMatch(/unrecognised/);
   });
 });
+
+describe("cobertura files that list a line under its method too", () => {
+  it("counts each line once (coverlet, gcovr)", () => {
+    const line = (number: number, hits: number) =>
+      `<line number="${number}" hits="${hits}"/>`;
+    const report = parseArtifact(
+      "coverage.cobertura.xml",
+      `<coverage line-rate="0.5"><packages><package><classes><class name="Cart" filename="Cart.cs"><methods><method name="Add"><lines>${line(1, 1)}</lines></method></methods><lines>${line(1, 1)}${line(2, 0)}</lines></class></classes></package></packages></coverage>`,
+    );
+
+    expect(report.coverage?.lines).toEqual({ covered: 1, total: 2, pct: 50 });
+  });
+});
