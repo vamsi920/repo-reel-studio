@@ -10,6 +10,7 @@ import {
 import { MemoryRouter, Route, Routes } from "react-router";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders, useParamsMock } from "test-utils";
+import { I18nKey } from "#/i18n/declaration";
 import { SUGGESTIONS } from "#/utils/suggestions";
 import { ChatInterface } from "#/components/features/chat/chat-interface";
 import { THINKING_GRAPH_VIEW_KEY } from "#/components/features/thinking-graph/chat-view-toggle";
@@ -986,7 +987,7 @@ describe("ChatInterface - Pending message queue", () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
-  it("shows the raw validation message (no hardcoded 'Error:' prefix) for an oversized attachment", async () => {
+  it("shows the translated validation message (no hardcoded 'Error:' prefix) for an oversized attachment", async () => {
     renderInterface();
 
     const oversizedFile = new File(["contents"], "huge.png", {
@@ -1001,7 +1002,7 @@ describe("ChatInterface - Pending message queue", () => {
 
     await waitFor(() => {
       expect(mockDisplayErrorToast).toHaveBeenCalledWith(
-        "Files exceeding 3MB are not allowed: huge.png",
+        I18nKey.CHAT_INTERFACE$ATTACHMENT_FILES_TOO_LARGE,
       );
     });
     expect(screen.queryByTestId("user-message")).not.toBeInTheDocument();

@@ -1,5 +1,7 @@
 import { RemoteWorkspace } from "@openhands/typescript-client/workspace/remote-workspace";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
+import i18n from "#/i18n";
+import { I18nKey } from "#/i18n/declaration";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { batchGetCloudConversations } from "#/api/cloud/conversation-service.api";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
@@ -55,9 +57,7 @@ function requireCloudRuntime(
   sessionApiKey: string;
 } {
   if (!runtime.conversationUrl || !runtime.sessionApiKey) {
-    throw new Error(
-      "Conversation sandbox is still starting. Wait for it to finish, then try again.",
-    );
+    throw new Error(i18n.t(I18nKey.CHAT_INTERFACE$SANDBOX_STARTING));
   }
   return {
     conversationUrl: runtime.conversationUrl,
@@ -149,7 +149,7 @@ async function uploadFilesToRuntime(options: {
         uploadedFile: null,
         skippedFile: {
           name: file.name,
-          reason: error instanceof Error ? error.message : "Upload failed",
+          reason: error instanceof Error ? error.message : String(error),
         },
       };
     }

@@ -1,8 +1,15 @@
-const MAX_FILE_SIZE = 3 * 1024 * 1024; // 3MB maximum file size
-const MAX_TOTAL_SIZE = 3 * 1024 * 1024; // 3MB maximum total size for all files combined
+import type { TFunction } from "i18next";
+import { I18nKey } from "#/i18n/declaration";
+
+const BYTES_PER_MB = 1024 * 1024;
+/** For one file, and for all attachments of a message together. */
+const MAX_SIZE_MB = 3;
+const MAX_FILE_SIZE = MAX_SIZE_MB * BYTES_PER_MB;
+const MAX_TOTAL_SIZE = MAX_SIZE_MB * BYTES_PER_MB;
 
 export interface FileValidationResult {
   isValid: boolean;
+  /** Ready to show, in the user's language. */
   errorMessage?: string;
   oversizedFiles?: string[];
 }
@@ -12,6 +19,7 @@ export interface FileValidationResult {
  */
 export function validateIndividualFileSizes(
   files: File[],
+  t: TFunction,
 ): FileValidationResult {
   const oversizedFiles = files.filter((file) => file.size > MAX_FILE_SIZE);
 
@@ -19,7 +27,10 @@ export function validateIndividualFileSizes(
     const fileNames = oversizedFiles.map((f) => f.name);
     return {
       isValid: false,
-      errorMessage: `Files exceeding 3MB are not allowed: ${fileNames.join(", ")}`,
+      errorMessage: t(I18nKey.CHAT_INTERFACE$ATTACHMENT_FILES_TOO_LARGE, {
+        limit: MAX_SIZE_MB,
+        files: fileNames.join(", "),
+      }),
       oversizedFiles: fileNames,
     };
   }
@@ -32,7 +43,8 @@ export function validateIndividualFileSizes(
  */
 export function validateTotalFileSize(
   newFiles: File[],
-  existingFiles: File[] = [],
+  existingFiles: File[],
+  t: TFunction,
 ): FileValidationResult {
   const currentTotalSize = existingFiles.reduce(
     (sum, file) => sum + file.size,
@@ -42,10 +54,12 @@ export function validateTotalFileSize(
   const totalSize = currentTotalSize + newFilesSize;
 
   if (totalSize > MAX_TOTAL_SIZE) {
-    const totalSizeMB = (totalSize / (1024 * 1024)).toFixed(1);
     return {
       isValid: false,
-      errorMessage: `Total file size would be ${totalSizeMB}MB, exceeding the 3MB limit. Please select fewer or smaller files.`,
+      errorMessage: t(I18nKey.CHAT_INTERFACE$ATTACHMENT_TOTAL_TOO_LARGE, {
+        total: (totalSize / BYTES_PER_MB).toFixed(1),
+        limit: MAX_SIZE_MB,
+      }),
     };
   }
 
@@ -57,14 +71,15 @@ export function validateTotalFileSize(
  */
 export function validateFiles(
   newFiles: File[],
-  existingFiles: File[] = [],
+  existingFiles: File[],
+  t: TFunction,
 ): FileValidationResult {
   // First check individual file sizes
-  const individualValidation = validateIndividualFileSizes(newFiles);
+  const individualValidation = validateIndividualFileSizes(newFiles, t);
   if (!individualValidation.isValid) {
     return individualValidation;
   }
 
   // Then check total size
-  return validateTotalFileSize(newFiles, existingFiles);
+  return validateTotalFileSize(newFiles, existingFiles, t);
 }

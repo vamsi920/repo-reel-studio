@@ -1,3 +1,5 @@
+import i18n from "#/i18n";
+import { I18nKey } from "#/i18n/declaration";
 import {
   ConversationSortOrder,
   HOOK_EVENT_FIELDS,
@@ -47,6 +49,7 @@ import {
   searchCloudAppConversationStartTasks,
   searchCloudConversations,
   updateCloudConversationPublicFlag,
+  updateCloudConversationTitle,
 } from "../cloud/conversation-service.api";
 import {
   DirectConversationInfo,
@@ -484,9 +487,7 @@ class AgentServerConversationService {
       }
 
       if (!conversationUrl || !sessionApiKey) {
-        throw new Error(
-          "Conversation sandbox is still starting. Wait for it to finish, then try again.",
-        );
+        throw new Error(i18n.t(I18nKey.CHAT_INTERFACE$SANDBOX_STARTING));
       }
 
       await callCloudProxy({
@@ -755,6 +756,7 @@ class AgentServerConversationService {
       },
       created_at: data.created_at,
       updated_at: data.updated_at,
+      conversation: toAppConversation(data),
     };
   }
 
@@ -1052,6 +1054,9 @@ class AgentServerConversationService {
     conversationId: string,
     title: string,
   ): Promise<AppConversation> {
+    if (getActiveBackend().backend.kind === "cloud") {
+      return updateCloudConversationTitle(conversationId, title);
+    }
     await new ConversationClient(
       getAgentServerClientOptions(),
     ).updateConversation(conversationId, {

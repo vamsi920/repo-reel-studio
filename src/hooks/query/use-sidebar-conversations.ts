@@ -2,7 +2,9 @@ import React from "react";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { isSupabaseConfigured } from "#/lib/data-platform/client";
 import {
+  getConversationListRevision,
   readConversationListCache,
+  subscribeConversationListEdits,
   writeConversationListCache,
   type ConversationListScope,
 } from "#/lib/conversation-list-cache";
@@ -31,9 +33,15 @@ export function useSidebarConversations() {
     () => (owner ? { backendId: backend.id, orgId, owner } : null),
     [backend.id, orgId, owner],
   );
+  // The user's own rename or delete shows before the server answers.
+  const revision = React.useSyncExternalStore(
+    subscribeConversationListEdits,
+    getConversationListRevision,
+  );
   const placeholder = React.useMemo(
     () => (scope ? readConversationListCache(scope) : undefined),
-    [scope],
+    // `revision` stands for the stored list, which is read from storage.
+    [scope, revision],
   );
 
   const query = usePaginatedConversations(

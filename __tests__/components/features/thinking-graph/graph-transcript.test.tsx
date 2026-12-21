@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 import { renderWithProviders } from "test-utils";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { ChatSurfaceProvider } from "#/context/chat-surface-context";
 import { isSynthReceiptEvent } from "#/utils/synth-receipt";
 import { SYNTH_RESULT_PREFIX } from "#/constants/synth-control";
@@ -79,5 +79,41 @@ describe("GraphTranscript in a studio", () => {
     );
 
     expect(screen.getAllByTestId("thinking-panel")).toHaveLength(1);
+  });
+});
+
+describe("GraphTranscript after a stopped turn", () => {
+  const stop = {
+    id: "stop",
+    timestamp: "2026-01-01T00:00:00Z",
+    source: "user",
+    kind: "InterruptEvent",
+  } as unknown as OpenHandsEvent;
+
+  it("marks only the turn the user stopped, not the one that was answered", () => {
+    const events = [
+      message("first", "user"),
+      action("a1", "ExecuteBashAction"),
+      stop,
+      message("second", "user"),
+      action("a2", "ExecuteBashAction"),
+      message("answer", "assistant"),
+    ];
+
+    renderWithProviders(
+      <GraphTranscript
+        renderableEvents={events}
+        allEvents={events}
+        isAgentRunning={false}
+      />,
+    );
+
+    const [stopped, answered] = screen.getAllByTestId("thinking-panel");
+    expect(
+      within(stopped).getByTestId("thinking-panel-stopped"),
+    ).toBeInTheDocument();
+    expect(
+      within(answered).queryByTestId("thinking-panel-stopped"),
+    ).not.toBeInTheDocument();
   });
 });

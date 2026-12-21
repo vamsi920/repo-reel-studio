@@ -8,6 +8,7 @@ import type { SendMessageRequest } from "#/api/conversation-service/agent-server
 import { convertImageToBase64 } from "#/utils/convert-image-to-base-64";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { partitionImagesForUpload } from "#/components/features/chat/utils/chat-input.utils";
+import { unwrapHttpErrorMessage } from "#/utils/api-error-message";
 import { validateFiles } from "#/utils/file-validation";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -42,9 +43,9 @@ export async function sendMessageWithAttachments(options: {
   );
   const filesToUpload = [...files, ...imagesAsFiles];
 
-  const validation = validateFiles([...imagesToEmbed, ...filesToUpload]);
+  const validation = validateFiles([...imagesToEmbed, ...filesToUpload], [], t);
   if (!validation.isValid) {
-    throw new Error(validation.errorMessage ?? "Invalid attachments");
+    throw new Error(validation.errorMessage);
   }
 
   const imageUrls = await Promise.all(
@@ -58,7 +59,14 @@ export async function sendMessageWithAttachments(options: {
       ? await uploadFilesToConversation(conversationId, filesToUpload)
       : { skipped_files: [], uploaded_files: [] };
 
-  skippedFiles.forEach((file) => displayErrorToast(file.reason));
+  skippedFiles.forEach((file) =>
+    displayErrorToast(
+      t(I18nKey.CHAT_INTERFACE$ATTACHMENT_UPLOAD_FAILED, {
+        name: file.name,
+        reason: unwrapHttpErrorMessage(file.reason) ?? file.reason,
+      }),
+    ),
+  );
 
   const filePrompt = `${t(I18nKey.CHAT_INTERFACE$AUGMENTED_PROMPT_FILES_TITLE)}: ${uploadedFiles.join("\n\n")}`;
   const prompt =

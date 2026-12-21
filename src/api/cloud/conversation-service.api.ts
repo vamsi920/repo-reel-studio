@@ -220,6 +220,19 @@ export async function updateCloudConversationPublicFlag(
   return data;
 }
 
+/** Rename a cloud v1 app-conversation, returning the updated conversation. */
+export async function updateCloudConversationTitle(
+  conversationId: string,
+  title: string,
+): Promise<AppConversation> {
+  return callCloudProxy<AppConversation>({
+    backend: getActiveCloudBackend(),
+    method: "PATCH",
+    path: `/api/v1/app-conversations/${conversationId}`,
+    body: { title },
+  });
+}
+
 /**
  * Pause the cloud sandbox backing a v1 app-conversation. Mirrors
  * OpenHands' `SandboxService.pauseSandbox`:

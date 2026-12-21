@@ -39,6 +39,7 @@ import { useLlmConfigured } from "#/hooks/use-llm-configured";
 import { Messages } from "#/components/conversation-events/chat/messages";
 import { PendingUserMessages } from "./pending-user-messages";
 import { useUnifiedUploadFiles } from "#/hooks/mutation/use-unified-upload-files";
+import { unwrapHttpErrorMessage } from "#/utils/api-error-message";
 import { validateFiles } from "#/utils/file-validation";
 import { useConversationStore } from "#/stores/conversation-store";
 import ConfirmationModeEnabled from "./confirmation-mode-enabled";
@@ -391,7 +392,7 @@ export function ChatInterface() {
 
     // Validate file sizes before any processing
     const allFiles = [...images, ...files];
-    const validation = validateFiles(allFiles);
+    const validation = validateFiles(allFiles, [], t);
 
     if (!validation.isValid) {
       // `displayErrorToast` already renders an error icon + styling, and
@@ -408,7 +409,7 @@ export function ChatInterface() {
     setMessageToSend("");
 
     let imageUrls: string[];
-    let skippedFiles: { reason: string }[];
+    let skippedFiles: { name: string; reason: string }[];
     let uploadedFiles: string[];
     try {
       const promises = images.map((image) => convertImageToBase64(image));
@@ -430,7 +431,14 @@ export function ChatInterface() {
 
     const timestamp = new Date().toISOString();
 
-    skippedFiles.forEach((f) => displayErrorToast(f.reason));
+    skippedFiles.forEach((file) =>
+      displayErrorToast(
+        t(I18nKey.CHAT_INTERFACE$ATTACHMENT_UPLOAD_FAILED, {
+          name: file.name,
+          reason: unwrapHttpErrorMessage(file.reason) ?? file.reason,
+        }),
+      ),
+    );
 
     // Nothing survived the upload: there is no message to send.
     if (

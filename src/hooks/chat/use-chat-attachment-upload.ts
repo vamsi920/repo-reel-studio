@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
+import { I18nKey } from "#/i18n/declaration";
 
 export type ChatAttachmentUploadOptions = {
   fromPaste?: boolean;
@@ -13,6 +15,7 @@ import { useConversationStore } from "#/stores/conversation-store";
  * Shared attachment pipeline for home and conversation chat inputs.
  */
 export function useChatAttachmentUpload() {
+  const { t } = useTranslation("openhands");
   const {
     images,
     files,
@@ -27,10 +30,10 @@ export function useChatAttachmentUpload() {
 
   const handleUpload = useCallback(
     async (selectedFiles: File[], _options?: ChatAttachmentUploadOptions) => {
-      const validation = validateFiles(selectedFiles, [...images, ...files]);
+      const validation = validateFiles(selectedFiles, [...images, ...files], t);
 
       if (!validation.isValid) {
-        displayErrorToast(`Error: ${validation.errorMessage}`);
+        displayErrorToast(validation.errorMessage);
         return;
       }
 
@@ -64,24 +67,28 @@ export function useChatAttachmentUpload() {
           );
         }
 
-        fileResults.failed.forEach(({ file, error }) => {
+        fileResults.failed.forEach(({ file }) => {
           removeFileLoading(file.name);
           displayErrorToast(
-            `Failed to process file ${file.name}: ${error.message}`,
+            t(I18nKey.CHAT_INTERFACE$ATTACHMENT_READ_FAILED, {
+              name: file.name,
+            }),
           );
         });
 
-        imageResults.failed.forEach(({ file, error }) => {
+        imageResults.failed.forEach(({ file }) => {
           removeImageLoading(file.name);
           displayErrorToast(
-            `Failed to process image ${file.name}: ${error.message}`,
+            t(I18nKey.CHAT_INTERFACE$ATTACHMENT_READ_FAILED, {
+              name: file.name,
+            }),
           );
         });
       } catch {
         validFiles.forEach((file) => removeFileLoading(file.name));
         validImages.forEach((image) => removeImageLoading(image.name));
         displayErrorToast(
-          "An unexpected error occurred while processing files",
+          t(I18nKey.CHAT_INTERFACE$ATTACHMENT_UNEXPECTED_ERROR),
         );
       }
     },
@@ -95,6 +102,7 @@ export function useChatAttachmentUpload() {
       addImageLoading,
       removeImageLoading,
       markImagesAsPasted,
+      t,
     ],
   );
 

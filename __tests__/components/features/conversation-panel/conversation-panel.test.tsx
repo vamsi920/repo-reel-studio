@@ -1219,6 +1219,33 @@ describe("ConversationPanel", () => {
     );
   });
 
+  it("shows a new title while the server cannot answer the list yet", async () => {
+    const user = userEvent.setup();
+    const firstVisit = renderConversationPanel();
+    await screen.findAllByTestId("conversation-card");
+    firstVisit.unmount();
+    // Reloaded while another chat's long command holds up every answer.
+    const never = new Promise<never>(() => {});
+    vi.spyOn(
+      AgentServerConversationService,
+      "searchConversations",
+    ).mockReturnValue(never);
+    vi.spyOn(
+      AgentServerConversationService,
+      "updateConversationTitle",
+    ).mockReturnValue(never);
+    renderConversationPanel();
+    const [card] = await screen.findAllByTestId("conversation-card");
+
+    await user.click(within(card).getByTestId("ellipsis-button"));
+    await user.click(screen.getByTestId("edit-button"));
+    const input = within(card).getByTestId("conversation-card-title");
+    await user.clear(input);
+    await user.type(input, "Updated Title{Enter}");
+
+    expect(await screen.findByText("Updated Title")).toBeInTheDocument();
+  });
+
   it("should save title when Enter key is pressed", async () => {
     const user = userEvent.setup();
 

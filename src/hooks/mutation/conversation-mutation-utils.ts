@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, type InfiniteData } from "@tanstack/react-query";
 import { ConversationClient } from "@openhands/typescript-client/clients";
 import type { StartGoalRequest } from "@openhands/typescript-client";
 import { getActiveBackend } from "#/api/backend-registry/active-store";
@@ -6,7 +6,11 @@ import { pauseCloudSandbox } from "#/api/cloud/conversation-service.api";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { toConversationUrl } from "#/api/agent-server-adapter";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
-import { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import {
+  AppConversation,
+  AppConversationPage,
+} from "#/api/conversation-service/agent-server-conversation-service.types";
+import { editConversationListCache } from "#/lib/conversation-list-cache";
 
 type ExecutionStatusValue = AppConversation["execution_status"];
 
@@ -168,6 +172,83 @@ export const patchConversationInCache = (
       })),
     };
   });
+};
+
+/**
+ * Every cached conversation list. The keys go on with the page size, backend
+ * and team (`usePaginatedConversations`): reading or writing this one exactly
+ * finds nothing.
+ */
+const CONVERSATION_LISTS = { queryKey: ["user", "conversations"] };
+type ConversationList = InfiniteData<AppConversationPage, string | undefined>;
+
+/** Renames everywhere the title is cached. Returns the title it replaced. */
+export const renameConversationInCache = (
+  queryClient: QueryClient,
+  conversationId: string,
+  title: string | null,
+): string | null | undefined => {
+  let previous = queryClient
+    .getQueriesData<ConversationList>(CONVERSATION_LISTS)
+    .flatMap(([, list]) => list?.pages.flatMap((page) => page.items) ?? [])
+    .find((item) => item.id === conversationId)?.title;
+  patchConversationInCache(queryClient, conversationId, { title });
+  editConversationListCache((items) =>
+    items.map((item) => {
+      if (item.id !== conversationId) return item;
+      previous ??= item.title;
+      return { ...item, title };
+    }),
+  );
+  return previous;
+};
+
+export const removeConversationFromLists = (
+  queryClient: QueryClient,
+  conversationId: string,
+): void => {
+  const others = <T extends { id: string }>(items: T[]) =>
+    items.filter((item) => item.id !== conversationId);
+  queryClient.setQueriesData<ConversationList>(
+    CONVERSATION_LISTS,
+    (list) =>
+      list && {
+        ...list,
+        pages: list.pages.map((page) => ({
+          ...page,
+          items: others(page.items),
+        })),
+      },
+  );
+  editConversationListCache(others);
+};
+
+/** Puts a new conversation first in the lists of the backend it is on. */
+export const addConversationToLists = (
+  queryClient: QueryClient,
+  backendId: string,
+  conversation: AppConversation,
+): void => {
+  const withNew = <T extends { id: string }>(items: T[], added: T) =>
+    items.some((item) => item.id === added.id) ? items : [added, ...items];
+  queryClient.setQueriesData<ConversationList>(
+    {
+      ...CONVERSATION_LISTS,
+      predicate: ({ queryKey }) => queryKey.includes(backendId),
+    },
+    (list) =>
+      list && {
+        ...list,
+        pages: list.pages.map((page, index) =>
+          index === 0
+            ? { ...page, items: withNew(page.items, conversation) }
+            : page,
+        ),
+      },
+  );
+  editConversationListCache((items, listBackendId) =>
+    listBackendId === backendId ? withNew(items, conversation) : items,
+  );
 };
 
 export const updateConversationExecutionStatusInCache = (

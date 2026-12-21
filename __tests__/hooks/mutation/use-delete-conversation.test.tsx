@@ -4,6 +4,10 @@ import { HttpError } from "@openhands/typescript-client";
 import { describe, expect, it, vi } from "vitest";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import {
+  readConversationListCache,
+  writeConversationListCache,
+} from "#/lib/conversation-list-cache";
 import { useDeleteConversation } from "#/hooks/mutation/use-delete-conversation";
 import { useEventStore } from "#/stores/use-event-store";
 import type { TeamWorkspace } from "#/lib/teams/types";
@@ -172,6 +176,50 @@ describe("useDeleteConversation", () => {
     useEventStore.getState().clearEventsForConversation("other");
     await result.current.mutateAsync({ conversationId: "cached" });
     expect(useEventStore.getState().loadedConversationId).toBe("other");
+  });
+
+  it.each([
+    { outcome: "leaves the lists once deleted", fails: false, left: ["other"] },
+    {
+      outcome: "stays in the lists when the delete fails",
+      fails: true,
+      left: ["row", "other"],
+    },
+  ])("a conversation $outcome", async ({ fails, left }) => {
+    const remove = vi.spyOn(
+      AgentServerConversationService,
+      "deleteConversation",
+    );
+    if (fails) remove.mockRejectedValue(new Error("boom"));
+    else remove.mockResolvedValue(undefined);
+    const listKey = ["user", "conversations", "paginated", 20, "local", null];
+    const scope = { backendId: "local", orgId: null, owner: "alice" };
+    const items = [{ id: "row" }, { id: "other" }] as AppConversation[];
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(listKey, {
+      pages: [{ items, next_page_id: null }],
+      pageParams: [undefined],
+    });
+    writeConversationListCache(scope, items);
+    const { result } = renderHook(() => useDeleteConversation(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await result.current
+      .mutateAsync({ conversationId: "row" })
+      .catch(() => undefined);
+
+    const shown = queryClient.getQueryData<{
+      pages: { items: AppConversation[] }[];
+    }>(listKey);
+    expect(shown?.pages[0].items.map((item) => item.id)).toEqual(left);
+    expect(
+      readConversationListCache(scope)?.pages[0].items.map((item) => item.id),
+    ).toEqual(left);
   });
 
   it("counts a 400 for a conversation that is already gone as deleted", async () => {

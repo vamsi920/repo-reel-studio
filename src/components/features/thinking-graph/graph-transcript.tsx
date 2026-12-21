@@ -1,9 +1,17 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { Brain, CheckCircle2, ChevronDown, Loader2 } from "lucide-react";
+import {
+  Brain,
+  CheckCircle2,
+  ChevronDown,
+  CircleStop,
+  Loader2,
+} from "lucide-react";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 import {
   isActionEvent,
+  isDisplayableErrorEvent,
+  isInterruptionEvent,
   isMessageEvent,
   isObservationEvent,
   isUserMessageEvent,
@@ -56,6 +64,19 @@ export function isTurnOutputEvent(event: OpenHandsEvent): boolean {
   return false;
 }
 
+/** The turn ended because the user stopped it or it failed, not with an answer. */
+export function endedEarly(turn: ConversationTurn): boolean {
+  const ending = turn.events.filter(
+    (event) =>
+      isTurnOutputEvent(event) ||
+      isInterruptionEvent(event) ||
+      isDisplayableErrorEvent(event) ||
+      isActionEvent(event),
+  );
+  const last = ending[ending.length - 1];
+  return !!last && (isInterruptionEvent(last) || isDisplayableErrorEvent(last));
+}
+
 function ThinkingPanel({
   turn,
   isDone,
@@ -82,6 +103,24 @@ function ThinkingPanel({
 
   if (stepCount === 0) return null;
 
+  const isStopped = isDone && endedEarly(turn);
+  let statusIcon = (
+    <Loader2 size={14} className="animate-spin text-[#3b6cf6]" />
+  );
+  if (isStopped) {
+    statusIcon = (
+      <span
+        data-testid="thinking-panel-stopped"
+        className="flex items-center gap-1 text-[11px] text-[var(--oh-muted,#64748b)]"
+      >
+        <CircleStop size={14} aria-hidden />
+        {t(I18nKey.CHAT_INTERFACE$STOPPED)}
+      </span>
+    );
+  } else if (isDone) {
+    statusIcon = <CheckCircle2 size={14} className="text-[#10b981]" />;
+  }
+
   return (
     <section
       data-testid="thinking-panel"
@@ -105,11 +144,7 @@ function ThinkingPanel({
             ? t(I18nKey.THINKING_GRAPH$PANEL_DONE, { count: stepCount })
             : t(I18nKey.THINKING_GRAPH$PANEL_RUNNING)}
         </span>
-        {isDone ? (
-          <CheckCircle2 size={14} className="text-[#10b981]" />
-        ) : (
-          <Loader2 size={14} className="animate-spin text-[#3b6cf6]" />
-        )}
+        {statusIcon}
         <span className="ml-auto flex items-center gap-1 text-[11px] text-[var(--oh-muted,#64748b)]">
           {isOpen
             ? t(I18nKey.THINKING_GRAPH$PANEL_HIDE)

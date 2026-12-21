@@ -112,6 +112,8 @@ export interface AppConversationStartTask {
   request: AppConversationStartRequest;
   created_at: string;
   updated_at: string;
+  /** Local backends create it at once; a Cloud task has none yet. */
+  conversation?: AppConversation;
 }
 
 export interface SendMessageResponse {

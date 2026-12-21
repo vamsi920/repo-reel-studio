@@ -404,6 +404,34 @@ describe("AgentServerConversationService", () => {
       );
     });
 
+    it("returns the new conversation as the list will show it", async () => {
+      mockGetSettings.mockResolvedValue({
+        agent_settings: {},
+        conversation_settings: {},
+      });
+      mockHttpPost.mockResolvedValue({
+        data: {
+          id: "server-id",
+          created_at: "2024-01-01",
+          updated_at: "2024-01-02",
+        },
+      });
+
+      const task = await AgentServerConversationService.createConversation({
+        metadata: {
+          selected_repository: "acme/shop",
+          selected_branch: "main",
+          git_provider: "github",
+        },
+      });
+
+      expect(task.conversation).toMatchObject({
+        id: "server-id",
+        selected_repository: "acme/shop",
+        updated_at: "2024-01-02",
+      });
+    });
+
     // @spec NB-014 — Models
     it("starts on the model picked for this conversation, not the active one", async () => {
       mockGetSettings.mockResolvedValue({
@@ -1370,6 +1398,29 @@ describe("AgentServerConversationService", () => {
         agent_type: "plan",
         sandbox_id: "sandbox-9",
       });
+    });
+
+    it("renames a cloud conversation on the cloud backend", async () => {
+      fetchMock.mockResolvedValueOnce(
+        mockJsonResponse({ id: "conv-cloud-1", title: "New title" }),
+      );
+
+      const conversation =
+        await AgentServerConversationService.updateConversationTitle(
+          "conv-cloud-1",
+          "New title",
+        );
+
+      expect(conversation.title).toBe("New title");
+      const [url, init] = getFetchCall(fetchMock);
+      expect(url).toBe(
+        `${cloudBackend.host}/api/v1/app-conversations/conv-cloud-1`,
+      );
+      expect(init).toMatchObject({
+        method: "PATCH",
+        headers: { Authorization: "Bearer bearer-token" },
+      });
+      expect(getJsonBody(init)).toEqual({ title: "New title" });
     });
 
     it("routes readConversationFile to the cloud file endpoint with the file_path query param", async () => {

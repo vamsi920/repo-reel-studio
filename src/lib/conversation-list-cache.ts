@@ -48,15 +48,16 @@ export function clearConversationListCache(): void {
   }
 }
 
+const toRemembered = (conversation: AppConversation): RememberedConversation =>
+  Object.fromEntries(
+    REMEMBERED_FIELDS.map((field) => [field, conversation[field] ?? null]),
+  ) as RememberedConversation;
+
 export function writeConversationListCache(
   scope: ConversationListScope,
   conversations: readonly AppConversation[],
 ): void {
-  const items = conversations.map((conversation) =>
-    Object.fromEntries(
-      REMEMBERED_FIELDS.map((field) => [field, conversation[field] ?? null]),
-    ),
-  );
+  const items = conversations.map(toRemembered);
   try {
     localStorage.setItem(
       STORAGE_KEY,
@@ -65,6 +66,56 @@ export function writeConversationListCache(
   } catch {
     // quota / privacy mode: the next reload shows the skeleton
   }
+}
+
+let revision = 0;
+const listeners = new Set<() => void>();
+
+/** For `useSyncExternalStore`: changes when a user's own edit is applied. */
+export const getConversationListRevision = (): number => revision;
+
+export function subscribeConversationListEdits(
+  listener: () => void,
+): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Applies the user's own rename, delete or create to the remembered list. The
+ * server may not answer the list for minutes, and a reload meanwhile would
+ * show the state from before.
+ */
+export function editConversationListCache(
+  edit: (
+    items: RememberedConversation[],
+    backendId: string,
+  ) => RememberedConversation[],
+): void {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const { scope, items } = JSON.parse(raw) as {
+      scope: string;
+      items: RememberedConversation[];
+    };
+    const [backendId] = JSON.parse(scope) as [string];
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        scope,
+        // Only the remembered fields, whatever the edit put in.
+        items: edit(items, backendId).map((item) =>
+          toRemembered(item as AppConversation),
+        ),
+      }),
+    );
+  } catch {
+    // Unreadable or no room: the next real answer replaces it.
+    return;
+  }
+  revision += 1;
+  listeners.forEach((listener) => listener());
 }
 
 // Status, address and key are unknown until the server answers.

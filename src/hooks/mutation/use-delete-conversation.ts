@@ -5,6 +5,7 @@ import { removeConversationScratchWorkspaces } from "#/lib/teams/scratch-workspa
 import { useEventStore } from "#/stores/use-event-store";
 import { getHttpResponseStatus } from "#/utils/api-error-message";
 import { clearConversationLocalStorage } from "#/utils/conversation-local-storage";
+import { removeConversationFromLists } from "./conversation-mutation-utils";
 
 /** Deletes under way, so a second confirm joins the first one's request. */
 const deletionsInFlight = new Map<string, Promise<void>>();
@@ -52,24 +53,6 @@ export const useDeleteConversation = () => {
   return useMutation({
     mutationFn: (variables: { conversationId: string }) =>
       deleteOnce(variables.conversationId),
-    onMutate: async (variables) => {
-      await queryClient.cancelQueries({ queryKey: ["user", "conversations"] });
-      const previousConversations = queryClient.getQueryData([
-        "user",
-        "conversations",
-      ]);
-
-      queryClient.setQueryData(
-        ["user", "conversations"],
-        (old: { conversation_id: string }[] | undefined) =>
-          old?.filter(
-            (conv) => conv.conversation_id !== variables.conversationId,
-          ),
-      );
-
-      return { previousConversations };
-    },
-
     onSuccess: async (_, { conversationId }) => {
       clearConversationLocalStorage(conversationId);
       // A studio reads its chat from these caches and would go on showing the
@@ -78,21 +61,14 @@ export const useDeleteConversation = () => {
       const chat = { queryKey: ["user", "conversation", conversationId] };
       await queryClient.cancelQueries(chat);
       queryClient.setQueriesData(chat, null);
+      await queryClient.cancelQueries({ queryKey: ["user", "conversations"] });
+      removeConversationFromLists(queryClient, conversationId);
       queryClient.removeQueries({
         queryKey: ["conversation-history", conversationId],
       });
       const eventStore = useEventStore.getState();
       if (eventStore.loadedConversationId === conversationId) {
         eventStore.clearEvents();
-      }
-    },
-
-    onError: (err, variables, context) => {
-      if (context?.previousConversations) {
-        queryClient.setQueryData(
-          ["user", "conversations"],
-          context.previousConversations,
-        );
       }
     },
     onSettled: () => {

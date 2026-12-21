@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import AgentServerConversationService, {
   type ConversationModelChoice,
 } from "#/api/conversation-service/agent-server-conversation-service.api";
-import { PluginSpec } from "#/api/conversation-service/agent-server-conversation-service.types";
+import type {
+  AppConversation,
+  PluginSpec,
+} from "#/api/conversation-service/agent-server-conversation-service.types";
 import type { StudioClientToolName } from "#/api/agent-server-adapter";
 import SettingsService from "#/api/settings-service/settings-service.api";
 import { SuggestedTask } from "#/utils/types";
@@ -47,6 +50,7 @@ import {
   gitIdentityCommands,
   resolveGitIdentity,
 } from "#/lib/git/clone-instruction";
+import { addConversationToLists } from "./conversation-mutation-utils";
 import { shellQuote } from "#/utils/shell-quote";
 import {
   GITHUB_CLONE_SECRET_NAME,
@@ -169,6 +173,8 @@ interface CreateConversationResponse {
   session_api_key: string | null;
   url: string | null;
   task_id?: string;
+  /** Set when it already exists, with the backend it was created on. */
+  created?: { backendId: string; conversation: AppConversation };
 }
 
 export const useCreateConversation = () => {
@@ -567,6 +573,14 @@ export const useCreateConversation = () => {
         session_api_key: null,
         url: conversation.agent_server_url,
         task_id: conversation.id,
+        ...(conversation.conversation
+          ? {
+              created: {
+                backendId: backend.id,
+                conversation: conversation.conversation,
+              },
+            }
+          : {}),
       };
     },
     onSuccess: async (data, variables) => {
@@ -582,6 +596,19 @@ export const useCreateConversation = () => {
         hasParentConversation: !!variables.parentConversationId,
         entryPoint: variables.entryPoint,
       });
+
+      // The list can take minutes to answer while another chat runs a long
+      // command. Whether it lists a child is the server's choice.
+      if (data.created && !variables.parentConversationId) {
+        await queryClient.cancelQueries({
+          queryKey: ["user", "conversations"],
+        });
+        addConversationToLists(
+          queryClient,
+          data.created.backendId,
+          data.created.conversation,
+        );
+      }
 
       // Invalidate (rather than remove) so the existing paginated list stays
       // rendered while a background refetch picks up the new conversation.

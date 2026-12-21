@@ -9,6 +9,11 @@ import {
   getStoredConversationMetadata,
   removeStoredConversationMetadata,
 } from "#/api/conversation-metadata-store";
+import type { AppConversation } from "#/api/conversation-service/agent-server-conversation-service.types";
+import {
+  readConversationListCache,
+  writeConversationListCache,
+} from "#/lib/conversation-list-cache";
 import type { Settings } from "#/types/settings";
 
 vi.mock("#/hooks/use-tracking", () => ({
@@ -142,6 +147,67 @@ describe("useCreateConversation", () => {
     } as unknown as Settings);
     removeStoredConversationMetadata("conv-with-plugins");
     removeStoredConversationMetadata("conv-ref-stamp");
+  });
+
+  it("puts the new conversation at the top of this backend's list at once", async () => {
+    const created = { id: "new", title: "Chat new" } as AppConversation;
+    vi.spyOn(
+      AgentServerConversationService,
+      "createConversation",
+    ).mockResolvedValue({
+      id: "new",
+      created_by_user_id: null,
+      status: "READY",
+      detail: null,
+      app_conversation_id: "new",
+      agent_server_url: "http://agent-server.local",
+      request: {},
+      created_at: "2026-12-21T10:00:00Z",
+      updated_at: "2026-12-21T10:00:00Z",
+      conversation: created,
+    });
+    const listKey = (backendId: string) => [
+      "user",
+      "conversations",
+      "paginated",
+      20,
+      backendId,
+      null,
+    ];
+    const old = { id: "old" } as AppConversation;
+    const queryClient = new QueryClient();
+    for (const backendId of ["local-1", "local-2"]) {
+      queryClient.setQueryData(listKey(backendId), {
+        pages: [
+          { items: [old], next_page_id: "p2" },
+          { items: [], next_page_id: null },
+        ],
+        pageParams: [undefined, "p2"],
+      });
+    }
+    const scope = { backendId: "local-1", orgId: null, owner: "alice" };
+    writeConversationListCache(scope, [old]);
+    const { result } = renderHook(() => useCreateConversation(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    await result.current.mutateAsync({});
+
+    const ids = (backendId: string) =>
+      queryClient
+        .getQueryData<{
+          pages: { items: AppConversation[] }[];
+        }>(listKey(backendId))
+        ?.pages.map((page) => page.items.map((item) => item.id));
+    expect(ids("local-1")).toEqual([["new", "old"], []]);
+    expect(ids("local-2")).toEqual([["old"], []]);
+    expect(
+      readConversationListCache(scope)?.pages[0].items.map((item) => item.id),
+    ).toEqual(["new", "old"]);
   });
 
   it("passes suggested tasks to the V1 create conversation API", async () => {
