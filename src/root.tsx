@@ -518,6 +518,10 @@ export default function App() {
   // is asked before the sign-in is known.
   const waitingForSession =
     requiresSupabaseSession && supabaseSessionStatus !== "real";
+  // The sign-in pages open without a session, but the hosted server has
+  // nothing to tell someone who is not signed in: asking only earns a 401.
+  const hostedAndSignedOut =
+    usesUserSessions() && supabaseSessionStatus !== "real";
 
   // Skip the /server_info probe entirely when we already know auth is
   // required and missing — it would just 401 and waste time. Also keep the
@@ -527,6 +531,7 @@ export default function App() {
     enabled:
       !isMarketingPage &&
       !waitingForSession &&
+      !hostedAndSignedOut &&
       !authMissing &&
       !showFirstRunOnboardingBlocking &&
       mainAppAuthAllowsBackendQueries,
@@ -534,8 +539,13 @@ export default function App() {
   // The browser thinks it is signed in but the server refuses the sign-in
   // (ended elsewhere, or the account is gone). Signing out fixes it; asking
   // for a server key, which nobody has here, would not.
+  // Only a page that needs the sign-in may end it: elsewhere a late refusal
+  // would wipe a half-typed sign-in form or end a password reset.
   const signInRefused =
-    usesUserSessions() && isSdkHttpStatusError(config.error, 401);
+    usesUserSessions() &&
+    requiresSupabaseSession &&
+    supabaseSessionStatus === "real" &&
+    isSdkHttpStatusError(config.error, 401);
   React.useEffect(() => {
     if (signInRefused) navigate("/logout", { replace: true });
   }, [signInRefused, navigate]);
