@@ -1,12 +1,13 @@
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { createAdminClient, getCallerUserId } from "../_shared/supabase-admin.ts";
-import { getCallerOrgId } from "../_shared/org.ts";
+import { getCallerOrgId, requireOrgRole } from "../_shared/org.ts";
 import { decryptJson } from "../_shared/secrets.ts";
 import { refreshIfNeeded } from "../_shared/connection-refresh.ts";
 import { classifyApiAuthFailure } from "../_shared/connection-health.ts";
 import { markConnectionStatus } from "../_shared/connection-sync.ts";
 import { getConnectorManifest } from "../_shared/connector-registry/index.ts";
 import {
+  fetchAllowed,
   interpolateHeaders,
   interpolatePath,
   interpolateValue,
@@ -113,6 +114,14 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ error: "unknown_operation" }, { status: 400 });
   }
 
+  // A viewer has a read-only seat: the team's credential must not write for
+  // them, nor hand them the values in the team's secret store.
+  const isPlainRead =
+    operation.method === "GET" && manifest.capability !== "secrets";
+  if (!isPlainRead && !(await requireOrgRole(admin, userId, orgId, "member"))) {
+    return jsonResponse({ error: "forbidden" }, { status: 403 });
+  }
+
   const allowedParams = new Set(operation.params ?? []);
   const params: Record<string, string> = {};
   for (const [name, value] of Object.entries(payload.params ?? {})) {
@@ -150,7 +159,7 @@ Deno.serve(async (req: Request) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const upstream = await fetch(url, {
+    const upstream = await fetchAllowed(url, {
       method: operation.method,
       headers: {
         Accept: "application/json",
@@ -167,7 +176,7 @@ Deno.serve(async (req: Request) => {
               ? JSON.stringify(payload.body)
               : undefined,
       signal: controller.signal,
-    });
+    }, manifest.id);
 
     // An auth rejection is the moment we learn a connection died; record it
     // so every screen (and the onboarding agent) offers a reconnect instead

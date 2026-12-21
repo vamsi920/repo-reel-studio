@@ -131,7 +131,7 @@ export async function checkConnectionFromRuntime(args: {
     // The credential goes browser -> agent-server as a file, never as part
     // of a command, so it is not in the runtime's bash event log.
     await new FileClient(options).uploadTextFile(
-      `${runtimeAuthHeaderLines(manifest, credentials).join("\n")}\n`,
+      `${runtimeAuthHeaderLines(manifest, credentials, config).join("\n")}\n`,
       headerFile,
     );
     for (const url of urls) {

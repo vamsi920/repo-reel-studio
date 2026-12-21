@@ -5,6 +5,7 @@ import {
   evaluateRuntimeProbe,
   isPrivateNetworkHost,
   RUNTIME_PROBE_BODY_MARKER,
+  runtimeAuthHeaderLines,
   runtimeProbeUrls,
 } from "#/lib/environment/runtime-connection";
 import { getConnectorManifest } from "#/lib/environment/registry";
@@ -52,6 +53,28 @@ describe("runtime connection check", () => {
       "https://gitlab.northwind.internal/api/v4/version",
       "http://gitlab.northwind.internal/api/v4/version",
     ]);
+  });
+
+  it("keeps the port of a server that does not run on 443", () => {
+    expect(
+      runtimeProbeUrls(gitlab, {
+        instanceHost: "https://gitlab.northwind.internal:8443/",
+      })[0],
+    ).toBe("https://gitlab.northwind.internal:8443/api/v4/version");
+  });
+
+  it("signs in to a basic-auth server with the username from the form", () => {
+    const [header] = runtimeAuthHeaderLines(
+      getConnectorManifest("jenkins")!,
+      { apiToken: "пароль" },
+      { instanceHost: "jenkins.corp", username: "ci-bot" },
+    );
+    expect(
+      Buffer.from(
+        header.replace("Authorization: Basic ", ""),
+        "base64",
+      ).toString("utf-8"),
+    ).toBe("ci-bot:пароль");
   });
 
   it("keeps the credential out of the command line", () => {

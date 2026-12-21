@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { encryptJson } from "./secrets.ts";
+import { decryptJson, encryptJson } from "./secrets.ts";
 import { holdsAdvisoryLock } from "./advisory-lock.ts";
 import { assertHostAllowed, interpolatePath } from "./template.ts";
 import { classifyRefreshFailure, readJsonSafely } from "./connection-health.ts";
@@ -28,9 +28,10 @@ export async function refreshIfNeeded(
   admin: SupabaseClient,
   connection: Record<string, unknown>,
   manifest: { id: string; oauth?: Record<string, unknown> },
-  credentials: Record<string, string>,
+  readCredentials: Record<string, string>,
   options: { windowMs?: number } = {},
 ): Promise<Record<string, string>> {
+  let credentials = readCredentials;
   const oauth = manifest.oauth as
     | {
         tokenUrlTemplate: string;
@@ -69,6 +70,26 @@ export async function refreshIfNeeded(
   }
 
   try {
+    // The caller read its copy before this lock, minutes ago in the sweep.
+    // If another request refreshed since, our refresh token is spent, and
+    // sending it again would be refused and mark a working login expired.
+    const { data: latest, error: readError } = await admin
+      .from("connections")
+      .select("expires_at, encrypted_credentials")
+      .eq("id", connectionId)
+      .maybeSingle();
+    if (readError || !latest) return credentials;
+    if (
+      latest.encrypted_credentials &&
+      latest.encrypted_credentials !== connection.encrypted_credentials
+    ) {
+      credentials = await decryptJson(admin, latest.encrypted_credentials as string);
+      const stillFresh =
+        !latest.expires_at ||
+        new Date(latest.expires_at as string).getTime() > soon;
+      if (stillFresh || !credentials.refreshToken) return credentials;
+    }
+
     const clientId = Deno.env.get(oauth.clientIdEnv);
     const clientSecret = Deno.env.get(oauth.clientSecretEnv);
     if (!clientId || !clientSecret) return credentials;

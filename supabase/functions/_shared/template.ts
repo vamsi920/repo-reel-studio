@@ -111,7 +111,7 @@ export function interpolateHeaders(
  * actually protects anything.
  */
 const BLOCKED_HOST_PATTERNS: RegExp[] = [
-  /^localhost$/i,
+  /(^|\.)localhost$/i,
   /^127\./,
   /^0\.0\.0\.0$/,
   /^\[?::1\]?$/i,
@@ -119,10 +119,14 @@ const BLOCKED_HOST_PATTERNS: RegExp[] = [
   /^10\./,
   /^192\.168\./,
   /^172\.(1[6-9]|2\d|3[01])\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
   /\.internal$/i,
   /\.local$/i,
   /^metadata(\.|$)/i,
 ];
+
+/** Cloud metadata services: no provider lives there, loopback or not. */
+const METADATA_HOST_PATTERNS: RegExp[] = [/^169\.254\./, /^metadata(\.|$)/i];
 
 /** Providers legitimately reached on loopback, beside the workload. */
 const LOOPBACK_ALLOWED_PROVIDERS = new Set([
@@ -164,20 +168,21 @@ function expandIPv6(address: string): number[] | null {
  * loopback address reaches the exact same internal network the IPv4 patterns
  * above exist to block, just spelled differently.
  */
-function isBlockedIPv6(hostname: string): boolean {
+function isBlockedIPv6(hostname: string, patterns = BLOCKED_HOST_PATTERNS): boolean {
   if (!hostname.startsWith("[") || !hostname.endsWith("]")) return false;
   const groups = expandIPv6(hostname.slice(1, -1));
   if (!groups) return false;
   const [a, , , , , f, g, h] = groups;
-  if (groups.every((n) => n === 0)) return true; // ::
-  if (groups.slice(0, 7).every((n) => n === 0) && groups[7] === 1) return true; // ::1
-  if ((a & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  if ((a & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
   if (groups.slice(0, 5).every((n) => n === 0) && f === 0xffff) {
     // ::ffff:0:0/96 IPv4-mapped -- recheck the embedded address as IPv4.
     const ipv4 = `${(g >> 8) & 0xff}.${g & 0xff}.${(h >> 8) & 0xff}.${h & 0xff}`;
-    return BLOCKED_HOST_PATTERNS.some((pattern) => pattern.test(ipv4));
+    return patterns.some((pattern) => pattern.test(ipv4));
   }
+  if ((a & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if (patterns !== BLOCKED_HOST_PATTERNS) return false;
+  if (groups.every((n) => n === 0)) return true; // ::
+  if (groups.slice(0, 7).every((n) => n === 0) && groups[7] === 1) return true; // ::1
+  if ((a & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
   return false;
 }
 
@@ -188,11 +193,50 @@ export function assertHostAllowed(urlString: string, providerId: string): void {
   } catch {
     throw new TemplateError("invalid_url");
   }
-  if (LOOPBACK_ALLOWED_PROVIDERS.has(providerId)) return;
-  const host = url.hostname.toLowerCase();
-  if (BLOCKED_HOST_PATTERNS.some((pattern) => pattern.test(host)) || isBlockedIPv6(host)) {
+  // `localhost.` and `db.internal.` are the same names, fully qualified.
+  const host = url.hostname.toLowerCase().replace(/\.$/, "");
+  const patterns = LOOPBACK_ALLOWED_PROVIDERS.has(providerId)
+    ? METADATA_HOST_PATTERNS
+    : BLOCKED_HOST_PATTERNS;
+  if (patterns.some((pattern) => pattern.test(host)) || isBlockedIPv6(host, patterns)) {
     throw new TemplateError("blocked_host", `refusing to call ${host}`);
   }
+}
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const MAX_REDIRECTS = 5;
+
+/**
+ * `fetch` for a host a customer typed in. Left to itself `fetch` follows
+ * redirects, so an allowed host could send this server on to a blocked
+ * address; here every hop is checked. The credential is for the host it was
+ * entered for: another host gets a bare read, and never a write.
+ */
+export async function fetchAllowed(
+  url: string,
+  init: RequestInit,
+  providerId: string,
+): Promise<Response> {
+  let target = url;
+  let request = init;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    assertHostAllowed(target, providerId);
+    const response = await fetch(target, { ...request, redirect: "manual" });
+    const location = response.headers.get("location");
+    if (!REDIRECT_STATUSES.has(response.status) || !location) return response;
+
+    const next = new URL(location, target);
+    const isRead = (request.method ?? "GET") === "GET";
+    if (next.origin !== new URL(target).origin) {
+      if (!isRead) return response;
+      request = { ...request, headers: { Accept: "application/json" } };
+    } else if (!isRead && response.status <= 303) {
+      // What browsers and `fetch` do: the answer to a write is read back.
+      request = { ...request, method: "GET", body: undefined };
+    }
+    target = next.toString();
+  }
+  throw new TemplateError("too_many_redirects");
 }
 
 /**

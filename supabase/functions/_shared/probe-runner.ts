@@ -1,5 +1,6 @@
 import type { ConnectorManifest } from "./connector-registry/index.ts";
 import {
+  fetchAllowed,
   interpolateHeaders,
   interpolatePath,
   interpolateValue,
@@ -66,8 +67,12 @@ function readPointer(body: unknown, pointer: string): unknown {
  */
 function authHeaders(
   manifest: ConnectorManifest,
+  config: Record<string, string>,
   credentials: Record<string, string>,
 ): Record<string, string> {
+  if (manifest.id === "okta") {
+    return { Authorization: `SSWS ${credentials.apiToken ?? ""}` };
+  }
   switch (manifest.authKind) {
     case "oauth2-pkce":
     case "oauth2-client-credentials":
@@ -90,13 +95,13 @@ function authHeaders(
           "DD-API-KEY": credentials.apiKey ?? "",
           ...(credentials.appKey ? { "DD-APPLICATION-KEY": credentials.appKey } : {}),
         };
-      if (manifest.id === "okta") return { Authorization: `SSWS ${credentials.apiToken ?? ""}` };
       if (manifest.id === "linear")
         return { Authorization: credentials.apiKey ?? "" };
       return { Authorization: `Bearer ${credentials.apiKey ?? ""}` };
     }
     case "basic": {
-      const user = credentials.username ?? "";
+      // Not a secret field, so the form saves it with the config.
+      const user = credentials.username ?? config.username ?? "";
       const pass = credentials.password ?? credentials.apiToken ?? "";
       return { Authorization: `Basic ${btoa(`${user}:${pass}`)}` };
     }
@@ -240,18 +245,18 @@ export async function runConnectorProbe(
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, {
+    const response = await fetchAllowed(url, {
       method: spec.request.method,
       headers: {
         Accept: "application/json",
-        ...authHeaders(manifest, credentials),
+        ...authHeaders(manifest, config, credentials),
         ...interpolateHeaders(spec.request.headers, context),
       },
       body: spec.request.bodyTemplate
         ? interpolateValue(spec.request.bodyTemplate, context)
         : undefined,
       signal: controller.signal,
-    });
+    }, manifest.id);
     const latencyMs = Date.now() - started;
 
     let body: unknown = null;
@@ -294,8 +299,11 @@ export async function runConnectorProbe(
     });
 
     const granted = extractScopes(manifest, response, body);
+    // `offline_access` only asks for a refresh token; Atlassian does not list
+    // it among what a site grants, so it can never be "missing" there.
     const requested: string[] =
-      ((manifest.oauth as { scopes?: string[] } | undefined)?.scopes ?? []);
+      ((manifest.oauth as { scopes?: string[] } | undefined)?.scopes ?? [])
+        .filter((scope) => scope !== "offline_access");
     const missing = granted
       ? requested.filter((scope) => !granted.includes(scope))
       : undefined;

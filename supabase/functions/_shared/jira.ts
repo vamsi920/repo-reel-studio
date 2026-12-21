@@ -269,6 +269,23 @@ export async function refreshJiraAccessTokenLocked(
   }
 
   try {
+    // The caller read `refreshToken` before this lock. If another request
+    // rotated the pair since, that token is spent: use the new pair.
+    const { data: stored } = await admin
+      .from("jira_connections")
+      .select("encrypted_access_token, encrypted_refresh_token")
+      .eq("user_id", userId)
+      .maybeSingle<{
+        encrypted_access_token: string;
+        encrypted_refresh_token: string | null;
+      }>();
+    const storedRefreshToken = stored?.encrypted_refresh_token
+      ? await decryptJiraToken(admin, stored.encrypted_refresh_token, encryptionKey)
+      : null;
+    if (stored && storedRefreshToken && storedRefreshToken !== refreshToken) {
+      return await decryptJiraToken(admin, stored.encrypted_access_token, encryptionKey);
+    }
+
     const response = await fetch(JIRA_TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },

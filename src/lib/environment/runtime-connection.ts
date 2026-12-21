@@ -34,13 +34,16 @@ const NEVER_ALLOWED_PATTERNS: RegExp[] = [
   /^metadata\.google\.internal$/i,
 ];
 
-function bareHost(host: string): string {
+function hostAndPort(host: string): string {
   return host
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")
-    .split("/")[0]
-    .split(":")[0];
+    .split("/")[0];
+}
+
+function bareHost(host: string): string {
+  return hostAndPort(host).split(":")[0];
 }
 
 /**
@@ -122,18 +125,31 @@ export function runtimeProbeUrls(
   const host = config[manifest.hostOverride?.field ?? ""] ?? "";
   const base = interpolate(
     template,
-    // A host typed with a scheme or path is reduced to the host.
-    { ...config, [manifest.hostOverride?.field ?? ""]: bareHost(host) },
+    // A host typed with a scheme or path is reduced to the host and its port.
+    { ...config, [manifest.hostOverride?.field ?? ""]: hostAndPort(host) },
   ).replace(/%3A/gi, ":");
   const path = interpolate(manifest.probe.request.pathTemplate, config);
   const https = `${base.replace(/^http:\/\//, "https://")}${path}`;
   return [https, https.replace(/^https:\/\//, "http://")];
 }
 
-/** Header lines for the probe, in the manifest's auth style. */
+/** Base64 of the UTF-8 bytes; `btoa` alone throws on most non-Latin text. */
+function base64(value: string): string {
+  return btoa(
+    Array.from(new TextEncoder().encode(value), (byte) =>
+      String.fromCharCode(byte),
+    ).join(""),
+  );
+}
+
+/**
+ * Header lines for the probe, in the manifest's auth style. The username of a
+ * basic-auth provider is a plain form field, so it arrives in `config`.
+ */
 export function runtimeAuthHeaderLines(
   manifest: ConnectorManifest,
   credentials: Record<string, string>,
+  config: Record<string, string>,
 ): string[] {
   const token =
     credentials.accessToken ??
@@ -146,9 +162,9 @@ export function runtimeAuthHeaderLines(
   );
   switch (manifest.authKind) {
     case "basic": {
-      const user = credentials.username ?? "";
+      const user = credentials.username ?? config.username ?? "";
       const pass = credentials.password ?? credentials.apiToken ?? "";
-      return [`Authorization: Basic ${btoa(`${user}:${pass}`)}`, ...extra];
+      return [`Authorization: Basic ${base64(`${user}:${pass}`)}`, ...extra];
     }
     case "none":
       return extra;

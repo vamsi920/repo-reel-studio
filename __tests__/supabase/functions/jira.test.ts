@@ -9,23 +9,40 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * `npm run typecheck`. See `__tests__/lib/environment/probe-runner.test.ts`
  * for the same pattern.
  */
-const JIRA_SHARED_PATH = ["..", "..", "..", "supabase", "functions", "_shared", "jira.ts"].join("/");
-const { verifyAtlassianWebhookJwt, refreshJiraAccessToken, refreshJiraAccessTokenLocked } =
-  await import(/* @vite-ignore */ JIRA_SHARED_PATH);
+const JIRA_SHARED_PATH = [
+  "..",
+  "..",
+  "..",
+  "supabase",
+  "functions",
+  "_shared",
+  "jira.ts",
+].join("/");
+const {
+  verifyAtlassianWebhookJwt,
+  refreshJiraAccessToken,
+  refreshJiraAccessTokenLocked,
+} = await import(/* @vite-ignore */ JIRA_SHARED_PATH);
 
 const CLIENT_SECRET = "test-client-secret";
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 function base64UrlEncodeString(value: string): string {
   return base64UrlEncode(new TextEncoder().encode(value));
 }
 
-async function signHs256(clientSecret: string, message: string): Promise<string> {
+async function signHs256(
+  clientSecret: string,
+  message: string,
+): Promise<string> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(clientSecret),
@@ -33,7 +50,11 @@ async function signHs256(clientSecret: string, message: string): Promise<string>
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    new TextEncoder().encode(message),
+  );
   return base64UrlEncode(new Uint8Array(signature));
 }
 
@@ -41,9 +62,14 @@ async function makeJwt(
   payload: Record<string, unknown>,
   clientSecret = CLIENT_SECRET,
 ): Promise<string> {
-  const headerB64 = base64UrlEncodeString(JSON.stringify({ alg: "HS256", typ: "JWT" }));
+  const headerB64 = base64UrlEncodeString(
+    JSON.stringify({ alg: "HS256", typ: "JWT" }),
+  );
   const payloadB64 = base64UrlEncodeString(JSON.stringify(payload));
-  const signatureB64 = await signHs256(clientSecret, `${headerB64}.${payloadB64}`);
+  const signatureB64 = await signHs256(
+    clientSecret,
+    `${headerB64}.${payloadB64}`,
+  );
   return `${headerB64}.${payloadB64}.${signatureB64}`;
 }
 
@@ -107,6 +133,11 @@ function makeFakeAdmin() {
   const admin = {
     from(table: string) {
       return {
+        select: () => ({
+          eq: () => ({
+            maybeSingle: async () => ({ data: null, error: null }),
+          }),
+        }),
         update(row: unknown) {
           return {
             eq: async (_column: string, userId: string) => {
@@ -120,8 +151,10 @@ function makeFakeAdmin() {
     rpc: async (fn: string, args: { token: string }) => {
       // The refresh is serialised through an advisory lock; this fake always
       // grants it (and accepts the unlock).
-      if (fn === "environment_try_advisory_lock") return { data: true, error: null };
-      if (fn === "environment_advisory_unlock") return { data: null, error: null };
+      if (fn === "environment_try_advisory_lock")
+        return { data: true, error: null };
+      if (fn === "environment_advisory_unlock")
+        return { data: null, error: null };
       return { data: `encrypted(${args.token})`, error: null };
     },
   };
@@ -217,6 +250,7 @@ function makeFakeLockableAdmin(options: {
   gotLockSequence?: (boolean | null | undefined)[];
   lockError?: unknown;
   currentEncryptedAccessToken?: string;
+  currentEncryptedRefreshToken?: string;
 }) {
   const rpcCalls: { fn: string; args: unknown }[] = [];
   const updateCalls: { table: string; row: unknown; userId: string }[] = [];
@@ -225,10 +259,14 @@ function makeFakeLockableAdmin(options: {
     from(table: string) {
       return {
         select: () => ({
-          eq: (_column: string, userId: string) => ({
+          eq: () => ({
             maybeSingle: async () => ({
               data: options.currentEncryptedAccessToken
-                ? { encrypted_access_token: options.currentEncryptedAccessToken }
+                ? {
+                    encrypted_access_token: options.currentEncryptedAccessToken,
+                    encrypted_refresh_token:
+                      options.currentEncryptedRefreshToken,
+                  }
                 : null,
               error: null,
             }),
@@ -257,7 +295,8 @@ function makeFakeLockableAdmin(options: {
         }
         return { data: options.gotLock, error: options.lockError ?? null };
       }
-      if (fn === "environment_advisory_unlock") return { data: true, error: null };
+      if (fn === "environment_advisory_unlock")
+        return { data: true, error: null };
       if (fn === "encrypt_github_token") {
         return { data: `encrypted(${args.token})`, error: null };
       }
@@ -289,7 +328,9 @@ describe("refreshJiraAccessTokenLocked", () => {
         }),
       }),
     );
-    const { admin, rpcCalls, updateCalls } = makeFakeLockableAdmin({ gotLock: true });
+    const { admin, rpcCalls, updateCalls } = makeFakeLockableAdmin({
+      gotLock: true,
+    });
 
     const result = await refreshJiraAccessTokenLocked(
       admin,
@@ -315,6 +356,29 @@ describe("refreshJiraAccessTokenLocked", () => {
       "encrypt_github_token",
       "environment_advisory_unlock",
     ]);
+  });
+
+  it("uses the pair another request saved before this one got the lock", async () => {
+    // Atlassian spent "old-refresh-token" in that refresh; sending it again is
+    // refused and used to mark a healthy connection expired.
+    vi.stubGlobal("Deno", { env: { get: () => "test-oauth-value" } });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const { admin } = makeFakeLockableAdmin({
+      gotLock: true,
+      currentEncryptedAccessToken: "encrypted(winners-access-token)",
+      currentEncryptedRefreshToken: "encrypted(winners-refresh-token)",
+    });
+
+    const result = await refreshJiraAccessTokenLocked(
+      admin,
+      "user-1",
+      "old-refresh-token",
+      "encryption-key",
+    );
+
+    expect(result).toBe("winners-access-token");
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it("waits for the winner's lock to free rather than immediately re-reading the same token that just 401'd, then reuses the winner's freshly-committed token", async () => {

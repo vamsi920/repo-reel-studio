@@ -12,9 +12,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * probe-runner.test.ts for why), so the module is loaded the same way: a
  * dynamic, non-literal specifier.
  */
-const TEMPLATE_PATH = ["..", "..", "..", "supabase", "functions", "_shared", "template.ts"].join("/");
-const { resolveBaseUrl, assertHostAllowed, interpolatePath, TemplateError } =
-  await import(/* @vite-ignore */ TEMPLATE_PATH);
+const TEMPLATE_PATH = [
+  "..",
+  "..",
+  "..",
+  "supabase",
+  "functions",
+  "_shared",
+  "template.ts",
+].join("/");
+const {
+  resolveBaseUrl,
+  assertHostAllowed,
+  fetchAllowed,
+  interpolatePath,
+  TemplateError,
+} = await import(/* @vite-ignore */ TEMPLATE_PATH);
 
 function manifest(overrides: Record<string, unknown> = {}) {
   return {
@@ -29,11 +42,14 @@ afterEach(() => {
 
 describe("resolveBaseUrl baseUrlEnv", () => {
   it("still resolves a literal baseUrl when present (no regression)", () => {
-    const base = resolveBaseUrl(manifest({ baseUrl: "https://api.github.com" }), {
-      config: {},
-      credentials: {},
-      params: {},
-    });
+    const base = resolveBaseUrl(
+      manifest({ baseUrl: "https://api.github.com" }),
+      {
+        config: {},
+        credentials: {},
+        params: {},
+      },
+    );
     expect(base).toBe("https://api.github.com");
   });
 
@@ -45,13 +61,17 @@ describe("resolveBaseUrl baseUrlEnv", () => {
 
   it("reads the base URL from the named environment variable via the Deno.env shim", () => {
     vi.stubGlobal("Deno", {
-      env: { get: (name: string) => (name === "SUPABASE_URL" ? "https://proj.supabase.co" : undefined) },
+      env: {
+        get: (name: string) =>
+          name === "SUPABASE_URL" ? "https://proj.supabase.co" : undefined,
+      },
     });
 
-    const base = resolveBaseUrl(
-      manifest({ baseUrlEnv: "SUPABASE_URL" }),
-      { config: {}, credentials: {}, params: {} },
-    );
+    const base = resolveBaseUrl(manifest({ baseUrlEnv: "SUPABASE_URL" }), {
+      config: {},
+      credentials: {},
+      params: {},
+    });
 
     expect(base).toBe("https://proj.supabase.co");
   });
@@ -95,7 +115,11 @@ describe("resolveBaseUrl baseUrlEnv", () => {
       env: { get: () => "http://127.0.0.1:54321" },
     });
 
-    for (const id of ["supabase-storage", "supabase-postgres", "supabase-pgvector"]) {
+    for (const id of [
+      "supabase-storage",
+      "supabase-postgres",
+      "supabase-pgvector",
+    ]) {
       const base = resolveBaseUrl(
         manifest({ id, baseUrlEnv: "SUPABASE_URL" }),
         { config: {}, credentials: {}, params: {} },
@@ -107,29 +131,130 @@ describe("resolveBaseUrl baseUrlEnv", () => {
 
 describe("assertHostAllowed IPv6 bypasses", () => {
   it("still blocks plain dotted-decimal loopback and link-local (no regression)", () => {
-    expect(() => assertHostAllowed("http://127.0.0.1/", "github")).toThrow(TemplateError);
-    expect(() => assertHostAllowed("http://169.254.169.254/", "github")).toThrow(TemplateError);
+    expect(() => assertHostAllowed("http://127.0.0.1/", "github")).toThrow(
+      TemplateError,
+    );
+    expect(() =>
+      assertHostAllowed("http://169.254.169.254/", "github"),
+    ).toThrow(TemplateError);
   });
 
   it("blocks an IPv4-mapped IPv6 loopback/metadata address", () => {
-    expect(() => assertHostAllowed("http://[::ffff:127.0.0.1]/", "github")).toThrow(TemplateError);
-    expect(() => assertHostAllowed("http://[::ffff:169.254.169.254]/", "github")).toThrow(
-      TemplateError,
-    );
+    expect(() =>
+      assertHostAllowed("http://[::ffff:127.0.0.1]/", "github"),
+    ).toThrow(TemplateError);
+    expect(() =>
+      assertHostAllowed("http://[::ffff:169.254.169.254]/", "github"),
+    ).toThrow(TemplateError);
   });
 
   it("blocks IPv6 loopback, unspecified, link-local and unique-local addresses", () => {
-    for (const host of ["http://[::1]/", "http://[::]/", "http://[fe80::1]/", "http://[fc00::1]/"]) {
+    for (const host of [
+      "http://[::1]/",
+      "http://[::]/",
+      "http://[fe80::1]/",
+      "http://[fc00::1]/",
+    ]) {
       expect(() => assertHostAllowed(host, "github")).toThrow(TemplateError);
     }
   });
 
   it("still allows a normal public IPv6 host", () => {
-    expect(() => assertHostAllowed("http://[2606:4700:4700::1111]/", "github")).not.toThrow();
+    expect(() =>
+      assertHostAllowed("http://[2606:4700:4700::1111]/", "github"),
+    ).not.toThrow();
   });
 
   it("still allows an ordinary public hostname", () => {
-    expect(() => assertHostAllowed("https://github.example.com/", "github")).not.toThrow();
+    expect(() =>
+      assertHostAllowed("https://github.example.com/", "github"),
+    ).not.toThrow();
+  });
+});
+
+describe("assertHostAllowed name and provider bypasses", () => {
+  it.each([
+    ["a fully qualified loopback name", "https://localhost./x", "github"],
+    [
+      "a fully qualified internal name",
+      "https://db.corp.internal./x",
+      "github",
+    ],
+    ["a name under localhost", "https://api.localhost/x", "github"],
+    ["carrier-grade NAT, used inside clouds", "https://100.64.0.1/x", "github"],
+    [
+      "cloud metadata, for a loopback provider",
+      "http://169.254.169.254/x",
+      "ollama",
+    ],
+    [
+      "mapped metadata, for a loopback provider",
+      "http://[::ffff:169.254.169.254]/x",
+      "qdrant",
+    ],
+  ])("blocks %s", (_name, url, provider) => {
+    expect(() => assertHostAllowed(url, provider)).toThrow(TemplateError);
+  });
+
+  it("still allows a loopback provider on this machine and a dotted public name", () => {
+    expect(() =>
+      assertHostAllowed("http://127.0.0.1:11434/x", "ollama"),
+    ).not.toThrow();
+    expect(() =>
+      assertHostAllowed("https://gitlab.example.com./x", "gitlab"),
+    ).not.toThrow();
+  });
+});
+
+describe("fetchAllowed", () => {
+  const redirectTo = (location: string) =>
+    new Response(null, { status: 302, headers: { location } });
+  const headers = { Accept: "application/json", "x-api-key": "secret" };
+
+  it("refuses a redirect into the private network", async () => {
+    const send = vi.fn(async () =>
+      redirectTo("http://169.254.169.254/latest/"),
+    );
+    vi.stubGlobal("fetch", send);
+
+    await expect(
+      fetchAllowed("https://git.example.com/user", { headers }, "gitlab"),
+    ).rejects.toThrow(TemplateError);
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the credential on the same host and drops it for another one", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(redirectTo("/moved"))
+      .mockResolvedValueOnce(redirectTo("https://elsewhere.example.net/"))
+      .mockResolvedValueOnce(new Response("ok"));
+    vi.stubGlobal("fetch", send);
+
+    await fetchAllowed("https://git.example.com/user", { headers }, "gitlab");
+
+    expect(send.mock.calls.map(([url, init]) => [url, init.headers])).toEqual([
+      ["https://git.example.com/user", headers],
+      ["https://git.example.com/moved", headers],
+      ["https://elsewhere.example.net/", { Accept: "application/json" }],
+    ]);
+  });
+
+  it("does not repeat a write at another host", async () => {
+    const send = vi.fn(async () =>
+      redirectTo("https://elsewhere.example.net/"),
+    );
+    vi.stubGlobal("fetch", send);
+
+    const response = await fetchAllowed(
+      "https://git.example.com/issue",
+      { method: "POST", headers, body: "{}" },
+      "jira-dc",
+    );
+
+    expect(response.status).toBe(302);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -146,37 +271,55 @@ describe("interpolatePath path-traversal / query-injection guard", () => {
 
   it("still substitutes an ordinary single-segment value (no regression)", () => {
     expect(
-      interpolatePath("/repos/{{owner}}/{{repo}}/branches", params({ owner: "octocat", repo: "hello-world" })),
+      interpolatePath(
+        "/repos/{{owner}}/{{repo}}/branches",
+        params({ owner: "octocat", repo: "hello-world" }),
+      ),
     ).toBe("/repos/octocat/hello-world/branches");
   });
 
   it("still allows a legitimate multi-segment value (hashicorp-vault's {{path}})", () => {
     expect(
-      interpolatePath("/{{mountPath}}/data/{{path}}", params({ mountPath: "secret", path: "myapp/db/creds" })),
+      interpolatePath(
+        "/{{mountPath}}/data/{{path}}",
+        params({ mountPath: "secret", path: "myapp/db/creds" }),
+      ),
     ).toBe("/secret/data/myapp/db/creds");
   });
 
   it("rejects a path-traversal segment instead of walking out of the operation's own path", () => {
     expect(() =>
-      interpolatePath("/{{mountPath}}/data/{{path}}", params({ mountPath: "secret", path: "../../sys/policies" })),
+      interpolatePath(
+        "/{{mountPath}}/data/{{path}}",
+        params({ mountPath: "secret", path: "../../sys/policies" }),
+      ),
     ).toThrow(TemplateError);
   });
 
   it("rejects a bare '..' value", () => {
     expect(() =>
-      interpolatePath("/repos/{{owner}}/{{repo}}/branches", params({ owner: "..", repo: "hello-world" })),
+      interpolatePath(
+        "/repos/{{owner}}/{{repo}}/branches",
+        params({ owner: "..", repo: "hello-world" }),
+      ),
     ).toThrow(TemplateError);
   });
 
   it("rejects a value carrying a query-string delimiter", () => {
     expect(() =>
-      interpolatePath("/repos/{{owner}}/{{repo}}/branches", params({ owner: "octocat", repo: "x?admin=1" })),
+      interpolatePath(
+        "/repos/{{owner}}/{{repo}}/branches",
+        params({ owner: "octocat", repo: "x?admin=1" }),
+      ),
     ).toThrow(TemplateError);
   });
 
   it("rejects a value carrying a fragment delimiter", () => {
     expect(() =>
-      interpolatePath("/repos/{{owner}}/{{repo}}/branches", params({ owner: "octocat", repo: "x#y" })),
+      interpolatePath(
+        "/repos/{{owner}}/{{repo}}/branches",
+        params({ owner: "octocat", repo: "x#y" }),
+      ),
     ).toThrow(TemplateError);
   });
 });
