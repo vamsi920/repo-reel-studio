@@ -46,7 +46,7 @@ export function LandingStatement() {
 
   return (
     <section ref={ref} className="relative h-[150vh]">
-      <div className="sticky top-0 flex h-screen items-center justify-center px-6">
+      <div className="sticky top-0 flex h-svh items-center justify-center px-6">
         <div className="max-w-5xl">
           <span className="lp-eyebrow mb-8">{STATEMENT.eyebrow}</span>
           <p className="text-[clamp(1.9rem,4.6vw,3.9rem)] leading-[1.12] font-semibold tracking-[-0.03em]">

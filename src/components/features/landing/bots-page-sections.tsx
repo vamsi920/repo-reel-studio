@@ -674,13 +674,13 @@ export function BotsRhythmSection() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true, margin: "-40px" }}
               transition={{ duration: 0.5, delay: i * 0.06 }}
-              className="relative flex flex-wrap items-center gap-4 rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-bg)] p-4"
+              className="relative flex flex-wrap items-center gap-3 rounded-2xl border border-[var(--lp-line)] bg-[var(--lp-bg)] p-4 sm:gap-4"
             >
               <span className="absolute top-1/2 -left-[41px] flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[#fff] ring-1 ring-[var(--lp-line-strong)]">
                 <Timer size={11} className="text-[var(--lp-primary)]" />
               </span>
               <BotAvatar look={tpl.look} mood="working" size={44} still />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[60%] flex-1 sm:min-w-0">
                 <div className="font-semibold">
                   {tpl.suggestedSchedule?.name}
                 </div>
@@ -699,7 +699,9 @@ export function BotsRhythmSection() {
             <span className="absolute top-1/2 -left-[41px] flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full bg-[#fff] ring-1 ring-[var(--lp-line-strong)]">
               <GitPullRequest size={11} className="text-[var(--lp-violet)]" />
             </span>
-            <div className="flex-1 font-semibold">{RHYTHM.event.name}</div>
+            <div className="min-w-[60%] flex-1 font-semibold sm:min-w-0">
+              {RHYTHM.event.name}
+            </div>
             <span className="lp-mono rounded-full bg-[#fff] px-3 py-1 text-[12px] text-[var(--lp-ink-2)] ring-1 ring-[var(--lp-line)]">
               {RHYTHM.event.when}
             </span>
@@ -930,9 +932,9 @@ export function BotsCtaSection() {
           />
         </div>
         <div className="relative mx-auto max-w-3xl">
-          <div className="flex justify-center -space-x-3">
+          <div className="flex justify-center -space-x-3 max-sm:[&_svg]:h-auto max-sm:[&_svg]:max-w-full">
             {CREW_TEMPLATES.map((tpl) => (
-              <span key={tpl.id} className="rounded-full">
+              <span key={tpl.id} className="min-w-0 rounded-full">
                 <BotAvatar look={tpl.look} mood="happy" size={56} still />
               </span>
             ))}

@@ -72,7 +72,8 @@ const PHASE_COLORS = ["#0b81b7", "#5b6cf0", "#12a150", "#22c3e6"];
 /**
  * Two columns: the headline on the left, and on the right thousands of
  * cubes rebuilding what Neo does (learn, build, prove, ship), with a card
- * that says what the current shape means.
+ * that says what the current shape means. On laptops every size follows the
+ * window height (`svh`), so the whole hero fits one screen.
  */
 export function LandingHero() {
   const [phase, setPhase] = React.useState<ScenePhase>("learn");
@@ -80,7 +81,7 @@ export function LandingHero() {
   const current = HERO_SCENE.phases[index];
 
   return (
-    <section className="relative overflow-hidden px-4 pt-32 pb-16 md:pt-40 md:pb-24">
+    <section className="relative overflow-hidden px-4 pt-20 pb-8 md:pt-28 lg:flex lg:min-h-[min(100svh,920px)] lg:items-center lg:pt-20 lg:pb-6">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         <div className="lp-grid-bg absolute inset-0" />
         <div
@@ -117,19 +118,21 @@ export function LandingHero() {
         />
       </div>
 
-      <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 lg:grid-cols-[1.05fr_1fr] lg:gap-6 [&>*]:min-w-0">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-center gap-4 md:gap-8 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:px-5 [&>*]:min-w-0">
         <div className="flex flex-col items-center text-center lg:items-start lg:text-left">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: EASE }}
-            className="flex flex-col items-center gap-4 lg:items-start"
+            className="flex flex-col items-center gap-3 lg:items-start lg:gap-[min(1rem,1.8svh)]"
           >
             <BotsAnnouncement />
-            <span className="lp-eyebrow">{HERO.eyebrow}</span>
+            <span className="lp-eyebrow text-[clamp(0.65rem,3vw,0.8125rem)]! whitespace-nowrap max-sm:tracking-[0.05em]!">
+              {HERO.eyebrow}
+            </span>
           </motion.div>
 
-          <h1 className="mt-6 text-[clamp(2.75rem,6.2vw,5.6rem)] leading-[0.98] font-semibold tracking-[-0.045em]">
+          <h1 className="mt-3 text-[clamp(1.9rem,9.6vw,4.5rem)] leading-[0.98] lg:mt-[min(1.5rem,2.4svh)] lg:text-[clamp(2.4rem,min(5.8vw,9.6svh),5.2rem)] font-semibold tracking-[-0.045em]">
             <span className="block">
               <Words text={HERO.titleLead} delay={0.1} />
             </span>
@@ -142,7 +145,7 @@ export function LandingHero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.7, ease: EASE }}
-            className="mt-6 max-w-xl text-lg leading-relaxed text-[var(--lp-ink-2)]"
+            className="mt-3 max-w-xl text-[16px] leading-relaxed md:text-lg lg:mt-[min(1.5rem,2.2svh)] text-[var(--lp-ink-2)]"
           >
             {HERO.subtitle}
           </motion.p>
@@ -151,27 +154,27 @@ export function LandingHero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, delay: 0.85, ease: EASE }}
-            className="mt-8 flex flex-col items-center gap-4 lg:items-start"
+            className="mt-5 flex flex-col items-center gap-3 lg:mt-[min(2rem,3svh)] lg:items-start"
           >
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Magnetic>
                 <LandingConsoleLink
                   label={HERO.cta}
-                  className="lp-btn lp-btn-primary px-7 py-3.5 text-[16px]"
+                  className="lp-btn lp-btn-primary px-5 py-3 text-[15px] sm:px-7 sm:text-[16px]"
                 />
               </Magnetic>
               <Magnetic>
                 <Link
                   to={BOTS_PAGE_PATH}
                   data-testid="landing-hero-bots"
-                  className="lp-btn lp-btn-ghost px-7 py-3.5 text-[16px]"
+                  className="lp-btn lp-btn-ghost px-5 py-3 text-[15px] sm:px-7 sm:text-[16px]"
                 >
                   {HERO.secondaryCta}
                   <ArrowRight size={16} />
                 </Link>
               </Magnetic>
             </div>
-            <span className="text-sm text-[var(--lp-ink-3)]">
+            <span className="hidden text-sm text-[var(--lp-ink-3)] sm:inline lg:[@media(max-height:620px)]:hidden">
               {HERO.ctaSub}
             </span>
           </motion.div>
@@ -185,10 +188,10 @@ export function LandingHero() {
         >
           <LandingCubes
             onPhase={setPhase}
-            className="h-[340px] w-full md:h-[460px] lg:h-[600px]"
+            className="h-[clamp(190px,30svh,300px)] w-full md:h-[380px] lg:h-[clamp(240px,calc(100svh-17rem),520px)]"
           />
 
-          <div className="lp-hero-card pointer-events-none relative z-10 mx-auto -mt-6 max-w-md rounded-2xl p-4 lg:absolute lg:inset-x-6 lg:bottom-0 lg:mt-0">
+          <div className="lp-hero-card pointer-events-none relative z-10 mx-auto max-w-md rounded-2xl p-4">
             <div className="flex items-center justify-between gap-3">
               <span className="flex items-center gap-2 text-[13px] font-semibold">
                 <span className="lp-pulse h-2 w-2 rounded-full bg-[var(--lp-green)]" />

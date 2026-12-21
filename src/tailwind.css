@@ -736,3 +736,12 @@ button.extension-module-card-interactive {
   background-color: var(--neo-brand-tint-strong);
   color: var(--oh-color-primary);
 }
+
+/* iOS Safari zooms the page when a focused field's text is under 16px. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}

@@ -31,7 +31,7 @@ export const HERO = {
   titleLead: "Meet Neo.",
   titleTail: "Your digital developer.",
   subtitle:
-    "Neo joins your team like a senior engineer. It learns your codebase, builds features, fixes bugs, writes the tests, modernizes legacy apps, generates test data and runs the routine work around the clock — in a governed sandbox, with every change waiting for your approval.",
+    "Neo joins your team like a senior engineer. It learns your codebase, ships features and fixes, writes the tests, and leaves every change waiting for your approval.",
   cta: "Try Neo",
   secondaryCta: "Meet Neo Bots",
   ctaSub: "Enterprise-grade models included. No API keys, nothing to install.",

@@ -35,7 +35,7 @@ function LearnVisual({ step }: { step: Step }) {
         <motion.div
           key={item}
           {...listItem(i)}
-          className="flex items-center gap-3 rounded-xl bg-[#f8fafc] px-4 py-3 text-sm"
+          className="flex items-center gap-3 rounded-xl bg-[#f8fafc] px-4 py-2.5 text-sm md:py-3"
         >
           <BookOpen size={15} className="shrink-0 text-[var(--lp-primary)]" />
           {item}
@@ -123,7 +123,7 @@ function AutomateVisual({ step }: { step: Step }) {
         <motion.div
           key={item}
           {...listItem(i)}
-          className="flex items-center gap-3 rounded-xl bg-[#f8fafc] px-4 py-3 text-sm"
+          className="flex items-center gap-3 rounded-xl bg-[#f8fafc] px-4 py-2.5 text-sm md:py-3"
         >
           <Workflow size={15} className="shrink-0 text-[var(--lp-violet)]" />
           {item}
@@ -199,21 +199,21 @@ export function LandingStory() {
 
   return (
     <section id="how" ref={ref} className="relative h-[360vh]">
-      <div className="sticky top-0 flex h-screen items-center px-4 pt-16 md:px-6 md:pt-0">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 md:grid-cols-[1fr_1.1fr] md:gap-16">
+      <div className="sticky top-0 flex h-svh items-center px-4 pt-14 md:px-6">
+        <div className="mx-auto grid w-full max-w-6xl gap-5 [&>*]:min-w-0 md:gap-8 md:grid-cols-[1fr_1.1fr] md:gap-16">
           <div className="flex flex-col justify-center">
             <span className="lp-eyebrow">{STORY.eyebrow}</span>
-            <h2 className="mt-4 text-[clamp(1.9rem,4vw,3.2rem)] leading-[1.05] font-semibold tracking-[-0.035em]">
+            <h2 className="mt-2 text-[clamp(1.6rem,min(4vw,7svh),3.2rem)] md:mt-4 leading-[1.05] font-semibold tracking-[-0.035em]">
               {STORY.title}
             </h2>
-            <div className="relative mt-10 hidden gap-5 md:flex">
+            <div className="relative mt-[min(2.5rem,4svh)] hidden gap-5 md:flex">
               <div className="relative w-[2px] shrink-0 rounded-full bg-[var(--lp-line)]">
                 <motion.div
                   className="lp-gradient-bg absolute inset-x-0 top-0 h-full origin-top rounded-full"
                   style={{ scaleY: bar }}
                 />
               </div>
-              <ol className="flex flex-col gap-3 md:gap-5">
+              <ol className="flex flex-col gap-[min(1.25rem,1.6svh)]">
                 {STORY.steps.map((s, i) => (
                   <li
                     key={s.number}
@@ -258,7 +258,7 @@ export function LandingStory() {
                 background: "#bfeaf6",
               }}
             />
-            <div className="lp-card relative min-h-[300px] w-full p-6 md:min-h-[380px] md:p-8">
+            <div className="lp-card relative min-h-[300px] w-full min-w-0 p-5 md:min-h-[380px] md:p-8">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={step.visual}
@@ -267,7 +267,7 @@ export function LandingStory() {
                   exit={{ opacity: 0, y: -24, filter: "blur(6px)" }}
                   transition={{ duration: 0.5, ease: EASE }}
                 >
-                  <div className="mb-6 flex items-center gap-2">
+                  <div className="mb-4 flex items-center gap-2 md:mb-6">
                     <span className="lp-mono rounded-md bg-[rgba(11,129,183,0.08)] px-2 py-0.5 text-xs text-[var(--lp-primary)]">
                       {step.number}
                     </span>
@@ -278,7 +278,7 @@ export function LandingStory() {
                   <h3 className="mb-2 text-lg font-semibold md:hidden">
                     {step.title}
                   </h3>
-                  <p className="mb-5 text-sm leading-relaxed text-[var(--lp-ink-2)] md:hidden">
+                  <p className="mb-4 text-sm leading-relaxed text-[var(--lp-ink-2)] md:hidden">
                     {step.description}
                   </p>
                   <Visual step={step} />

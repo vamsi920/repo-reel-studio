@@ -47,7 +47,7 @@ export function BotsAnnouncement({ className = "" }: { className?: string }) {
     <Link
       to={BOTS_PAGE_PATH}
       data-testid="landing-bots-announce"
-      className={`group inline-flex items-center gap-3 rounded-full border border-[var(--lp-line-strong)] bg-[rgba(255,255,255,0.80)] py-1.5 pr-4 pl-1.5 shadow-[var(--lp-shadow)] backdrop-blur transition-transform hover:-translate-y-0.5 ${className}`}
+      className={`group inline-flex items-center gap-2 rounded-full border border-[var(--lp-line-strong)] bg-[rgba(255,255,255,0.80)] py-1.5 pr-4 pl-1.5 shadow-[var(--lp-shadow)] backdrop-blur transition-transform hover:-translate-y-0.5 ${className}`}
     >
       <span className="flex -space-x-2">
         {CREW_TEMPLATES.slice(0, 4).map((tpl) => (
@@ -62,7 +62,7 @@ export function BotsAnnouncement({ className = "" }: { className?: string }) {
       <span className="rounded-full bg-[var(--lp-ink)] px-2 py-0.5 text-[11px] font-semibold tracking-wide text-[#fff] uppercase">
         {ANNOUNCE.badge}
       </span>
-      <span className="text-sm font-medium text-[var(--lp-ink)]">
+      <span className="text-sm font-medium whitespace-nowrap text-[var(--lp-ink)]">
         {ANNOUNCE.title}
       </span>
       <ArrowRight
@@ -89,7 +89,7 @@ export function BotsCrewStage({
   return (
     <ul
       data-testid="bots-crew-stage"
-      className="flex flex-wrap items-end justify-center gap-x-3 gap-y-10 md:gap-x-6"
+      className="grid grid-cols-4 items-end justify-items-center gap-x-1 gap-y-16 [&_svg]:max-w-full md:grid-cols-8 md:gap-x-2"
     >
       {CREW_TEMPLATES.map((tpl, i) => {
         const speaking = i === speaker;
@@ -113,7 +113,7 @@ export function BotsCrewStage({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.35 }}
-                  className={`absolute -top-14 z-10 w-max max-w-[220px] rounded-2xl px-3 py-2 text-left text-[12.5px] leading-snug shadow-lg ${
+                  className={`absolute bottom-full z-10 mb-1 w-max max-w-[104px] rounded-2xl px-2.5 py-1.5 text-left text-[11.5px] md:max-w-[200px] md:px-3 md:py-2 md:text-[12.5px] leading-snug shadow-lg ${
                     dark
                       ? "bg-[#fff] text-[#0a1b2b]"
                       : "border border-[var(--lp-line)] bg-[#fff] text-[var(--lp-ink)]"
@@ -154,7 +154,7 @@ export function BotsPageHero() {
   return (
     <section
       data-testid="bots-page-hero"
-      className="relative overflow-hidden bg-[linear-gradient(180deg,#ffffff,#f4f7fb)] px-4 pt-36 pb-28 text-[var(--lp-ink)] md:pt-44"
+      className="relative overflow-hidden bg-[linear-gradient(180deg,#ffffff,#f4f7fb)] px-4 pt-20 pb-14 text-[var(--lp-ink)] lg:pt-[min(7rem,11.5svh)] lg:pb-[min(3.5rem,2svh)]"
     >
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div
@@ -209,7 +209,7 @@ export function BotsPageHero() {
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.1, ease: EASE }}
-          className="mt-6 bg-[linear-gradient(110deg,#0a1b2b_25%,#0b81b7_60%,#5b6cf0_90%)] bg-clip-text pb-2 text-[clamp(3.4rem,11vw,8.5rem)] leading-[0.95] font-semibold tracking-[-0.05em] text-transparent"
+          className="mt-4 bg-[linear-gradient(110deg,#0a1b2b_25%,#0b81b7_60%,#5b6cf0_90%)] bg-clip-text pb-2 text-[clamp(3.4rem,min(11vw,15svh),8.5rem)] leading-[0.95] font-semibold tracking-[-0.05em] text-transparent"
         >
           {BOTS_HERO.title}
         </motion.h1>
@@ -217,7 +217,7 @@ export function BotsPageHero() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.35, ease: EASE }}
-          className="mt-6 max-w-2xl text-lg leading-relaxed text-[var(--lp-ink-2)] md:text-xl"
+          className="mt-3 max-w-3xl text-[16px] leading-relaxed text-[var(--lp-ink-2)] md:text-lg"
         >
           {BOTS_HERO.subtitle}
         </motion.p>
@@ -225,35 +225,35 @@ export function BotsPageHero() {
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.5, ease: EASE }}
-          className="mt-9 flex flex-col items-center gap-4"
+          className="mt-6 flex flex-col items-center gap-3"
         >
           <div className="flex flex-wrap items-center justify-center gap-3">
             <Link
               to={BOTS_APP_PATH}
               data-testid="bots-page-hero-cta"
-              className="lp-btn bg-[var(--lp-ink)] px-7 py-3.5 text-[16px] text-[#fff] shadow-[0_12px_40px_-10px_rgba(10,27,43,0.45)] hover:bg-[var(--lp-primary-deep)]"
+              className="lp-btn bg-[var(--lp-ink)] px-5 py-3 text-[15px] sm:px-7 sm:text-[16px] text-[#fff] shadow-[0_12px_40px_-10px_rgba(10,27,43,0.45)] hover:bg-[var(--lp-primary-deep)]"
             >
               {BOTS_HERO.cta}
               <ArrowRight size={16} />
             </Link>
             <a
               href="#crew"
-              className="lp-btn border border-[var(--lp-line-strong)] bg-[#fff] px-7 py-3.5 text-[16px] text-[var(--lp-ink)] hover:border-[var(--lp-ink-3)]"
+              className="lp-btn border border-[var(--lp-line-strong)] bg-[#fff] px-5 py-3 text-[15px] sm:px-7 sm:text-[16px] text-[var(--lp-ink)] hover:border-[var(--lp-ink-3)]"
             >
               {BOTS_HERO.secondary}
             </a>
           </div>
-          <span className="text-sm text-[var(--lp-ink-3)]">
+          <span className="hidden text-sm text-[var(--lp-ink-3)] sm:inline">
             {BOTS_HERO.sub}
           </span>
         </motion.div>
       </div>
 
-      <div className="relative mx-auto mt-24 max-w-6xl">
-        <BotsCrewStage size={118} />
+      <div className="relative mx-auto mt-16 max-w-6xl lg:mt-[min(5rem,9svh)]">
+        <BotsCrewStage size={104} />
         <div
           aria-hidden
-          className="mx-auto mt-6 h-10 max-w-4xl rounded-[50%] bg-[radial-gradient(closest-side,rgba(11,129,183,0.18),transparent)] blur-xl"
+          className="mx-auto mt-2 h-6 max-w-4xl rounded-[50%] bg-[radial-gradient(closest-side,rgba(11,129,183,0.18),transparent)] blur-xl"
         />
       </div>
     </section>

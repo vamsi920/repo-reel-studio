@@ -23,7 +23,7 @@ export function LandingTrust() {
   const captionY = useTransform(smooth, [0.25, 0.5], [30, 0]);
 
   return (
-    <section id="trust" className="px-4 pt-32 pb-28 md:px-6">
+    <section id="trust" className="px-4 pt-16 pb-20 md:px-6 md:pt-32 md:pb-28">
       <div
         ref={ref}
         className="flex min-h-[70vh] flex-col items-center justify-center text-center"

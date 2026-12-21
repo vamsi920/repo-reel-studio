@@ -112,8 +112,8 @@ export function OnboardingDock() {
         aria-label={t(I18nKey.ENVIRONMENT$COPILOT_OPEN)}
         onClick={toggle}
         className={cn(
-          "fixed bottom-4 right-4 inline-flex items-center gap-2 rounded-full",
-          "border border-[var(--border-color)] bg-[var(--background-secondary)] px-4 py-2",
+          "fixed bottom-4 right-4 inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full md:min-h-0",
+          "border border-[var(--border-color)] bg-[var(--background-secondary)] px-3 py-2 md:px-4",
           "text-sm text-[var(--text-primary)] shadow-[var(--shadow-md)]",
           "hover:bg-[var(--background-tertiary)] transition-colors",
           // The tutorial's caption bar is a fixed, bottom-anchored, centered
@@ -129,7 +129,10 @@ export function OnboardingDock() {
         )}
       >
         <Sparkles size={14} aria-hidden className="text-[var(--primary-500)]" />
-        {t(I18nKey.ENVIRONMENT$COPILOT_TITLE)}
+        {/* Icon only on phones, where the full pill covered page content. */}
+        <span className="max-md:hidden">
+          {t(I18nKey.ENVIRONMENT$COPILOT_TITLE)}
+        </span>
         {/* A pending credential request is the one thing that must be
             noticeable from anywhere in the app -- the agent is blocked until
             someone answers it. */}

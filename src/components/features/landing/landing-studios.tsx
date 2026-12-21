@@ -36,13 +36,13 @@ export function LandingStudios() {
       id="studios"
       ref={sectionRef}
       className="relative bg-[#fff]"
-      style={{ height: `calc(100vh + ${distance}px)` }}
+      style={{ height: `calc(100svh + ${distance}px)` }}
     >
-      <div className="sticky top-0 flex h-screen flex-col justify-center overflow-hidden pt-14 md:pt-0">
-        <div className="mx-auto mb-10 w-full max-w-6xl px-4 md:px-6">
+      <div className="sticky top-0 flex h-svh flex-col justify-center overflow-hidden pt-14">
+        <div className="mx-auto mb-[min(2.5rem,3.5svh)] w-full max-w-6xl px-4 md:px-6">
           <span className="lp-eyebrow">{STUDIOS.eyebrow}</span>
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
-            <h2 className="max-w-2xl text-[clamp(2rem,4.5vw,3.6rem)] leading-[1.04] font-semibold tracking-[-0.035em]">
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
+            <h2 className="max-w-2xl text-[clamp(1.75rem,min(4.5vw,7svh),3.6rem)] leading-[1.04] font-semibold tracking-[-0.035em]">
               {STUDIOS.title}
             </h2>
             <span className="flex items-center gap-2 text-sm text-[var(--lp-ink-3)]">
@@ -50,7 +50,7 @@ export function LandingStudios() {
               <ArrowRight size={14} />
             </span>
           </div>
-          <p className="mt-4 max-w-2xl text-lg text-[var(--lp-ink-2)]">
+          <p className="mt-3 max-w-2xl text-[16px] text-[var(--lp-ink-2)] [@media(max-height:620px)]:hidden md:text-lg">
             {STUDIOS.subtitle}
           </p>
         </div>
@@ -63,7 +63,7 @@ export function LandingStudios() {
           {STUDIOS.items.map((studio, i) => (
             <article
               key={studio.name}
-              className="relative flex h-[min(52vh,420px)] w-[min(82vw,520px)] shrink-0 flex-col overflow-hidden rounded-[28px] border border-[var(--lp-line)] p-7 md:p-9"
+              className="relative flex h-[max(300px,min(52svh,420px))] w-[min(82vw,520px)] shrink-0 flex-col overflow-hidden rounded-[28px] border border-[var(--lp-line)] p-6 md:p-[min(2.25rem,4svh)]"
               style={{
                 background: `linear-gradient(160deg, ${studio.accent}14 0%, #ffffff 55%)`,
               }}
@@ -82,13 +82,13 @@ export function LandingStudios() {
               >
                 {studio.kicker}
               </div>
-              <h3 className="relative mt-2 text-4xl font-semibold tracking-[-0.03em] md:text-5xl">
+              <h3 className="relative mt-2 text-3xl font-semibold tracking-[-0.03em] md:text-[clamp(2rem,6svh,3rem)]">
                 {studio.name}
               </h3>
-              <p className="relative mt-4 text-[15px] leading-relaxed text-[var(--lp-ink-2)]">
+              <p className="relative mt-3 text-[15px] leading-relaxed text-[var(--lp-ink-2)]">
                 {studio.description}
               </p>
-              <div className="relative mt-6 flex flex-wrap gap-2">
+              <div className="relative mt-4 flex flex-wrap gap-2">
                 {studio.stats.map((stat) => (
                   <span
                     key={stat}

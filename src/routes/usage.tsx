@@ -104,7 +104,7 @@ export default function UsageRoute() {
   return (
     <div
       data-testid="usage-route"
-      className="flex h-full flex-col gap-6 overflow-y-auto p-6"
+      className="flex h-full flex-col gap-6 overflow-y-auto p-4 md:p-6"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -124,7 +124,7 @@ export default function UsageRoute() {
       <div
         role="tablist"
         aria-label={t(I18nKey.USAGE$PAGE_TITLE)}
-        className="flex gap-1 border-b border-[var(--border-color)]"
+        className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border-color)] [&>*]:shrink-0"
       >
         {TABS.map(({ id, labelKey }) => (
           <button

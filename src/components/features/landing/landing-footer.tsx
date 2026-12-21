@@ -16,13 +16,13 @@ export function LandingFooter() {
         </div>
         <div className="flex gap-16">
           {FOOTER.columns.map((column) => (
-            <div key={column.title} className="flex flex-col gap-2.5">
+            <div key={column.title} className="flex flex-col gap-1">
               <span className="text-sm font-semibold">{column.title}</span>
               {column.links.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  className="text-sm text-[var(--lp-ink-2)] hover:text-[var(--lp-primary)]"
+                  className="py-1.5 text-sm text-[var(--lp-ink-2)] hover:text-[var(--lp-primary)]"
                 >
                   {link.label}
                 </a>

@@ -236,7 +236,7 @@ export function PasswordAuthForm() {
               data-testid="auth-forgot-link"
               onClick={() => switchMode("forgot")}
               disabled={isSubmitting}
-              className="text-xs text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
+              className="py-2 text-xs text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
             >
               {t(I18nKey.NEODEVEX_AUTH$FORGOT_LINK)}
             </button>
@@ -354,7 +354,7 @@ export function PasswordAuthForm() {
         data-testid="auth-mode-toggle"
         onClick={() => switchMode(isForgot || isSignUp ? "sign-in" : "sign-up")}
         disabled={isSubmitting}
-        className="text-center text-sm text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
+        className="py-2 text-center text-sm text-[var(--neo-link)] hover:underline disabled:opacity-50 disabled:hover:no-underline"
       >
         {t(
           isForgot || isSignUp
