@@ -1,4 +1,7 @@
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { builtinLanguageConfigs } from "../../../vendor/understand-anything/core/languages/configs/index";
+import { TreeSitterPlugin } from "../../../vendor/understand-anything/core/plugins/tree-sitter-plugin";
 import {
   createPythonImportResolver,
   resolveImportPath,
@@ -229,5 +232,24 @@ describe("createPythonImportResolver", () => {
     expect(resolve(app, "app/main.py", ".", ["models"])).toEqual([
       "app/models.py",
     ]);
+  });
+
+  it("resolves a submodule imported under another name", async () => {
+    const plugin = new TreeSitterPlugin(
+      builtinLanguageConfigs,
+      undefined,
+      (_package, file) =>
+        join(process.cwd(), "public/codegraph-analyzer/grammars", file),
+    );
+    await plugin.init();
+
+    const [parsed] = plugin.analyzeFileFull(
+      "app/main.py",
+      "from app import models as m, db\n",
+    ).structure.imports;
+
+    expect(
+      resolve(app, "app/main.py", parsed.source, parsed.specifiers).sort(),
+    ).toEqual(["app/db/__init__.py", "app/models.py"]);
   });
 });

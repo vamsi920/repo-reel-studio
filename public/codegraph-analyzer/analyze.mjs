@@ -21411,11 +21411,9 @@ var PythonExtractor = class {
     }
     const aliasedImports = findChildren(node, "aliased_import");
     for (const ai of aliasedImports) {
-      const alias = ai.children.find(
-        (c) => c.type === "identifier"
-      );
-      if (alias) {
-        specifiers.push(alias.text);
+      const name = findChild(ai, "dotted_name");
+      if (name) {
+        specifiers.push(name.text);
       }
     }
     if (findChild(node, "wildcard_import")) {

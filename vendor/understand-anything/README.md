@@ -52,7 +52,7 @@ its licensing is resolved upstream.
 
 ## NeoDevX modifications
 
-All modifications are additive or subtractive — no upstream logic was rewritten.
+All modifications but number 6 are additive or subtractive.
 
 1. **Import specifiers.** `.js` extensions were stripped from relative imports
    and `@understand-anything/core/*` was rewritten to relative paths, so the
@@ -68,13 +68,15 @@ All modifications are additive or subtractive — no upstream logic was rewritte
    routes every structural view through ELK; the constants and ELK helpers that
    `elk-layout.ts` imports are untouched.
 5. Upstream `__tests__/` directories and `*.test.ts` files were not vendored.
+6. **`core/plugins/extractors/python-extractor.ts`** reports the imported name
+   of `from x import y as z` (upstream: the alias), so the import resolves.
 
 ## How to update
 
 1. Re-clone upstream at the new commit.
 2. Re-copy the files listed under **Layout** above, excluding the
    **NOT vendored** set.
-3. Re-apply modifications 1, 4 and 5 (2 and 3 are NeoDevX-authored files that
+3. Re-apply modifications 1, 4, 5 and 6 (2 and 3 are NeoDevX-authored files that
    only need checking if upstream changes `useI18n`'s shape or the palette).
 4. Update the commit SHA here and in `THIRD_PARTY_NOTICES.md`.
 5. Re-verify licensing for anything newly added — see the notes above.

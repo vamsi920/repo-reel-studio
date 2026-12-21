@@ -316,12 +316,11 @@ export class PythonExtractor implements LanguageExtractor {
     // Collect aliased imports: `from foo import bar as baz`
     const aliasedImports = findChildren(node, "aliased_import");
     for (const ai of aliasedImports) {
-      // The alias identifier follows the `as` keyword
-      const alias = ai.children.find(
-        (c) => c.type === "identifier",
-      );
-      if (alias) {
-        specifiers.push(alias.text);
+      // NeoDevX change: the imported name, not the alias. Which file
+      // `from app import models as m` points at depends on `models`.
+      const name = findChild(ai, "dotted_name");
+      if (name) {
+        specifiers.push(name.text);
       }
     }
 
