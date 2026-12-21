@@ -63,5 +63,25 @@
     0.1501,
     0.0983,
     0.0938
-  ]
+  ],
+  "liveSiteRun": {
+    "date": "2026-12-21",
+    "site": "https://labs.neodevx.com",
+    "trainer": "Axolotl 0.22.0",
+    "examples": 6,
+    "baseScore": 0.2,
+    "tunedScore": 0.53,
+    "baseExactMatch": 0.0,
+    "tunedExactMatch": 0.17,
+    "steps": 21,
+    "trainingPodCreated": "16:30:02Z",
+    "trainingAgentReady": "16:34:55Z",
+    "trainingCostUsd": 0.07,
+    "serving": {
+      "firstAttempt": "failed: agent never sent to the pod (fixed the same day)",
+      "secondPodCreated": "16:54:01Z",
+      "serverReady": "16:56:19Z"
+    },
+    "note": "Scores and cost as shown on the site, rounded"
+  }
 }

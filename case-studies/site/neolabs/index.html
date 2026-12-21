@@ -66,6 +66,15 @@
       <li>The score on the same 6 held-back questions went from 20% to 53%, and the error on those answers from 3.11 to 0.40. That is lower than the 63% above, because Axolotl uses a different learning-rate schedule; the defaults can be tuned.</li>
       <li>The tuned add-on was not served again in this check: no A40 was free for the server. Its format is the same one served above.</li>
     </ul>
+    <h2>Update, 21 December: the same test on the live site</h2>
+    <p>The runs above were started from our own test script. This one was done the way a customer would do it: signed in at <a href="https://labs.neodevx.com">labs.neodevx.com</a>, picked the same tiny model and the sample data, and pressed <b>Start training</b>. NeoLabs rented the machine, trained, tested and gave the machine back by itself.</p>
+    <ul class="simple">
+      <li>About 8 minutes from pressing Start to "Your model is ready", for $0.07. Almost five of those minutes went on starting the machine.</li>
+      <li>The score on the 6 held-back questions went from 20% to 53%, the same as the Axolotl run above.</li>
+      <li>One of the six answers matched the ideal answer word for word. The others had the right tone and layout, but some facts were made up. One even contained an invented computer command.</li>
+      <li>We then chatted with the trained model on the site. Waking it up took about 4 minutes; after that, an answer came within 5 seconds. It replied in the shop's short, signed style, while the starting model wrote a long generic answer with an invented phone number.</li>
+      <li>The first chat attempt failed and showed us a real bug: NeoLabs thought a new machine was ready before it was, so the model never loaded and the machine kept running until we turned it off. We fixed it the same day, added tests for it, and the second attempt worked.</li>
+    </ul>
     <div class="verdict"><p><b>Bottom line:</b> NeoLabs works end to end on real GPUs. A team can bring a model and its examples and get a measurably better model behind an OpenAI-style API in minutes, for pennies. For answers you can rely on, use a bigger model and more examples.</p></div>
   </section>
 
@@ -133,10 +142,22 @@ The cost is free once we have it.
     <h2>Cost</h2>
     <p>The gateway metered $0.0220 for training (about 2 min 14 s of A40 time, including start-up) and $0.0279 for serving (about 2 min 50 s), $0.0499 in total. Both pods were deleted as soon as the gateway released them.</p>
 
+    <h2>Live-site run, 21 December (UTC)</h2>
+    <ol class="timeline">
+      <li><code>16:30:02</code><span>Training pod created by the gateway through the Runpod API (A40, $0.59/h).</span></li>
+      <li><code>16:34:55</code><span>Axolotl image pulled; training agent running.</span></li>
+      <li><code>16:38</code><span>All 21 steps and the held-out test done: F1 20% to 53%, exact matches 0% to 17% (1 of 6). Pod deleted by the gateway. $0.07.</span></li>
+      <li><code>16:41:01</code><span>First serving pod (vLLM 0.32.0). It stays at the boot stage: the boot script answered <code>/status</code> with 200, the gateway read that as a running server and never sent the serving agent. Turned off by hand after about 7 minutes.</span></li>
+      <li><code>16:53</code><span>Fix live: only a reply that names a state counts as coming from the agent. A model stuck on loading now also gives up its machine.</span></li>
+      <li><code>16:54:01</code><span>Second serving pod.</span></li>
+      <li><code>16:56:19</code><span>Model server ready; the adapter is uploaded and loaded.</span></li>
+      <li><code>16:57</code><span>First answers from the tuned and the starting model. Pod turned off afterwards.</span></li>
+    </ol>
+
     <h2>Limits of this study</h2>
     <ul class="simple">
       <li>One run, one model, 6 held-out examples. Word-overlap F1 rewards wording and format, not correctness.</li>
-      <li>Pods were created by hand from the gateway's request bodies; the production path creates them through the Runpod API with the same bodies.</li>
+      <li>Pods were created by hand from the gateway's request bodies; the production path creates them through the Runpod API with the same bodies. The live-site run on 21 December used that path.</li>
       <li>We did not measure answer latency or throughput under load.</li>
     </ul>
   </section>
