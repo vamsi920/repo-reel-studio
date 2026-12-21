@@ -1,4 +1,5 @@
 import {
+  columnNameOf,
   primaryKeyOf,
   rangeExceptions,
   type DataModel,
@@ -49,6 +50,12 @@ export const FORMAT_LABELS: Record<ExportFormat, string> = {
 
 function tableName(entity: Entity): string {
   return entity.table ?? entity.id;
+}
+
+/** Database column for a field of `entity` named in a key or reference. */
+function columnOf(entity: Entity, fieldName: string): string {
+  const field = entity.fields.find((f) => f.name === fieldName);
+  return field ? columnNameOf(field) : fieldName;
 }
 
 function csvCell(value: unknown): string {
@@ -357,14 +364,15 @@ export function toSqlSchema(
     const defs: string[] = [];
     const pk = entity.fields.filter((f) => f.primaryKey);
     for (const field of entity.fields) {
-      const parts = [q(field.name), columnType(field, dialect)];
+      const column = q(columnNameOf(field));
+      const parts = [column, columnType(field, dialect)];
       if (!field.nullable || field.primaryKey) parts.push("NOT NULL");
       if (field.unique && !field.primaryKey) parts.push("UNIQUE");
       // Lossy privacy treatments change values; their checks would fail.
       const checked = !field.treatment || field.treatment === "synthesize";
       if (checked && field.type === "enum" && field.enumValues?.length) {
         parts.push(
-          `CHECK (${q(field.name)} IN (${field.enumValues.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ")}))`,
+          `CHECK (${column} IN (${field.enumValues.map((v) => `'${v.replace(/'/g, "''")}'`).join(", ")}))`,
         );
       }
       const numeric =
@@ -377,14 +385,14 @@ export function toSqlSchema(
         (field.min !== undefined || field.max !== undefined)
       ) {
         const bounds = [
-          field.min !== undefined ? `${q(field.name)} >= ${field.min}` : null,
-          field.max !== undefined ? `${q(field.name)} <= ${field.max}` : null,
+          field.min !== undefined ? `${column} >= ${field.min}` : null,
+          field.max !== undefined ? `${column} <= ${field.max}` : null,
         ].filter(Boolean);
         const range = bounds.join(" AND ");
         const exceptions = rangeExceptions(model.rules, entity.id, field);
         parts.push(
           exceptions.length > 0
-            ? `CHECK ((${range}) OR ${q(field.name)} IN (${exceptions.join(", ")}))`
+            ? `CHECK ((${range}) OR ${column} IN (${exceptions.join(", ")}))`
             : `CHECK (${range})`,
         );
       }
@@ -392,7 +400,7 @@ export function toSqlSchema(
         const parent = byId.get(field.references.entity);
         if (parent)
           parts.push(
-            `REFERENCES ${q(tableName(parent))} (${q(field.references.field)})`,
+            `REFERENCES ${q(tableName(parent))} (${q(columnOf(parent, field.references.field))})`,
           );
       }
       defs.push(`  ${parts.join(" ")}`);
@@ -400,15 +408,19 @@ export function toSqlSchema(
         const parent = byId.get(field.references.entity);
         if (parent) {
           foreignKeys.push(
-            `ALTER TABLE ${q(tableName(entity))} ADD FOREIGN KEY (${q(field.name)}) REFERENCES ${q(tableName(parent))} (${q(field.references.field)});`,
+            `ALTER TABLE ${q(tableName(entity))} ADD FOREIGN KEY (${column}) REFERENCES ${q(tableName(parent))} (${q(columnOf(parent, field.references.field))});`,
           );
         }
       }
     }
     if (pk.length)
-      defs.push(`  PRIMARY KEY (${pk.map((f) => q(f.name)).join(", ")})`);
+      defs.push(
+        `  PRIMARY KEY (${pk.map((f) => q(columnNameOf(f))).join(", ")})`,
+      );
     for (const group of entity.uniqueTogether ?? []) {
-      defs.push(`  UNIQUE (${group.map((f) => q(f)).join(", ")})`);
+      defs.push(
+        `  UNIQUE (${group.map((f) => q(columnOf(entity, f))).join(", ")})`,
+      );
     }
     const ifNotExists =
       dialect === "postgres" || dialect === "mysql" || dialect === "sqlite"
@@ -469,7 +481,7 @@ export function toSql(
     const entity = byId.get(id);
     const rows = dataset.tables[id] ?? [];
     if (!entity || rows.length === 0) continue;
-    const columns = entity.fields.map((f) => f.name);
+    const columns = entity.fields.map(columnNameOf);
     const table = quoteIdent(tableName(entity), dialect);
     const colList = columns.map((c) => quoteIdent(c, dialect)).join(", ");
     lines.push(`-- ${rows.length} rows into ${tableName(entity)}`);
@@ -513,7 +525,7 @@ export function toSql(
         // (unquoted mixed case folds to lower case), so it gets the quoted
         // table name; the column argument is a plain name. Both are string
         // literals, so single quotes are doubled.
-        `SELECT setval(pg_get_serial_sequence(${stringLiteral(quoteIdent(tableName(entity), dialect))}, ${stringLiteral(pk.name)}), COALESCE((SELECT MAX(${quoteIdent(pk.name, dialect)}) FROM ${quoteIdent(tableName(entity), dialect)}), 1));`,
+        `SELECT setval(pg_get_serial_sequence(${stringLiteral(quoteIdent(tableName(entity), dialect))}, ${stringLiteral(columnNameOf(pk))}), COALESCE((SELECT MAX(${quoteIdent(columnNameOf(pk), dialect)}) FROM ${quoteIdent(tableName(entity), dialect)}), 1));`,
       );
     }
     lines.push("", "COMMIT;");

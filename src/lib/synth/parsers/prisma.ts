@@ -68,6 +68,11 @@ function stripQuotes(s: string): string {
   return s.replace(/^["']|["']$/g, "");
 }
 
+/** The name in `@map("x")` / `@@map(name: "x")`. */
+function mappedName(args: string | null): string | undefined {
+  return args?.match(/"([^"]+)"/)?.[1];
+}
+
 export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
   const clean = stripComments(text);
   const warnings: string[] = [];
@@ -80,8 +85,7 @@ export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
         .map((l) => l.trim())
         .filter((l) => l && !l.startsWith("@@"))
         .map((l) => {
-          const mapped = attr(l, "map");
-          return mapped ? stripQuotes(mapped) : l.split(/\s+/)[0];
+          return mappedName(attr(l, "map")) ?? l.split(/\s+/)[0];
         }),
     );
   }
@@ -107,8 +111,7 @@ export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
         continue;
       }
       if (line.startsWith("@@map")) {
-        const a = attr(line, "@map") ?? attr(line, "map");
-        if (a) table = stripQuotes(a);
+        table = mappedName(attr(line, "@map")) ?? table;
         continue;
       }
       if (line.startsWith("@@unique")) {
@@ -151,9 +154,12 @@ export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
         }
         continue;
       }
+      const mapped = mappedName(attr(rest, "map"));
+      const column = mapped && mapped !== name ? { column: mapped } : {};
       if (isList) {
         fields.push({
           name,
+          ...column,
           type: "array",
           nullable: Boolean(isOptional),
           items: normalizeType(typeName),
@@ -170,7 +176,7 @@ export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
           `${path}: ${model.name}.${name} has unknown type ${typeName}`,
         );
       }
-      const field: Field = { name, type };
+      const field: Field = { name, ...column, type };
       if (enumValues) field.enumValues = enumValues;
       if (isOptional) field.nullable = true;
       if (attr(rest, "id") !== null) {
@@ -220,7 +226,8 @@ export function parsePrisma(text: string, path = "schema.prisma"): ParseResult {
     entities.push({
       id: entityId,
       name: model.name,
-      table: table ?? undefined,
+      // Prisma's default table is the model name exactly as written.
+      table: table ?? model.name,
       fields,
       evidence: [`${path}: model ${model.name}`],
       source: "prisma",

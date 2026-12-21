@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   builtinScenarios,
@@ -543,5 +547,135 @@ describe("values always match the declared type (jevy-local-poc regression)", ()
           expect(typeof row.cost_center).toBe("string");
       }
     }
+  });
+});
+
+describe("Prisma @map in exports", () => {
+  const MAPPED = `
+model Account {
+  accountId Int    @id @default(autoincrement()) @map("account_id")
+  planCode  String @unique @map("plan_code") @db.VarChar(20)
+  tier      Tier   @map("account_tier")
+  items     OrderItem[]
+}
+enum Tier {
+  FREE
+  PRO
+}
+model OrderItem {
+  id        Int     @id
+  accountId Int     @map("account_id")
+  account   Account @relation(fields: [accountId], references: [accountId])
+  lineNo    Int     @map("line_no")
+  unitPrice Decimal @map("unit_price")
+  @@unique([accountId, lineNo])
+}
+`;
+  const model: DataModel = {
+    entities: parseSchemaFile("schema.prisma", MAPPED).entities.map((e) => ({
+      ...e,
+      fields: e.fields.map((f) =>
+        f.name === "unitPrice" ? { ...f, min: 1, max: 90 } : f,
+      ),
+    })),
+    rules: [],
+    flows: [],
+  };
+  const scenario: Scenario = {
+    id: "s",
+    name: "s",
+    counts: { account: 5, order_item: 20 },
+  };
+  const dataset = generateDataset(model, scenario, { seed: 7, now: NOW });
+  const files = new Map(
+    exportDataset(model, dataset, [
+      "json",
+      "csv",
+      "prisma_seed",
+      "sql_postgres",
+      "sql_mysql",
+      "sql_sqlite",
+      "sql_sqlserver",
+      "sql_oracle",
+    ]).map((f) => [f.path, f.content]),
+  );
+
+  it.each(["postgres", "mysql", "sqlite", "sqlserver", "oracle"])(
+    "uses database names everywhere in %s",
+    (dialect) => {
+      for (const kind of ["schema", "seed"]) {
+        const sql = files.get(`${kind}.${dialect}.sql`)!;
+        expect(sql).toContain("unit_price");
+        expect(sql).toContain("OrderItem");
+        expect(sql).not.toMatch(
+          /unitPrice|accountId|planCode|lineNo|\btier\b|order_item/,
+        );
+      }
+    },
+  );
+
+  it("keeps Prisma names in the JSON, CSV and Prisma seed", () => {
+    expect(JSON.parse(files.get("data/order_item.json")!)[0]).toHaveProperty(
+      "unitPrice",
+    );
+    expect(files.get("csv/order_item.csv")!.split("\n")[0]).toBe(
+      "id,accountId,lineNo,unitPrice",
+    );
+    expect(files.get("prisma/seed.ts")).toContain("prisma.orderItem.");
+  });
+
+  it("loads into a real SQLite database under the mapped names", () => {
+    try {
+      execFileSync("sqlite3", ["-version"]);
+    } catch {
+      return;
+    }
+    const dir = mkdtempSync(join(tmpdir(), "synth-map-"));
+    try {
+      const db = join(dir, "verify.db");
+      const query = (sql: string) =>
+        execFileSync("sqlite3", ["-bail", db, sql], { stdio: "pipe" })
+          .toString()
+          .trim();
+      for (const name of ["schema.sqlite.sql", "seed.sqlite.sql"]) {
+        writeFileSync(join(dir, name), files.get(name)!);
+        query(`.read ${join(dir, name)}`);
+      }
+      expect(
+        query(
+          'select count(*) from "OrderItem" i join "Account" a on a."account_id" = i."account_id" where i."unit_price" between 1 and 90',
+        ),
+      ).toBe("20");
+      expect(query("PRAGMA foreign_key_check")).toBe("");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("fingerprints the column name, and only when there is one", () => {
+    const without: DataModel = {
+      ...model,
+      entities: model.entities.map((e) => ({
+        ...e,
+        fields: e.fields.map(({ column: _column, ...f }) => f),
+      })),
+    };
+    expect(modelHash(without)).not.toBe(modelHash(model));
+    // A project saved before the property existed exports field names.
+    expect(toSql(without, dataset, "sqlite")).toContain('"unitPrice"');
+  });
+
+  it("refuses two fields that share one database column", () => {
+    const [account] = model.entities;
+    const clash = {
+      ...account,
+      fields: [
+        ...account.fields,
+        { name: "plan_code", type: "string" as const },
+      ],
+    };
+    expect(
+      modelProblems({ entities: [clash], rules: [], flows: [] }),
+    ).toContain("account.plan_code: duplicate_column plan_code");
   });
 });

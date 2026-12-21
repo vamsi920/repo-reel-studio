@@ -147,6 +147,9 @@ export function exportStrategyFor(field: Field): ExportStrategy {
 
 export const REDACTED = "[REDACTED]";
 
+/** One letter or digit of any script, with the accents attached to it. */
+const VISIBLE_CHARACTER = /[\p{L}\p{N}]\p{M}*|\p{M}+/gu;
+
 /**
  * Keeps the last four letters/digits and stars the rest, separators
  * untouched (`***-**-1234`); an email keeps its first letter and domain.
@@ -155,11 +158,11 @@ export function maskValue(value: string, maxLength?: number): string {
   let out: string;
   const at = value.indexOf("@");
   if (at > 0) {
-    out = `${value[0]}***${value.slice(at)}`;
+    out = `${[...value][0]}***${value.slice(at)}`;
   } else {
-    const alnum = value.replace(/[^A-Za-z0-9]/g, "").length;
+    const alnum = value.match(VISIBLE_CHARACTER)?.length ?? 0;
     let seen = 0;
-    out = value.replace(/[A-Za-z0-9]/g, (ch) => {
+    out = value.replace(VISIBLE_CHARACTER, (ch) => {
       seen += 1;
       return alnum > 4 && seen > alnum - 4 ? ch : "*";
     });

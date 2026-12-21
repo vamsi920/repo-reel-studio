@@ -10,6 +10,7 @@ import {
   parseTabular,
   privacyReport,
 } from "#/lib/synth/privacy";
+import { detectValue, scrubFreeText } from "#/lib/synth/pii-detect";
 import { scaleToTotal, totalRows } from "#/lib/synth/scenarios";
 import { withInferredSemantics } from "#/lib/synth/semantics";
 import type { DataModel, Entity, Scenario } from "#/lib/synth/model";
@@ -140,6 +141,29 @@ describe("mask / redact choices", () => {
     expect(maskValue("123-45-6789")).toBe("***-**-6789");
     expect(maskValue("jane.doe@corp.com")).toBe("j***@corp.com");
     expect(maskValue("abc")).toBe("***");
+  });
+
+  it.each([
+    ["Иван Петров", "**** **тров"],
+    ["José Núñez", "**** *úñez"],
+    ["محمد", "****"],
+    ["محمد علي", "***د علي"],
+    // Decomposed accents: a mark is starred with its letter, never left over.
+    ["Jose\u0301 Nunez", "**** *unez"],
+  ])("maskValue hides letters of any script: %s", (value, masked) => {
+    expect(maskValue(value)).toBe(masked);
+  });
+
+  it("keeps a masked email readable when it starts outside the BMP", () => {
+    expect(maskValue("𝒜lice@corp.com")).toBe("𝒜***@corp.com");
+  });
+
+  it("scrubs an email on an internationalised domain out of free text", () => {
+    expect(scrubFreeText("пишите на иван@почта.рф или позже").text).toBe(
+      "пишите на [email] или позже",
+    );
+    expect(detectValue("иван@почта.рф")).toBe("email");
+    expect(detectValue("ivan@xn--80a1acny.xn--p1ai")).toBe("email");
   });
 });
 

@@ -178,6 +178,11 @@ export type Distribution =
 
 export interface Field {
   name: string;
+  /**
+   * Physical column name when it differs from `name` (Prisma `@map`). Only
+   * the SQL exporters use it; rows, rules and references use `name`.
+   */
+  column?: string;
   type: FieldType;
   semantic?: SemanticKind;
   nullable?: boolean;
@@ -373,6 +378,11 @@ export function slugId(value: string): string {
     .slice(0, 64);
 }
 
+/** The name of a field's column in the database. */
+export function columnNameOf(field: Field): string {
+  return field.column ?? field.name;
+}
+
 export function primaryKeyOf(entity: Entity): Field | undefined {
   return (
     entity.fields.find((f) => f.primaryKey) ??
@@ -465,11 +475,20 @@ export function modelProblems(model: DataModel): string[] {
     entityIds.add(entity.id);
     if (entity.fields.length === 0) problems.push(`${entity.id}: no_fields`);
     const names = new Set<string>();
+    const columns = new Set<string>();
     for (const field of entity.fields) {
       if (names.has(field.name)) {
         problems.push(`${entity.id}.${field.name}: duplicate_field`);
       }
+      // `unitPrice` mapped to unit_price next to a field named unit_price:
+      // the exported table would declare the column twice.
+      else if (columns.has(columnNameOf(field))) {
+        problems.push(
+          `${entity.id}.${field.name}: duplicate_column ${columnNameOf(field)}`,
+        );
+      }
       names.add(field.name);
+      columns.add(columnNameOf(field));
       if (field.references) {
         const target = byId.get(field.references.entity);
         if (!target) {
@@ -533,6 +552,8 @@ export function modelHash(model: DataModel): string {
       t: e.table,
       f: e.fields.map((f) => ({
         n: f.name,
+        // Absent without a mapping, so older models keep their hash.
+        c: f.column,
         t: f.type,
         s: f.semantic,
         r: f.references,

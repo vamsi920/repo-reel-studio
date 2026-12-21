@@ -308,7 +308,7 @@ export function normalizeType(raw: string | undefined): FieldType {
   if (/^(decimal|numeric|money|smallmoney|bigdecimal)$/.test(t))
     return "decimal";
   if (
-    /^(timestamp|timestamptz|datetime|datetime2|datetimeoffset|timestamp with time zone|timestamp without time zone|date-time|instant)$/.test(
+    /^(timestamp|timestamptz|datetime|datetime2|datetimeoffset|timestamp with time zone|timestamp with local time zone|timestamp without time zone|date-time|instant)$/.test(
       t,
     )
   )
@@ -331,7 +331,7 @@ export function normalizeType(raw: string | undefined): FieldType {
     return t.endsWith("[]") || /array|list|set/.test(t) ? "array" : "text";
   }
   if (
-    /^(varchar|nvarchar|char|nchar|character varying|character|string|str|text|enum|varchar2|nvarchar2)$/.test(
+    /^(varchar|nvarchar|char|nchar|character varying|char varying|national character varying|national character|bit varying|character|string|str|text|enum|varchar2|nvarchar2)$/.test(
       t,
     )
   ) {

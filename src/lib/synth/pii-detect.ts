@@ -36,7 +36,10 @@ function ibanValid(raw: string): boolean {
   return remainder === 1;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[A-Za-z]{2,}$/;
+// The top-level domain may be in any script ("почта.рф") or in its ASCII
+// form ("xn--p1ai").
+const EMAIL =
+  /^[^\s@]+@[^\s@]+\.(?:xn--[A-Za-z0-9-]+|[A-Za-z]{2,}|[\p{L}\p{M}]{2,})$/u;
 const SSN = /^\d{3}-\d{2}-\d{4}$/;
 const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 const IPV6 = /^[0-9a-f]{1,4}(:[0-9a-f]{0,4}){2,7}$/i;
@@ -99,7 +102,8 @@ const EMBEDDED: {
 }[] = [
   {
     label: "[email]",
-    pattern: /[^\s@<>()"',;]+@[^\s@<>()"',;]+\.[A-Za-z]{2,}/g,
+    pattern:
+      /[^\s@<>()"',;]+@[^\s@<>()"',;]+\.(?:xn--[A-Za-z0-9-]+|[A-Za-z]{2,}|[\p{L}\p{M}]{2,})/gu,
   },
   { label: "[ssn]", pattern: /\b\d{3}-\d{2}-\d{4}\b/g },
   // MAC and IPv6 run before the IPv4/phone/card patterns, which would

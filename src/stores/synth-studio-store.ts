@@ -316,13 +316,21 @@ export function emptySynthProject(input: {
 
 function mergeEntity(existing: Entity, incoming: Entity): Entity {
   const fields = new Map(existing.fields.map((f) => [f.name, f]));
+  // An incoming field may use the database column name of a mapped field
+  // (Prisma `lastName @map("last_name")`): it is that field, not a new one.
+  const byColumn = new Map(
+    existing.fields.filter((f) => f.column).map((f) => [f.column, f.name]),
+  );
   for (const field of incoming.fields) {
-    const prev = fields.get(field.name);
+    const name = fields.has(field.name)
+      ? field.name
+      : (byColumn.get(field.name) ?? field.name);
+    const prev = fields.get(name);
     // An undefined property must never erase an earlier value.
     const patch = Object.fromEntries(
       Object.entries(field).filter(([, v]) => v !== undefined),
     ) as typeof field;
-    fields.set(field.name, prev ? { ...prev, ...patch } : field);
+    fields.set(name, prev ? { ...prev, ...patch, name } : field);
   }
   return {
     ...existing,

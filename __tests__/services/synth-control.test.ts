@@ -141,6 +141,43 @@ describe("synth_control dispatcher", () => {
     expect(orphan).toMatchObject({ status: "rejected", reason: "no_project" });
   });
 
+  it("keeps database column names from an import through later record_model calls", async () => {
+    const { run } = fakeWorkspace();
+    await dispatch("import_schema", { paths: ["prisma/schema.prisma"] }, run);
+    const user = () =>
+      useSynthStudioStore
+        .getState()
+        .projects[projectId].model.entities.find((e) => e.id === "user")!;
+    const before = user().fields.length;
+    await dispatch("record_model", {
+      entities: [
+        {
+          name: "User",
+          evidence: ["prisma/schema.prisma"],
+          fields: [
+            { name: "firstName", type: "string", max_length: 50 },
+            // The agent read the database, not the Prisma model.
+            { name: "last_name", type: "string", max_length: 60 },
+            { name: "nickName", type: "string", column: "nick_name" },
+          ],
+        },
+      ],
+    });
+    const byName = new Map(user().fields.map((f) => [f.name, f]));
+    expect(byName.get("firstName")).toMatchObject({
+      column: "first_name",
+      maxLength: 50,
+    });
+    expect(byName.get("lastName")).toMatchObject({
+      column: "last_name",
+      maxLength: 60,
+    });
+    expect(byName.get("nickName")?.column).toBe("nick_name");
+    expect(user().fields).toHaveLength(before + 1);
+    const [described] = await dispatch("describe", undefined, run);
+    expect(JSON.stringify(described.model)).toContain("column=first_name");
+  });
+
   it("describe returns the project, shapes, built-in scenarios and the schema files it found", async () => {
     const { run } = fakeWorkspace();
     const [r] = await dispatch("describe", undefined, run);
