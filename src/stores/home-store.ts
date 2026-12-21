@@ -67,6 +67,4 @@ export const useHomeStore = create<HomeStore>()(
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("home-store", () => {
-  useHomeStore.persist.rehydrate();
-});
+registerCloudSyncedStore("home-store", useHomeStore);

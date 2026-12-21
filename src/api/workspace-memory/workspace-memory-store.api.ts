@@ -22,6 +22,7 @@
  * `memory-updater.ts`) -- `isolation.test.ts` greps for that too.
  */
 import type { MemoryRecord } from "#/lib/workspace-memory/types";
+import { onCloudSyncedReset } from "#/lib/data-platform/cloud-state-sync";
 import { queueSupabaseMemorySync } from "./workspace-memory-supabase-sync";
 
 const STORAGE_KEY = "neodevex_workspace_memory_v1";
@@ -72,6 +73,11 @@ function saveAll(map: MemoryMap): void {
 function notify(workspaceId: string): void {
   subscribers.get(workspaceId)?.forEach((callback) => callback());
 }
+
+onCloudSyncedReset(STORAGE_KEY, () => {
+  inMemoryFallback = null;
+  [...subscribers.keys()].forEach(notify);
+});
 
 /**
  * Keeps a workspace under the cap. Superseded records go first (they are

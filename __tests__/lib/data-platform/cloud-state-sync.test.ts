@@ -7,28 +7,52 @@ import {
 /** The `user_app_state` table: key to stored value. */
 const cloud = vi.hoisted(() => new Map<string, unknown>());
 
+/** Who is signed in; `null` is signed out. Each account has its own rows. */
+const session = vi.hoisted(() => ({
+  userId: "user-1" as string | null,
+  offline: false,
+  rowsOf: new Map<string, Map<string, unknown>>(),
+}));
+
 /** What the user does while a push is on its way. */
 const duringUpsert = vi.hoisted(() => ({ run: null as (() => void) | null }));
 
+/** The signed-in account's rows; `cloud` belongs to user-1. */
+const rows = vi.hoisted(() => () => {
+  if (session.userId === "user-1") return cloud;
+  const id = session.userId ?? "";
+  if (!session.rowsOf.has(id)) session.rowsOf.set(id, new Map());
+  return session.rowsOf.get(id)!;
+});
+
 vi.mock("#/lib/data-platform/client", () => ({
+  isSupabaseConfigured: true,
   supabase: {
     auth: {
       getSession: async () => ({
-        data: { session: { user: { id: "user-1", is_anonymous: false } } },
+        data: {
+          session: session.userId
+            ? { user: { id: session.userId, is_anonymous: false } }
+            : null,
+        },
       }),
+      signOut: async () => {
+        session.userId = null;
+        return { error: null };
+      },
     },
     from: () => ({
       select: () => ({
         in: async (_column: string, keys: string[]) => ({
           data: keys
-            .filter((key) => cloud.has(key))
-            .map((key) => ({ key, value: cloud.get(key) })),
-          error: null,
+            .filter((key) => rows().has(key))
+            .map((key) => ({ key, value: rows().get(key) })),
+          error: session.offline ? { message: "Failed to fetch" } : null,
         }),
       }),
-      upsert: async (rows: { key: string; value: unknown }[]) => {
+      upsert: async (sent: { key: string; value: unknown }[]) => {
         duringUpsert.run?.();
-        rows.forEach((row) => cloud.set(row.key, row.value));
+        sent.forEach((row) => rows().set(row.key, row.value));
         return { error: null };
       },
     }),
@@ -196,5 +220,104 @@ describe("a change made just before the page reloads", () => {
     await sync.pushCloudState();
 
     expect(idsIn(cloud.get(KEY))).toEqual(["a", "b", "c", "d"]);
+  });
+});
+
+describe("two people using the same browser", () => {
+  const KEY = "pinned-conversations";
+
+  /** One tab: the sync module, sign-out and a store that share it. */
+  const openTab = async () => {
+    vi.resetModules();
+    const sync = await import("#/lib/data-platform/cloud-state-sync");
+    const { signOutAndRedirect } =
+      await import("#/lib/data-platform/auth-flow");
+    const { usePinnedConversationsStore } =
+      await import("#/stores/pinned-conversations-store");
+    await sync.pullCloudState();
+    return {
+      pin: (id: string) =>
+        usePinnedConversationsStore.setState({
+          pinsByBackendId: { local: [id] },
+        }),
+      pins: () =>
+        usePinnedConversationsStore.getState().pinsByBackendId.local ?? [],
+      signOut: () => signOutAndRedirect(() => {}),
+      signIn: async (userId: string) => {
+        session.userId = userId;
+        await sync.pullCloudState();
+        await sync.pushCloudState();
+      },
+    };
+  };
+  const secondUsersRows = () =>
+    JSON.stringify([...(session.rowsOf.get("user-2") ?? new Map())]);
+
+  beforeEach(() => {
+    localStorage.clear();
+    cloud.clear();
+    session.rowsOf.clear();
+    session.userId = "user-1";
+    session.offline = false;
+  });
+
+  it("uploads the last changes at sign-out and leaves no copy behind", async () => {
+    const tab = await openTab();
+    tab.pin("first-users-chat");
+
+    await tab.signOut();
+
+    expect(JSON.stringify(cloud.get(KEY))).toContain("first-users-chat");
+    expect(JSON.stringify({ ...localStorage })).not.toContain(
+      "first-users-chat",
+    );
+    expect(tab.pins()).toEqual([]);
+
+    await tab.signIn("user-1");
+    expect(tab.pins()).toEqual(["first-users-chat"]);
+  });
+
+  it("keeps changes that could not be uploaded for their owner only", async () => {
+    const tab = await openTab();
+    tab.pin("first-users-chat");
+    session.offline = true;
+    await tab.signOut();
+    session.offline = false;
+
+    await tab.signIn("user-2");
+    expect(tab.pins()).toEqual([]);
+    expect(localStorage.getItem(KEY) ?? "").not.toContain("first-users-chat");
+    expect(secondUsersRows()).not.toContain("first-users-chat");
+    tab.pin("second-users-chat");
+    await tab.signOut();
+
+    await tab.signIn("user-1");
+    expect(tab.pins()).toEqual(["first-users-chat"]);
+    expect(JSON.stringify(cloud.get(KEY))).toContain("first-users-chat");
+    expect(JSON.stringify(cloud.get(KEY))).not.toContain("second-users-chat");
+  });
+
+  it("separates them when the session just ended and the page was reloaded", async () => {
+    (await openTab()).pin("first-users-chat");
+    session.userId = null;
+    await openTab();
+    session.userId = "user-2";
+
+    const tab = await openTab();
+    await tab.signIn("user-2");
+
+    expect(tab.pins()).toEqual([]);
+    expect(secondUsersRows()).not.toContain("first-users-chat");
+  });
+
+  it("gives work done before the first sign-in to the account that signs in", async () => {
+    session.userId = null;
+    const tab = await openTab();
+    tab.pin("made-while-signed-out");
+
+    await tab.signIn("user-1");
+
+    expect(tab.pins()).toEqual(["made-while-signed-out"]);
+    expect(JSON.stringify(cloud.get(KEY))).toContain("made-while-signed-out");
   });
 });

@@ -458,9 +458,7 @@ export { newBotId, BOT_MODULES };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore(BOTS_STORAGE_KEY, () => {
-  useBotsStore.persist.rehydrate();
-});
+registerCloudSyncedStore(BOTS_STORAGE_KEY, useBotsStore);
 
 // Another tab of the same browser wrote the store: without this, this tab's
 // older copy would overwrite what that tab just recorded.

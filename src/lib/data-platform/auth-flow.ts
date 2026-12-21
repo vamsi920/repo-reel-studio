@@ -1,5 +1,6 @@
 import { clearConversationListCache } from "#/lib/conversation-list-cache";
 import { supabase, isSupabaseConfigured } from "./client";
+import { flushCloudState, forgetUploadedState } from "./cloud-state-sync";
 
 /**
  * Seed domain for this deployment. Kept only as the value the
@@ -220,7 +221,9 @@ export async function signOutAndRedirect(
   // Conversation titles must not outlive the session on a shared computer.
   clearConversationListCache();
   if (isSupabaseConfigured && supabase) {
+    await flushCloudState();
     await supabase.auth.signOut();
+    await forgetUploadedState();
   }
   navigate("/login", { replace: true });
 }

@@ -86,6 +86,7 @@ export const useArchivedConversationsStore =
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore(ARCHIVED_CONVERSATIONS_STORAGE_KEY, () => {
-  useArchivedConversationsStore.persist.rehydrate();
-});
+registerCloudSyncedStore(
+  ARCHIVED_CONVERSATIONS_STORAGE_KEY,
+  useArchivedConversationsStore,
+);

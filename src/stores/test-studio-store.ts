@@ -482,6 +482,4 @@ export { newId as newTestId };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("openhands-test-studio", () => {
-  useTestStudioStore.persist.rehydrate();
-});
+registerCloudSyncedStore("openhands-test-studio", useTestStudioStore);

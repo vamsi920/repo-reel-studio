@@ -1,3 +1,4 @@
+import type { Mutate, StoreApi } from "zustand";
 import { supabase } from "#/lib/data-platform/client";
 
 /**
@@ -10,6 +11,10 @@ import { supabase } from "#/lib/data-platform/client";
  * the cloud copies are merged in. Records keyed by id (projects,
  * conversations) merge per entry, newer `updatedAt` wins, and an entry
  * deleted on one side is not brought back by the other.
+ *
+ * The local copies belong to one account (`OWNER_KEY`). Signing out uploads
+ * and removes them; what could not be uploaded is set aside for its owner
+ * when somebody else signs in, never shown to or uploaded for them.
  */
 export const CLOUD_SYNCED_KEYS = [
   "openhands-test-studio",
@@ -28,7 +33,12 @@ export const CLOUD_SYNCED_KEYS = [
 
 const TABLE = "user_app_state";
 const BASE_PREFIX = "neodevex-cloud-sync-base:";
+/** Id of the account the local copies belong to; absent before a sign-in. */
+const OWNER_KEY = "neodevex-cloud-sync-owner";
+const SET_ASIDE_PREFIX = "neodevex-cloud-sync-kept:";
 const PUSH_INTERVAL_MS = 4000;
+/** Signing out must not hang on a slow or missing connection. */
+const SIGN_OUT_FLUSH_MS = 5000;
 /** Rows above this are not pushed (a runaway store must not hit the DB). */
 const MAX_VALUE_BYTES = 2_000_000;
 
@@ -38,10 +48,33 @@ type Json = Record<string, unknown>;
 type SyncBase = Record<string, string[]>;
 
 const rehydrators = new Map<string, () => void>();
+const resetters = new Map<string, () => void>();
 
-/** Stores call this so a merged cloud copy reaches their in-memory state. */
-export function registerCloudSyncedStore(key: string, rehydrate: () => void) {
-  rehydrators.set(key, rehydrate);
+/** Called when the local copy of `key` leaves this browser. */
+export function onCloudSyncedReset(key: string, reset: () => void) {
+  resetters.set(key, reset);
+}
+
+/**
+ * Stores call this so a merged cloud copy reaches their in-memory state, and
+ * so that state goes away with the account it belongs to.
+ */
+export function registerCloudSyncedStore<S, P>(
+  key: string,
+  store: Mutate<StoreApi<S>, [["zustand/persist", P]]>,
+) {
+  rehydrators.set(key, () => {
+    store.persist.rehydrate();
+  });
+  onCloudSyncedReset(key, () => {
+    const { storage } = store.persist.getOptions();
+    // In memory only: saving the empty state would undo the removal.
+    store.persist.setOptions({
+      storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+    store.setState(store.getInitialState(), true);
+    store.persist.setOptions({ storage });
+  });
 }
 
 function isPlainObject(value: unknown): value is Json {
@@ -244,16 +277,91 @@ async function signedInUserId(): Promise<string | null> {
 const lastPushed = new Map<string, string>();
 let pulling: Promise<void> | null = null;
 
+/** Whether the signed-in account's cloud row holds this exact copy. */
+function isUploaded(key: string): boolean {
+  const raw = localStorage.getItem(key);
+  return (
+    raw !== null && raw.length <= MAX_VALUE_BYTES && raw === lastPushed.get(key)
+  );
+}
+
+function removeLocal(key: string) {
+  localStorage.removeItem(key);
+  localStorage.removeItem(BASE_PREFIX + key);
+  resetters.get(key)?.();
+}
+
+function moveItem(from: string, to: string) {
+  const raw = localStorage.getItem(from);
+  if (raw === null) return;
+  // Removed first, so the move needs no room for a second copy.
+  localStorage.removeItem(from);
+  try {
+    localStorage.setItem(to, raw);
+  } catch (e) {
+    console.warn("[cloud-sync] could not keep", from, e);
+  }
+}
+
+/**
+ * Makes the local copies `userId`'s before anything reads or uploads them for
+ * that account. Another account's copies are set aside, and this account's
+ * own come back. Copies without an owner were made before any sign-in and go
+ * to whoever signs in first.
+ */
+function claimLocalState(userId: string) {
+  const owner = localStorage.getItem(OWNER_KEY);
+  if (owner === userId) return;
+  if (owner) {
+    const setAside = (id: string, key: string) =>
+      `${SET_ASIDE_PREFIX}${id}:${key}`;
+    for (const key of CLOUD_SYNCED_KEYS) {
+      if (!isUploaded(key)) {
+        moveItem(key, setAside(owner, key));
+        moveItem(BASE_PREFIX + key, setAside(owner, BASE_PREFIX + key));
+      }
+      removeLocal(key);
+    }
+    for (const key of CLOUD_SYNCED_KEYS) {
+      moveItem(setAside(userId, BASE_PREFIX + key), BASE_PREFIX + key);
+      moveItem(setAside(userId, key), key);
+      if (localStorage.getItem(key) !== null) rehydrators.get(key)?.();
+    }
+  }
+  lastPushed.clear();
+  // Never leave the previous owner's name on the new owner's data.
+  localStorage.removeItem(OWNER_KEY);
+  try {
+    localStorage.setItem(OWNER_KEY, userId);
+  } catch {
+    // quota: claimed again on the next pull or push
+  }
+}
+
+/** False once somebody signed out or switched account during a request. */
+async function isStillFor(userId: string): Promise<boolean> {
+  const owner = localStorage.getItem(OWNER_KEY);
+  return (
+    (owner === null || owner === userId) && (await signedInUserId()) === userId
+  );
+}
+
 /** Merges every cloud copy into localStorage and rehydrates the stores. */
 export function pullCloudState(): Promise<void> {
   if (!pulling) {
+    let accountChanged = false;
     pulling = (async () => {
       const userId = await signedInUserId();
       if (!userId || !supabase) return;
+      claimLocalState(userId);
       const { data, error } = await supabase
         .from(TABLE)
         .select("key, value, updated_at")
         .in("key", [...CLOUD_SYNCED_KEYS]);
+      if (!(await isStillFor(userId))) {
+        accountChanged = true;
+        return;
+      }
       if (error) {
         console.warn("[cloud-sync] pull failed", error.message);
         return;
@@ -281,9 +389,11 @@ export function pullCloudState(): Promise<void> {
         // Push next tick only if local holds something the cloud lacks.
         lastPushed.set(key, remote ? JSON.stringify(remote) : "");
       }
-    })().finally(() => {
-      pulling = null;
-    });
+    })()
+      .finally(() => {
+        pulling = null;
+      })
+      .then(() => (accountChanged ? pullCloudState() : undefined));
   }
   return pulling;
 }
@@ -295,6 +405,7 @@ export function pullCloudState(): Promise<void> {
 export async function pushCloudState(): Promise<void> {
   const userId = await signedInUserId();
   if (!userId || !supabase || pulling) return;
+  if (localStorage.getItem(OWNER_KEY) !== userId) claimLocalState(userId);
   const changed = CLOUD_SYNCED_KEYS.filter((key) => {
     const raw = localStorage.getItem(key);
     if (!raw || raw === lastPushed.get(key)) return false;
@@ -312,6 +423,7 @@ export async function pushCloudState(): Promise<void> {
     .from(TABLE)
     .select("key, value")
     .in("key", changed);
+  if (!(await isStillFor(userId))) return;
   if (readError) {
     console.warn("[cloud-sync] push read failed", readError.message);
     return;
@@ -364,6 +476,31 @@ export async function pushCloudState(): Promise<void> {
   }
 }
 
+/** Uploads what is still local, before the session that may do so ends. */
+export async function flushCloudState(): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    (async () => {
+      await pulling;
+      await pushCloudState();
+    })().catch(() => {}),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, SIGN_OUT_FLUSH_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+}
+
+/**
+ * After a sign-out: removes the copies the cloud also has. The others stay,
+ * bound to their owner. Never call it with a live session, or the emptied
+ * stores could be uploaded as deletions.
+ */
+export async function forgetUploadedState(): Promise<void> {
+  if (await signedInUserId()) return;
+  CLOUD_SYNCED_KEYS.filter(isUploaded).forEach(removeLocal);
+}
+
 /** Starts the pull-on-sign-in + periodic push loop. Returns a stop function. */
 export function startCloudStateSync(): () => void {
   if (!supabase) return () => {};
@@ -381,11 +518,18 @@ export function startCloudStateSync(): () => void {
   // another tab writes it.
   const synced = new Set<string>(CLOUD_SYNCED_KEYS);
   const onStorage = (event: StorageEvent) => {
-    if (event.key && synced.has(event.key)) rehydrators.get(event.key)?.();
+    if (!event.key || !synced.has(event.key)) return;
+    // Removed: the other tab signed out or switched account.
+    const update = event.newValue === null ? resetters : rehydrators;
+    update.get(event.key)?.();
   };
   window.addEventListener("storage", onStorage);
-  const { data } = supabase.auth.onAuthStateChange((event) => {
+  const { data } = supabase.auth.onAuthStateChange((event, session) => {
     if (event === "SIGNED_IN") {
+      // At once, before the app is drawn for the new account.
+      if (session && !session.user.is_anonymous) {
+        claimLocalState(session.user.id);
+      }
       lastPushed.clear();
       pullCloudState();
     }

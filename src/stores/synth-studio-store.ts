@@ -689,6 +689,4 @@ export { newId as newSynthId };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("openhands-synth-studio", () => {
-  useSynthStudioStore.persist.rehydrate();
-});
+registerCloudSyncedStore("openhands-synth-studio", useSynthStudioStore);

@@ -97,6 +97,4 @@ export const usePinnedConversationsStore = create<PinnedConversationsStore>()(
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("pinned-conversations", () => {
-  usePinnedConversationsStore.persist.rehydrate();
-});
+registerCloudSyncedStore("pinned-conversations", usePinnedConversationsStore);

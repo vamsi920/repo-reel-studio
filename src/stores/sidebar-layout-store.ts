@@ -101,6 +101,4 @@ export const useSidebarLayoutStore = create<
   ),
 );
 
-registerCloudSyncedStore(SIDEBAR_LAYOUT_STORAGE_KEY, () => {
-  void useSidebarLayoutStore.persist.rehydrate();
-});
+registerCloudSyncedStore(SIDEBAR_LAYOUT_STORAGE_KEY, useSidebarLayoutStore);

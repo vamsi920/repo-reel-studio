@@ -471,6 +471,7 @@ export { newId as newModernizationId };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("openhands-modernization-studio", () => {
-  useModernizationStudioStore.persist.rehydrate();
-});
+registerCloudSyncedStore(
+  "openhands-modernization-studio",
+  useModernizationStudioStore,
+);

@@ -265,6 +265,4 @@ export const useOnboardingStudioStore = create<OnboardingStudioStore>()(
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore(STUDIO_STORAGE_KEY, () => {
-  useOnboardingStudioStore.persist.rehydrate();
-});
+registerCloudSyncedStore(STUDIO_STORAGE_KEY, useOnboardingStudioStore);
