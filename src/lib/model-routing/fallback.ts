@@ -22,13 +22,18 @@ export function classifyLlmError(
   code: string | null | undefined,
   detail: string | null | undefined,
 ): LlmErrorKind | null {
-  if (code && CODE_TO_KIND[code]) return CODE_TO_KIND[code];
+  const byCode = code ? CODE_TO_KIND[code] : undefined;
+  if (byCode && byCode !== "bad_request") return byCode;
   const text = detail ?? "";
   if (!text) return null;
   if (/RESOURCE_EXHAUSTED|RateLimitError|rate.?limit|quota|\b429\b/i.test(text))
     return "rate_limit";
   if (/context.?window|maximum context length|too many tokens/i.test(text))
     return "context_window";
+  // litellm reports some quota and context errors as a bad request, so only
+  // those two overrule that code; the looser patterns below would misread a
+  // genuinely malformed request ("Unknown parameter: timeout").
+  if (byCode) return byCode;
   if (
     /AuthenticationError|invalid api key|api key not valid|\b401\b/i.test(text)
   )

@@ -68,6 +68,13 @@ describe("fallback", () => {
     [null, "litellm.RateLimitError: RESOURCE_EXHAUSTED quota", "rate_limit"],
     [null, "503 Service Unavailable: model overloaded", "unavailable"],
     [null, "tool output was malformed", null],
+    // litellm reports some Gemini quota errors as a bad request.
+    [
+      "LLMBadRequestError",
+      'litellm.BadRequestError: GeminiException - {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}}',
+      "rate_limit",
+    ],
+    ["LLMBadRequestError", "Unknown parameter: timeout", "bad_request"],
   ])("classifies code=%s detail=%s as %s", (code, detail, kind) => {
     expect(classifyLlmError(code, detail)).toBe(kind);
   });
