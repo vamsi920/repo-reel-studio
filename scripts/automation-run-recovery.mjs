@@ -25,7 +25,8 @@ export const MAX_ATTEMPTS = 2;
 export const RECOVERY_WINDOW_MS = 30 * 60 * 1000;
 const DEFAULT_DELAY_S = 30;
 const MAX_AUTOMATIONS = 100;
-const RUNS_PER_AUTOMATION = 5;
+/** A quota error fails a burst of runs at once; each one is to be resumed. */
+const RUNS_PER_AUTOMATION = 50;
 
 const TRANSIENT_ERROR =
   /\b(429|rate[ _-]?limit|RESOURCE_EXHAUSTED|quota|overloaded|50[234]|UNAVAILABLE|timed? ?out|ServiceUnavailable|InternalServerError|APIConnectionError)\b/i;

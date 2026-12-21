@@ -9,7 +9,7 @@ import {
   useAutomationPolicies,
   useSaveAutomationPolicy,
 } from "#/hooks/query/use-automation-policies";
-import { useAutomationRuns } from "#/hooks/query/use-automation-detail";
+import { useAutomationDailyRuns } from "#/hooks/query/use-automation-detail";
 import { windowSpend } from "#/utils/automation-guard-policy";
 import {
   displayErrorToast,
@@ -17,9 +17,6 @@ import {
 } from "#/utils/custom-toast-handlers";
 import type { AutomationPolicy } from "#/api/automation-policy-service";
 import { SectionCard } from "./section-card";
-
-/** Runs read to total the last 24 h; the guard reads the same page size. */
-const SPEND_WINDOW_RUNS = 50;
 
 function formatUsd(amount: number) {
   return `$${amount.toFixed(2)}`;
@@ -42,10 +39,7 @@ interface LimitsSectionProps {
 export function LimitsSection({ automationId }: LimitsSectionProps) {
   const { t, i18n } = useTranslation("openhands");
   const { data } = useAutomationPolicies();
-  const { data: runsData, dataUpdatedAt } = useAutomationRuns({
-    id: automationId,
-    limit: SPEND_WINDOW_RUNS,
-  });
+  const { data: runs, dataUpdatedAt } = useAutomationDailyRuns(automationId);
   const saveMutation = useSaveAutomationPolicy();
 
   const policy = data?.policies.automations?.[automationId] ?? undefined;
@@ -69,8 +63,8 @@ export function LimitsSection({ automationId }: LimitsSectionProps) {
 
   // As of when the runs were fetched, which keeps render pure.
   const spent = useMemo(
-    () => windowSpend(runsData?.runs ?? [], {}, dataUpdatedAt).spent,
-    [runsData, dataUpdatedAt],
+    () => windowSpend(runs ?? [], {}, dataUpdatedAt).spent,
+    [runs, dataUpdatedAt],
   );
 
   const handleSave = () => {

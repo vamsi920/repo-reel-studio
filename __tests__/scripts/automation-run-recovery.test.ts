@@ -18,7 +18,13 @@ function setup({
   status = "error",
   detail = QUOTA_ERROR,
   completedAt = "2026-10-08T17:59:00Z",
-}: { status?: string; detail?: string; completedAt?: string } = {}) {
+  newerRuns = 0,
+}: {
+  status?: string;
+  detail?: string;
+  completedAt?: string;
+  newerRuns?: number;
+} = {}) {
   const resumed: string[] = [];
   const state: Record<string, unknown> = {};
   const reply = (data: unknown) => ({
@@ -36,13 +42,17 @@ function setup({
     if (url.includes("/auto-1/runs?"))
       return reply({
         runs: [
+          ...Array.from({ length: newerRuns }, (_, i) => ({
+            id: `newer-${i}`,
+            status: "COMPLETED",
+          })),
           {
             id: "run-1",
             status: "FAILED",
             conversation_id: "conv-1",
             completed_at: completedAt,
           },
-        ],
+        ].slice(0, Number(new URL(url).searchParams.get("limit"))),
       });
     if (url.includes("/events/search"))
       return reply({ items: [{ kind: "ConversationErrorEvent", detail }] });
@@ -85,6 +95,14 @@ describe("automation run recovery", () => {
     await recovery.tick(); // still "error", but the next attempt must wait longer.
 
     expect(resumed).toEqual(["http://agent/api/conversations/conv-1/run"]);
+  });
+
+  it("still resumes a failed run after a burst of newer ones", async () => {
+    const { recovery, resumed } = setup({ newerRuns: 10 });
+
+    await recovery.tick();
+
+    expect(resumed).toHaveLength(1);
   });
 
   it("stops after the attempt limit", async () => {

@@ -29,6 +29,15 @@ vi.mock("#/api/automation-service/automation-service.api", () => ({
   default: { getAutomationRuns: vi.fn() },
 }));
 
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("react-i18next")>()),
+  useTranslation: () => ({
+    t: (key: string, values?: { amount?: string }) =>
+      values?.amount ? `${key} ${values.amount}` : key,
+    i18n: { language: "en", exists: () => false },
+  }),
+}));
+
 vi.mock("#/utils/custom-toast-handlers", () => ({
   displayErrorToast: vi.fn(),
   displaySuccessToast: vi.fn(),
@@ -105,6 +114,37 @@ describe("LimitsSection", () => {
     await waitFor(() =>
       expect(screen.getByTestId("automation-limits-spent")).toHaveTextContent(
         I18nKey.AUTOMATIONS$LIMITS$SPENT,
+      ),
+    );
+  });
+
+  it("adds up every run of the last 24 h, not only the newest page", async () => {
+    vi.mocked(AutomationPolicyService.get).mockResolvedValue({
+      policies: {},
+      guard: {},
+    });
+    const runs = Array.from({ length: 130 }, (_, i) => ({
+      id: `r${i}`,
+      status: AutomationRunStatus.COMPLETED,
+      conversation_id: null,
+      bash_command_id: null,
+      error_detail: null,
+      cost: 1,
+      started_at: new Date(Date.now() - i * 60_000).toISOString(),
+      completed_at: null,
+    }));
+    vi.mocked(AutomationService.getAutomationRuns).mockImplementation(
+      async (_id, limit = 50, offset = 0) => ({
+        runs: runs.slice(offset, offset + limit),
+        total: runs.length,
+      }),
+    );
+
+    renderWithBackend(<LimitsSection automationId="a1" />);
+
+    await waitFor(() =>
+      expect(screen.getByTestId("automation-limits-spent")).toHaveTextContent(
+        "$130.00",
       ),
     );
   });

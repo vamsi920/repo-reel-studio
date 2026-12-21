@@ -81,7 +81,7 @@ export function repoSlug(url) {
   const m = String(url)
     .trim()
     .match(
-      /^(?:https?:\/\/github\.com\/|git@github\.com:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/,
+      /^(?:https?:\/\/(?:www\.)?github\.com\/|git@github\.com:)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i,
     );
   return m ? `${m[1]}/${m[2]}` : null;
 }
@@ -128,22 +128,42 @@ export function buildGitHubEventTrigger(event, repo, match) {
 }
 
 /**
+ * The filter with every repository it compares against written the way GitHub
+ * writes it: `==` is case-sensitive, GitHub's names are not.
+ * @param {string | undefined} filter
+ * @param {(slug: string) => string} canonicalName
+ */
+function withCanonicalNames(filter, canonicalName) {
+  if (typeof filter !== "string") return filter;
+  return filter.replace(REPO_COMPARISON, (whole, start, text) => {
+    const slug = unliteral(text);
+    const name = slug === null ? null : canonicalName(slug);
+    return name === slug || name === null ? whole : start + literal(name);
+  });
+}
+
+/**
  * The automation's trigger scoped to its one GitHub repository, or null when
  * it needs no change: not a GitHub/CI event trigger, already scoped, or not
  * exactly one GitHub repository to scope to.
  * @param {{ trigger?: any, preset_metadata?: { repos?: { url?: string }[] } }} automation
+ * @param {(slug: string) => string} [canonicalName] GitHub's own spelling of
+ *   a repository, where it is known; applied to the whole filter
  * @returns {EventTrigger | null}
  */
-export function scopeTriggerToRepo(automation) {
+export function scopeTriggerToRepo(automation, canonicalName = (slug) => slug) {
   const trigger = automation.trigger;
   if (trigger?.type !== "event") return null;
   if (trigger.source !== "github" && trigger.source !== CI_SOURCE) return null;
   const slugs = (automation.preset_metadata?.repos ?? [])
     .map((r) => repoSlug(r.url))
     .filter(Boolean);
-  if (slugs.length !== 1) return null;
-  if (isScopedTo(trigger.filter, slugs[0])) return null;
-  return { ...trigger, filter: withRepoClause(trigger.filter, slugs[0]) };
+  let filter = withCanonicalNames(trigger.filter, canonicalName);
+  if (slugs.length === 1) {
+    const slug = canonicalName(slugs[0]);
+    if (!isScopedTo(filter, slug)) filter = withRepoClause(filter, slug);
+  }
+  return filter === trigger.filter ? null : { ...trigger, filter };
 }
 
 /**
@@ -176,7 +196,8 @@ function closingParenEnd(text, start) {
  * True only when the filter is exactly the repository clause, or the clause
  * AND one parenthesised condition (the shape `withRepoClause` writes). A
  * filter that merely mentions `repository.full_name` (an exclusion, an OR)
- * still matches other repositories, so it is not scoped.
+ * still matches other repositories, so it is not scoped. Letter case is
+ * ignored, as GitHub does: the same repository must not be added twice.
  * @param {unknown} filter
  * @param {string} slug
  */
@@ -184,9 +205,10 @@ function isScopedTo(filter, slug) {
   if (typeof filter !== "string") return false;
   const text = filter.trim();
   const clause = repoClause(slug);
-  if (text === clause) return true;
+  if (text.toLowerCase() === clause.toLowerCase()) return true;
   const prefix = `${clause} && (`;
-  if (!text.startsWith(prefix)) return false;
+  if (text.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase())
+    return false;
   return closingParenEnd(text, prefix.length - 1) === text.length;
 }
 
@@ -210,6 +232,11 @@ function unliteral(text) {
 }
 
 const LITERAL = "('(?:[^'\\\\]|\\\\.)*'|`(?:[^`\\\\]|\\\\.)*`)";
+
+const REPO_COMPARISON = new RegExp(
+  `(repository\\.full_name\\s*==\\s*)${LITERAL}`,
+  "gs",
+);
 
 /** @type {Record<GitHubTriggerEvent, RegExp>} */
 const MATCH_PATTERNS = {

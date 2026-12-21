@@ -610,3 +610,226 @@ describe("github event bridge delivery when something fails", () => {
     expect(patched).toContain("/api/automation/v1/good");
   });
 });
+
+describe("github event bridge: which events a repository starts with", () => {
+  const minutesAgo = (m: number) =>
+    new Date(Date.now() - m * 60_000).toISOString();
+  const watching = (url: string, filterRepo: string) => ({
+    id: "a1",
+    name: "Triage",
+    enabled: true,
+    org_id: "o1",
+    trigger: {
+      type: "event",
+      source: "github",
+      on: "issues.opened",
+      filter: `repository.full_name == '${filterRepo}'`,
+    },
+    preset_metadata: { repos: [{ url }] },
+  });
+  const issue = (id: number, createdAt: string) => ({
+    id,
+    number: id,
+    title: "Bug",
+    created_at: createdAt,
+    user: USER,
+  });
+
+  /**
+   * A service that keeps the triggers it is sent and a GitHub that, like the
+   * real one, finds `acme/app` under any spelling and under its former name.
+   */
+  function setup(
+    automation = watching("https://github.com/acme/app", "acme/app"),
+  ) {
+    const automations = [automation];
+    const issues: ReturnType<typeof issue>[] = [];
+    const runs: Record<string, unknown>[] = [];
+    /** What was delivered, with the trigger filter in force at that moment. */
+    const delivered: { id?: number; run?: number; filter: string }[] = [];
+    const statePath = join(
+      mkdtempSync(join(tmpdir(), "bridge-")),
+      "state.json",
+    );
+    const reply = (status: number, data: unknown) => ({
+      ok: status < 400,
+      status,
+      text: async () => JSON.stringify(data),
+    });
+    const fetchImpl = async (
+      url: string,
+      init: { method?: string; body?: string } = {},
+    ) => {
+      if (init.method === "PATCH" && url.startsWith("http://auto")) {
+        const target = automations.find((a) => url.endsWith(`/${a.id}`));
+        Object.assign(target ?? {}, JSON.parse(init.body ?? "{}"));
+        return reply(200, {});
+      }
+      if (url.includes("/v1/webhooks"))
+        return reply(200, { webhook_secret: "ci" });
+      if (url.includes("/v1/events/")) {
+        const body = JSON.parse(init.body ?? "{}");
+        delivered.push({
+          id: body.payload?.issue?.id,
+          run: body.workflow_run?.id,
+          filter: automations[0].trigger.filter,
+        });
+        return reply(200, { matched: 1 });
+      }
+      if (url.includes("/api/automation/v1?"))
+        return reply(200, { automations });
+      if (url.startsWith("http://auto")) return reply(200, { runs: [] });
+      const repoPath =
+        /^https:\/\/api\.github\.com\/repos\/(?:acme\/app|acme\/old-app)([^?]*)/i.exec(
+          url,
+        );
+      if (!repoPath) return reply(200, {});
+      const bodies: Record<string, unknown> = {
+        "": REPO,
+        "/issues": issues,
+        "/issues/comments": [],
+        "/pulls": [],
+        "/branches/main": { commit: { sha: "abc" } },
+        "/actions/runs": { workflow_runs: runs },
+      };
+      return reply(200, bodies[repoPath[1]]);
+    };
+    const start = () =>
+      createBridge(
+        {
+          AUTOMATION_URL: "http://auto",
+          AGENT_SERVER_URL: "http://agent",
+          AUTOMATION_WEBHOOK_SECRET: "s",
+          GITHUB_TOKEN: "gho_ok",
+          HOME: tmpdir(),
+          GITHUB_BRIDGE_STATE: statePath,
+        },
+        fetchImpl as unknown as typeof fetch,
+        { log: () => {}, error: () => {} },
+      );
+    return { automations, issues, runs, delivered, start };
+  }
+
+  it("never sends what happened before the repository was added, also after a restart", async () => {
+    const { issues, delivered, start } = setup();
+    issues.push(issue(1, minutesAgo(5)));
+
+    const bridge = start();
+    await bridge.tick();
+    await bridge.tick();
+    await start().tick();
+
+    expect(delivered).toEqual([]);
+  });
+
+  it("sends an issue opened between adding the repository and the first poll of it", async () => {
+    const { automations, issues, delivered, start } = setup();
+    const added = automations.pop()!;
+    const bridge = start();
+    await bridge.tick();
+
+    automations.push(added);
+    issues.push(issue(2, new Date().toISOString()));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.id)).toEqual([2]);
+  });
+
+  it("sends what a known repository did while the bridge was not running", async () => {
+    const { issues, delivered, start } = setup();
+    const bridge = start();
+    bridge.state.repos["acme/app"] = {
+      since: minutesAgo(60),
+      watchedFrom: minutesAgo(600),
+      seen: [],
+      head: "abc",
+    };
+    issues.push(issue(3, minutesAgo(30)));
+
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.id)).toEqual([3]);
+  });
+
+  it("does not send what piled up while the automation was switched off", async () => {
+    const { automations, issues, delivered, start } = setup();
+    const bridge = start();
+    bridge.state.repos["acme/app"] = {
+      since: minutesAgo(600),
+      seen: [],
+      head: "abc",
+    };
+    automations[0].enabled = false;
+    await bridge.tick();
+
+    issues.push(issue(4, minutesAgo(300)));
+    automations[0].enabled = true;
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered).toEqual([]);
+  });
+
+  it.each([
+    ["another letter case", "https://GitHub.com/Acme/App", "Acme/App"],
+    ["a former name", "acme/old-app", "acme/old-app"],
+    ["a filter already right", "Acme/App", "acme/app"],
+  ])(
+    "matches a repository entered with %s before its events are sent",
+    async (_label, url, filterRepo) => {
+      const { automations, issues, delivered, start } = setup(
+        watching(url, filterRepo),
+      );
+      const bridge = start();
+      bridge.state.repos[filterRepo] = {
+        since: minutesAgo(1),
+        seen: [],
+        head: "abc",
+      };
+      issues.push(issue(5, minutesAgo(2)));
+
+      await bridge.tick();
+      await bridge.tick();
+      await start().tick();
+
+      const filter = "repository.full_name == 'acme/app'";
+      expect(delivered).toEqual([{ id: 5, run: undefined, filter }]);
+      expect(automations[0].trigger.filter).toBe(filter);
+    },
+  );
+
+  it("sends an event once when two automations spell the repository differently", async () => {
+    const { automations, issues, delivered, start } = setup();
+    automations.push({ ...watching("Acme/App", "Acme/App"), id: "a2" });
+    const bridge = start();
+    await bridge.tick();
+    issues.push(issue(6, new Date().toISOString()));
+
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.id)).toEqual([6]);
+  });
+
+  it("reports a CI run again when its re-run fails too", async () => {
+    const { runs, delivered, start } = setup();
+    const bridge = start();
+    bridge.state.repos["acme/app"] = {
+      since: minutesAgo(1),
+      seen: [],
+      head: "abc",
+    };
+    const run = { id: 77, conclusion: "failure", updated_at: minutesAgo(3) };
+    runs.push({ ...run, run_attempt: 1 });
+    await bridge.tick();
+
+    runs[0] = { ...run, run_attempt: 2, updated_at: minutesAgo(1) };
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.run)).toEqual([77, 77]);
+  });
+});

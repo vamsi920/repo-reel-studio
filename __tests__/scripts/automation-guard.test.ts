@@ -343,4 +343,159 @@ describe("createAutomationGuard", () => {
       misc_settings_diff: { automation_guard: { paused: { "auto-1": null } } },
     });
   });
+
+  /** A service that pages its runs, newest first, like the real one. */
+  function pagedSetup(
+    policy: Record<string, unknown>,
+    runsByAutomation: Record<string, { id: string; [key: string]: unknown }[]>,
+  ) {
+    const writes: string[] = [];
+    const desktop: string[] = [];
+    const errors: string[] = [];
+    const pages: string[] = [];
+    const fetchImpl = async (url: string, init: { method?: string } = {}) => {
+      const reply = (data: unknown) => ({
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify(data),
+      });
+      const { pathname, searchParams } = new URL(url);
+      const limit = Number(searchParams.get("limit") ?? 50);
+      const offset = Number(searchParams.get("offset") ?? 0);
+      const page = <T>(items: T[]) => items.slice(offset, offset + limit);
+      const ids = Object.keys(runsByAutomation);
+      if (init.method) {
+        writes.push(`${init.method} ${pathname}`);
+        return reply({});
+      }
+      if (pathname === "/api/settings")
+        return reply({
+          misc_settings: {
+            automation_policies: {
+              automations: Object.fromEntries(ids.map((id) => [id, policy])),
+            },
+          },
+        });
+      if (pathname === "/api/automation/v1")
+        return reply({
+          automations: page(ids.map((id) => ({ id, name: id, enabled: true }))),
+        });
+      const runs = /\/v1\/([^/]+)\/runs$/.exec(pathname);
+      if (!runs) return reply({ items: [] });
+      pages.push(url);
+      return reply({ runs: page(runsByAutomation[runs[1]]) });
+    };
+    const guard = createAutomationGuard({
+      automationUrl: "http://auto",
+      agentUrl: "http://agent",
+      key: "k",
+      state: { guard: { since: minutesAgo(60 * 48), alerted: [] } },
+      save: () => {},
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      log: { log: () => {}, error: (m: string) => errors.push(m) },
+      now: () => NOW,
+      desktop: (title: string) => {
+        desktop.push(title);
+      },
+      alertWebhookEnv: "",
+    });
+    return { guard, writes, desktop, errors, pages };
+  }
+  const completedRuns = (count: number, everyMinutes: number, cost = 0.1) =>
+    Array.from({ length: count }, (_, i) => ({
+      id: `run-${i}`,
+      status: "COMPLETED",
+      cost,
+      created_at: minutesAgo((i + 1) * everyMinutes),
+    }));
+
+  it("counts every run of the last 24 h against the daily budget, not only the newest page", async () => {
+    // 120 runs of $0.10 in 20 h: $12 spent, of which the newest 50 are $5.
+    const { guard, writes } = pagedSetup(
+      { daily_budget_usd: 10 },
+      { "auto-1": completedRuns(120, 10) },
+    );
+
+    await guard.tick();
+
+    expect(writes).toContain("PATCH /api/automation/v1/auto-1");
+  });
+
+  it("stops reading runs once they are older than the budget window", async () => {
+    const { guard, writes, pages } = pagedSetup(
+      { daily_budget_usd: 100 },
+      { "auto-1": completedRuns(1000, 20) },
+    );
+
+    await guard.tick();
+
+    // 72 runs fit in 24 h.
+    expect(pages).toHaveLength(2);
+    expect(writes).toEqual([]);
+  });
+
+  it("says so when an automation has more runs in the window than it reads", async () => {
+    const { guard, errors } = pagedSetup(
+      { daily_budget_usd: 10_000 },
+      { "auto-1": completedRuns(5000, 0.1) },
+    );
+
+    await guard.tick();
+
+    expect(errors.join("\n")).toMatch(/auto-1.*more than \d+ runs/);
+  });
+
+  it("enforces an hourly limit above one page of runs", async () => {
+    const live = {
+      id: "live",
+      status: "RUNNING",
+      created_at: minutesAgo(0.1),
+    };
+    const { guard, writes } = pagedSetup(
+      { max_runs_per_hour: 60 },
+      { "auto-1": [live, ...completedRuns(60, 0.9)] },
+    );
+
+    await guard.tick();
+
+    expect(writes).toContain("POST /api/automation/v1/runs/live/cancel");
+  });
+
+  it("guards automations beyond the first page of the list", async () => {
+    const { guard, writes } = pagedSetup(
+      { daily_budget_usd: 1 },
+      Object.fromEntries(
+        Array.from({ length: 101 }, (_, i) => [
+          `auto-${i}`,
+          i === 100 ? completedRuns(20, 1) : [],
+        ]),
+      ),
+    );
+
+    await guard.tick();
+
+    expect(writes).toContain("PATCH /api/automation/v1/auto-100");
+  });
+
+  it("alerts once per failed run however many automations are failing", async () => {
+    const { guard, desktop } = pagedSetup(
+      { max_runs_per_hour: 100 },
+      Object.fromEntries(
+        Array.from({ length: 12 }, (_, a) => [
+          `auto-${a}`,
+          completedRuns(50, 5).map((run) => ({
+            ...run,
+            id: `auto-${a}-${run.id}`,
+            status: "FAILED",
+            completed_at: run.created_at,
+          })),
+        ]),
+      ),
+    );
+
+    await guard.tick();
+    await guard.tick();
+
+    expect(desktop).toHaveLength(600);
+  });
 });

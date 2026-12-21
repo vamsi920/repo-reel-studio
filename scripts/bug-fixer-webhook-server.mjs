@@ -157,6 +157,7 @@ function parseJiraIssueEvent(payload) {
  * project. The service keeps repositories in `preset_metadata.repos`, not in
  * a top-level `repository` (that is filled in client-side only), and a Jira
  * Bug Fixer names its project in the trigger filter, not as a repository.
+ * GitHub repository names ignore letter case.
  */
 export function automationTargets(automation, source, key) {
   if (source === "jira") {
@@ -164,29 +165,37 @@ export function automationTargets(automation, source, key) {
   }
   const repos = automation.preset_metadata?.repos ?? [];
   const slugs = [automation.repository, ...repos.map((r) => r.url)].map((u) =>
-    repoSlug(u),
+    repoSlug(u)?.toLowerCase(),
   );
-  return slugs.includes(repoSlug(key));
+  const wanted = repoSlug(key)?.toLowerCase();
+  return !!wanted && slugs.includes(wanted);
 }
 
-async function findAndDispatchAutomation(source, repository, issueRef) {
-  const headers = { "X-Session-API-Key": sessionApiKey() };
+/** The service refuses a page of more than 100 (422). */
+const AUTOMATIONS_PER_PAGE = 100;
 
-  const listRes = await fetch(
-    `${AGENT_CANVAS_URL}/api/automation/v1?limit=200`,
-    {
-      headers,
-    },
-  );
-  if (!listRes.ok) {
-    throw new Error(
-      `Failed to list automations: ${listRes.status} ${await listRes.text()}`,
+async function listAutomations(headers) {
+  const all = [];
+  for (let offset = 0; offset < 1000; offset += AUTOMATIONS_PER_PAGE) {
+    const res = await fetch(
+      `${AGENT_CANVAS_URL}/api/automation/v1?limit=${AUTOMATIONS_PER_PAGE}&offset=${offset}`,
+      { headers },
     );
+    if (!res.ok) {
+      throw new Error(
+        `Failed to list automations: ${res.status} ${await res.text()}`,
+      );
+    }
+    const items = (await res.json()).automations ?? [];
+    all.push(...items);
+    if (items.length < AUTOMATIONS_PER_PAGE) break;
   }
-  const listBody = await listRes.json();
-  const automations = Array.isArray(listBody)
-    ? listBody
-    : (listBody.automations ?? []);
+  return all;
+}
+
+export async function findAndDispatchAutomation(source, repository, issueRef) {
+  const headers = { "X-Session-API-Key": sessionApiKey() };
+  const automations = await listAutomations(headers);
 
   const matches = automations.filter(
     (a) =>

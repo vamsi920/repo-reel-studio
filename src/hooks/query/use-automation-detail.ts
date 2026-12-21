@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import { getErrorStatus } from "#/hooks/query/use-settings";
+import { readRunsSince } from "#/utils/automation-guard-policy";
 import {
   AutomationRunStatus,
   type AutomationRunsResponse,
@@ -94,5 +95,42 @@ export function useAutomationRuns(options: UseAutomationRunsOptions) {
       );
       return hasInFlightRun ? 3000 : false;
     },
+  });
+}
+
+/**
+ * Every run of the last 24 h, which is what a daily budget counts. One page
+ * is not enough: a busy automation showed less spend than it had.
+ */
+export function useAutomationDailyRuns(id: string) {
+  const active = useActiveBackend();
+  return useQuery({
+    queryKey: [
+      ...AUTOMATION_RUNS_QUERY_KEY,
+      id,
+      "last-day",
+      active.backend.id,
+      active.orgId,
+      active.backend.connectionRevision ?? 0,
+    ],
+    queryFn: async () => {
+      const { runs } = await readRunsSince(
+        async (limit, offset) =>
+          (await AutomationService.getAutomationRuns(id, limit, offset)).runs,
+        Date.now(),
+      );
+      return runs;
+    },
+    staleTime: 60 * 1000,
+    enabled: !!id,
+    // A run reports its cost when it ends.
+    refetchInterval: (query) =>
+      query.state.data?.some(
+        (run) =>
+          run.status === AutomationRunStatus.PENDING ||
+          run.status === AutomationRunStatus.RUNNING,
+      )
+        ? 15_000
+        : false,
   });
 }

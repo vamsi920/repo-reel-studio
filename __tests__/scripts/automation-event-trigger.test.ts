@@ -116,6 +116,45 @@ describe("scopeTriggerToRepo", () => {
   });
 });
 
+describe("scopeTriggerToRepo with GitHub's own spelling", () => {
+  const canonical = (slug: string) =>
+    ["acme/app", "acme/old-app"].includes(slug.toLowerCase())
+      ? "acme/app"
+      : slug;
+
+  // GitHub names ignore case, JMESPath's == does not.
+  it("does not scope a second time a filter that differs only in case", () => {
+    expect(
+      scopeTriggerToRepo({
+        trigger: buildGitHubEventTrigger("push", "acme/app", "main"),
+        preset_metadata: { repos: [{ url: "Acme/App" }] },
+      }),
+    ).toBeNull();
+  });
+
+  it("writes the canonical name everywhere the filter compares it, and nowhere else", () => {
+    const scoped = scopeTriggerToRepo(
+      {
+        trigger: {
+          type: "event",
+          source: "github",
+          on: "issues.opened",
+          filter:
+            "repository.full_name=='Acme/App' || repository.full_name == 'acme/old-app' || issue.title == 'Acme/App'",
+        },
+        preset_metadata: {
+          repos: [{ url: "Acme/App" }, { url: "acme/web" }],
+        },
+      },
+      canonical,
+    );
+
+    expect(scoped?.filter).toBe(
+      "repository.full_name=='acme/app' || repository.full_name == 'acme/app' || issue.title == 'Acme/App'",
+    );
+  });
+});
+
 describe("parseGitHubEventTrigger", () => {
   it.each([
     ["issue_opened", ""],

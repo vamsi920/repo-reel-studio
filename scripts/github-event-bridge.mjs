@@ -207,6 +207,16 @@ export function createBridge(
     env.GITHUB_BRIDGE_STATE ??
     `${env.HOME}/.openhands/agent-canvas/github-bridge-state.json`;
   const state = loadState(statePath);
+  state.repos ??= {};
+  /** Lower-cased name a user entered -> GitHub's own name, where they differ. */
+  state.repoNames ??= {};
+  /** When the previous tick read the automations; null right after a start. */
+  let previousListing = null;
+
+  /** @param {string} slug */
+  function canonicalName(slug) {
+    return state.repoNames[slug.toLowerCase()] ?? slug;
+  }
 
   /**
    * Conditional GitHub GET: GitHub answers 304 when nothing changed, and 304s
@@ -401,21 +411,87 @@ export function createBridge(
     }
   }
 
-  async function pollRepo(slug, orgId, token, nowIso) {
+  /** Files a repository's cursor under another name, unless that has one. */
+  function moveRepoState(from, to) {
+    if (from === to || !state.repos[from]) return;
+    state.repos[to] ??= state.repos[from];
+    delete state.repos[from];
+  }
+
+  /**
+   * A repository no enabled automation watches any more starts over when one
+   * does again. With its old cursor kept, switching an automation back on
+   * started a run for everything that had happened in the meantime.
+   */
+  function forgetUnwatched(slugs) {
+    const watched = new Set(
+      [...slugs, ...slugs.map(canonicalName)].map((s) => s.toLowerCase()),
+    );
+    let changed = false;
+    for (const name of Object.keys(state.repos)) {
+      if (watched.has(name.toLowerCase())) continue;
+      delete state.repos[name];
+      changed = true;
+    }
+    if (changed) saveState(statePath, state);
+  }
+
+  /**
+   * The watched repositories as GitHub knows them, one entry each however
+   * many ways automations spell them. Events carry GitHub's own name, so a
+   * trigger filter with another letter case or a former name never matched;
+   * those filters are corrected here, before any event is sent.
+   */
+  async function resolveRepos(repos, token, watchedFrom, nowIso) {
+    /** @type {Map<string, { orgId: string, repository: any }>} */
+    const resolved = new Map();
+    let learned = false;
+    for (const [slug, orgId] of repos) {
+      const known = canonicalName(slug);
+      moveRepoState(slug, known);
+      state.repos[known] ??= {
+        since: nowIso,
+        watchedFrom,
+        seen: [],
+        head: null,
+      };
+      try {
+        const repository = await githubGet(
+          `${GITHUB_API}/repos/${slug}`,
+          token,
+        );
+        const name = repository.full_name ?? known;
+        if (name !== known) {
+          state.repoNames[slug.toLowerCase()] = name;
+          // Renamed again: filters already carry the name it had until now.
+          // (Unless the entered name is a repository of its own once more.)
+          if (name.toLowerCase() !== slug.toLowerCase())
+            state.repoNames[known.toLowerCase()] = name;
+          learned = true;
+          moveRepoState(known, name);
+        }
+        resolved.set(name, { orgId, repository });
+      } catch (error) {
+        if (/-> 401\b/.test(error.message)) cachedToken = null;
+        log.error(`[github-bridge] ${slug}: ${error.message}`);
+      }
+    }
+    if (learned) await backfillAutomations();
+    return resolved;
+  }
+
+  async function pollRepo(slug, orgId, repository, token, nowIso) {
     const gh = (path) => githubGet(`${GITHUB_API}/repos/${slug}${path}`, token);
-    const isNewRepo = !state.repos[slug];
-    const repoState = (state.repos[slug] ??= {
-      since: nowIso,
-      seen: [],
-      head: null,
-    });
+    const repoState = state.repos[slug];
     const seen = new Set(repoState.seen);
-    const repository = await gh("");
-    // A repo seen for the first time starts at "now", so old activity never
-    // fires; after that each poll re-reads a window for late arrivals.
-    const since = isNewRepo
-      ? repoState.since
-      : new Date(Date.parse(repoState.since) - LOOKBACK_MS).toISOString();
+    // Each poll re-reads a window for late arrivals, but never reaches back
+    // to before the repo was watched: old activity must not fire.
+    const since = new Date(
+      Math.max(
+        Date.parse(repoState.since) - LOOKBACK_MS,
+        Date.parse(repoState.watchedFrom ?? "") || 0,
+      ),
+    ).toISOString();
 
     // Each read stands alone, and an item counts as sent only once the
     // backend took it. A failed read or post used to drop everything this
@@ -516,13 +592,18 @@ export function createBridge(
     });
     await attempt(async () => {
       const runs = await gh(`/actions/runs?status=completed&per_page=20`);
-      const failed = (runs.workflow_runs ?? []).filter((r) =>
-        ["failure", "timed_out"].includes(r.conclusion),
+      // A re-run keeps the run's id, and is a new event when it fails too.
+      const eventId = (run) =>
+        run.run_attempt > 1 ? `${run.id}:${run.run_attempt}` : String(run.id);
+      const failed = (runs.workflow_runs ?? []).filter(
+        (r) =>
+          ["failure", "timed_out"].includes(r.conclusion) &&
+          !seen.has(eventId(r)),
       );
-      for (const run of freshItems(failed, since, seen, "updated_at")) {
+      for (const run of freshItems(failed, since, new Set(), "updated_at")) {
         const payload = ciFailurePayload(run, repository);
         if (await deliver(CI_SOURCE, payload, `ci-run#${run.id}`))
-          remember(repoState, run.id);
+          remember(repoState, eventId(run));
       }
     });
 
@@ -567,13 +648,14 @@ export function createBridge(
   });
 
   /**
-   * Give every prompt automation the current delivery contract. The app's
+   * Give every prompt automation the current delivery contract, and every
+   * GitHub trigger its repository under the name GitHub uses. The app's
    * forms add it on save, but an automation created any other way -- by the
    * chat agent through the automation API, by curl, or by an older app
    * version -- would otherwise run without it: no RESULT line, so the app
    * cannot tell a delivered run from one that only claimed success.
    */
-  async function backfillDeliveryContract() {
+  async function backfillAutomations() {
     try {
       for (const a of await listAutomations()) {
         try {
@@ -599,7 +681,7 @@ export function createBridge(
     }
     // The service matches GitHub events by type and filter only, so an
     // unscoped trigger fires for every watched repository.
-    const trigger = scopeTriggerToRepo(a);
+    const trigger = scopeTriggerToRepo(a, canonicalName);
     if (trigger) patch.trigger = trigger;
     if (Object.keys(patch).length === 0) return;
     await json(`${automationUrl}/api/automation/v1/${a.id}`, {
@@ -622,7 +704,7 @@ export function createBridge(
   }
 
   async function tick() {
-    await backfillDeliveryContract();
+    await backfillAutomations();
     await recovery.tick();
     await guard.tick();
     await botCheckIns.tick();
@@ -635,6 +717,15 @@ export function createBridge(
     const nowIso = new Date().toISOString();
     try {
       const repos = watchedRepos(await listAutomations());
+      // An automation that is new since the previous tick was switched on
+      // after it, so that is where its repository starts.
+      // GitHub's times have no fraction, so an event of the same second counts.
+      const listedAt = Date.parse(previousListing ?? nowIso);
+      const watchedFrom = new Date(
+        Math.floor(listedAt / 1000) * 1000 - 1,
+      ).toISOString();
+      previousListing = nowIso;
+      forgetUnwatched([...repos.keys()]);
       if (repos.size === 0) return;
       const token = await githubToken();
       if (!token) {
@@ -643,9 +734,10 @@ export function createBridge(
         );
         return;
       }
-      for (const [slug, orgId] of repos) {
+      const resolved = await resolveRepos(repos, token, watchedFrom, nowIso);
+      for (const [slug, { orgId, repository }] of resolved) {
         try {
-          await pollRepo(slug, orgId, token, nowIso);
+          await pollRepo(slug, orgId, repository, token, nowIso);
         } catch (error) {
           if (/-> 401\b/.test(error.message)) cachedToken = null;
           log.error(`[github-bridge] ${slug}: ${error.message}`);

@@ -47,12 +47,20 @@ import {
   latestRunReport,
   parseRunOutcome,
 } from "./automation-delivery-contract.mjs";
-import { ACTIVE, decide } from "./automation-guard-policy.mjs";
+import {
+  ACTIVE,
+  decide,
+  policyWindowMs,
+  readRunsSince,
+} from "./automation-guard-policy.mjs";
 import { MAX_ATTEMPTS } from "./automation-run-recovery.mjs";
 
 export { decide, windowSpend } from "./automation-guard-policy.mjs";
 
-const RUNS_PER_AUTOMATION = 50;
+/** Only this many of an automation's newest runs are looked at for alerts. */
+const ALERT_RUNS = 50;
+const AUTOMATIONS_PER_PAGE = 100;
+const MAX_AUTOMATIONS = 1000;
 const QUIET_AFTER_MS = 2 * 60 * 60 * 1000;
 const MAX_CANCELLED_NOTES = 200;
 /** How long a resumed conversation may take to report that it is running. */
@@ -226,13 +234,27 @@ export function createAutomationGuard({
     }
   }
 
-  function wasAlerted(id) {
-    return guardState.alerted.includes(id);
+  // Per automation, and only for the runs still being read: a single capped
+  // list forgot runs that were still read, and alerted on them again on every
+  // tick. `alerted` is the list older versions wrote.
+  guardState.alertedRuns ??= {};
+
+  function wasAlerted(automationId, runId) {
+    return (
+      guardState.alerted?.includes(runId) ||
+      !!guardState.alertedRuns[automationId]?.includes(runId)
+    );
   }
 
-  function markAlerted(id) {
-    guardState.alerted.push(id);
-    if (guardState.alerted.length > 500) guardState.alerted.splice(0, 100);
+  function markAlerted(automationId, runId) {
+    (guardState.alertedRuns[automationId] ??= []).push(runId);
+  }
+
+  function forgetOldAlerts(automationId, runs) {
+    const known = guardState.alertedRuns[automationId];
+    if (!known) return;
+    const read = new Set(runs.map((run) => run.id));
+    guardState.alertedRuns[automationId] = known.filter((id) => read.has(id));
   }
 
   /** A failed run is still being retried by automation-run-recovery. */
@@ -263,7 +285,8 @@ export function createAutomationGuard({
     const link = appUrl ? `${appUrl}/automations/${automation.id}` : "";
     for (const run of runs) {
       const ended = Date.parse(run.completed_at ?? "");
-      if (!ended || ended < since || wasAlerted(run.id)) continue;
+      if (!ended || ended < since || wasAlerted(automation.id, run.id))
+        continue;
       if (
         run.status === "FAILED" &&
         (recovering(run.id) || (await lastRetryRunning(run)))
@@ -297,7 +320,7 @@ export function createAutomationGuard({
         if (outcome.kind === "delivered") delivered = outcome.url;
       }
       if (!failure && mode !== "all") {
-        markAlerted(run.id);
+        markAlerted(automation.id, run.id);
         continue;
       }
       const title = failure
@@ -324,11 +347,45 @@ export function createAutomationGuard({
         },
         alerts,
       );
-      markAlerted(run.id);
+      markAlerted(automation.id, run.id);
       log.log(
         `[automation-guard] alerted: ${title} (run ${run.id.slice(0, 8)})`,
       );
     }
+    forgetOldAlerts(automation.id, runs);
+  }
+
+  async function listAutomations() {
+    const all = [];
+    for (let offset = 0; offset < MAX_AUTOMATIONS; ) {
+      const page = await request(
+        `${automationUrl}/api/automation/v1?limit=${AUTOMATIONS_PER_PAGE}&offset=${offset}`,
+      );
+      const items = page?.automations ?? page?.items ?? [];
+      all.push(...items);
+      if (items.length < AUTOMATIONS_PER_PAGE) break;
+      offset += AUTOMATIONS_PER_PAGE;
+    }
+    return all;
+  }
+
+  /** The runs a policy counts; without one, the newest page for alerts. */
+  async function readRuns(automation, policy) {
+    const { runs, complete } = await readRunsSince(
+      async (limit, offset) =>
+        (
+          await request(
+            `${automationUrl}/api/automation/v1/${automation.id}/runs?limit=${limit}&offset=${offset}`,
+          )
+        )?.runs ?? [],
+      now(),
+      policyWindowMs(policy),
+    );
+    if (!complete)
+      log.error(
+        `[automation-guard] ${automation.id}: more than ${runs.length} runs in the window its limits cover; older ones are not counted`,
+      );
+    return runs;
   }
 
   async function enforce(automation, runs, policy, notes, alerts) {
@@ -433,14 +490,11 @@ export function createAutomationGuard({
       const policies = misc.automation_policies ?? {};
       const notes = misc.automation_guard ?? {};
       const alerts = policies.alerts ?? {};
-      const page = await request(
-        `${automationUrl}/api/automation/v1?limit=100`,
-      );
       /** @type {Record<string, unknown>} */
       const cancelled = {};
       /** @type {Record<string, unknown>} */
       const paused = {};
-      for (const automation of page?.automations ?? page?.items ?? []) {
+      for (const automation of await listAutomations()) {
         try {
           const policy = policies.automations?.[automation.id];
           const hasPolicy = !!policy || !!notes.paused?.[automation.id];
@@ -453,10 +507,7 @@ export function createAutomationGuard({
             !(lastTriggered && now() - lastTriggered < QUIET_AFTER_MS)
           )
             continue;
-          const { runs = [] } =
-            (await request(
-              `${automationUrl}/api/automation/v1/${automation.id}/runs?limit=${RUNS_PER_AUTOMATION}`,
-            )) ?? {};
+          const runs = await readRuns(automation, policy);
           if (hasPolicy) {
             const result = await enforce(
               automation,
@@ -468,7 +519,7 @@ export function createAutomationGuard({
             Object.assign(cancelled, result.cancelledNotes);
             Object.assign(paused, result.pausedDiff);
           }
-          await alertRuns(automation, runs, alerts);
+          await alertRuns(automation, runs.slice(0, ALERT_RUNS), alerts);
         } catch (error) {
           log.error(`[automation-guard] ${automation.id}: ${error.message}`);
         }

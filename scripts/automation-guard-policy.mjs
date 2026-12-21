@@ -13,6 +13,50 @@ function runTime(run) {
   return Date.parse(run.created_at ?? run.started_at ?? "") || 0;
 }
 
+const RUNS_PER_PAGE = 50;
+/**
+ * 2,000 runs: more than one a minute for a whole day. Reading stops here so
+ * that a runaway trigger cannot keep the guard busy; the total is then too
+ * low, never too high, and the caller is told (`complete: false`).
+ */
+export const MAX_RUN_PAGES = 40;
+
+/**
+ * An automation's runs, newest first, back to `windowMs` before `now`: whole
+ * pages, so a few older runs may be included, and always at least one page.
+ * @template {{ id: string, created_at?: string, started_at?: string }} Run
+ * @param {(limit: number, offset: number) => Promise<Run[]>} readPage
+ * @param {number} now
+ * @param {number} [windowMs]
+ * @returns {Promise<{ runs: Run[], complete: boolean }>}
+ */
+export async function readRunsSince(readPage, now, windowMs = DAY_MS) {
+  // By id: a run that starts between two reads moves the others down a page.
+  /** @type {Map<string, Run>} */
+  const runs = new Map();
+  for (let page = 0; page < MAX_RUN_PAGES; page += 1) {
+    const items = await readPage(RUNS_PER_PAGE, page * RUNS_PER_PAGE);
+    for (const run of items) runs.set(run.id, run);
+    const oldest = items.at(-1);
+    if (
+      !oldest ||
+      items.length < RUNS_PER_PAGE ||
+      now - runTime(oldest) >= windowMs
+    )
+      return { runs: [...runs.values()], complete: true };
+  }
+  return { runs: [...runs.values()], complete: false };
+}
+
+/**
+ * How far back a policy looks.
+ * @param {{ daily_budget_usd?: number | null, max_runs_per_hour?: number | null } | undefined} policy
+ */
+export function policyWindowMs(policy) {
+  if (policy?.daily_budget_usd != null) return DAY_MS;
+  return policy?.max_runs_per_hour != null ? HOUR_MS : 0;
+}
+
 /**
  * Rolling-window spend: reported costs of runs that started inside the window
  * plus the live cost of runs still going. Returns the total and the time the
