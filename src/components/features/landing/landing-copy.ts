@@ -37,94 +37,35 @@ export const HERO = {
   ctaSub: "Enterprise-grade models included. No API keys, nothing to install.",
 };
 
-/**
- * The hero's 3D map. A codebase drawn as a star map: each folder below is a
- * cluster, each file a point. The agent's four phases are shown under it.
- */
-export const CONSTELLATION = {
+/** The hero's 3D cubes and the card that says what each shape means. */
+export const HERO_SCENE = {
   ariaLabel:
-    "A codebase drawn as a star map. Neo reads the files, edits the ones a task needs, turns the tests green and ships the change.",
-  repo: "acme/storefront",
+    "Thousands of small cubes rebuild what Neo does: pages of your code, then a code sign, then a check mark for passing tests, then the Neo logo.",
   live: "Live",
+  repo: "acme/storefront",
   task: "Fix the flaky checkout test",
-  hoverHint: "Move your pointer through the map",
-  shipLabel: "PR #482 · ready for your review",
   phases: [
     {
       label: "Learn",
-      line: "Reading the repository and mapping how it fits together",
+      line: "Reads your repository and maps how it fits together",
       stat: "184 files mapped",
     },
     {
       label: "Build",
-      line: "Editing the files the task needs",
+      line: "Edits the files the task needs, in its own sandbox",
       stat: "2 files changed",
     },
     {
       label: "Prove",
-      line: "Running the tests until every one passes",
+      line: "Runs the tests until every one passes",
       stat: "214 tests passing",
     },
     {
       label: "Ship",
-      line: "Opening a pull request for your review",
+      line: "Opens a pull request and waits for your review",
       stat: "PR #482 opened",
     },
   ],
-  editFiles: ["src/checkout/useCartTotals.ts", "src/checkout/CartSummary.tsx"],
-  fileWords: [
-    "index",
-    "types",
-    "utils",
-    "hooks",
-    "client",
-    "store",
-    "schema",
-    "router",
-    "service",
-    "config",
-    "helpers",
-    "errors",
-    "model",
-    "view",
-  ],
-  clusters: [
-    {
-      path: "src/checkout",
-      ext: "ts",
-      files: [
-        "useCartTotals.ts",
-        "CartSummary.tsx",
-        "pricing.ts",
-        "coupons.ts",
-      ],
-    },
-    {
-      path: "src/auth",
-      ext: "ts",
-      files: ["session.ts", "refresh.ts", "useUser.ts"],
-    },
-    { path: "src/api", ext: "ts", files: ["orders.ts", "payments.ts"] },
-    {
-      path: "tests",
-      ext: "test.ts",
-      isTest: true,
-      files: ["checkout.test.ts", "cart.test.ts", "pricing.test.ts"],
-    },
-    {
-      path: "src/catalog",
-      ext: "tsx",
-      files: ["ProductCard.tsx", "search.ts"],
-    },
-    { path: "services/billing", ext: "go", files: ["invoice.go", "stripe.go"] },
-    { path: "src/ui", ext: "tsx", files: ["Button.tsx", "Modal.tsx"] },
-    { path: "db/migrations", ext: "sql", files: ["0042_orders.sql"] },
-  ] as {
-    path: string;
-    ext: string;
-    files: string[];
-    isTest?: boolean;
-  }[],
 };
 
 /** The section that shows the real product under the hero. */

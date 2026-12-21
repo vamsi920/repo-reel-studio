@@ -225,22 +225,11 @@
   background: var(--lp-gradient);
 }
 
-/* The dark stage under the hero: the 3D codebase map. */
-.lp-stage {
-  background:
-    radial-gradient(600px circle at var(--sx, 50%) var(--sy, 40%), rgba(34, 195, 230, 0.1), transparent 60%),
-    radial-gradient(120% 90% at 50% 0%, #0d2c44 0%, #071827 55%, #040c15 100%);
-  border: 1px solid rgba(127, 227, 247, 0.14);
-  box-shadow:
-    0 2px 4px rgba(10, 27, 43, 0.06),
-    0 50px 100px -30px rgba(7, 82, 119, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  cursor: crosshair;
-}
-
-.lp-stage-glass {
-  background: rgba(8, 24, 38, 0.62);
-  border: 1px solid rgba(127, 227, 247, 0.14);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+/* The card under the hero's cubes. */
+.lp-hero-card {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--lp-line-strong);
+  box-shadow: var(--lp-shadow-lg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
