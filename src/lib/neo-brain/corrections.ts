@@ -29,7 +29,7 @@ import {
 } from "#/lib/workspace-memory/markers";
 import type { MemoryCandidate } from "#/lib/workspace-memory/types";
 
-import { learningKey, subjectSlug } from "./learning-key";
+import { learningKey, ruleSlug, subjectSlug } from "./learning-key";
 import { LAYER_TO_KIND, type BrainLayer, type BrainLearning } from "./types";
 
 export interface LearnContext {
@@ -57,8 +57,15 @@ const DURABLE_PREFIX =
 const DANGEROUS_ACTION =
   /\b(?:force[- ]push|push|deploy|delete|drop|merge|release|publish|rm -rf|reset --hard|rebase|truncate|migrate (?:prod|production))\b/i;
 
+/** Pleasantries, dropped requests ("never mind") and reports of what happened. */
 const NOT_A_RULE =
-  /^(?:no (?:worries|problem|thanks|thank you|need)|nope,? (?:that's|thats) fine)/i;
+  /^(?:no (?:worries|problem|thanks|thank you|need)|nope,? (?:that's|thats) fine|never\s?mind|never (?:had|seen|saw|been|got|heard|knew|thought|worked|happened)|always (?:had|been|got|getting|seeing|failing|fails|gives|returns|shows|throws|crashes|breaks|says|works|worked|happens|happened))\b/i;
+
+/** "HTTPS over port 8443", "gRPC over TLS": a transport, not a preference. */
+const TRANSPORT = /^(?:the\s+)?(?:port|tls|ssl|ssh|https?|tcp|udp|vpn)\b/i;
+/** "... if prod is not available": the "not" belongs to the verb. */
+const ENDS_IN_VERB =
+  /\b(?:is|are|was|were|be|do|does|did|has|have|had|can|could|should|would|will|must|may|might|if|when|but|and|or)$/i;
 
 const HEDGED = /^(?:i think|i guess|maybe|perhaps|probably|not sure)\b/i;
 
@@ -115,12 +122,15 @@ export function splitSentences(text: string): string[] {
 
 function classifyConvention(sentence: string): Classified | null {
   const match = sentence.match(
-    /^(?:we\s+(?:use|prefer)|use|prefer|always use)\s+(.+?)(?:,\s*|\s+)(?:not|instead of|rather than|over)\s+(.+?)[.!]?$/i,
+    /^(?:we\s+(?:use|prefer)|use|prefer|always use)\s+(.+?)(?:,\s*|\s+)(not|instead of|rather than|over)\s+(.+?)[.!]?$/i,
   );
   if (!match) return null;
   const preferred = stripEnd(match[1]);
-  const avoided = stripEnd(match[2]);
+  const link = match[2].toLowerCase();
+  const avoided = stripEnd(match[3]);
   if (!preferred || !avoided) return null;
+  if (link === "over" && TRANSPORT.test(avoided)) return null;
+  if (link === "not" && ENDS_IN_VERB.test(preferred)) return null;
   if (preferred.length > 60 || avoided.length > 60) return null;
   // Sorted, so "use npm instead of pnpm" later supersedes the same subject.
   const pair = [subjectSlug(preferred, 3), subjectSlug(avoided, 3)].sort();
@@ -148,7 +158,7 @@ function classifyGate(sentence: string, durable: boolean): Classified | null {
   );
   return {
     layer: "gate",
-    subject: `gate:${subjectSlug(normalized, 5)}`,
+    subject: `gate:${ruleSlug(normalized)}`,
     statement: sentenceCase(normalized),
     needsReview: false,
   };
@@ -191,7 +201,7 @@ function classifySkill(sentence: string): Classified | null {
 
 function classifyPolicy(sentence: string, durable: boolean): Classified | null {
   const marked =
-    /^(?:always|never|(?:make sure|be sure|remember) to (?:always\s+)?|(?:don't|do not) ever)\s*\w+/i.test(
+    /^(?:always|never|(?:make sure|be sure|remember) to|(?:don't|do not) ever)\s+\w+/i.test(
       sentence,
     );
   const imperative =
@@ -201,7 +211,7 @@ function classifyPolicy(sentence: string, durable: boolean): Classified | null {
   if (!marked && !imperative) return null;
   return {
     layer: "policy",
-    subject: `policy:${subjectSlug(sentence, 5)}`,
+    subject: `policy:${ruleSlug(sentence)}`,
     statement: sentenceCase(sentence),
     needsReview: false,
   };
@@ -227,7 +237,7 @@ function classifyCorrection(sentence: string): Classified | null {
   );
   if (!match) return null;
   const rest = match[1].trim();
-  if (rest.length < 12) return null;
+  if (rest.length < 12 || NOT_A_RULE.test(rest)) return null;
   // "No, always use pnpm" is still the user's own instruction.
   const instruction = classifyInstruction(rest, false);
   if (instruction) return instruction;
@@ -277,6 +287,7 @@ function toLearning(
     confidence: classified.needsReview ? 0.7 : 0.9,
     // A gate must reach the agent whatever the task is about.
     pinned: classified.layer === "gate",
+    statedByUser: true,
     provenance: {
       source: "user-decision",
       sourceId: "neo-brain:user-message",

@@ -94,6 +94,11 @@ export interface MemoryCandidate {
   tags?: string[];
   confidence?: number;
   pinned?: boolean;
+  /**
+   * The user's own words, or something they approved. "Validate input that
+   * could be empty" is then a rule, not an agent thinking out loud.
+   */
+  statedByUser?: boolean;
   provenance: Omit<MemoryProvenance, "grounded">;
 }
 

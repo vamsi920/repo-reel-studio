@@ -10,6 +10,7 @@
  * "use the other command" learning.
  */
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
+import { UNSAFE_COMMAND } from "#/lib/workspace-memory/observe-events";
 import type { MemoryCandidate } from "#/lib/workspace-memory/types";
 
 import { learningKey } from "./learning-key";
@@ -77,8 +78,7 @@ function cleanCommand(command: string | null | undefined): string | null {
   const trimmed = command?.trim();
   if (!trimmed || trimmed.length > 200 || trimmed.includes("\n")) return null;
   if (!scanForSecrets(trimmed).ok) return null;
-  if (/(?:token|secret|password|api[-_]?key)\s*[=:]/i.test(trimmed))
-    return null;
+  if (UNSAFE_COMMAND.some((pattern) => pattern.test(trimmed))) return null;
   // `cd app && pnpm test` -> judge the command that did the work.
   const lastStep = trimmed.split(/\s*(?:&&|;)\s*/).pop() ?? trimmed;
   return lastStep.trim() || null;

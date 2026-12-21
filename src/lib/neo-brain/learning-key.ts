@@ -48,13 +48,33 @@ const STOPWORDS = new Set([
   "now",
 ]);
 
-/** A short, readable subject slug from the meaningful words of a sentence. */
-export function subjectSlug(text: string, words = 4): string {
-  const picked = text
+function meaningfulWords(text: string): string[] {
+  return text
     .toLowerCase()
     .replace(/[`'"()[\]{}.,;:!?]/g, " ")
     .split(/\s+/)
-    .filter((word) => word && !STOPWORDS.has(word))
-    .slice(0, words);
-  return picked.join("-") || "general";
+    .filter((word) => word && !STOPWORDS.has(word));
+}
+
+/** A short, readable subject slug from the meaningful words of a sentence. */
+export function subjectSlug(text: string, words = 4): string {
+  return meaningfulWords(text).slice(0, words).join("-") || "general";
+}
+
+const RULE_WORDS = 5;
+
+/**
+ * The subject of a standing rule. Two rules with one subject replace each
+ * other, so the words that do not fit are kept as a hash: "never merge to the
+ * release branch without approval from QA" and "... from security" both stand.
+ */
+export function ruleSlug(text: string): string {
+  const rest = meaningfulWords(text).slice(RULE_WORDS).join("-");
+  const slug = subjectSlug(text, RULE_WORDS);
+  if (!rest) return slug;
+  let hash = 5381;
+  for (let index = 0; index < rest.length; index += 1) {
+    hash = (hash * 33 + rest.charCodeAt(index)) % 4_294_967_296;
+  }
+  return `${slug}~${hash.toString(36)}`;
 }

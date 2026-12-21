@@ -404,7 +404,11 @@ describe("the interview loop", () => {
     expect(facts[0].text).toBe("Actually GitHub Enterprise");
   });
 
-  it("refuses to store a pasted credential", async () => {
+  it.each([
+    "CI uses ghp_abcdefghijklmnopqrstuvwxyz012345",
+    "The registry token is Zk3vQ9mT7xW2pL8nR5sB1cY6dF4gH0jA for all builds",
+    "Tests use postgres://ci:S3cretPw9@db.acme.internal/app",
+  ])("refuses to store a pasted credential: %s", async (text) => {
     // The interview is exactly where someone answers "how do builds
     // authenticate?" by pasting the token.
     await handleOnboardingControlAction(
@@ -415,7 +419,7 @@ describe("the interview loop", () => {
             {
               key: "ci-auth",
               section: "delivery",
-              text: "CI uses ghp_abcdefghijklmnopqrstuvwxyz012345",
+              text,
             },
           ],
         },

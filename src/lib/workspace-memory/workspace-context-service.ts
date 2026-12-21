@@ -18,7 +18,7 @@ import {
 
 import { renderContextBlock } from "./render";
 import type { SavingsSample } from "./savings";
-import { selectRecords } from "./selection";
+import { MAX_TASK_CHARS, selectRecords } from "./selection";
 import type { MemoryRecord } from "./types";
 
 export interface BuildContextParams {
@@ -100,12 +100,18 @@ const STOP_WORDS = new Set([
  */
 export function taskBucket(task: string): string {
   const tokens = task
+    .trim()
+    .slice(0, MAX_TASK_CHARS)
     .toLowerCase()
-    .replace(/[^a-z0-9\s/._-]/g, " ")
+    .replace(/[^\p{L}\p{M}\p{N}\s/._-]/gu, " ")
     .split(/\s+/)
-    .filter((token) => token.length > 2 && !STOP_WORDS.has(token))
+    .filter(
+      (token) =>
+        // Two characters are a whole word in Chinese or Japanese.
+        (token.length > 2 || /[^ -~]/.test(token)) && !STOP_WORDS.has(token),
+    )
     .sort();
-  return Array.from(new Set(tokens)).slice(0, 12).join(" ");
+  return Array.from(new Set(tokens)).join(" ");
 }
 
 export function bumpMemoryRevision(workspaceId: string): number {

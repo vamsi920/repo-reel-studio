@@ -106,6 +106,17 @@ describe("context cache", () => {
 });
 
 describe("taskBucket", () => {
+  it.each([
+    ["исправь оплату", "обнови документацию"],
+    ["修复支付错误", "更新文档"],
+    [
+      "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima payments",
+      "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima settings",
+    ],
+  ])("tells %j from %j", (first, second) => {
+    expect(taskBucket(first)).not.toBe(taskBucket(second));
+  });
+
   it("ignores punctuation, case, ordering and stop words", () => {
     expect(taskBucket("How does the payments service communicate?")).toBe(
       taskBucket("communicate payments service does"),

@@ -128,7 +128,10 @@ export function evaluateWrite(
   if (statement.length > MAX_STATEMENT_CHARS) {
     return { accepted: false, reason: "too-long" };
   }
-  if (REASONING_MARKERS.some((pattern) => pattern.test(statement))) {
+  if (
+    !candidate.statedByUser &&
+    REASONING_MARKERS.some((pattern) => pattern.test(statement))
+  ) {
     return { accepted: false, reason: "reasoning-not-outcome" };
   }
 

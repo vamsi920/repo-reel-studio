@@ -26,6 +26,8 @@ const KIND_WEIGHT: Record<MemoryKind, number> = {
   outcome: 0.6,
 };
 
+/** How much of the task is matched against memory; the cache keys on it too. */
+export const MAX_TASK_CHARS = 400;
 const RECENCY_HALF_LIFE_MS = 30 * 24 * 60 * 60 * 1000;
 const PINNED_BOOST = 1.5;
 const REPOSITORY_MATCH_BOOST = 0.35;
@@ -70,7 +72,7 @@ function buildRelevanceScores(
   task: string,
 ): Map<string, number> {
   const scores = new Map<string, number>();
-  const query = task.trim().slice(0, 400);
+  const query = task.trim().slice(0, MAX_TASK_CHARS);
   if (!query || records.length === 0) return scores;
 
   const fuse = new Fuse(records as MemoryRecord[], {

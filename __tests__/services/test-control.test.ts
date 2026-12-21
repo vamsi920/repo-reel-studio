@@ -359,7 +359,12 @@ describe("test_control dispatcher", () => {
         })
       )[0].reason,
     ).toBe("secret_detected");
-    const [ok] = await dispatch("record_stack", STACK);
+    // A throwaway login on this machine is what test commands run with.
+    const [ok] = await dispatch("record_stack", {
+      ...STACK,
+      notes:
+        "DATABASE_URL=postgres://postgres:postgres@localhost:5432/shop npm test",
+    });
     expect(ok.status).toBe("ok");
     expect(
       useTestStudioStore.getState().projects[projectId].stack?.appStart?.url,

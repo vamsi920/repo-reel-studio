@@ -42,6 +42,17 @@ function isAuthoritative(record: MemoryRecord): boolean {
   return AUTHORITATIVE_SOURCES.has(record.provenance.source);
 }
 
+/** One person changing their mind in one chat: the later message is the answer. */
+function isChangeOfMind(a: MemoryRecord, b: MemoryRecord): boolean {
+  return (
+    a.provenance.source === "user-decision" &&
+    b.provenance.source === "user-decision" &&
+    a.provenance.conversationId !== null &&
+    a.provenance.conversationId === b.provenance.conversationId &&
+    observedTime(a) !== observedTime(b)
+  );
+}
+
 /**
  * Folds `incoming` into `existing`. Returns a new array -- callers persist the
  * result wholesale rather than mutating in place.
@@ -83,7 +94,11 @@ export function applyTemporalSupersede(
     const decidableByAuthority =
       isAuthoritative(accepted) !== isAuthoritative(peer);
 
-    if (concurrent && !decidableByAuthority) {
+    if (
+      concurrent &&
+      !decidableByAuthority &&
+      !isChangeOfMind(peer, accepted)
+    ) {
       patch(peer.id, {
         status: "conflicted",
         conflictsWith: Array.from(

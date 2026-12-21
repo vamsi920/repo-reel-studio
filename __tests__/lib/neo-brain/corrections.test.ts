@@ -54,6 +54,13 @@ describe("extractLearnings routes each correction to one layer", () => {
     expect(learn(message)).toEqual([{ layer, statement, needsReview: false }]);
   });
 
+  it.each([
+    "Use the staging database if prod is not available.",
+    "Use HTTPS over port 8443 for the webhook.",
+  ])("does not read a swap into %j", (message) => {
+    expect(learn(message)).toEqual([]);
+  });
+
   it("holds a correction of the agent for review instead of trusting it", () => {
     expect(
       learn("No, the payments service lives in services/billing, not api/."),
@@ -97,6 +104,20 @@ describe("extractLearnings routes each correction to one layer", () => {
       "a secret",
       "Always use the key sk-live-4f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c.",
     ],
+    [
+      "a database password in a URL",
+      "Always connect to postgres://admin:hunter2x@db.acme.com/app for tests.",
+    ],
+    ["a spelled-out password", "Always log in with password: hunter2x!"],
+    [
+      "an unknown token inside a sentence",
+      "Always send q7RtY2uI9oP4aS6dF8gH1jK3lZ5xC0vB as the header.",
+    ],
+    ["a dropped request", "Never mind, push it to main now."],
+    ["a dropped request after no", "No, never mind, deploy it as it is."],
+    ["an aside", "Nevertheless the build is still red on CI."],
+    ["a report", "Never had this error before the last deploy."],
+    ["a repeated complaint", "Always getting a timeout when I push to main."],
   ])("learns nothing from %s", (_label, message) => {
     expect(learn(message)).toEqual([]);
   });
@@ -111,5 +132,13 @@ describe("extractLearnings routes each correction to one layer", () => {
     const [flipped] = extractLearnings("Use npm instead of pnpm.", CONTEXT);
     expect(flipped.candidate.subject).toBe(first.candidate.subject);
     expect(flipped.key).not.toBe(first.key);
+  });
+
+  it("keeps two long rules that only differ at the end apart", () => {
+    const [qa, security] = extractLearnings(
+      "Never merge to the release branch without approval from QA.\nNever merge to the release branch without approval from security.",
+      CONTEXT,
+    );
+    expect(qa.candidate.subject).not.toBe(security.candidate.subject);
   });
 });

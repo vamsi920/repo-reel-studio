@@ -223,6 +223,7 @@ export function approvePending(workspaceId: string, id: string): boolean {
   if (!learning) return false;
   submitMemoryCandidate({
     ...learning.candidate,
+    statedByUser: true,
     confidence: 0.85,
     tags: [...(learning.candidate.tags ?? []), "reviewed"],
     provenance: {

@@ -11,6 +11,7 @@
  * `submitMemoryCandidate` from the surfaces that already have structure:
  * SME verdicts, approved requirements, PR outcomes, indexed documents.
  */
+import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import type { MemoryCandidate } from "./types";
 
 /**
@@ -25,8 +26,9 @@ const MEANINGFUL_COMMAND = [
 ];
 
 /** Never remember a command carrying a credential or a one-off path. */
-const UNSAFE_COMMAND = [
+export const UNSAFE_COMMAND = [
   /(?:token|secret|password|passwd|api[-_]?key|credential)\s*[=:]/i,
+  /(?:^|\s)--?[\w-]*(?:token|secret|password|passwd|api[-_]?key|credential)[\w-]*\s+[^\s-]/i,
   /\b(?:curl|wget)\b.*\b(?:-H|--header)\b/i,
   /\bexport\s+\w*(?:KEY|TOKEN|SECRET|PASSWORD)\w*=/i,
 ];
@@ -50,6 +52,7 @@ export function isMemorableCommand(command: string): boolean {
   const normalized = command.trim();
   if (!normalized || normalized.length > 200) return false;
   if (UNSAFE_COMMAND.some((pattern) => pattern.test(normalized))) return false;
+  if (!scanForSecrets(normalized).ok) return false;
   return MEANINGFUL_COMMAND.some((pattern) => pattern.test(normalized));
 }
 

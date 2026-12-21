@@ -11,7 +11,11 @@ import {
 } from "#/api/workspace-memory/workspace-memory-store.api";
 import { resetMirrorQueue } from "#/api/workspace-memory/workspace-memory-mirror";
 import { BRAIN_MAP_FILE } from "#/lib/neo-brain/brain-map";
-import { runObservation, userMessageText } from "#/lib/neo-brain/observe";
+import {
+  eventTimestamp,
+  runObservation,
+  userMessageText,
+} from "#/lib/neo-brain/observe";
 import { RecoveryTracker } from "#/lib/neo-brain/run-learnings";
 import {
   computeWorkspaceId,
@@ -95,7 +99,11 @@ function replayConversation(
   events.forEach((event) => {
     const text = userMessageText(event);
     if (text) {
-      ingestUserMessage(text, { workspaceId, conversationId });
+      ingestUserMessage(text, {
+        workspaceId,
+        conversationId,
+        observedAt: eventTimestamp(event),
+      });
       return;
     }
     const run = runObservation(event);
@@ -210,6 +218,34 @@ describe("Neo Brain end to end", () => {
     ]);
     expect(readRecords(SHOP)[0].provenance.source).toBe("user-decision");
     expect(listPending(SHOP)).toEqual([]);
+  });
+
+  it("keeps what the user said even when it is worded with a maybe", () => {
+    replayConversation(SHOP, "conv-1", [
+      userEvent("Always validate input that could be empty."),
+      userEvent("No, the tax rate is possibly read from config/tax.json."),
+    ]);
+
+    approvePending(SHOP, listPending(SHOP)[0].id);
+
+    expect(statements(SHOP)).toEqual([
+      "Always validate input that could be empty.",
+      "The tax rate is possibly read from config/tax.json.",
+    ]);
+  });
+
+  it("follows a user who changes their mind a minute later", () => {
+    replayConversation(SHOP, "conv-1", [
+      userEvent("Use pnpm instead of npm."),
+      userEvent("Actually, use npm instead of pnpm."),
+    ]);
+
+    expect(
+      readRecords(SHOP).map(({ statement, status }) => [statement, status]),
+    ).toEqual([
+      ["Use pnpm instead of npm.", "superseded"],
+      ["Use npm instead of pnpm.", "active"],
+    ]);
   });
 
   it("writes BRAIN.md into the workspace and rewrites it only when it changed", async () => {

@@ -10,6 +10,8 @@
  * false negative costs a leaked credential in a durable store.
  */
 
+import { redactSecrets } from "#/lib/rag/redact";
+
 const SECRET_KEY_PATTERN =
   /token|secret|password|passwd|api[_-]?key|private[_-]?key|credential|bearer/i;
 
@@ -35,16 +37,34 @@ function looksHighEntropy(value: string): boolean {
   return classes >= 3;
 }
 
+/**
+ * The same kind of value in the middle of a sentence. Three separate groups of
+ * digits, because a long test name (`returns404WhenUserIsMissing...`) has one.
+ */
+function holdsRandomToken(value: string): boolean {
+  return (value.match(/[A-Za-z0-9]{32,}/g) ?? []).some(
+    (run) => looksHighEntropy(run) && (run.match(/\d+/g) ?? []).length >= 3,
+  );
+}
+
+/** `postgres://postgres:postgres@localhost/app`: a throwaway login test commands need. */
+const LOOPBACK_LOGIN =
+  /\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@(?=(?:localhost|127\.0\.0\.1|\[::1\])(?:[:/?#\s"']|$))/gi;
+
 export type SecretScanResult =
   | { ok: true }
   | { ok: false; reason: "key_name" | "value_pattern" | "entropy"; at: string };
 
 export function scanForSecrets(value: unknown, path = ""): SecretScanResult {
   if (typeof value === "string") {
-    if (SECRET_VALUE_PATTERNS.some((pattern) => pattern.test(value))) {
+    if (
+      SECRET_VALUE_PATTERNS.some((pattern) => pattern.test(value)) ||
+      // `password: hunter2x`, `postgres://ci:pw@host`, other vendors' keys.
+      redactSecrets(value.replace(LOOPBACK_LOGIN, "$1")).redacted > 0
+    ) {
       return { ok: false, reason: "value_pattern", at: path || "value" };
     }
-    if (looksHighEntropy(value)) {
+    if (looksHighEntropy(value) || holdsRandomToken(value)) {
       return { ok: false, reason: "entropy", at: path || "value" };
     }
     return { ok: true };
