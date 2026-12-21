@@ -26,12 +26,15 @@ const decodeUtf8 = (escapes: string): string | null => {
  * are more likely a real folder named `346`.
  */
 export function decodeGitPath(path: string): string {
-  if (path.length < 3 || !path.startsWith('"') || !path.endsWith('"')) {
+  // Files of a repository below the workspace carry its folder in front of
+  // git's quote: `app/"/346/227/245.csv"`.
+  const start = path.startsWith('"') ? 0 : path.indexOf('/"') + 1;
+  if (path[start] !== '"' || !path.endsWith('"') || path.length < start + 3) {
     return path;
   }
 
-  const quoted = path.slice(1, -1);
-  let decoded = "";
+  const quoted = path.slice(start + 1, -1);
+  let decoded = path.slice(0, start);
   let index = 0;
   while (index < quoted.length) {
     const char = quoted[index];

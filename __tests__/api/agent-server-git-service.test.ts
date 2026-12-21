@@ -306,7 +306,16 @@ describe("AgentServerGitService", () => {
         String.raw`"docs/\303\251t\303\251.md"`,
         "docs/été.md",
       ],
-      ["a numeric folder beside a quote", '"346/200//"a/".md"', '346/200/"a".md'],
+      [
+        "in a repository below the workspace, whose folder comes before the quote",
+        'bf/"/346/227/245/346/234/254 a.txt"',
+        "bf/日本 a.txt",
+      ],
+      [
+        "a numeric folder beside a quote",
+        '"346/200//"a/".md"',
+        '346/200/"a".md',
+      ],
       ["an ordinary name", "src/346/a b.txt", "src/346/a b.txt"],
     ])("shows %s", async (_label, sent, shown) => {
       mockClientGet.mockResolvedValue({
