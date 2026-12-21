@@ -48,6 +48,18 @@ interface WorkspaceMemoryActions {
 
 type WorkspaceMemoryStore = WorkspaceMemoryState & WorkspaceMemoryActions;
 
+/**
+ * Takes over what other tabs wrote before this one writes. The whole record is
+ * one localStorage entry, so a tab that saved its own stale copy would erase
+ * every saving recorded elsewhere since it was opened.
+ */
+function readOtherTabs(): void {
+  void useWorkspaceMemoryStore.persist.rehydrate();
+}
+
+/** Set once this tab has loaded; from then on its open workspace is its own. */
+let loaded = false;
+
 export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
   persist(
     (set) => ({
@@ -57,15 +69,20 @@ export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
       evictedSavingsByWorkspace: {},
       lastMirrorByWorkspace: {},
 
-      setActiveWorkspace: (workspaceId) =>
-        set({ activeWorkspaceId: workspaceId }),
+      setActiveWorkspace: (workspaceId) => {
+        readOtherTabs();
+        set({ activeWorkspaceId: workspaceId });
+      },
 
-      pushActivity: (event) =>
+      pushActivity: (event) => {
+        readOtherTabs();
         set((state) => ({
           activity: [event, ...state.activity].slice(0, MAX_ACTIVITY),
-        })),
+        }));
+      },
 
-      recordSavings: (sample) =>
+      recordSavings: (sample) => {
+        readOtherTabs();
         set((state) => {
           const { workspaceId } = sample;
           const all = [
@@ -90,17 +107,21 @@ export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
               },
             }),
           };
-        }),
+        });
+      },
 
-      recordMirrorResult: (workspaceId, result) =>
+      recordMirrorResult: (workspaceId, result) => {
+        readOtherTabs();
         set((state) => ({
           lastMirrorByWorkspace: {
             ...state.lastMirrorByWorkspace,
             [workspaceId]: { at: new Date().toISOString(), ...result },
           },
-        })),
+        }));
+      },
 
-      clearWorkspaceTelemetry: (workspaceId) =>
+      clearWorkspaceTelemetry: (workspaceId) => {
+        readOtherTabs();
         set((state) => {
           const samples = { ...state.samplesByWorkspace };
           const evicted = { ...state.evictedSavingsByWorkspace };
@@ -116,11 +137,17 @@ export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
               (event) => event.workspaceId !== workspaceId,
             ),
           };
-        }),
+        });
+      },
     }),
     {
       name: STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
+      merge: (persisted, current) => ({
+        ...current,
+        ...(persisted as Partial<WorkspaceMemoryState> | undefined),
+        ...(loaded && { activeWorkspaceId: current.activeWorkspaceId }),
+      }),
       partialize: (state): WorkspaceMemoryState => ({
         activeWorkspaceId: state.activeWorkspaceId,
         activity: state.activity,
@@ -131,5 +158,7 @@ export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
     },
   ),
 );
+
+loaded = true;
 
 export default useWorkspaceMemoryStore;

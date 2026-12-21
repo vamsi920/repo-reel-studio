@@ -357,4 +357,24 @@ describe("useUsageData", () => {
 
     expect(avoided()).toBe(201 * 600);
   });
+
+  it("keeps the savings another tab recorded since this one was opened", () => {
+    const key = "neo-workspace-memory-telemetry";
+    const store = useWorkspaceMemoryStore.getState();
+    store.setActiveWorkspace(WORKSPACE_A);
+    store.recordSavings(sample(WORKSPACE_A));
+    // The other tab adds a sample and works in another workspace.
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.state.samplesByWorkspace[WORKSPACE_A].push(sample(WORKSPACE_A));
+    saved.state.activeWorkspaceId = WORKSPACE_B;
+    localStorage.setItem(key, JSON.stringify(saved));
+
+    store.recordSavings(sample(WORKSPACE_A));
+
+    const written = JSON.parse(localStorage.getItem(key)!).state;
+    expect(written.samplesByWorkspace[WORKSPACE_A]).toHaveLength(3);
+    expect(useWorkspaceMemoryStore.getState().activeWorkspaceId).toBe(
+      WORKSPACE_A,
+    );
+  });
 });
