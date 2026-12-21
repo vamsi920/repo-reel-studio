@@ -234,6 +234,8 @@ export interface Entity {
   name: string;
   /** Physical table/collection name when it differs from the name. */
   table?: string;
+  /** Database schema, set only when another entity has the same table name. */
+  schema?: string;
   description?: string;
   fields: Field[];
   /** Files, KT pages, migrations that prove the shape. */
@@ -550,6 +552,8 @@ export function modelHash(model: DataModel): string {
     e: model.entities.map((e) => ({
       id: e.id,
       t: e.table,
+      // Absent for most models, so older ones keep their hash.
+      sc: e.schema,
       f: e.fields.map((f) => ({
         n: f.name,
         // Absent without a mapping, so older models keep their hash.

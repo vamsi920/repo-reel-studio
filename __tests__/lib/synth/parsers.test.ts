@@ -6,6 +6,7 @@ import {
   parseSchemaFile,
   parseSql,
 } from "#/lib/synth/parsers";
+import { toSqlSchema } from "#/lib/synth/exporters";
 import { modelProblems, relationsOf } from "#/lib/synth/model";
 import { OPENAPI_PETS, PRISMA_SHOP, SQL_BLOG } from "./fixtures";
 
@@ -337,6 +338,126 @@ GO
     );
     expect(field(tables, "users", "id").primaryKey).toBe(true);
     expect(field(tables, "users", "email").unique).toBe(true);
+  });
+
+  it("adds the columns later migrations add with ALTER TABLE", () => {
+    const { entities: tables, warnings: problems } = parseSql(`
+CREATE TYPE plan AS ENUM ('free', 'pro');
+CREATE TABLE teams (id bigint PRIMARY KEY);
+CREATE TABLE users (id bigint PRIMARY KEY, email varchar(80));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS email text;
+ALTER TABLE users ADD COLUMN phone varchar(20) NOT NULL,
+  ADD COLUMN plan plan DEFAULT 'free', ADD INDEX idx_phone (phone);
+ALTER TABLE public.users ADD team_id bigint REFERENCES teams(id);
+ALTER TABLE users ADD CONSTRAINT users_phone_key UNIQUE (phone);
+ALTER TABLE users ADD DEFAULT 0 FOR id;
+`);
+    expect(problems).toEqual([]);
+    const users = tables.find((e) => e.id === "users")!;
+    expect(users.fields.map((f) => [f.name, f.type])).toEqual([
+      ["id", "integer"],
+      ["email", "string"],
+      ["phone", "string"],
+      ["plan", "enum"],
+      ["team_id", "integer"],
+    ]);
+    expect(field(tables, "users", "phone")).toMatchObject({
+      nullable: false,
+      unique: true,
+      maxLength: 20,
+    });
+    expect(field(tables, "users", "team_id").references).toEqual({
+      entity: "teams",
+      field: "id",
+    });
+  });
+
+  it("reads CREATE UNIQUE INDEX, but not a partial or expression index, as uniqueness", () => {
+    const { entities: tables, warnings: problems } = parseSql(`
+CREATE TABLE members (id int, email text, team int, slug text, nick text, code text, "Odd" text);
+CREATE UNIQUE INDEX members_email ON public.members USING btree (email text_pattern_ops DESC);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "m_team_slug" ON ONLY "public"."members" ("team", "slug") WITH (fillfactor = 70);
+CREATE UNIQUE INDEX ON members ("Odd");
+CREATE UNIQUE INDEX m_nick ON members (nick) WHERE (nick IS NOT NULL);
+CREATE UNIQUE INDEX m_code ON members (lower(code));
+CREATE INDEX m_id ON members (id);
+`);
+    const members = tables[0];
+    expect(members.fields.filter((f) => f.unique).map((f) => f.name)).toEqual([
+      "email",
+      "Odd",
+    ]);
+    expect(members.uniqueTogether).toEqual([["team", "slug"]]);
+    expect(problems).toHaveLength(2);
+  });
+
+  it.each([
+    [
+      `CONSTRAINT c CHECK (((status)::text = ANY ((ARRAY['in (a)'::character varying, 'it''s'::character varying])::text[])))`,
+      ["in (a)", "it's"],
+    ],
+    [
+      `CONSTRAINT "c" CHECK (("status" = ANY (ARRAY['a'::"text", 'b'::"text"])))`,
+      ["a", "b"],
+    ],
+    [`CHECK ((status = ANY (ARRAY[1, 2, 3])))`, ["1", "2", "3"]],
+    [
+      `CHECK (((status = ANY (ARRAY['a'::text])) OR (kind = 'x'::text)))`,
+      undefined,
+    ],
+  ])("reads pg_dump's = ANY (ARRAY[...]) check: %s", (check, values) => {
+    const { entities: tables } = parseSql(
+      `CREATE TABLE t (status character varying(20) NOT NULL, kind text, ${check});`,
+    );
+    const altered = parseSql(
+      `CREATE TABLE t (status character varying(20), kind text);\nALTER TABLE ONLY t ADD ${check};`,
+    );
+    for (const list of [tables, altered.entities]) {
+      expect(field(list, "t", "status").enumValues).toEqual(values);
+      expect(field(list, "t", "status").type).toBe(values ? "enum" : "string");
+    }
+  });
+
+  it("keeps same-named tables of two schemas apart, with keys and references on the right one", () => {
+    const { entities: tables, warnings: problems } = parseSql(`
+CREATE TABLE auth.users (id uuid NOT NULL, encrypted_password text);
+CREATE TABLE public.users (id bigint NOT NULL, handle text, auth_id uuid);
+CREATE TABLE public.posts (id bigint NOT NULL, author_id bigint);
+ALTER TABLE ONLY auth.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY public.users ADD CONSTRAINT u_auth FOREIGN KEY (auth_id) REFERENCES auth.users(id);
+ALTER TABLE ONLY public.posts ADD CONSTRAINT p_author FOREIGN KEY (author_id) REFERENCES public.users(id);
+CREATE UNIQUE INDEX users_handle ON public.users (handle);
+COMMENT ON COLUMN auth.users.encrypted_password IS 'bcrypt';
+`);
+    const model = { entities: tables, rules: [], flows: [] };
+    expect(problems).toEqual([]);
+    expect(modelProblems(model)).toEqual([]);
+    expect(tables.map((e) => [e.id, e.schema, e.table])).toEqual([
+      ["auth_users", "auth", "users"],
+      ["users", undefined, "users"],
+      ["posts", undefined, "posts"],
+    ]);
+    expect(field(tables, "auth_users", "id").primaryKey).toBe(true);
+    expect(field(tables, "auth_users", "encrypted_password").description).toBe(
+      "bcrypt",
+    );
+    expect(field(tables, "users", "handle").unique).toBe(true);
+    expect(field(tables, "users", "auth_id").references?.entity).toBe(
+      "auth_users",
+    );
+    expect(field(tables, "posts", "author_id").references?.entity).toBe(
+      "users",
+    );
+
+    // The exported files must address both tables, not "users" twice.
+    const order = tables.map((e) => e.id);
+    const ddl = toSqlSchema(model, order, "postgres");
+    expect(ddl).toContain('CREATE SCHEMA IF NOT EXISTS "auth";');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS "auth"."users"');
+    expect(ddl).toContain('CREATE TABLE IF NOT EXISTS "users"');
+    expect(ddl).toContain('REFERENCES "auth"."users" ("id")');
+    expect(toSqlSchema(model, order, "sqlite")).toContain('"auth_users"');
   });
 
   it("reports a file without tables instead of throwing", () => {

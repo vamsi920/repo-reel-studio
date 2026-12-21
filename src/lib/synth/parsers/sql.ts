@@ -6,9 +6,10 @@ import type { ParseResult } from "./types";
  * SQL DDL parser for the dialects migrations are usually written in
  * (PostgreSQL, MySQL, SQLite). Reads `CREATE TABLE`, column constraints,
  * table-level `PRIMARY KEY` / `UNIQUE` / `FOREIGN KEY`, `CHECK (col IN (...))`
- * as enums, MySQL `ENUM(...)`, PostgreSQL `CREATE TYPE ... AS ENUM`, and
- * `ALTER TABLE ... ADD [CONSTRAINT] FOREIGN KEY`. Anything else is ignored
- * with a warning rather than failing the whole file.
+ * as enums (also pg_dump's `= ANY (ARRAY[...])` form), MySQL `ENUM(...)`,
+ * PostgreSQL `CREATE TYPE ... AS ENUM`, `ALTER TABLE ... ADD` for columns and
+ * constraints, and `CREATE UNIQUE INDEX`. Anything else is ignored with a
+ * warning rather than failing the whole file.
  */
 
 function stripComments(sql: string): string {
@@ -53,6 +54,32 @@ const CHECK_IN_RE = new RegExp(
   String.raw`CHECK\s*\(\s*(${IDENT})\s+IN\s*(${ARGS})\s*\)`,
   "iu",
 );
+/**
+ * How pg_dump prints that check: `CHECK (((a)::text = ANY ((ARRAY['x'::text,
+ * ...])::text[])))`. Anchored at both ends of the check, so a list that is
+ * only one side of an OR is not taken for the whole rule.
+ */
+const CAST = String.raw`\s*::\s*(?:${LONG_TYPE}|${QNAME})(?:\s*\(\s*\d+\s*\))?(?:\s*\[\s*\])?`;
+const CHECK_ANY_RE = new RegExp(
+  String.raw`^[\s(]*(${IDENT})\s*\)?(?:${CAST})?\s*\)?\s*=\s*ANY\s*\([\s(]*ARRAY\s*\[((?:[^\]']|'(?:[^']|'')*')*)\](?:[\s)]|${CAST})*$`,
+  "iu",
+);
+const UNIQUE_INDEX_RE = new RegExp(
+  String.raw`CREATE\s+UNIQUE\s+(?:(?:NON)?CLUSTERED\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:${QNAME}\s+)?ON\s+(?:ONLY\s+)?(${QNAME})\s*(?:USING\s+\w+\s*)?(?=\()`,
+  "giu",
+);
+/** One plain column of an index: `a`, `"b" DESC`, `c text_ops`, `d(10)`. */
+const INDEX_COLUMN_RE = new RegExp(
+  String.raw`^${IDENT}(?:\s*\(\s*\d+\s*\))?(?:\s+[^()]*)?$`,
+  "iu",
+);
+/** `ADD [COLUMN] [IF NOT EXISTS] ...`; what follows may be a column. */
+const ADD_COLUMN_RE = /^(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?/i;
+/** `ADD DEFAULT 0 FOR a` (SQL Server) and `ADD PARTITION` are not columns. */
+const ADD_OTHER_RE = /^(?:DEFAULT|PARTITION|PERIOD)\b/i;
+/** The schemas an unqualified name means. */
+const DEFAULT_SCHEMA_RE = /^(?:public|dbo)$/i;
+
 /**
  * MySQL `KEY name (cols)` / `INDEX (cols)`. KEY, INDEX, FULLTEXT and SPATIAL
  * are also legal column names: in `key varchar(40)` the list holds a length
@@ -116,9 +143,11 @@ function firstParens(text: string): string {
   const start = text.indexOf("(");
   if (start < 0) return "";
   let depth = 0;
+  let quoted = false;
   for (let i = start; i < text.length; i += 1) {
-    if (text[i] === "(") depth += 1;
-    else if (text[i] === ")") depth -= 1;
+    if (text[i] === "'") quoted = !quoted;
+    else if (!quoted && text[i] === "(") depth += 1;
+    else if (!quoted && text[i] === ")") depth -= 1;
     if (depth === 0) return text.slice(start + 1, i);
   }
   return text.slice(start + 1);
@@ -151,8 +180,32 @@ function enumLiterals(text: string): string[] {
     .filter((v) => /^-?\d+(\.\d+)?$/.test(v));
 }
 
+/** The column a CHECK limits to a list of values, and that list. */
+function checkedValues(
+  text: string,
+): { column: string; values: string[] } | null {
+  const inList = text.match(CHECK_IN_RE);
+  if (inList) {
+    return {
+      column: unquote(inList[1]),
+      values: enumLiterals(inList[2].slice(1, -1)),
+    };
+  }
+  const at = text.search(/\bCHECK\s*\(/i);
+  const any = at < 0 ? null : firstParens(text.slice(at)).match(CHECK_ANY_RE);
+  if (!any) return null;
+  const values = enumLiterals(any[2]);
+  return values.length ? { column: unquote(any[1]), values } : null;
+}
+
+/** A table and the schema it was created in, when the script names one. */
+interface TableRef {
+  entity: Entity;
+  schema?: string;
+}
+
 interface PendingFk {
-  table: string;
+  entity: Entity;
   columns: string[];
   refTable: string;
   refColumns: string[];
@@ -236,16 +289,16 @@ function parseColumn(
       field.defaultValue = raw.replace(/^'|'$/g, "");
     }
   }
-  const chk = rest.match(CHECK_IN_RE);
+  const chk = checkedValues(rest);
   if (chk) {
-    field.enumValues = enumLiterals(chk[2].slice(1, -1));
+    field.enumValues = chk.values;
     field.type = "enum";
   }
   const refs = rest.match(INLINE_REFERENCE_RE);
   return {
     field,
     reference: refs
-      ? { table: lastName(refs[1]), columns: columnList(refs[2] ?? "") }
+      ? { table: refs[1], columns: columnList(refs[2] ?? "") }
       : undefined,
   };
 }
@@ -254,8 +307,24 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
   const sql = stripComments(text);
   const warnings: string[] = [];
   const entities: Entity[] = [];
+  const tables: TableRef[] = [];
   const pendingFks: PendingFk[] = [];
   const pgEnums = new Map<string, string[]>();
+
+  /**
+   * The table a name points at. `auth.users` and `public.users` are two
+   * tables; a name without a schema means the default one.
+   */
+  const findTable = (qualified: string): Entity | undefined => {
+    const [table, schema] = nameParts(qualified).reverse();
+    const named = tables.filter((t) => slugId(t.entity.name) === slugId(table));
+    const match = named.find((t) =>
+      schema
+        ? t.schema?.toLowerCase() === schema.toLowerCase()
+        : !t.schema || DEFAULT_SCHEMA_RE.test(t.schema),
+    );
+    return (match ?? named[0])?.entity;
+  };
 
   /**
    * Applies a table constraint, from CREATE TABLE or ALTER TABLE ... ADD.
@@ -288,24 +357,44 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
     const fk = body.match(FOREIGN_KEY_RE);
     if (fk) {
       pendingFks.push({
-        table: entity.name,
+        entity,
         columns: columnList(fk[1]),
-        refTable: lastName(fk[2]),
+        refTable: fk[2],
         refColumns: columnList(fk[3] ?? ""),
       });
       return true;
     }
     if (/^CHECK\s*\(/i.test(body)) {
-      const chk = body.match(CHECK_IN_RE);
-      const field = chk && findColumn(fields, unquote(chk[1]));
+      const chk = checkedValues(body);
+      const field = chk && findColumn(fields, chk.column);
       if (field) {
-        field.enumValues = enumLiterals(chk[2].slice(1, -1));
+        field.enumValues = chk.values;
         field.type = "enum";
       }
       return true;
     }
     // Named constraints with nothing to learn from (EXCLUDE, NOT NULL).
     return body !== source || /^EXCLUDE\s*(?:\(|USING\b)/i.test(body);
+  };
+
+  const addColumn = (entity: Entity, part: string): boolean => {
+    const column = parseColumn(part, pgEnums);
+    if (!column) {
+      warnings.push(
+        `${path}: ${entity.name}: could not read "${part.slice(0, 40)}"`,
+      );
+      return false;
+    }
+    entity.fields.push(column.field);
+    if (column.reference) {
+      pendingFks.push({
+        entity,
+        columns: [column.field.name],
+        refTable: column.reference.table,
+        refColumns: column.reference.columns,
+      });
+    }
+    return true;
   };
 
   for (const m of sql.matchAll(
@@ -343,24 +432,26 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
     };
     for (const part of splitTopLevel(body)) {
       if (applyConstraint(entity, part) || INDEX_RE.test(part)) continue;
-      const column = parseColumn(part, pgEnums);
-      if (!column) {
-        warnings.push(
-          `${path}: ${tableName}: could not read "${part.slice(0, 40)}"`,
-        );
-        continue;
-      }
-      entity.fields.push(column.field);
-      if (column.reference) {
-        pendingFks.push({
-          table: tableName,
-          columns: [column.field.name],
-          refTable: column.reference.table,
-          refColumns: column.reference.columns,
-        });
-      }
+      addColumn(entity, part);
     }
     entities.push(entity);
+    tables.push({ entity, schema: nameParts(match[1]).reverse()[1] });
+  }
+
+  // auth.users next to public.users: the default schema keeps the plain id,
+  // the others carry their schema in the id and in the exported table name.
+  for (const { entity, schema } of tables) {
+    if (!schema || DEFAULT_SCHEMA_RE.test(schema)) continue;
+    const clash = tables.some(
+      (t) =>
+        t.entity !== entity &&
+        slugId(t.entity.name) === slugId(entity.name) &&
+        t.schema?.toLowerCase() !== schema.toLowerCase(),
+    );
+    if (clash) {
+      entity.id = slugId(`${schema}_${entity.name}`);
+      entity.schema = schema;
+    }
   }
 
   // ALTER TABLE: where pg_dump and phpMyAdmin put the keys and identities.
@@ -370,7 +461,7 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
       "giu",
     ),
   )) {
-    const entity = entities.find((e) => e.id === slugId(lastName(m[1])));
+    const entity = findTable(m[1]);
     if (!entity) continue;
     // SQL Server scripts end a statement with GO instead of a semicolon.
     const [actions] = sql
@@ -378,7 +469,14 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
       .split(/;|\n\s*(?:GO\b|(?:ALTER|CREATE)\s+TABLE\b)/i, 1);
     for (const action of splitTopLevel(actions)) {
       const add = action.match(/^(?:WITH\s+(?:NO)?CHECK\s+)?ADD\s+(.*)$/is);
-      if (add) applyConstraint(entity, add[1]);
+      if (add && !applyConstraint(entity, add[1])) {
+        const part = add[1].replace(ADD_COLUMN_RE, "");
+        const isColumn =
+          part !== add[1] || !(INDEX_RE.test(part) || ADD_OTHER_RE.test(part));
+        const name = part.match(IDENT_RE)?.[0] ?? "";
+        const known = entity.fields.some((f) => f.name === unquote(name));
+        if (isColumn && !known) addColumn(entity, part);
+      }
       const identity = action.match(
         new RegExp(
           String.raw`^ALTER\s+(?:COLUMN\s+)?(${IDENT})\s+(?:ADD\s+GENERATED\b|SET\s+DEFAULT\s+"?nextval\b)`,
@@ -390,6 +488,28 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
     }
   }
 
+  // CREATE UNIQUE INDEX: how migrations and ORMs often declare uniqueness.
+  for (const m of sql.matchAll(UNIQUE_INDEX_RE)) {
+    const entity = findTable(m[1]);
+    if (!entity) continue;
+    const rest = sql.slice(m.index + m[0].length);
+    const columns = firstParens(rest);
+    const [tail] = rest
+      .slice(columns.length + 2)
+      .split(/;|\n\s*(?:GO|CREATE|ALTER)\b/i, 1);
+    // Unique only among some rows, or on lower(a): not a unique column.
+    if (
+      /\bWHERE\b/i.test(tail) ||
+      !splitTopLevel(columns).every((c) => INDEX_COLUMN_RE.test(c))
+    ) {
+      warnings.push(
+        `${path}: ${entity.name}: partial or expression unique index not applied (${columns})`,
+      );
+      continue;
+    }
+    applyConstraint(entity, `UNIQUE (${columns})`);
+  }
+
   // COMMENT ON COLUMN t.c IS '...' (PostgreSQL, Oracle).
   for (const m of sql.matchAll(
     new RegExp(
@@ -397,24 +517,22 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
       "giu",
     ),
   )) {
-    const parts = nameParts(m[1]);
-    const column = parts.pop() ?? "";
-    const table = parts.pop() ?? "";
-    const entity = entities.find((e) => e.id === slugId(table));
+    const parts = m[1].match(IDENT_RE) ?? [];
+    const column = unquote(parts.pop() ?? "");
+    const entity = parts.length ? findTable(parts.join(".")) : undefined;
     const field = entity?.fields.find((f) => f.name === column);
     if (field) field.description = m[2].replace(/''/g, "'");
   }
 
-  const byId = new Map(entities.map((e) => [e.id, e]));
   for (const fk of pendingFks) {
-    const entity = byId.get(slugId(fk.table));
-    const target = byId.get(slugId(fk.refTable));
-    if (!entity) continue;
+    const { entity } = fk;
+    const target = findTable(fk.refTable);
+    const refTable = lastName(fk.refTable);
     fk.columns.forEach((column, i) => {
       const field = findColumn(entity.fields, column);
       if (!field) {
         warnings.push(
-          `${path}: ${fk.table}.${column}: foreign key on unknown column`,
+          `${path}: ${entity.name}.${column}: foreign key on unknown column`,
         );
         return;
       }
@@ -424,10 +542,13 @@ export function parseSql(text: string, path = "schema.sql"): ParseResult {
         named ??
         target?.fields.find((f) => f.primaryKey)?.name ??
         "id";
-      field.references = { entity: slugId(fk.refTable), field: refField };
+      field.references = {
+        entity: target?.id ?? slugId(refTable),
+        field: refField,
+      };
       if (!target)
         warnings.push(
-          `${path}: ${fk.table}.${column} references ${fk.refTable}, not in this file`,
+          `${path}: ${entity.name}.${column} references ${refTable}, not in this file`,
         );
     });
   }

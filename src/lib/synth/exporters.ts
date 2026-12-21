@@ -118,6 +118,16 @@ function quoteIdent(name: string, dialect: Dialect): string {
   return `"${name.replace(/"/g, '""')}"`;
 }
 
+/** The quoted table, with its schema when the name alone is ambiguous. */
+function tableRef(entity: Entity, dialect: Dialect): string {
+  const table = tableName(entity);
+  if (!entity.schema) return quoteIdent(table, dialect);
+  // SQLite has no schemas; the prefix keeps the two tables apart.
+  if (dialect === "sqlite")
+    return quoteIdent(`${entity.schema}_${table}`, dialect);
+  return `${quoteIdent(entity.schema, dialect)}.${quoteIdent(table, dialect)}`;
+}
+
 /** A standard SQL string literal ('it''s'). */
 function stringLiteral(text: string): string {
   return `'${text.replace(/'/g, "''")}'`;
@@ -359,6 +369,18 @@ export function toSqlSchema(
     "-- Tables for the Neo Synth data model (load before the seed file).",
     "",
   ];
+  const schemas = new Set(
+    ordered.map((e) => e.schema).filter((name) => name !== undefined),
+  );
+  for (const name of schemas) {
+    if (dialect === "postgres" || dialect === "mysql")
+      lines.push(`CREATE SCHEMA IF NOT EXISTS ${q(name)};`, "");
+    if (dialect === "sqlserver")
+      lines.push(
+        `IF SCHEMA_ID(${stringLiteral(name)}) IS NULL EXEC(${stringLiteral(`CREATE SCHEMA ${q(name)}`)});`,
+        "",
+      );
+  }
   const foreignKeys: string[] = [];
   for (const entity of ordered) {
     const defs: string[] = [];
@@ -400,7 +422,7 @@ export function toSqlSchema(
         const parent = byId.get(field.references.entity);
         if (parent)
           parts.push(
-            `REFERENCES ${q(tableName(parent))} (${q(columnOf(parent, field.references.field))})`,
+            `REFERENCES ${tableRef(parent, dialect)} (${q(columnOf(parent, field.references.field))})`,
           );
       }
       defs.push(`  ${parts.join(" ")}`);
@@ -408,7 +430,7 @@ export function toSqlSchema(
         const parent = byId.get(field.references.entity);
         if (parent) {
           foreignKeys.push(
-            `ALTER TABLE ${q(tableName(entity))} ADD FOREIGN KEY (${column}) REFERENCES ${q(tableName(parent))} (${q(columnOf(parent, field.references.field))});`,
+            `ALTER TABLE ${tableRef(entity, dialect)} ADD FOREIGN KEY (${column}) REFERENCES ${tableRef(parent, dialect)} (${q(columnOf(parent, field.references.field))});`,
           );
         }
       }
@@ -427,7 +449,7 @@ export function toSqlSchema(
         ? "IF NOT EXISTS "
         : "";
     lines.push(
-      `CREATE TABLE ${ifNotExists}${q(tableName(entity))} (`,
+      `CREATE TABLE ${ifNotExists}${tableRef(entity, dialect)} (`,
       defs.join(",\n"),
       ");",
       "",
@@ -463,9 +485,7 @@ export function toSql(
   if (dialect === "sqlserver") {
     lines.push("SET XACT_ABORT ON;", "BEGIN TRANSACTION;");
     for (const e of loaded) {
-      lines.push(
-        `ALTER TABLE ${quoteIdent(tableName(e), dialect)} NOCHECK CONSTRAINT ALL;`,
-      );
+      lines.push(`ALTER TABLE ${tableRef(e, dialect)} NOCHECK CONSTRAINT ALL;`);
     }
     lines.push("");
   }
@@ -482,7 +502,7 @@ export function toSql(
     const rows = dataset.tables[id] ?? [];
     if (!entity || rows.length === 0) continue;
     const columns = entity.fields.map(columnNameOf);
-    const table = quoteIdent(tableName(entity), dialect);
+    const table = tableRef(entity, dialect);
     const colList = columns.map((c) => quoteIdent(c, dialect)).join(", ");
     lines.push(`-- ${rows.length} rows into ${tableName(entity)}`);
     if (dialect === "oracle") {
@@ -525,7 +545,7 @@ export function toSql(
         // (unquoted mixed case folds to lower case), so it gets the quoted
         // table name; the column argument is a plain name. Both are string
         // literals, so single quotes are doubled.
-        `SELECT setval(pg_get_serial_sequence(${stringLiteral(quoteIdent(tableName(entity), dialect))}, ${stringLiteral(columnNameOf(pk))}), COALESCE((SELECT MAX(${quoteIdent(columnNameOf(pk), dialect)}) FROM ${quoteIdent(tableName(entity), dialect)}), 1));`,
+        `SELECT setval(pg_get_serial_sequence(${stringLiteral(tableRef(entity, dialect))}, ${stringLiteral(columnNameOf(pk))}), COALESCE((SELECT MAX(${quoteIdent(columnNameOf(pk), dialect)}) FROM ${tableRef(entity, dialect)}), 1));`,
       );
     }
     lines.push("", "COMMIT;");
@@ -535,7 +555,7 @@ export function toSql(
   if (dialect === "sqlserver") {
     for (const e of loaded) {
       lines.push(
-        `ALTER TABLE ${quoteIdent(tableName(e), dialect)} WITH CHECK CHECK CONSTRAINT ALL;`,
+        `ALTER TABLE ${tableRef(e, dialect)} WITH CHECK CHECK CONSTRAINT ALL;`,
       );
     }
     lines.push("COMMIT TRANSACTION;");
