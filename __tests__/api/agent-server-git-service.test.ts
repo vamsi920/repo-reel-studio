@@ -289,6 +289,41 @@ describe("AgentServerGitService", () => {
     });
   });
 
+  describe("file names git had to quote", () => {
+    test.each([
+      [
+        "non-ASCII and quotes, as the agent-server sends them",
+        '"/346/227/245/346/234/254/350/252/236 /"q/".csv"',
+        '日本語 "q".csv',
+      ],
+      [
+        "inside folders",
+        '"docs//303/251t/303/251/notes.md"',
+        "docs/été/notes.md",
+      ],
+      [
+        "with git's own backslashes",
+        String.raw`"docs/\303\251t\303\251.md"`,
+        "docs/été.md",
+      ],
+      ["a numeric folder beside a quote", '"346/200//"a/".md"', '346/200/"a".md'],
+      ["an ordinary name", "src/346/a b.txt", "src/346/a b.txt"],
+    ])("shows %s", async (_label, sent, shown) => {
+      mockClientGet.mockResolvedValue({
+        data: [{ status: "ADDED", path: sent }],
+      });
+
+      const changes = await AgentServerGitService.getCommitChanges(
+        "http://localhost:3000/api/conversations/123",
+        "test-api-key",
+        "/workspace/project",
+        "c".repeat(40),
+      );
+
+      expect(changes).toEqual([{ status: "A", path: shown }]);
+    });
+  });
+
   describe("getCommitChanges", () => {
     test("fetches a commit's files and maps statuses to the client format", async () => {
       // Arrange

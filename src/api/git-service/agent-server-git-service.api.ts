@@ -11,6 +11,7 @@ import { getActiveBackend } from "../backend-registry/active-store";
 import { callCloudProxy } from "../cloud/proxy";
 import { getAgentServerClientOptions } from "../agent-server-client-options";
 import { isSdkHttpStatusError } from "../agent-server-compatibility";
+import { decodeGitPath } from "./decode-git-path";
 
 interface AgentServerGitChange {
   status: string;
@@ -136,7 +137,7 @@ class AgentServerGitService {
             typeof mapAnyGitStatusToClientStatus
           >[0],
         ),
-        path: change.path,
+        path: decodeGitPath(change.path),
       }));
     }
 
@@ -173,7 +174,7 @@ class AgentServerGitService {
           typeof mapAnyGitStatusToClientStatus
         >[0],
       ),
-      path: change.path,
+      path: decodeGitPath(change.path),
     }));
   }
 
@@ -237,7 +238,7 @@ class AgentServerGitService {
           typeof mapAnyGitStatusToClientStatus
         >[0],
       ),
-      path: change.path,
+      path: decodeGitPath(change.path),
     }));
   }
 
