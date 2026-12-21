@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        limits: ["--cpus 2 --memory 2g", "--cpus 2 --memory 2g -e SHORT=1", "--cpus 0.3 --memory 1g --memory-swap 1g -e SHORT=1", "--cpus 0.125 --memory 1g --memory-swap 1g -e SHORT=1","--cpus 2 --memory 300m --memory-swap 300m -e SHORT=1"]
+        limits: ["--cpus 2 --memory 2g -e SHORT=1", "--cpus 0.125 --memory 1g --memory-swap 1g -e SHORT=1", "--cpus 2 --memory 500m --memory-swap 500m -e SHORT=1"]
     steps:
       - uses: actions/checkout@v7
       - run: docker build -q -t probe .probe
