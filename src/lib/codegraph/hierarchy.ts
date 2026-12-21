@@ -660,6 +660,27 @@ function buildModuleTree(
     groups.set(segment, bucket);
   }
 
+  // A folder with too many subfolders (a monorepo's `packages/`) would blow
+  // the level budget just like too many files; group them the same way. Each
+  // range holds at most `MAX_LEVEL_CHILDREN` folders, so this never repeats.
+  if (groups.size > MAX_LEVEL_CHILDREN) {
+    const folders = [...groups].map(([name, members]) => ({ name, members }));
+    for (const { label, members } of alphabeticalBuckets(folders)) {
+      const moduleId = `${parentId}/folders:${slug(label)}-${created.length}`;
+      const children = buildModuleTree(
+        ctx,
+        members.flatMap((folder) => folder.members),
+        moduleId,
+        [...chain, moduleId],
+        depth + 1,
+      );
+      created.push(
+        registerAggregate(ctx, moduleId, label, "module", parentId, children),
+      );
+    }
+    groups.clear();
+  }
+
   for (const [segment, members] of [...groups].sort((a, b) =>
     a[0].localeCompare(b[0]),
   )) {

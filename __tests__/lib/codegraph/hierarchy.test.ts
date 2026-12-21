@@ -221,6 +221,33 @@ describe("buildHierarchy", () => {
     expect(units).toHaveLength(400);
   });
 
+  it("never renders more than the level budget for a folder with too many subfolders", () => {
+    // A monorepo: 60 packages of two files, all in one detected layer.
+    const nodes = Array.from({ length: 60 }, (_, index) => [
+      file(`packages/p${index}/a.ts`),
+      file(`packages/p${index}/b.ts`),
+    ]).flat();
+    const graph = graphOf(nodes);
+    graph.layers = [
+      {
+        id: "layer:all",
+        name: "Packages",
+        description: "",
+        nodeIds: nodes.map((node) => node.id),
+      },
+    ];
+
+    const result = buildHierarchy(graph);
+
+    for (const level of result.levels) {
+      expect(level.nodes.length).toBeLessThanOrEqual(MAX_LEVEL_CHILDREN);
+    }
+    const units = Object.values(result.nodesById).filter(
+      (node) => node.level === "unit",
+    );
+    expect(units).toHaveLength(120);
+  });
+
   it("does not merge two sibling folders whose names collide after slugging", () => {
     // "Foo-Bar" and "foo_bar" both reduce to the same `foo-bar` slug, so the
     // module ids `buildModuleTree` derives from them would collide unless
@@ -229,7 +256,7 @@ describe("buildHierarchy", () => {
     const collisionB = [file("src/foo_bar/c.ts"), file("src/foo_bar/d.ts")];
     // Padding pushes the folder past the level budget so the real
     // folder-splitting path (not "just attach everything") is exercised.
-    const padding = Array.from({ length: 25 }, (_, index) =>
+    const padding = Array.from({ length: 22 }, (_, index) =>
       file(`src/pad${index}/only.ts`),
     );
     const nodes = [...collisionA, ...collisionB, ...padding];
@@ -633,7 +660,7 @@ describe("buildHierarchy", () => {
     // folder instead of disappearing.
     const direct = [file("root/one.ts"), file("root/two.ts")];
     const packaged: GraphNode[] = [];
-    for (let i = 0; i < 25; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       packaged.push(file(`root/pkg${i}/a.ts`), file(`root/pkg${i}/b.ts`));
     }
     const nodes = [...direct, ...packaged];
@@ -660,7 +687,7 @@ describe("buildHierarchy", () => {
     const moduleChildren = result.childrenByParent[subsystemId].filter(
       (id) => result.nodesById[id].level === "module",
     );
-    expect(moduleChildren.length).toBe(25);
+    expect(moduleChildren.length).toBe(20);
   });
 
   it("buckets a lone root-level file under 'Other' when there are too few nodes to cluster", () => {

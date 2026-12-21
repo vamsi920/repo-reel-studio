@@ -48,6 +48,30 @@ function withoutCompiledExtension(path: string): string | null {
 }
 
 /**
+ * Python's relative imports use dots for both jobs: one leading dot is the
+ * importing file's package, each further dot one package up, and the dots in
+ * the rest separate folders (`..core.db` is `../core/db.py`).
+ */
+function resolvePythonImport(
+  fromDir: string,
+  source: string,
+  hasFile: (path: string) => boolean,
+): string | null {
+  const [, dots, rest] = /^(\.+)(.*)$/.exec(source)!;
+  const joined = resolvePath(
+    "/",
+    fromDir,
+    "../".repeat(dots.length - 1),
+    rest.replace(/\./g, "/"),
+  ).slice(1);
+  const candidates = [
+    ...(rest ? [`${joined}.py`] : []),
+    joined ? `${joined}/__init__.py` : "__init__.py",
+  ];
+  return candidates.find(hasFile) ?? null;
+}
+
+/**
  * `hasFile` reports whether a repository-relative path was actually
  * analyzed -- callers pass `byPath.has`, so this stays a pure function
  * testable without a real filesystem or analyzer run.
@@ -61,6 +85,8 @@ export function resolveImportPath(
   const fromDir = fromPath.includes("/")
     ? fromPath.slice(0, fromPath.lastIndexOf("/"))
     : "";
+  if (fromPath.endsWith(".py"))
+    return resolvePythonImport(fromDir, source, hasFile);
   const joined = resolvePath("/", fromDir, source).slice(1);
 
   // Every direct-file candidate is tried, in extension-priority order, before

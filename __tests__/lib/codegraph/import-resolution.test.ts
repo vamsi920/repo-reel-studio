@@ -11,10 +11,8 @@ describe("resolveImportPath", () => {
   it("resolves a bare relative specifier by trying known extensions", () => {
     const analyzed = new Set(["src/utils.ts"]);
 
-    const result = resolveImportPath(
-      "src/caller.ts",
-      "./utils",
-      (candidate) => analyzed.has(candidate),
+    const result = resolveImportPath("src/caller.ts", "./utils", (candidate) =>
+      analyzed.has(candidate),
     );
 
     expect(result).toBe("src/utils.ts");
@@ -115,5 +113,21 @@ describe("resolveImportPath", () => {
     );
 
     expect(result).toBeNull();
+  });
+
+  it.each([
+    [".models", "app/api/models.py"],
+    [".models", "app/api/models/__init__.py"],
+    ["..core.db", "app/core/db.py"],
+    ["...shared", "shared.py"],
+    [".", "app/api/__init__.py"],
+  ])("resolves the Python relative import %s to %s", (source, file) => {
+    const result = resolveImportPath(
+      "app/api/views.py",
+      source,
+      (candidate) => candidate === file,
+    );
+
+    expect(result).toBe(file);
   });
 });

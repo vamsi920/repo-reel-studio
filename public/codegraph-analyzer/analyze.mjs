@@ -25128,6 +25128,23 @@ function buildModuleTree(ctx, units, parentId, chain, depth) {
     bucket.push(unit);
     groups.set(segment, bucket);
   }
+  if (groups.size > MAX_LEVEL_CHILDREN) {
+    const folders = [...groups].map(([name, members]) => ({ name, members }));
+    for (const { label, members } of alphabeticalBuckets(folders)) {
+      const moduleId = `${parentId}/folders:${slug(label)}-${created.length}`;
+      const children = buildModuleTree(
+        ctx,
+        members.flatMap((folder) => folder.members),
+        moduleId,
+        [...chain, moduleId],
+        depth + 1
+      );
+      created.push(
+        registerAggregate(ctx, moduleId, label, "module", parentId, children)
+      );
+    }
+    groups.clear();
+  }
   for (const [segment, members] of [...groups].sort(
     (a, b) => a[0].localeCompare(b[0])
   )) {
@@ -25391,9 +25408,25 @@ function withoutCompiledExtension(path) {
   }
   return null;
 }
+function resolvePythonImport(fromDir, source, hasFile) {
+  const [, dots, rest] = /^(\.+)(.*)$/.exec(source);
+  const joined = resolvePath(
+    "/",
+    fromDir,
+    "../".repeat(dots.length - 1),
+    rest.replace(/\./g, "/")
+  ).slice(1);
+  const candidates = [
+    ...rest ? [`${joined}.py`] : [],
+    joined ? `${joined}/__init__.py` : "__init__.py"
+  ];
+  return candidates.find(hasFile) ?? null;
+}
 function resolveImportPath(fromPath, source, hasFile) {
   if (!source.startsWith(".")) return null;
   const fromDir = fromPath.includes("/") ? fromPath.slice(0, fromPath.lastIndexOf("/")) : "";
+  if (fromPath.endsWith(".py"))
+    return resolvePythonImport(fromDir, source, hasFile);
   const joined = resolvePath("/", fromDir, source).slice(1);
   const candidates = [
     joined,

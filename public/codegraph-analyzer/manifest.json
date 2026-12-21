@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-12-17T21:46:50.899Z",
+  "builtAt": "2026-12-21T13:43:22.082Z",
   "entry": "analyze.mjs",
   "runtime": [
     "node_modules/web-tree-sitter/package.json",
