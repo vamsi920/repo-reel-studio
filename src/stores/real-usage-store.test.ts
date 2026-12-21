@@ -73,6 +73,35 @@ describe("real-usage-store", () => {
     expect(events[0].id).toBe("server-2");
   });
 
+  it("keeps the totals right after the oldest events are folded away", () => {
+    const { recordUsageEvent } = useRealUsageStore.getState();
+    const total = 620;
+    for (let i = 0; i < total; i += 1) {
+      recordUsageEvent(
+        event({
+          id: `e${i}`,
+          conversationId: i % 2 ? "conv-1" : "conv-2",
+          at: i < 100 ? "2026-02-10T12:00:00.000Z" : "2026-03-10T12:00:00.000Z",
+          costUsd: i % 3 === 0 ? null : 1,
+        }),
+      );
+    }
+
+    const events = useRealUsageStore.getState().eventsByWorkspace.ws_a;
+    const tokens = (list: RealUsageEvent[]) =>
+      list.reduce((sum, e) => sum + e.usage.promptTokens, 0);
+
+    expect(events.length).toBeLessThanOrEqual(500);
+    expect(tokens(events)).toBe(total * 10);
+    expect(events.reduce((sum, e) => sum + (e.costUsd ?? 0), 0)).toBe(413);
+    // Unknown cost stays unknown instead of melting into a known one.
+    expect(tokens(events.filter((e) => e.costUsd === null))).toBe(207 * 10);
+    expect(tokens(events.filter((e) => e.at.startsWith("2026-02")))).toBe(1000);
+    expect(tokens(events.filter((e) => e.conversationId === "conv-1"))).toBe(
+      3100,
+    );
+  });
+
   it("keeps workspaces isolated", () => {
     useRealUsageStore
       .getState()

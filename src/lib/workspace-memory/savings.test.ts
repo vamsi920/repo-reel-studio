@@ -137,10 +137,10 @@ describe("aggregateSavings", () => {
 describe("filterSamplesForMonth", () => {
   it("keeps only the requested calendar month", () => {
     const samples = [
-      sample({ at: "2026-03-15T00:00:00.000Z" }),
-      sample({ at: "2026-04-01T00:00:00.000Z" }),
+      sample({ at: new Date(2026, 2, 31, 23, 45).toISOString() }),
+      sample({ at: new Date(2026, 3, 1, 0, 15).toISOString() }),
     ];
-    // Month is zero-based, matching Date.getUTCMonth.
+    // Month is zero-based, matching Date.getMonth.
     expect(filterSamplesForMonth(samples, 2026, 2)).toHaveLength(1);
   });
 });

@@ -8,6 +8,12 @@ const STORAGE_KEY = "neo-real-usage-telemetry";
 /** Bounded so a long-running tab cannot grow the persisted blob without limit. */
 const MAX_EVENTS_PER_WORKSPACE = 500;
 
+/**
+ * The newest events never absorb an older one: their Realtime echo may still
+ * arrive, and it replaces the event with the same id.
+ */
+const RECENT_EVENTS = 50;
+
 interface RealUsageState {
   eventsByWorkspace: Record<string, RealUsageEvent[]>;
 }
@@ -32,12 +38,78 @@ interface RealUsageActions {
 
 type RealUsageStore = RealUsageState & RealUsageActions;
 
+function monthOf(event: RealUsageEvent): string {
+  const at = new Date(event.at);
+  return `${at.getFullYear()}-${at.getMonth()}`;
+}
+
+function merge(older: RealUsageEvent, newer: RealUsageEvent): RealUsageEvent {
+  const sum = (key: keyof RealUsageEvent["usage"]) =>
+    older.usage[key] + newer.usage[key];
+  return {
+    ...newer,
+    conversationId:
+      older.conversationId === newer.conversationId
+        ? newer.conversationId
+        : null,
+    model: older.model === newer.model ? newer.model : null,
+    costUsd:
+      older.costUsd === null || newer.costUsd === null
+        ? null
+        : older.costUsd + newer.costUsd,
+    usage: {
+      promptTokens: sum("promptTokens"),
+      completionTokens: sum("completionTokens"),
+      cacheReadTokens: sum("cacheReadTokens"),
+      cacheWriteTokens: sum("cacheWriteTokens"),
+    },
+  };
+}
+
+/** The two oldest events sharing a bucket, or null when every one is alone. */
+function findPair(
+  events: RealUsageEvent[],
+  bucketOf: (event: RealUsageEvent) => string,
+): [number, number] | null {
+  const firstInBucket = new Map<string, number>();
+  for (let index = 0; index < events.length; index += 1) {
+    const bucket = bucketOf(events[index]);
+    const first = firstInBucket.get(bucket);
+    if (first !== undefined) return [first, index];
+    firstInBucket.set(bucket, index);
+  }
+  return null;
+}
+
+/**
+ * Keeps the list bounded without losing spend: old events of one conversation
+ * and month are added up, so "all time" never goes down. Events with and
+ * without a known cost are never mixed.
+ */
+function foldOldest(events: RealUsageEvent[]): RealUsageEvent[] {
+  const kept = [...events];
+  while (kept.length > MAX_EVENTS_PER_WORKSPACE) {
+    const old = kept.slice(0, -RECENT_EVENTS);
+    const monthBucket = (event: RealUsageEvent) =>
+      `${monthOf(event)}|${event.costUsd === null}`;
+    const pair = findPair(
+      old,
+      (event) => `${event.conversationId}|${monthBucket(event)}`,
+    ) ??
+      findPair(old, monthBucket) ?? [0, 0];
+    const [older, newer] = pair;
+    if (older !== newer) kept[newer] = merge(kept[older], kept[newer]);
+    kept.splice(older, 1);
+  }
+  return kept;
+}
+
 function upsertById(
   events: RealUsageEvent[],
   event: RealUsageEvent,
 ): RealUsageEvent[] {
   const withoutExisting = events.filter((existing) => existing.id !== event.id);
-  return [...withoutExisting, event].slice(-MAX_EVENTS_PER_WORKSPACE);
+  return foldOldest([...withoutExisting, event]);
 }
 
 /**

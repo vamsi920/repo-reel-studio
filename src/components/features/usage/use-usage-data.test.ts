@@ -4,7 +4,7 @@
  * user thinks they're looking at everything. Neither is acceptable.
  */
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   resetWorkspaceMemoryStorage,
@@ -72,6 +72,10 @@ beforeEach(() => {
     lastMirrorByWorkspace: {},
   });
   useRealUsageStore.setState({ eventsByWorkspace: {} });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("useUsageData", () => {
@@ -189,6 +193,65 @@ describe("useUsageData", () => {
     // No memory compression ever ran: nothing fabricated for these.
     expect(result.current.allTime.tokensAvoided).toBe(0);
     expect(result.current.allTime.estimatedCostAvoided).toBeNull();
+  });
+
+  it("counts cached input once: it is already part of the input tokens", () => {
+    useRealUsageStore.getState().recordUsageEvent(
+      usageEvent(WORKSPACE_A, {
+        usage: {
+          promptTokens: 10_000,
+          completionTokens: 500,
+          cacheReadTokens: 8_000,
+          cacheWriteTokens: 1_500,
+        },
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useUsageData({ workspaceId: WORKSPACE_A }),
+    );
+
+    // The same total the conversation's own Usage panel shows.
+    expect(result.current.allTime.tokensUsed).toBe(10_500);
+  });
+
+  it("says so when part of the real usage has no known cost", () => {
+    const { recordUsageEvent } = useRealUsageStore.getState();
+    recordUsageEvent(usageEvent(WORKSPACE_A, { costUsd: 0.5 }));
+    const { result, rerender } = renderHook(() =>
+      useUsageData({ workspaceId: WORKSPACE_A }),
+    );
+    expect(result.current.allTime.hasUnpricedSamples).toBe(false);
+
+    recordUsageEvent(usageEvent(WORKSPACE_A, { costUsd: null }));
+    rerender();
+
+    expect(result.current.allTime.costWithOptimization).toBe(0.5);
+    expect(result.current.allTime.hasUnpricedSamples).toBe(true);
+  });
+
+  it("starts 'this month' at the viewer's own midnight, not the UTC one", () => {
+    vi.useFakeTimers({ now: new Date(2026, 3, 2, 12) });
+    const at = (date: Date) => date.toISOString();
+    const { recordUsageEvent } = useRealUsageStore.getState();
+    recordUsageEvent(
+      usageEvent(WORKSPACE_A, {
+        at: at(new Date(2026, 2, 31, 23, 45)),
+        costUsd: 5,
+      }),
+    );
+    recordUsageEvent(
+      usageEvent(WORKSPACE_A, {
+        at: at(new Date(2026, 3, 1, 0, 15)),
+        costUsd: 2,
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useUsageData({ workspaceId: WORKSPACE_A }),
+    );
+
+    expect(result.current.thisMonth.costWithOptimization).toBe(2);
   });
 
   it("never lets one workspace's real usage count toward another's total", () => {

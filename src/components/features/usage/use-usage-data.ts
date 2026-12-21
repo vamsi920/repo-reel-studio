@@ -117,21 +117,17 @@ const EMPTY_HEALTH: MemoryHealth = {
   byWorkspace: [],
 };
 
-function inCurrentUtcMonth(at: string, now: Date): boolean {
+function inCurrentMonth(at: string, now: Date): boolean {
   const timestamp = new Date(at);
   return (
-    timestamp.getUTCFullYear() === now.getUTCFullYear() &&
-    timestamp.getUTCMonth() === now.getUTCMonth()
+    timestamp.getFullYear() === now.getFullYear() &&
+    timestamp.getMonth() === now.getMonth()
   );
 }
 
+/** Cached tokens are already part of the prompt count the runtime reports. */
 function eventTokenTotal(event: RealUsageEvent): number {
-  return (
-    event.usage.promptTokens +
-    event.usage.completionTokens +
-    event.usage.cacheReadTokens +
-    event.usage.cacheWriteTokens
-  );
+  return event.usage.promptTokens + event.usage.completionTokens;
 }
 
 /**
@@ -141,6 +137,7 @@ function eventTokenTotal(event: RealUsageEvent): number {
 function aggregateRealUsage(events: readonly RealUsageEvent[]): {
   tokensUsed: number;
   costUsd: number | null;
+  hasUnpriced: boolean;
 } {
   const tokensUsed = events.reduce(
     (sum, event) => sum + eventTokenTotal(event),
@@ -151,7 +148,10 @@ function aggregateRealUsage(events: readonly RealUsageEvent[]): {
     pricedEvents.length > 0
       ? pricedEvents.reduce((sum, event) => sum + (event.costUsd ?? 0), 0)
       : null;
-  return { tokensUsed, costUsd };
+  const hasUnpriced = events.some(
+    (event) => event.costUsd === null && eventTokenTotal(event) > 0,
+  );
+  return { tokensUsed, costUsd, hasUnpriced };
 }
 
 /**
@@ -195,7 +195,7 @@ function mergeSummary(
     costWithOptimization: real.costUsd,
     costWithoutOptimization,
     estimatedCostAvoided: memory.estimatedCostAvoided,
-    hasUnpricedSamples: memory.hasUnpricedSamples,
+    hasUnpricedSamples: memory.hasUnpricedSamples || real.hasUnpriced,
   };
 }
 
@@ -282,11 +282,11 @@ export function useUsageData(
         records: [],
         allTime: mergeSummary(realEvents, memorySamples),
         thisMonth: mergeSummary(
-          realEvents.filter((event) => inCurrentUtcMonth(event.at, now)),
+          realEvents.filter((event) => inCurrentMonth(event.at, now)),
           filterSamplesForMonth(
             memorySamples,
-            now.getUTCFullYear(),
-            now.getUTCMonth(),
+            now.getFullYear(),
+            now.getMonth(),
           ),
         ),
         health,
@@ -308,12 +308,8 @@ export function useUsageData(
       records,
       allTime: mergeSummary(realEvents, memorySamples),
       thisMonth: mergeSummary(
-        realEvents.filter((event) => inCurrentUtcMonth(event.at, now)),
-        filterSamplesForMonth(
-          memorySamples,
-          now.getUTCFullYear(),
-          now.getUTCMonth(),
-        ),
+        realEvents.filter((event) => inCurrentMonth(event.at, now)),
+        filterSamplesForMonth(memorySamples, now.getFullYear(), now.getMonth()),
       ),
       health: { ...health, byWorkspace: [] },
     };

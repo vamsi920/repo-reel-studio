@@ -155,18 +155,17 @@ export function aggregateSavings(
 }
 
 /**
- * Filters to a calendar month for the monthly rollup. Samples are stamped in
- * UTC, so the bucketing is UTC too -- otherwise the same sample lands in
- * different months depending on where the browser is.
+ * Filters to a calendar month for the monthly rollup, in the viewer's own time
+ * zone: "this month" must not empty itself on the evening of the 31st.
  */
 export function filterSamplesForMonth(
   samples: readonly SavingsSample[],
   year: number,
-  /** Zero-based, matching `Date.getUTCMonth`. */
+  /** Zero-based, matching `Date.getMonth`. */
   month: number,
 ): SavingsSample[] {
   return samples.filter((sample) => {
     const at = new Date(sample.at);
-    return at.getUTCFullYear() === year && at.getUTCMonth() === month;
+    return at.getFullYear() === year && at.getMonth() === month;
   });
 }
