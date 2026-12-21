@@ -207,6 +207,24 @@ describe("BRAIN.md", () => {
     );
   });
 
+  it("keeps the map out of git in a worktree, where conversations run", () => {
+    dir = mkdtempSync(join(tmpdir(), "neo-brain-"));
+    execSync(
+      "git init -q main && cd main && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && git worktree add -q ../tree",
+      { cwd: dir, shell: "/bin/bash" },
+    );
+    const tree = join(dir, "tree");
+
+    buildBrainMapCommands("# x\n").forEach((command) => {
+      execSync(command, { cwd: tree, shell: "/bin/bash" });
+    });
+
+    expect(readFileSync(join(tree, BRAIN_MAP_FILE), "utf-8")).toBe("# x\n");
+    expect(execSync("git status --porcelain", { cwd: tree }).toString()).toBe(
+      "",
+    );
+  });
+
   it("refuses to write before the folder is a git checkout", () => {
     dir = mkdtempSync(join(tmpdir(), "neo-brain-"));
     const [prepare] = buildBrainMapCommands("# x\n");

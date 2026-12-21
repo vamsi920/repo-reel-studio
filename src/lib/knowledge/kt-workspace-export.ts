@@ -13,6 +13,7 @@
  * inside the sandbox; content is never interpolated into a command. Same
  * contract as `src/api/workspace-memory/workspace-memory-file.api.ts`.
  */
+import { gitExcludeCommand } from "#/lib/git/exclude-entry";
 import AgentServerRuntimeService from "#/api/runtime-service/agent-server-runtime-service";
 import type {
   KnowledgeRepository,
@@ -94,7 +95,7 @@ export function buildPrepareCommand(): string {
     "test -e .git",
     `mkdir -p ${KT_PAGES_DIR}`,
     `rm -f ${KT_PAGES_DIR}/*.md`,
-    `if [ -d .git/info ]; then grep -qxF '${GIT_EXCLUDE_ENTRY}' .git/info/exclude 2>/dev/null || echo '${GIT_EXCLUDE_ENTRY}' >> .git/info/exclude; fi`,
+    gitExcludeCommand(GIT_EXCLUDE_ENTRY),
   ].join(" && ");
 }
 

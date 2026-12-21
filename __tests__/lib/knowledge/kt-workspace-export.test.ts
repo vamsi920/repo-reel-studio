@@ -1,3 +1,8 @@
+// @vitest-environment node
+import { execSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { KT_KNOWLEDGE, KT_SNAPSHOT } from "./kt-fixtures";
 
@@ -78,11 +83,34 @@ describe("shell safety", () => {
     expect(commands.map(decodeWrite).join("")).toBe(content);
   });
 
-  it("excludes .neodevex/ from git idempotently, only in a git checkout", () => {
-    const command = buildPrepareCommand();
+  it("refuses a folder that is not a git checkout", () => {
+    expect(buildPrepareCommand().startsWith("test -e .git && ")).toBe(true);
+  });
 
-    expect(command.startsWith("test -e .git && ")).toBe(true);
-    expect(command).toContain("grep -qxF '.neodevex/' .git/info/exclude");
+  it("keeps the docs out of git in a worktree, listing the folder once", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kt-export-"));
+    try {
+      execSync(
+        "git init -q main && cd main && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && git worktree add -q ../tree",
+        { cwd: dir, shell: "/bin/bash" },
+      );
+      const tree = join(dir, "tree");
+
+      execSync(buildPrepareCommand(), { cwd: tree, shell: "/bin/bash" });
+      execSync(buildPrepareCommand(), { cwd: tree, shell: "/bin/bash" });
+      writeFileSync(join(tree, ".neodevex/kt/pages/a.md"), "x");
+
+      expect(execSync("git status --porcelain", { cwd: tree }).toString()).toBe(
+        "",
+      );
+      const exclude = readFileSync(
+        join(dir, "main/.git/info/exclude"),
+        "utf-8",
+      );
+      expect(exclude.match(/^\.neodevex\/$/gm)).toHaveLength(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

@@ -11,6 +11,7 @@
  * @spec NT-006 — Report, always present
  */
 import HARNESS_SOURCE from "./neotest-runner.mjs?raw";
+import { gitExcludeCommand } from "#/lib/git/exclude-entry";
 import { buildWriteFileCommands } from "#/lib/knowledge/kt-workspace-export";
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { readWorkspaceFile } from "#/lib/synth/workspace";
@@ -57,10 +58,6 @@ export function harnessLogPath(runId: string): string {
   return `${runDir(runId)}/harness.log`;
 }
 
-function excludeCommand(): string {
-  return `if [ -d .git/info ]; then grep -qxF '${GIT_EXCLUDE_ENTRY}' .git/info/exclude 2>/dev/null || echo '${GIT_EXCLUDE_ENTRY}' >> .git/info/exclude; fi`;
-}
-
 /** Writes one text file (chunked base64); false when any chunk failed. */
 async function writeText(
   run: RunInWorkspace,
@@ -83,7 +80,7 @@ async function writeText(
 export async function installHarness(run: RunInWorkspace): Promise<boolean> {
   try {
     const prepared = await run(
-      `mkdir -p '${RUNS_DIR}' '${RESULTS_DIR}' && ${excludeCommand()}`,
+      `mkdir -p '${RUNS_DIR}' '${RESULTS_DIR}' && ${gitExcludeCommand(GIT_EXCLUDE_ENTRY)}`,
     );
     if (prepared.exit_code !== 0) return false;
     return await writeText(run, HARNESS_PATH, HARNESS_SOURCE);

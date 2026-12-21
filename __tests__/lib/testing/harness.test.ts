@@ -1,3 +1,7 @@
+import { execSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
   readArtifact,
@@ -63,7 +67,7 @@ describe("harness glue", () => {
       return { exit_code: 0, stdout: "" };
     };
     expect(await installHarness(run)).toBe(true);
-    expect(commands[0]).toContain(".git/info/exclude");
+    expect(commands[0]).toContain("info/exclude");
     const writes = commands.filter((c) => c.includes("base64"));
     expect(writes.length).toBeGreaterThan(0);
     expect(
@@ -71,6 +75,25 @@ describe("harness glue", () => {
     ).toBe(true);
     // No raw harness source in any command.
     expect(commands.some((c) => c.includes("spawn("))).toBe(false);
+  });
+
+  it("keeps .neotest out of git in a worktree, where conversations run", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "neotest-tree-"));
+    const tree = join(dir, "tree");
+    const shell = (cwd: string) => async (command: string) => ({
+      exit_code: 0,
+      stdout: execSync(command, { cwd, shell: "/bin/bash" }).toString(),
+    });
+    await shell(dir)(
+      "git init -q main && cd main && git -c user.name=t -c user.email=t@t commit -q --allow-empty -m init && git worktree add -q ../tree 2>&1",
+    );
+
+    const installed = await installHarness(shell(tree));
+    const status = await shell(tree)("git status --porcelain");
+    rmSync(dir, { recursive: true, force: true });
+
+    expect(installed).toBe(true);
+    expect(status.stdout).toBe("");
   });
 
   it("starts a run detached and refuses unsafe run ids", async () => {

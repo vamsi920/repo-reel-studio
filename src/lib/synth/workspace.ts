@@ -1,3 +1,4 @@
+import { gitExcludeCommand } from "#/lib/git/exclude-entry";
 import { buildWriteFileCommands } from "#/lib/knowledge/kt-workspace-export";
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import type { ExportedFile } from "./exporters";
@@ -17,9 +18,6 @@ export const SYNTH_INPUT_DIR = "synth-input";
 /** Paths the studio reads: no quotes, no parent references. */
 const SAFE_PATH = /^[\w./@ ()+,-]+$/;
 
-function excludeCommand(entry: string): string {
-  return `if [ -d .git/info ]; then grep -qxF '${entry}' .git/info/exclude 2>/dev/null || echo '${entry}' >> .git/info/exclude; fi`;
-}
 /** Largest prefix of a workspace file the studio reads (schemas, samples). */
 export const MAX_READ_BYTES = 4 * 1024 * 1024;
 /** Above this, a run is kept in the browser (download) and not written. */
@@ -110,7 +108,7 @@ export async function writeWorkspaceFiles(
   const written: string[] = [];
   try {
     const prepared = await run(
-      [`mkdir -p '${dir}'`, excludeCommand(`${dir.split("/")[0]}/`)].join(
+      [`mkdir -p '${dir}'`, gitExcludeCommand(`${dir.split("/")[0]}/`)].join(
         " && ",
       ),
     );
@@ -196,7 +194,7 @@ export async function writeRunToWorkspace(
     }
     const prepare = [
       `mkdir -p ${[...dirs].map((d) => `'${d}'`).join(" ")}`,
-      `if [ -d .git/info ]; then grep -qxF '${GIT_EXCLUDE_ENTRY}' .git/info/exclude 2>/dev/null || echo '${GIT_EXCLUDE_ENTRY}' >> .git/info/exclude; fi`,
+      gitExcludeCommand(GIT_EXCLUDE_ENTRY),
     ].join(" && ");
     const prepared = await run(prepare);
     if (prepared.exit_code !== 0) {

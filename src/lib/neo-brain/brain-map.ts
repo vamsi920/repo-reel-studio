@@ -9,6 +9,7 @@
  *
  * Content is written base64-encoded, never interpolated into a command.
  */
+import { gitExcludeCommand } from "#/lib/git/exclude-entry";
 import {
   MEMORY_BLOCK_END,
   MEMORY_BLOCK_START,
@@ -155,7 +156,7 @@ export function buildBrainMapCommands(content: string): string[] {
   const prepare = [
     "test -e .git",
     `mkdir -p ${BRAIN_DIR}`,
-    `if [ -d .git/info ]; then grep -qxF '${GIT_EXCLUDE_ENTRY}' .git/info/exclude 2>/dev/null || echo '${GIT_EXCLUDE_ENTRY}' >> .git/info/exclude; fi`,
+    gitExcludeCommand(GIT_EXCLUDE_ENTRY),
   ].join(" && ");
   const encoded = encodePayload(content);
   const chunkSize = MAX_CHUNK_B64_CHARS - (MAX_CHUNK_B64_CHARS % 4);
