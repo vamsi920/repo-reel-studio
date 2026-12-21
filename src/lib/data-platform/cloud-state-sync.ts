@@ -67,6 +67,18 @@ function stamp(entry: Json): string {
   return typeof at === "string" ? at : "";
 }
 
+/**
+ * Whether `item` replaces `seen`, the same list record from the other side.
+ * Being replaced is final, and its time comes from the event, not the write:
+ * it can carry no zone and sort before `createdAt`.
+ */
+function isNewer(item: Json, seen: Json): boolean {
+  if (Boolean(item.supersededAt) !== Boolean(seen.supersededAt)) {
+    return Boolean(item.supersededAt);
+  }
+  return stamp(item) > stamp(seen);
+}
+
 function mergeRecords(
   local: Record<string, Json>,
   remote: Record<string, Json>,
@@ -132,7 +144,7 @@ function mergeState(
       for (const item of [...l, ...r] as Json[]) {
         const id = item.id as string;
         const seen = byId.get(id);
-        if (!seen || stamp(item) > stamp(seen)) byId.set(id, item);
+        if (!seen || isNewer(item, seen)) byId.set(id, item);
       }
       result[field] = [...byId.values()];
     } else if (Array.isArray(l) && Array.isArray(r)) {
@@ -294,6 +306,8 @@ export async function pushCloudState(): Promise<void> {
     return true;
   });
   if (changed.length === 0) return;
+  /** What each row was made from; edits made during the upsert go next time. */
+  const sent = new Map<string, string>();
   const { data, error: readError } = await supabase
     .from(TABLE)
     .select("key, value")
@@ -330,6 +344,7 @@ export async function pushCloudState(): Promise<void> {
         // keep pushing the merged copy even if this browser is out of quota
       }
     }
+    sent.set(key, localStorage.getItem(key) ?? "");
     rows.push({
       user_id: userId,
       key,
@@ -344,7 +359,7 @@ export async function pushCloudState(): Promise<void> {
     return;
   }
   for (const row of rows) {
-    lastPushed.set(row.key, localStorage.getItem(row.key) ?? "");
+    lastPushed.set(row.key, sent.get(row.key) ?? "");
     writeBase(row.key, row.value);
   }
 }

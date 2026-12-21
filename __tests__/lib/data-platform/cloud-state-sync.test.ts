@@ -7,6 +7,9 @@ import {
 /** The `user_app_state` table: key to stored value. */
 const cloud = vi.hoisted(() => new Map<string, unknown>());
 
+/** What the user does while a push is on its way. */
+const duringUpsert = vi.hoisted(() => ({ run: null as (() => void) | null }));
+
 vi.mock("#/lib/data-platform/client", () => ({
   supabase: {
     auth: {
@@ -24,6 +27,7 @@ vi.mock("#/lib/data-platform/client", () => ({
         }),
       }),
       upsert: async (rows: { key: string; value: unknown }[]) => {
+        duringUpsert.run?.();
         rows.forEach((row) => cloud.set(row.key, row.value));
         return { error: null };
       },
@@ -104,6 +108,31 @@ describe("cloud state merge", () => {
     expect(merged.ws1[0].supersededAt).toBe("2");
   });
 
+  it("does not bring back a replaced memory whose event time has no zone", () => {
+    // Event times are the server's local time; createdAt is UTC, so west of
+    // UTC a record looks replaced hours before it was written.
+    const active = {
+      id: "m1",
+      status: "active",
+      createdAt: "2026-12-21T10:00:00.000Z",
+      supersededAt: null,
+    };
+    const replaced = {
+      ...active,
+      status: "superseded",
+      supersededAt: "2026-12-21T05:10:00.000000",
+    };
+
+    const merged = mergeSyncedValue(
+      { ws1: [replaced] },
+      { ws1: [active] },
+      {},
+      false,
+    );
+
+    expect(merged).toEqual({ ws1: [replaced] });
+  });
+
   it("merges plain records such as conversation metadata", () => {
     const merged = mergeSyncedValue(
       { "conv-1": { selected_repository: "acme/app" } },
@@ -153,5 +182,19 @@ describe("a change made just before the page reloads", () => {
 
     expect(idsIn(JSON.parse(localStorage.getItem(KEY)!))).toEqual(ids);
     expect(idsIn(cloud.get(KEY))).toEqual(ids);
+  });
+
+  it("still sends a project created while the previous push was on its way", async () => {
+    const sync = await import("#/lib/data-platform/cloud-state-sync");
+    localStorage.setItem(KEY, JSON.stringify(stateOf("a", "b", "c")));
+    duringUpsert.run = () => {
+      duringUpsert.run = null;
+      localStorage.setItem(KEY, JSON.stringify(stateOf("a", "b", "c", "d")));
+    };
+
+    await sync.pushCloudState();
+    await sync.pushCloudState();
+
+    expect(idsIn(cloud.get(KEY))).toEqual(["a", "b", "c", "d"]);
   });
 });
