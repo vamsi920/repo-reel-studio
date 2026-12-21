@@ -6,9 +6,12 @@ import {
   resetWorkspaceMemoryStorage,
   writeRecords,
 } from "#/api/workspace-memory/workspace-memory-store.api";
+import { setStoredConversationMetadata } from "#/api/conversation-metadata-store";
 import { I18nKey } from "#/i18n/declaration";
 import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { makeRecord } from "#/lib/workspace-memory/test-fixtures";
+import useRealUsageStore from "#/stores/real-usage-store";
+import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
 import { useUsageWorkspaceOptions } from "#/components/features/usage/usage-workspace-select";
 
 const teams = vi.hoisted(() => ({
@@ -59,6 +62,10 @@ function wrapper({ children }: { children: React.ReactNode }) {
 
 beforeEach(() => {
   resetWorkspaceMemoryStorage();
+  localStorage.clear();
+  useRealUsageStore.setState({ eventsByWorkspace: {} });
+  useWorkspaceMemoryStore.setState({ samplesByWorkspace: {} });
+  teams.listWorkspaces.mockResolvedValue([]);
 });
 
 describe("useUsageWorkspaceOptions", () => {
@@ -104,5 +111,90 @@ describe("useUsageWorkspaceOptions", () => {
     expect(result.current.labelByWorkspaceId[goneId]).toBe(
       I18nKey.USAGE$UNKNOWN_WORKSPACE,
     );
+  });
+
+  function remember(workspaceId: string, conversationId: string | null) {
+    writeRecords(workspaceId, [
+      makeRecord({
+        workspaceId,
+        subject: "payments:transport",
+        statement: "Payments uses REST for every service call.",
+        provenance: {
+          source: "user-decision",
+          conversationId,
+          observedAt: "2026-01-01T00:00:00.000Z",
+        },
+      }),
+    ]);
+  }
+  function source(
+    conversationId: string,
+    repository: string | null,
+    folder?: string,
+  ) {
+    setStoredConversationMetadata(conversationId, {
+      selected_repository: repository,
+      selected_branch: null,
+      git_provider: null,
+      selected_workspace: folder,
+    });
+  }
+  const labels = () =>
+    renderHook(() => useUsageWorkspaceOptions(), { wrapper }).result.current
+      .labelByWorkspaceId;
+
+  it("names a workspace that is gone after the repository or folder its chats worked on", () => {
+    remember("ws_repo", "conv-repo");
+    source("conv-repo", "acme/app");
+    remember("ws_folder", null);
+    source("conv-folder", null, "/Users/me/code/shop");
+    useRealUsageStore.getState().recordUsageEvent({
+      id: "e1",
+      workspaceId: "ws_folder",
+      conversationId: "conv-folder",
+      at: "2026-01-01T00:00:00.000Z",
+      costUsd: 1,
+      usage: {
+        promptTokens: 1,
+        completionTokens: 1,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+      },
+      model: null,
+    });
+
+    expect(labels()).toMatchObject({ ws_repo: "acme/app", ws_folder: "shop" });
+  });
+
+  it("tells two copies of one repository apart", () => {
+    remember("ws_aaaaaaaa1", "conv-1");
+    source("conv-1", "acme/app");
+    remember("ws_bbbbbbbb2", "conv-2");
+    source("conv-2", "acme/app");
+
+    expect(labels()).toMatchObject({
+      ws_aaaaaaaa1: "acme/app (ws_aaaaaaa)",
+      ws_bbbbbbbb2: "acme/app (ws_bbbbbbb)",
+    });
+  });
+
+  it("does not guess when its chats worked on different repositories", () => {
+    remember("ws_mixed", "conv-1");
+    source("conv-1", "acme/app");
+    source("conv-2", "acme/web");
+    useWorkspaceMemoryStore.getState().recordSavings({
+      workspaceId: "ws_mixed",
+      conversationId: "conv-2",
+      at: "2026-01-01T00:00:00.000Z",
+      candidateRawTokens: 2,
+      selectedTokensBeforeCompression: 1,
+      finalContextTokens: 1,
+      cachedTokensReused: 0,
+      compressionRatio: 0.5,
+      model: null,
+      fromCache: false,
+    });
+
+    expect(labels().ws_mixed).toBe(I18nKey.USAGE$UNKNOWN_WORKSPACE);
   });
 });

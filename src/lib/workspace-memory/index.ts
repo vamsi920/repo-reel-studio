@@ -56,12 +56,19 @@ export {
 } from "./render";
 
 export {
+  addSample,
   aggregateSavings,
+  savingsMonthKey,
   estimateCostUsd,
   filterSamplesForMonth,
   tokensAvoided,
 } from "./savings";
-export type { SavingsCost, SavingsSample, SavingsSummary } from "./savings";
+export type {
+  SavingsCost,
+  SavingsSample,
+  SavingsSummary,
+  SavingsTotals,
+} from "./savings";
 
 export { isPricingKnown, lookupModelPricing } from "./model-pricing";
 export type { ModelPricing } from "./model-pricing";

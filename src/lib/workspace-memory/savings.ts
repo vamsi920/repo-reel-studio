@@ -88,70 +88,107 @@ export function estimateCostUsd(
   };
 }
 
+/** What a set of samples adds up to; the averages are kept as their sums. */
+export interface SavingsTotals {
+  samples: number;
+  tokensUsed: number;
+  tokensAvoided: number;
+  cachedTokensReused: number;
+  cacheHits: number;
+  compressionRatioSum: number;
+  /** Samples with a published price; only these are in the two costs. */
+  pricedSamples: number;
+  costWithOptimization: number;
+  costWithoutOptimization: number;
+}
+
+const NO_SAVINGS: SavingsTotals = {
+  samples: 0,
+  tokensUsed: 0,
+  tokensAvoided: 0,
+  cachedTokensReused: 0,
+  cacheHits: 0,
+  compressionRatioSum: 0,
+  pricedSamples: 0,
+  costWithOptimization: 0,
+  costWithoutOptimization: 0,
+};
+
+export function addSample(
+  totals: SavingsTotals | undefined,
+  sample: SavingsSample,
+): SavingsTotals {
+  const base = totals ?? NO_SAVINGS;
+  const cost = estimateCostUsd(sample);
+  return {
+    samples: base.samples + 1,
+    tokensUsed: base.tokensUsed + sample.finalContextTokens,
+    tokensAvoided: base.tokensAvoided + tokensAvoided(sample),
+    cachedTokensReused: base.cachedTokensReused + sample.cachedTokensReused,
+    cacheHits: base.cacheHits + (sample.fromCache ? 1 : 0),
+    compressionRatioSum: base.compressionRatioSum + sample.compressionRatio,
+    pricedSamples:
+      base.pricedSamples + (cost.costWithOptimization === null ? 0 : 1),
+    costWithOptimization:
+      base.costWithOptimization + (cost.costWithOptimization ?? 0),
+    costWithoutOptimization:
+      base.costWithoutOptimization + (cost.costWithoutOptimization ?? 0),
+  };
+}
+
+function addTotals(a: SavingsTotals, b: SavingsTotals): SavingsTotals {
+  return {
+    samples: a.samples + b.samples,
+    tokensUsed: a.tokensUsed + b.tokensUsed,
+    tokensAvoided: a.tokensAvoided + b.tokensAvoided,
+    cachedTokensReused: a.cachedTokensReused + b.cachedTokensReused,
+    cacheHits: a.cacheHits + b.cacheHits,
+    compressionRatioSum: a.compressionRatioSum + b.compressionRatioSum,
+    pricedSamples: a.pricedSamples + b.pricedSamples,
+    costWithOptimization: a.costWithOptimization + b.costWithOptimization,
+    costWithoutOptimization:
+      a.costWithoutOptimization + b.costWithoutOptimization,
+  };
+}
+
+/**
+ * @param evicted totals of samples that are no longer kept one by one; a
+ *   sample is in `samples` or in here, never in both.
+ */
 export function aggregateSavings(
   samples: readonly SavingsSample[],
+  evicted: readonly SavingsTotals[] = [],
 ): SavingsSummary {
-  const empty: SavingsSummary = {
-    samples: 0,
-    tokensUsed: 0,
-    tokensAvoided: 0,
-    cachedTokensReused: 0,
-    cacheHitRate: 0,
-    averageCompressionRatio: 0,
-    retrievalCount: 0,
-    costWithOptimization: null,
-    costWithoutOptimization: null,
-    estimatedCostAvoided: null,
-    hasUnpricedSamples: false,
-  };
-  if (samples.length === 0) return empty;
-
-  let costWith = 0;
-  let costWithout = 0;
-  let pricedSamples = 0;
-  let hasUnpricedSamples = false;
-
-  const totals = samples.reduce(
-    (acc, sample) => {
-      const cost = estimateCostUsd(sample);
-      if (cost.costWithOptimization === null) {
-        hasUnpricedSamples = true;
-      } else {
-        costWith += cost.costWithOptimization;
-        costWithout += cost.costWithoutOptimization ?? 0;
-        pricedSamples += 1;
-      }
-      return {
-        tokensUsed: acc.tokensUsed + sample.finalContextTokens,
-        tokensAvoided: acc.tokensAvoided + tokensAvoided(sample),
-        cachedTokensReused: acc.cachedTokensReused + sample.cachedTokensReused,
-        cacheHits: acc.cacheHits + (sample.fromCache ? 1 : 0),
-        compressionRatioSum: acc.compressionRatioSum + sample.compressionRatio,
-      };
-    },
-    {
-      tokensUsed: 0,
-      tokensAvoided: 0,
-      cachedTokensReused: 0,
-      cacheHits: 0,
-      compressionRatioSum: 0,
-    },
+  const totals = samples.reduce<SavingsTotals>(
+    addSample,
+    evicted.reduce(addTotals, NO_SAVINGS),
   );
+  const count = totals.samples;
+  const priced = totals.pricedSamples > 0;
 
   return {
-    samples: samples.length,
+    samples: count,
     tokensUsed: totals.tokensUsed,
     tokensAvoided: totals.tokensAvoided,
     cachedTokensReused: totals.cachedTokensReused,
-    cacheHitRate: totals.cacheHits / samples.length,
-    averageCompressionRatio: totals.compressionRatioSum / samples.length,
-    retrievalCount: samples.length,
-    costWithOptimization: pricedSamples > 0 ? costWith : null,
-    costWithoutOptimization: pricedSamples > 0 ? costWithout : null,
-    estimatedCostAvoided:
-      pricedSamples > 0 ? Math.max(0, costWithout - costWith) : null,
-    hasUnpricedSamples,
+    cacheHitRate: count > 0 ? totals.cacheHits / count : 0,
+    averageCompressionRatio: count > 0 ? totals.compressionRatioSum / count : 0,
+    retrievalCount: count,
+    costWithOptimization: priced ? totals.costWithOptimization : null,
+    costWithoutOptimization: priced ? totals.costWithoutOptimization : null,
+    estimatedCostAvoided: priced
+      ? Math.max(
+          0,
+          totals.costWithoutOptimization - totals.costWithOptimization,
+        )
+      : null,
+    hasUnpricedSamples: totals.pricedSamples < count,
   };
+}
+
+/** The calendar month evicted samples are totalled under, in local time. */
+export function savingsMonthKey(at: Date): string {
+  return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}`;
 }
 
 /**

@@ -8,9 +8,11 @@ import { getPendingMirrorCount } from "#/api/workspace-memory/workspace-memory-m
 import {
   aggregateSavings,
   filterSamplesForMonth,
+  savingsMonthKey,
   type MemoryRecord,
   type SavingsSample,
   type SavingsSummary,
+  type SavingsTotals,
 } from "#/lib/workspace-memory";
 import type { RealUsageEvent } from "#/lib/real-usage/types";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
@@ -175,8 +177,9 @@ function aggregateRealUsage(events: readonly RealUsageEvent[]): {
 function mergeSummary(
   realEvents: readonly RealUsageEvent[],
   memorySamples: readonly SavingsSample[],
+  evictedSavings: readonly SavingsTotals[],
 ): SavingsSummary {
-  const memory = aggregateSavings(memorySamples);
+  const memory = aggregateSavings(memorySamples, evictedSavings);
   const real = aggregateRealUsage(realEvents);
 
   const costWithoutOptimization =
@@ -215,6 +218,9 @@ export function useUsageData(
   const samplesByWorkspace = useWorkspaceMemoryStore(
     (state) => state.samplesByWorkspace,
   );
+  const evictedByWorkspace = useWorkspaceMemoryStore(
+    (state) => state.evictedSavingsByWorkspace,
+  );
   const lastMirrorByWorkspace = useWorkspaceMemoryStore(
     (state) => state.lastMirrorByWorkspace,
   );
@@ -230,6 +236,10 @@ export function useUsageData(
 
   return useMemo(() => {
     const now = new Date();
+    const evictedIn = (ids: string[]) =>
+      ids.flatMap((id) => Object.values(evictedByWorkspace[id] ?? {}));
+    const evictedThisMonth = (ids: string[]) =>
+      ids.flatMap((id) => evictedByWorkspace[id]?.[savingsMonthKey(now)] ?? []);
 
     if (isAllSelection(selection)) {
       // Union, not just the memory store's ids: a workspace can have measured
@@ -280,7 +290,11 @@ export function useUsageData(
       return {
         workspaceId: null,
         records: [],
-        allTime: mergeSummary(realEvents, memorySamples),
+        allTime: mergeSummary(
+          realEvents,
+          memorySamples,
+          evictedIn(workspaceIds),
+        ),
         thisMonth: mergeSummary(
           realEvents.filter((event) => inCurrentMonth(event.at, now)),
           filterSamplesForMonth(
@@ -288,6 +302,7 @@ export function useUsageData(
             now.getFullYear(),
             now.getMonth(),
           ),
+          evictedThisMonth(workspaceIds),
         ),
         health,
       };
@@ -306,10 +321,15 @@ export function useUsageData(
     return {
       workspaceId,
       records,
-      allTime: mergeSummary(realEvents, memorySamples),
+      allTime: mergeSummary(
+        realEvents,
+        memorySamples,
+        evictedIn([workspaceId]),
+      ),
       thisMonth: mergeSummary(
         realEvents.filter((event) => inCurrentMonth(event.at, now)),
         filterSamplesForMonth(memorySamples, now.getFullYear(), now.getMonth()),
+        evictedThisMonth([workspaceId]),
       ),
       health: { ...health, byWorkspace: [] },
     };
@@ -319,6 +339,7 @@ export function useUsageData(
   }, [
     selectionKey,
     samplesByWorkspace,
+    evictedByWorkspace,
     lastMirrorByWorkspace,
     realUsageByWorkspace,
     activity,

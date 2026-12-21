@@ -69,6 +69,7 @@ beforeEach(() => {
     activeWorkspaceId: null,
     activity: [],
     samplesByWorkspace: {},
+    evictedSavingsByWorkspace: {},
     lastMirrorByWorkspace: {},
   });
   useRealUsageStore.setState({ eventsByWorkspace: {} });
@@ -288,5 +289,72 @@ describe("useUsageData", () => {
       allTime.costWithOptimization! + allTime.estimatedCostAvoided!,
       10,
     );
+  });
+
+  it("keeps counting savings once old samples are dropped, all time and this month", () => {
+    vi.useFakeTimers({ now: new Date(2026, 5, 15, 12) });
+    const { recordSavings } = useWorkspaceMemoryStore.getState();
+    const inMay = new Date(2026, 4, 10).toISOString();
+    for (let i = 0; i < 50; i += 1)
+      recordSavings(sample(WORKSPACE_A, { at: inMay, fromCache: true }));
+    for (let i = 0; i < 250; i += 1) recordSavings(sample(WORKSPACE_A));
+    recordSavings(sample(WORKSPACE_B));
+
+    const one = renderHook(() => useUsageData({ workspaceId: WORKSPACE_A }))
+      .result.current;
+    const all = renderHook(() => useUsageData({ all: true })).result.current;
+
+    // 600 tokens avoided per sample.
+    expect(one.allTime.tokensAvoided).toBe(300 * 600);
+    expect(one.allTime.retrievalCount).toBe(300);
+    expect(one.allTime.cacheHitRate).toBeCloseTo(50 / 300);
+    expect(one.thisMonth.tokensAvoided).toBe(250 * 600);
+    expect(all.allTime.tokensAvoided).toBe(301 * 600);
+    expect(
+      useWorkspaceMemoryStore.getState().samplesByWorkspace[WORKSPACE_A],
+    ).toHaveLength(200);
+  });
+
+  it("keeps the estimated dollars of dropped samples", () => {
+    const { recordSavings } = useWorkspaceMemoryStore.getState();
+    recordSavings(sample(WORKSPACE_A));
+    const saved = () =>
+      renderHook(() => useUsageData({ workspaceId: WORKSPACE_A })).result
+        .current.allTime.estimatedCostAvoided!;
+    const perSample = saved();
+
+    for (let i = 0; i < 299; i += 1) recordSavings(sample(WORKSPACE_A));
+
+    expect(perSample).toBeGreaterThan(0);
+    expect(saved()).toBeCloseTo(perSample * 300, 10);
+  });
+
+  it("goes on from what an older version saved, counting each sample once", async () => {
+    localStorage.setItem(
+      "neo-workspace-memory-telemetry",
+      JSON.stringify({
+        version: 0,
+        state: {
+          activeWorkspaceId: null,
+          activity: [],
+          lastMirrorByWorkspace: {},
+          samplesByWorkspace: {
+            [WORKSPACE_A]: Array.from({ length: 200 }, () =>
+              sample(WORKSPACE_A),
+            ),
+          },
+        },
+      }),
+    );
+    await useWorkspaceMemoryStore.persist.rehydrate();
+    const avoided = () =>
+      renderHook(() => useUsageData({ workspaceId: WORKSPACE_A })).result
+        .current.allTime.tokensAvoided;
+    expect(avoided()).toBe(200 * 600);
+
+    useWorkspaceMemoryStore.getState().recordSavings(sample(WORKSPACE_A));
+    await useWorkspaceMemoryStore.persist.rehydrate();
+
+    expect(avoided()).toBe(201 * 600);
   });
 });
