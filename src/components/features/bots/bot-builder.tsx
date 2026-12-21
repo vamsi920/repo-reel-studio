@@ -275,7 +275,7 @@ export function BotBuilder({
       <div
         data-testid="bot-builder"
         style={stageStyle}
-        className="flex max-h-[92vh] w-[min(960px,94vw)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-base-secondary text-[var(--text-primary)] shadow-2xl md:flex-row"
+        className="flex h-[min(720px,92vh)] w-[min(960px,94vw)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-base-secondary text-[var(--text-primary)] shadow-2xl md:flex-row"
       >
         {/* Live preview */}
         <div className="nb-stage flex shrink-0 flex-col items-center gap-4 p-6 md:w-[320px]">

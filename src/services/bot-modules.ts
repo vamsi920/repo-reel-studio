@@ -1,3 +1,4 @@
+import type { AutomationRun } from "#/types/automation";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import EventService from "#/api/event-service/event-service.api";
 import AutomationService from "#/api/automation-service/automation-service.api";
@@ -1062,6 +1063,16 @@ export type AutomationCreated =
   | { ok: true; automationId: string; trigger: string }
   | { ok: false; reason: string; guidance?: string };
 
+/** What a bot may say about an automation's last run. */
+function describeLastRun(
+  run: AutomationRun | null | undefined,
+  lastTriggeredAt: string | null | undefined,
+): { at: string; status?: string } | "never" | "unknown" {
+  if (run) return { at: run.started_at, status: run.status };
+  if (lastTriggeredAt) return { at: lastTriggeredAt };
+  return run === null ? "never" : "unknown";
+}
+
 /** Shared by the automations module and the `schedule` command. */
 export async function createBotAutomation(
   request: AutomationRequest,
@@ -1148,7 +1159,17 @@ const automations: ModuleSpec = {
       effect: "read",
       run: async () => {
         const response = await AutomationService.getAutomations(50, 0);
-        const items = response.automations.map((a) => ({
+        // `last_triggered_at` only moves for schedules: webhook, GitHub and
+        // manual runs leave it empty, so the newest run is the truth.
+        const lastRuns = await Promise.all(
+          response.automations.map((a) =>
+            AutomationService.getAutomationRuns(a.id, 1, 0).then(
+              (page) => page.runs[0] ?? null,
+              () => undefined,
+            ),
+          ),
+        );
+        const items = response.automations.map((a, index) => ({
           id: a.id,
           name: a.name,
           enabled: a.enabled,
@@ -1157,7 +1178,7 @@ const automations: ModuleSpec = {
               ? `cron ${a.trigger.schedule ?? ""}`.trim()
               : `event ${a.trigger.source ?? ""} ${String(a.trigger.on ?? "")}`.trim(),
           repository: a.repository ?? null,
-          last_triggered_at: a.last_triggered_at ?? null,
+          last_run: describeLastRun(lastRuns[index], a.last_triggered_at),
         }));
         return {
           ok: true,

@@ -17,6 +17,8 @@ const conversationApi = vi.hoisted(() => ({ sendMessage: vi.fn() }));
 const automationApi = vi.hoisted(() => ({
   toggleAutomation: vi.fn(),
   createAutomationDraft: vi.fn(),
+  getAutomations: vi.fn(),
+  getAutomationRuns: vi.fn(),
 }));
 
 vi.mock(
@@ -328,6 +330,41 @@ describe("bot module actions", () => {
     const [conversationId, message] = conversationApi.sendMessage.mock.calls[0];
     expect(conversationId).toBe("conv-target");
     expect(message.content[0].text).toMatch(/Forge.*Check the suite/);
+  });
+
+  it("automations list reports the newest run, which only schedules record on the automation", async () => {
+    const bot = seedBot("Forge");
+    const automation = (id: string) => ({
+      id,
+      name: id,
+      enabled: true,
+      trigger: { type: "event", source: "hook", on: "*" },
+      last_triggered_at: null,
+    });
+    automationApi.getAutomations.mockResolvedValue({
+      automations: [automation("ran"), automation("idle"), automation("down")],
+      total: 3,
+    });
+    automationApi.getAutomationRuns.mockImplementation(async (id: string) => {
+      if (id === "down") throw new Error("502");
+      return {
+        runs:
+          id === "ran"
+            ? [{ status: "COMPLETED", started_at: "2026-12-21T15:16:00Z" }]
+            : [],
+      };
+    });
+
+    const result = await run("automations", "list", {}, bot);
+
+    const { automations } = (
+      result as unknown as { data: { automations: { last_run: unknown }[] } }
+    ).data;
+    expect(automations.map((a) => a.last_run)).toEqual([
+      { at: "2026-12-21T15:16:00Z", status: "COMPLETED" },
+      "never",
+      "unknown",
+    ]);
   });
 
   it("automations set_enabled needs an id and a boolean before it calls the service", async () => {
