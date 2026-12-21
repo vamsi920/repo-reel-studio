@@ -367,6 +367,29 @@ describe("resolveApprovedHeadroomUsd", () => {
 });
 
 describe("applyBudgetApproval", () => {
+  it("never lowers or brings back a limit changed while the approval waited", () => {
+    const approval = {
+      workspaceId: "/ws",
+      agentName: "Agent",
+      breaches: [
+        { scope: "workspace", usedUsd: 10, limitUsd: 10 },
+        { scope: "agent", usedUsd: 10, limitUsd: 10 },
+      ],
+    };
+
+    const updated = applyBudgetApproval(
+      {
+        workspaces: { "/ws": { monthlyBudgetUsd: 500 } },
+        agents: { Agent: { agentBudgetUsd: null } },
+      },
+      approval,
+      5,
+    );
+
+    expect(updated.workspaces["/ws"].monthlyBudgetUsd).toBe(500);
+    expect(updated.agents.Agent.agentBudgetUsd).toBeNull();
+  });
+
   it("raises every shared scope that breached simultaneously, not just the first", () => {
     const policies = {
       workspaces: {

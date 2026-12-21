@@ -94,11 +94,15 @@ describe("createAutomationGuard", () => {
     misc = {},
     report = "Done.\nRESULT: FAILED tests still fail",
     enabled = true,
+    recovery = {},
+    conversationStatus = "finished",
   }: {
     runs: Record<string, unknown>[];
     misc?: Record<string, unknown>;
     report?: string;
     enabled?: boolean;
+    recovery?: Record<string, unknown>;
+    conversationStatus?: string;
   }) {
     const calls: { method: string; url: string; body?: unknown }[] = [];
     const desktop: string[] = [];
@@ -141,6 +145,8 @@ describe("createAutomationGuard", () => {
             },
           ],
         });
+      if (url === "http://agent/api/conversations/c1")
+        return reply({ execution_status: conversationStatus });
       return reply({});
     };
     const guard = createAutomationGuard({
@@ -148,7 +154,7 @@ describe("createAutomationGuard", () => {
       agentUrl: "http://agent",
       key: "k",
       appUrl: "http://app",
-      state: { guard: { since: minutesAgo(60), alerted: [] } },
+      state: { guard: { since: minutesAgo(60), alerted: [] }, recovery },
       save: () => {},
       fetchImpl: fetchImpl as unknown as typeof fetch,
       log: { log: () => {}, error: () => {} },
@@ -180,6 +186,49 @@ describe("createAutomationGuard", () => {
     expect(desktop).toEqual([
       "Automation failed: Nightly fix | tests still fail\nhttp://app/automations/auto-1 · $0.12",
     ]);
+  });
+
+  const failedRun = {
+    id: "run-1",
+    status: "FAILED",
+    conversation_id: "c1",
+    error_detail: "Remote conversation ended with error",
+    completed_at: minutesAgo(10),
+  };
+
+  it("does not call a run failed that recovered and delivered", async () => {
+    const { guard, desktop } = setup({
+      runs: [failedRun],
+      report: "RESULT: https://github.com/a/b/pull/1",
+      recovery: { "run-1": { attempts: 1, done: true } },
+    });
+
+    await guard.tick();
+
+    expect(desktop).toEqual([]);
+  });
+
+  it("waits for the last retry to end before alerting", async () => {
+    const recovery = {
+      "run-1": { attempts: 2, resumedAt: minutesAgo(5) },
+    };
+    const during = setup({
+      runs: [failedRun],
+      report: "Still working on it.",
+      recovery,
+      conversationStatus: "running",
+    });
+    await during.guard.tick();
+    expect(during.desktop).toEqual([]);
+
+    const after = setup({
+      runs: [failedRun],
+      report: "Gave up.",
+      recovery,
+      conversationStatus: "error",
+    });
+    await after.guard.tick();
+    expect(after.desktop).toHaveLength(1);
   });
 
   it("posts the alert to a configured Slack webhook", async () => {

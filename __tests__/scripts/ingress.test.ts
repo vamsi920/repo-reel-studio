@@ -421,6 +421,41 @@ describe("ingress proxy functionality", () => {
     }
   });
 
+  it("survives a request for // when runtime services are configured", async () => {
+    const port = await getFreePort();
+    const child = spawn(
+      process.execPath,
+      [
+        ingressScript,
+        "--port",
+        port.toString(),
+        "--runtime-services-info",
+        '{"mode":"dev"}',
+        "--default",
+        originForPort(backend1Port),
+      ],
+      { cwd: repoRoot, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    await waitForPort(port, child);
+
+    try {
+      // fetch() would normalise the path, so send it raw.
+      await new Promise<void>((resolve) => {
+        request({ host: loopbackHost, port, path: "//" }, (res) => {
+          res.resume();
+          res.on("end", resolve);
+        })
+          .on("error", () => resolve())
+          .end();
+      });
+
+      const next = await fetch(`${originForPort(port)}/other`);
+      expect(next.status).toBe(200);
+    } finally {
+      await stopChild(child);
+    }
+  });
+
   it("adds runtime_services to proxied /server_info", async () => {
     const serverInfoBackend = createServer((_req, res) => {
       res.writeHead(200, { "Content-Type": "application/json" });

@@ -45,7 +45,8 @@ function parseBackendUrl(backendUrl) {
   }
   return {
     hostname: url.hostname,
-    port: Number.parseInt(url.port, 10) || (url.protocol === "https:" ? 443 : 80),
+    port:
+      Number.parseInt(url.port, 10) || (url.protocol === "https:" ? 443 : 80),
     protocol: url.protocol,
   };
 }
@@ -62,8 +63,9 @@ function writeInvalidBackendUrlResponse(req, res) {
 }
 
 export function isServerInfoRequest(req) {
-  const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-  return pathname === SERVER_INFO_PATH;
+  // Not `new URL`: it throws on a request for "//", which any client can send,
+  // and a throw in the request listener ends the whole proxy.
+  return (req.url ?? "/").split("?")[0] === SERVER_INFO_PATH;
 }
 
 export function proxyServerInfoRequest(

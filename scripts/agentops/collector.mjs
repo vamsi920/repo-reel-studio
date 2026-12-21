@@ -192,6 +192,7 @@ export class Collector {
     const conversations = Array.isArray(page?.items) ? page.items : [];
 
     let hasActive = false;
+    let firstError = null;
     const seen = new Set();
     for (const conversation of conversations) {
       if (!conversation?.id) continue;
@@ -203,7 +204,13 @@ export class Collector {
       } else {
         this.seenActive.delete(conversation.id);
       }
-      await this.#syncConversation(conversation, observedAt);
+      try {
+        await this.#syncConversation(conversation, observedAt);
+      } catch (error) {
+        // One conversation the runtime cannot read must not hide every
+        // conversation after it. Reported once the others are recorded.
+        firstError ??= error;
+      }
     }
     // Trackers are kept for finished runs (see #syncConversation), so drop
     // the ones whose conversation has left the search page; the store has
@@ -215,6 +222,7 @@ export class Collector {
     }
     await this.#closeOrphanedRuns(seen, observedAt);
     await this.#backfillActivity();
+    if (firstError) throw firstError;
     return hasActive;
   }
 
@@ -647,8 +655,7 @@ export class Collector {
       unsaved.failures = 0;
     } catch (error) {
       unsaved.failures += 1;
-      // A row the store will never take must not stop the poll for good: a
-      // throw here also ends the tick for every conversation after this one.
+      // A row the store will never take must not fail every poll for good.
       if (unsaved.failures >= MAX_WRITE_ATTEMPTS) {
         this.logger.error(
           `[agentops] dropped ${unsaved.spans.length} spans and ${unsaved.audit.length} audit rows of ${runId} after ${unsaved.failures} failed writes: ${error.message}`,

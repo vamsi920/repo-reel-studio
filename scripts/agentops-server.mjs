@@ -178,7 +178,14 @@ export function createRequestHandler({
   const routes = createRouter({ store, client, collector, storeKind });
 
   return async function handleRequest(req, res) {
-    const url = new URL(req.url ?? "/", "http://localhost");
+    let url;
+    try {
+      url = new URL(req.url ?? "/", "http://localhost");
+    } catch {
+      // "//" and the like; a rejection here would end the process.
+      sendJson(res, 400, { error: "Invalid request URL" });
+      return;
+    }
     const path = url.pathname.startsWith(BASE_PATH)
       ? url.pathname.slice(BASE_PATH.length) || "/"
       : url.pathname;

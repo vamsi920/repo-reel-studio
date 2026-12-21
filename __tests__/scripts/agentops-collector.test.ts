@@ -152,6 +152,39 @@ describe("Collector writes", () => {
   });
 });
 
+describe("Collector with one unreadable conversation", () => {
+  it("still records the conversations after it, and reports the error", async () => {
+    const conversation = (id: string) => ({
+      id,
+      title: id,
+      execution_status: "running",
+      workspace: { working_dir: "ws" },
+      updated_at: "2026-01-15T00:05:00.000Z",
+      created_at: "2026-01-15T00:00:00.000Z",
+    });
+    const store = makeStore();
+    const collector = new Collector({
+      client: makeClient({
+        searchConversations: vi.fn().mockResolvedValue({
+          items: [conversation("broken"), conversation("healthy")],
+        }),
+        searchEvents: vi.fn(async (runId: string) => {
+          if (runId === "broken") throw new Error("events 500");
+          return { items: [] };
+        }),
+      }),
+      store,
+      now: () => "2026-01-15T00:05:00.000Z",
+    });
+
+    await expect(collector.tick()).rejects.toThrow("events 500");
+
+    expect(store.upsertRun).toHaveBeenCalledWith(
+      expect.objectContaining({ runId: "healthy" }),
+    );
+  });
+});
+
 describe("Collector event-tail cursor", () => {
   it("resumes tailing from the stored cursor instead of replaying the whole conversation", async () => {
     // Regression test for the Supabase store bug where a restarted collector

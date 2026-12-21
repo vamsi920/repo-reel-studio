@@ -452,3 +452,161 @@ describe("github event bridge conditional polling", () => {
     expect(conditional.every((u) => !u.includes("since="))).toBe(true);
   });
 });
+
+describe("github event bridge delivery when something fails", () => {
+  const AUTO = {
+    id: "a1",
+    name: "Triage",
+    enabled: true,
+    org_id: "o1",
+    trigger: {
+      type: "event",
+      source: "github",
+      on: "issues.opened",
+      filter: "repository.full_name == 'acme/app'",
+    },
+    preset_metadata: { repos: [{ url: "https://github.com/acme/app" }] },
+  };
+  const ISSUE = {
+    id: 11,
+    number: 5,
+    title: "Bug",
+    created_at: "2099-01-01T00:00:00Z",
+    user: USER,
+  };
+
+  /** `fail(path, posts)` returns an HTTP status to fail that call with. */
+  function setup(
+    fail: (path: string, attempt: number) => number | undefined,
+    { head = "abc", automations = [AUTO] as unknown[] } = {},
+  ) {
+    const delivered: { ref?: string; issue?: { id: number } }[] = [];
+    const patched: string[] = [];
+    const attempts: Record<string, number> = {};
+    const github: Record<string, unknown> = {
+      "": REPO,
+      "/issues": [ISSUE],
+      "/issues/comments": [],
+      "/pulls": [],
+      "/branches/main": { commit: { sha: head } },
+      "/actions/runs": { workflow_runs: [] },
+      [`/compare/abc...${head}`]: { commits: [] },
+    };
+    const reply = (status: number, data: unknown) => ({
+      ok: status < 400,
+      status,
+      text: async () => JSON.stringify(data),
+    });
+    const fetchImpl = async (
+      url: string,
+      init: { method?: string; body?: string } = {},
+    ) => {
+      const path = url
+        .replace("https://api.github.com/repos/acme/app", "")
+        .replace("http://auto", "")
+        .split("?")[0];
+      attempts[path] = (attempts[path] ?? 0) + 1;
+      const status = fail(path, attempts[path]);
+      if (status) return reply(status, { message: "failed" });
+      if (init.method === "PATCH" && path.startsWith("/api/automation/v1/")) {
+        patched.push(path);
+        return reply(200, {});
+      }
+      if (url.includes("/runs?") && url.startsWith("http://auto"))
+        return reply(200, { runs: [] });
+      if (url.includes("/api/automation/v1?"))
+        return reply(200, { automations });
+      if (url.includes("/v1/events/")) {
+        delivered.push(JSON.parse(init.body ?? "{}").payload);
+        return reply(200, { matched: 1 });
+      }
+      if (url.startsWith("https://api.github.com/repos/"))
+        return path in github ? reply(200, github[path]) : reply(404, {});
+      return reply(200, {});
+    };
+    const bridge = createBridge(
+      {
+        AUTOMATION_URL: "http://auto",
+        AGENT_SERVER_URL: "http://agent",
+        AUTOMATION_WEBHOOK_SECRET: "s",
+        GITHUB_TOKEN: "gho_ok",
+        HOME: tmpdir(),
+        GITHUB_BRIDGE_STATE: join(
+          mkdtempSync(join(tmpdir(), "bridge-")),
+          "s.json",
+        ),
+      },
+      fetchImpl as unknown as typeof fetch,
+      { log: () => {}, error: () => {} },
+    );
+    bridge.state.repos["acme/app"] = {
+      since: "2026-01-01T00:00:00Z",
+      seen: [],
+      head: "abc",
+    };
+    return { bridge, delivered, patched };
+  }
+
+  it("sends an issue and a push again when the backend refused them once", async () => {
+    const { bridge, delivered } = setup(
+      (path, attempt) =>
+        path.includes("/v1/events/") && attempt <= 2 ? 503 : undefined,
+      { head: "def" },
+    );
+
+    await bridge.tick();
+    expect(delivered).toEqual([]);
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.issue?.id ?? d.ref)).toEqual([
+      11,
+      "refs/heads/main",
+    ]);
+  });
+
+  it("delivers a new issue once although another GitHub read keeps failing", async () => {
+    const { bridge, delivered } = setup((path) =>
+      path === "/issues/comments" ? 502 : undefined,
+    );
+
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered.map((d) => d.issue?.id)).toEqual([11]);
+  });
+
+  it("still reports a push whose previous commit a force-push removed", async () => {
+    const { bridge, delivered } = setup(
+      (path) => (path.startsWith("/compare/") ? 404 : undefined),
+      { head: "def" },
+    );
+
+    await bridge.tick();
+    await bridge.tick();
+
+    expect(delivered.filter((d) => d.ref)).toEqual([
+      expect.objectContaining({ before: "abc", after: "def", commits: [] }),
+    ]);
+  });
+
+  it("scopes the other automations when one update is rejected", async () => {
+    const unscoped = {
+      ...AUTO,
+      trigger: { type: "event", source: "github", on: "push" },
+    };
+    const { bridge, patched } = setup(
+      (path) => (path === "/api/automation/v1/bad" ? 422 : undefined),
+      {
+        automations: [
+          { ...unscoped, id: "bad" },
+          { ...unscoped, id: "good" },
+        ],
+      },
+    );
+
+    await bridge.tick();
+
+    expect(patched).toContain("/api/automation/v1/good");
+  });
+});

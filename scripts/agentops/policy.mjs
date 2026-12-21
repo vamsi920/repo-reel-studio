@@ -275,6 +275,18 @@ export function requiresConfirmationMode(policy) {
 }
 
 /**
+ * The limit after an approval. An approval can wait for days, and the budget
+ * may have been raised or removed (null) meanwhile: approving never lowers it
+ * and never brings a removed one back.
+ */
+function raisedLimit(current, approvedUsd) {
+  if (current === null) return null;
+  return typeof current === "number"
+    ? Math.max(current, approvedUsd)
+    : approvedUsd;
+}
+
+/**
  * Apply an approved budget-breach approval to policy, raising the limit of
  * every *shared* scope that breached simultaneously (agent/workspace can
  * breach alongside "run" in the same tick) rather than only the first one
@@ -315,11 +327,17 @@ export function applyBudgetApproval(policies, approval, additionalUsd = 0) {
       breach === primaryBreach ? additionalUsd : defaultHeadroomUsd(breach);
 
     if (breach.scope === "workspace") {
-      workspace.monthlyBudgetUsd = breach.usedUsd + headroomForBreach;
+      workspace.monthlyBudgetUsd = raisedLimit(
+        workspace.monthlyBudgetUsd,
+        breach.usedUsd + headroomForBreach,
+      );
     } else if (breach.scope === "agent") {
       agents[approval.agentName] = {
         ...(agents[approval.agentName] ?? {}),
-        agentBudgetUsd: breach.usedUsd + headroomForBreach,
+        agentBudgetUsd: raisedLimit(
+          agents[approval.agentName]?.agentBudgetUsd,
+          breach.usedUsd + headroomForBreach,
+        ),
       };
     }
   }

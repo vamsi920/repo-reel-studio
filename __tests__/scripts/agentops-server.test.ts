@@ -585,6 +585,14 @@ describe("createRequestHandler", () => {
     expect(json(res).error).toContain("not valid JSON");
   });
 
+  it("answers a URL it cannot parse instead of rejecting", async () => {
+    // An unhandled rejection here ends the collector process.
+    const handle = handlerWith();
+    const res = makeRes();
+    await handle(makeReq("GET", { url: "//" }), res);
+    expect(res.statusCode).toBe(400);
+  });
+
   it("falls back to 500 for an unexpected store failure", async () => {
     const store = makeStore({
       listRuns: vi.fn().mockRejectedValue(new Error("store exploded")),

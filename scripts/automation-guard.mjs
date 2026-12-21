@@ -55,6 +55,8 @@ export { decide, windowSpend } from "./automation-guard-policy.mjs";
 const RUNS_PER_AUTOMATION = 50;
 const QUIET_AFTER_MS = 2 * 60 * 60 * 1000;
 const MAX_CANCELLED_NOTES = 200;
+/** How long a resumed conversation may take to report that it is running. */
+const RESUME_SETTLE_MS = 30 * 1000;
 
 /** @param {string} text */
 function escapeAppleScript(text) {
@@ -239,6 +241,21 @@ export function createAutomationGuard({
     return !!record && !record.done && record.attempts < MAX_ATTEMPTS;
   }
 
+  /**
+   * The last retry has been sent and is still going. `attempts` is already at
+   * the limit then, so `recovering` no longer covers it. Right after the
+   * resume the runtime may still report the old error status.
+   */
+  async function lastRetryRunning(run) {
+    const resumedAt = Date.parse(state.recovery?.[run.id]?.resumedAt ?? "");
+    if (!resumedAt || !run.conversation_id) return false;
+    if (now() - resumedAt < RESUME_SETTLE_MS) return true;
+    const conversation = await request(
+      `${agentUrl}/api/conversations/${run.conversation_id}`,
+    ).catch(() => null);
+    return conversation?.execution_status === "running";
+  }
+
   async function alertRuns(automation, runs, alerts) {
     const mode = alerts.on ?? "failures";
     if (mode === "off") return;
@@ -247,19 +264,33 @@ export function createAutomationGuard({
     for (const run of runs) {
       const ended = Date.parse(run.completed_at ?? "");
       if (!ended || ended < since || wasAlerted(run.id)) continue;
-      if (run.status === "FAILED" && recovering(run.id)) continue;
+      if (
+        run.status === "FAILED" &&
+        (recovering(run.id) || (await lastRetryRunning(run)))
+      )
+        continue;
 
       let failure = null;
       let delivered = null;
       if (run.status === "FAILED") {
         // The service only records "Remote conversation ended with error";
         // the conversation says why (for example a missing model API key).
-        const cause = run.conversation_id
-          ? (await readConversation(run.conversation_id)).error
+        const read = run.conversation_id
+          ? await readConversation(run.conversation_id)
           : null;
-        failure =
-          cause?.summary ??
-          ((run.error_detail ?? "").split("\n")[0] || "The run failed.");
+        const finishedAfterAll =
+          !read?.error &&
+          (read?.outcome.kind === "delivered" ||
+            read?.outcome.kind === "nothing_to_deliver");
+        if (finishedAfterAll) {
+          // Resumed and done: the service never reopens a FAILED run, but the
+          // app shows it as recovered, so it is not a failure to alert on.
+          if (read.outcome.kind === "delivered") delivered = read.outcome.url;
+        } else {
+          failure =
+            read?.error?.summary ??
+            ((run.error_detail ?? "").split("\n")[0] || "The run failed.");
+        }
       } else if (run.status === "COMPLETED" && run.conversation_id) {
         const { outcome } = await readConversation(run.conversation_id);
         if (outcome.kind === "failed") failure = outcome.reason;

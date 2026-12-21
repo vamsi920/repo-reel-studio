@@ -388,6 +388,19 @@ export function createBridge(
       repoState.seen.splice(0, repoState.seen.length - MAX_SEEN);
   }
 
+  /**
+   * Commits of a push. GitHub answers 404 when a force-push removed the old
+   * head; the push still happened, so it is reported without its commits.
+   */
+  async function commitsBetween(gh, before, after) {
+    try {
+      return (await gh(`/compare/${before}...${after}`)).commits ?? [];
+    } catch (error) {
+      if (/-> 404\b/.test(error.message)) return [];
+      throw error;
+    }
+  }
+
   async function pollRepo(slug, orgId, token, nowIso) {
     const gh = (path) => githubGet(`${GITHUB_API}/repos/${slug}${path}`, token);
     const isNewRepo = !state.repos[slug];
@@ -403,77 +416,22 @@ export function createBridge(
     const since = isNewRepo
       ? repoState.since
       : new Date(Date.parse(repoState.since) - LOOKBACK_MS).toISOString();
-    const sent = [];
 
-    const issues = await gh(
-      `/issues?state=all&sort=created&direction=desc&per_page=50`,
-    );
-    for (const issue of freshItems(
-      issues.filter((i) => !i.pull_request),
-      since,
-      seen,
-    )) {
-      sent.push([
-        "github",
-        issueOpenedPayload(issue, repository),
-        `issue#${issue.number}`,
-      ]);
-      remember(repoState, issue.id);
-    }
-    const comments = await gh(
-      `/issues/comments?sort=created&direction=desc&per_page=50`,
-    );
-    for (const comment of freshItems(comments, since, seen)) {
-      const issue = await githubGet(comment.issue_url, token);
-      sent.push([
-        "github",
-        issueCommentPayload(comment, issue, repository),
-        `comment#${comment.id}`,
-      ]);
-      remember(repoState, comment.id);
-    }
-    const pulls = await gh(
-      `/pulls?state=all&sort=created&direction=desc&per_page=20`,
-    );
-    for (const pr of freshItems(pulls, since, seen)) {
-      sent.push([
-        "github",
-        pullRequestOpenedPayload(pr, repository),
-        `pr#${pr.number}`,
-      ]);
-      remember(repoState, pr.id);
-    }
-    const branch = repository.default_branch;
-    const head = (await gh(`/branches/${branch}`)).commit.sha;
-    if (repoState.head && head !== repoState.head) {
-      const cmp = await gh(`/compare/${repoState.head}...${head}`);
-      sent.push([
-        "github",
-        pushPayload(
-          branch,
-          repoState.head,
-          head,
-          cmp.commits ?? [],
-          repository,
-        ),
-        `push ${head.slice(0, 7)}`,
-      ]);
-    }
-    repoState.head = head;
-    const runs = await gh(`/actions/runs?status=completed&per_page=20`);
-    const failed = (runs.workflow_runs ?? []).filter((r) =>
-      ["failure", "timed_out"].includes(r.conclusion),
-    );
-    for (const run of freshItems(failed, since, seen, "updated_at")) {
-      sent.push([
-        CI_SOURCE,
-        ciFailurePayload(run, repository),
-        `ci-run#${run.id}`,
-      ]);
-      remember(repoState, run.id);
-    }
-
-    for (const [source, payload, label] of sent) {
+    // Each read stands alone, and an item counts as sent only once the
+    // backend took it. A failed read or post used to drop everything this
+    // poll had already found: marked as seen, never delivered, never retried.
+    let firstError = null;
+    const attempt = async (work) => {
+      try {
+        await work();
+        return true;
+      } catch (error) {
+        firstError ??= error;
+        return false;
+      }
+    };
+    /** Sends one event; true when the backend accepted it. */
+    const deliver = async (source, payload, label) => {
       try {
         const result =
           source === "github"
@@ -488,10 +446,88 @@ export function createBridge(
         log.log(
           `[github-bridge] ${slug} ${label} -> matched ${result.matched ?? result.automations_triggered ?? "?"}`,
         );
+        return true;
       } catch (error) {
         log.error(`[github-bridge] ${slug} ${label} failed: ${error.message}`);
+        return false;
       }
-    }
+    };
+
+    await attempt(async () => {
+      const issues = await gh(
+        `/issues?state=all&sort=created&direction=desc&per_page=50`,
+      );
+      for (const issue of freshItems(
+        issues.filter((i) => !i.pull_request),
+        since,
+        seen,
+      )) {
+        const payload = issueOpenedPayload(issue, repository);
+        if (await deliver("github", payload, `issue#${issue.number}`))
+          remember(repoState, issue.id);
+      }
+    });
+    await attempt(async () => {
+      const comments = await gh(
+        `/issues/comments?sort=created&direction=desc&per_page=50`,
+      );
+      for (const comment of freshItems(comments, since, seen)) {
+        await attempt(async () => {
+          const issue = await githubGet(comment.issue_url, token);
+          const payload = issueCommentPayload(comment, issue, repository);
+          if (await deliver("github", payload, `comment#${comment.id}`))
+            remember(repoState, comment.id);
+        });
+      }
+    });
+    await attempt(async () => {
+      const pulls = await gh(
+        `/pulls?state=all&sort=created&direction=desc&per_page=20`,
+      );
+      for (const pr of freshItems(pulls, since, seen)) {
+        const payload = pullRequestOpenedPayload(pr, repository);
+        if (await deliver("github", payload, `pr#${pr.number}`))
+          remember(repoState, pr.id);
+      }
+    });
+    await attempt(async () => {
+      const branch = repository.default_branch;
+      const head = (await gh(`/branches/${branch}`)).commit.sha;
+      if (repoState.head && head !== repoState.head) {
+        const commits = await commitsBetween(gh, repoState.head, head);
+        const payload = pushPayload(
+          branch,
+          repoState.head,
+          head,
+          commits,
+          repository,
+        );
+        if (!(await deliver("github", payload, `push ${head.slice(0, 7)}`))) {
+          // Try again next tick, but like every other event only for the
+          // lookback window: a push the backend never accepts is dropped.
+          repoState.pushFailingSince ??= nowIso;
+          const failingFor =
+            Date.parse(nowIso) - Date.parse(repoState.pushFailingSince);
+          if (failingFor < LOOKBACK_MS) return;
+        }
+      }
+      delete repoState.pushFailingSince;
+      repoState.head = head;
+    });
+    await attempt(async () => {
+      const runs = await gh(`/actions/runs?status=completed&per_page=20`);
+      const failed = (runs.workflow_runs ?? []).filter((r) =>
+        ["failure", "timed_out"].includes(r.conclusion),
+      );
+      for (const run of freshItems(failed, since, seen, "updated_at")) {
+        const payload = ciFailurePayload(run, repository);
+        if (await deliver(CI_SOURCE, payload, `ci-run#${run.id}`))
+          remember(repoState, run.id);
+      }
+    });
+
+    // The cursor waits for a read that failed, so nothing it missed is skipped.
+    if (firstError) throw firstError;
     repoState.since = nowIso;
   }
 
@@ -540,38 +576,49 @@ export function createBridge(
   async function backfillDeliveryContract() {
     try {
       for (const a of await listAutomations()) {
-        /** @type {Record<string, unknown>} */
-        const patch = {};
-        if (typeof a.prompt === "string" && a.prompt.trim()) {
-          const prompt = withDeliveryContract(a.prompt);
-          if (prompt !== a.prompt) patch.prompt = prompt;
+        try {
+          await backfillAutomation(a);
+        } catch (error) {
+          // One the service rejects must not leave the others unscoped.
+          log.error(
+            `[github-bridge] automation backfill "${a.name}": ${error.message}`,
+          );
         }
-        // The service matches GitHub events by type and filter only, so an
-        // unscoped trigger fires for every watched repository.
-        const trigger = scopeTriggerToRepo(a);
-        if (trigger) patch.trigger = trigger;
-        if (Object.keys(patch).length === 0) continue;
-        await json(`${automationUrl}/api/automation/v1/${a.id}`, {
-          method: "PATCH",
-          headers: {
-            "X-Session-API-Key": key,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify(patch),
-        });
-        log.log(
-          `[github-bridge] updated automation "${a.name}": ${Object.keys(patch)
-            .map((k) =>
-              k === "prompt"
-                ? "delivery contract"
-                : "scoped trigger to its repository",
-            )
-            .join(", ")}`,
-        );
       }
     } catch (error) {
       log.error(`[github-bridge] automation backfill: ${error.message}`);
     }
+  }
+
+  async function backfillAutomation(a) {
+    /** @type {Record<string, unknown>} */
+    const patch = {};
+    if (typeof a.prompt === "string" && a.prompt.trim()) {
+      const prompt = withDeliveryContract(a.prompt);
+      if (prompt !== a.prompt) patch.prompt = prompt;
+    }
+    // The service matches GitHub events by type and filter only, so an
+    // unscoped trigger fires for every watched repository.
+    const trigger = scopeTriggerToRepo(a);
+    if (trigger) patch.trigger = trigger;
+    if (Object.keys(patch).length === 0) return;
+    await json(`${automationUrl}/api/automation/v1/${a.id}`, {
+      method: "PATCH",
+      headers: {
+        "X-Session-API-Key": key,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(patch),
+    });
+    log.log(
+      `[github-bridge] updated automation "${a.name}": ${Object.keys(patch)
+        .map((k) =>
+          k === "prompt"
+            ? "delivery contract"
+            : "scoped trigger to its repository",
+        )
+        .join(", ")}`,
+    );
   }
 
   async function tick() {
