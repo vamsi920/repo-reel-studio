@@ -59,6 +59,13 @@
       <li>Asked without the shop's system prompt, it signed one answer "Alibaba Express Support". Send the same system prompt you trained with.</li>
       <li>Six test questions is a small sample. The score shows direction, not precision. For real use, tune a larger model (7B or more) on hundreds of examples.</li>
     </ul>
+    <h2>Update, 21 December: training now runs on Axolotl</h2>
+    <p>The run above used a short training program we wrote ourselves. NeoLabs now trains with <a href="https://github.com/axolotl-ai-cloud/axolotl">Axolotl</a>, the open-source fine-tuning framework most teams use, from its official release image. Big models are spread over several GPUs on one machine (up to 8) with DeepSpeed. We ran the same test again on one A40:</p>
+    <ul class="simple">
+      <li>Training finished all 21 steps in 19 seconds. The whole job, including starting the machine and downloading the 9 GB framework image, took about 7 minutes and cost $0.09.</li>
+      <li>The score on the same 6 held-back questions went from 20% to 53%, and the error on those answers from 3.11 to 0.40. That is lower than the 63% above, because Axolotl uses a different learning-rate schedule; the defaults can be tuned.</li>
+      <li>The tuned add-on was not served again in this check: no A40 was free for the server. Its format is the same one served above.</li>
+    </ul>
     <div class="verdict"><p><b>Bottom line:</b> NeoLabs works end to end on real GPUs. A team can bring a model and its examples and get a measurably better model behind an OpenAI-style API in minutes, for pennies. For answers you can rely on, use a bigger model and more examples.</p></div>
   </section>
 
