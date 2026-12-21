@@ -347,6 +347,63 @@ describe("conversation transcript export", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 
+  const exportAssistantText = (text: string) => {
+    const message: MessageEvent = {
+      ...assistantMessage,
+      llm_message: { role: "assistant", content: [{ type: "text", text }] },
+    };
+    return eventsToMarkdown([message], {
+      ...defaultOptions,
+      includeTimestamps: false,
+    });
+  };
+
+  it.each([
+    ["a fenced block", "```tsx\nif (a < b && c) return <App />;\n```"],
+    ["a longer fence", "````md\n```\n<b>\n```\n````"],
+    ["a block in a list", "1. Run\n   ```sh\n   cat a && b > c\n   ```"],
+    ["inline code", "Return a `Map<string, number>` when `a && b`."],
+  ])("keeps code readable in Markdown: %s", (_name, text) => {
+    expect(exportAssistantText(text)).toContain(text);
+  });
+
+  it.each([
+    ["after a fence", "```\nok\n```\n<img src=x onerror=alert(1)>"],
+    ["in an unclosed fence", "```\n<img src=x onerror=alert(1)>"],
+    [
+      "after a fence its list item ended",
+      "- a\n  ```\n<img src=x onerror=alert(1)>\n  ```",
+    ],
+    [
+      "next to a stray backtick on the line before",
+      "a ` b\n`<img src=x onerror=alert(1)>` c",
+    ],
+    ["behind an escaped backtick", "\\`<img src=x onerror=alert(1)>`"],
+    ["split by a table cell", "| `a | <img src=x onerror=alert(1)>` |\n|-|-|"],
+    [
+      "between a list item's own fences",
+      "- ```\n  a\n  ```\n  <img src=x onerror=alert(1)>\n  ```",
+    ],
+    ["after a tilde fence", "~~~\n```\n~~~\n<img src=x onerror=alert(1)>\n```"],
+    [
+      "after a deeper closing fence",
+      "- a\n  ```\n     ```\n  <img src=x onerror=alert(1)>\n  ```",
+    ],
+    ["touching a bare link", "https://x.dev/`<img src=x onerror=alert(1)>`"],
+    [
+      "after a carriage return",
+      "```\nok\r```\r<img src=x onerror=alert(1)>\n```",
+    ],
+  ])("still neutralizes HTML %s", (_name, text) => {
+    expect(exportAssistantText(text)).not.toContain("<img");
+  });
+
+  it("neutralizes a script link whose label is code", () => {
+    expect(exportAssistantText("[`x`](javascript:alert(1))")).toContain(
+      "\\[`x`\\](javascript:alert(1))",
+    );
+  });
+
   it("renders a self-contained HTML document", () => {
     const html = eventsToHtml(
       [

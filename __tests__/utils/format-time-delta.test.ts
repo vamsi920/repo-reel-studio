@@ -18,6 +18,10 @@ describe("formatTimeDelta", () => {
     expect(formatTimeDelta(threeYearsAgo)).toBe("3y");
   });
 
+  it("shows no negative time when the server clock runs ahead", () => {
+    expect(formatTimeDelta("2024-01-01T00:00:05Z")).toBe("0s");
+  });
+
   it("formats the monthly time correctly", () => {
     const oneMonthAgo = new Date("2023-12-01T00:00:00Z");
     expect(formatTimeDelta(oneMonthAgo)).toBe("1mo");

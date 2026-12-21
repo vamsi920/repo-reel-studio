@@ -4,9 +4,10 @@
 // an export named 'parse'"). Namespace import works on both the dev server
 // and the Rollup-based prod build. Used only for the ``quote`` direction —
 // see ``parseCommand`` below for why we don't use ``shell-quote.parse``.
-import * as shellQuote from "shell-quote";
+import * as shellQuoteLibrary from "shell-quote";
+import { shellQuote } from "#/utils/shell-quote";
 
-const { quote } = shellQuote;
+const { quote } = shellQuoteLibrary;
 
 /**
  * Parse a single-string command into argv tokens for ``acp_command``.
@@ -175,7 +176,11 @@ const SHELL_UNSAFE = /[\s"'\\$`&|;<>(){}*?#!~[\]]/;
  */
 export function formatCommand(command: readonly string[]): string {
   return command
-    .map((tok) =>
+    .map((tok) => {
+      // For a token with a single quote the library writes double quotes with
+      // ``\$``, ``\!`` and `` \` `` inside, which {@link parseCommand} reads as
+      // a literal backslash: every open-and-save then changed the command.
+      if (tok.includes("'")) return shellQuote(tok);
       // Quote any token that:
       //   * contains a shell-significant character (whitespace, quotes,
       //     redirects, …), so it doesn't get re-split on parse, OR
@@ -183,7 +188,7 @@ export function formatCommand(command: readonly string[]): string {
       //     ``["bash", "-c", ""]`` would render as ``"bash -c "`` and
       //     round-trip back to ``["bash", "-c"]``, silently dropping
       //     the (rare but valid) empty argument.
-      SHELL_UNSAFE.test(tok) || tok === "" ? quote([tok]) : tok,
-    )
+      return SHELL_UNSAFE.test(tok) || tok === "" ? quote([tok]) : tok;
+    })
     .join(" ");
 }

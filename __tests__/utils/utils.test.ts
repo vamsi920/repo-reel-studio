@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getStatusText, isDesktopApp } from "#/utils/utils";
+import { constructBranchUrl, getStatusText, isDesktopApp } from "#/utils/utils";
 import { AgentState } from "#/types/agent-state";
 import { I18nKey } from "#/i18n/declaration";
 
@@ -183,4 +183,23 @@ describe("isDesktopApp", () => {
   ])("detects the desktop shell from %s", (ua, expected) => {
     expect(isDesktopApp(ua)).toBe(expected);
   });
+});
+
+describe("constructBranchUrl", () => {
+  it.each([
+    ["github", "o/r", "https://github.com/o/r/tree/fix/%2342-50%25"],
+    ["gitlab", "o/r", "https://gitlab.com/o/r/-/tree/fix/%2342-50%25"],
+    [
+      "azure_devops",
+      "o/p/r",
+      "https://dev.azure.com/o/p/_git/r?version=GBfix/%2342-50%25",
+    ],
+  ] as const)(
+    "links to a %s branch whose name has URL characters",
+    (provider, repository, expected) => {
+      expect(constructBranchUrl(provider, repository, "fix/#42-50%")).toBe(
+        expected,
+      );
+    },
+  );
 });

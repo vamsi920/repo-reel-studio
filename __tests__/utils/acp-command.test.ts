@@ -179,6 +179,8 @@ describe("formatCommand", () => {
       // as fewer tokens, silently dropping the empty slot.
       ["bash", "-c", ""],
       ["program", "", "--flag"],
+      // A single quote together with $, ! or a backtick.
+      ["bash", "-c", "source '.env' && run --key=$KEY `date` !"],
     ];
     for (const argv of cases) {
       expect(parseCommand(formatCommand(argv))).toEqual(argv);

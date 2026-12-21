@@ -135,7 +135,7 @@ const escapeHtml = (value: string): string =>
  * GitHub Markdown permits raw HTML, so dynamic conversation text needs the
  * same inert representation as the chat's sanitized Markdown renderer.
  */
-const sanitizeMarkdownText = (value: string): string =>
+const sanitizeMarkdownProse = (value: string): string =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -148,6 +148,95 @@ const sanitizeMarkdownText = (value: string): string =>
       /^(\s{0,3})\[([^\]]+)\]:(\s*<?(?:javascript|data|vbscript):)/gim,
       "$1\\[$2\\]:$3",
     );
+
+/** What a paragraph may not hold for its inline code to be left as written. */
+const UNCERTAIN_INLINE_CODE = /\\`|\||(?:javascript|data|vbscript):/i;
+/** A bare link swallows a backtick that touches it. */
+const ENDS_IN_BARE_LINK = /(?:\/\/|www\.)\S*$/i;
+const FENCE_CHARACTERS = /`{3,}|~{3,}/;
+
+/**
+ * One line with its inline code left as written, or null when a backtick on it
+ * has no partner: a code span may then start or end on another line.
+ */
+const sanitizeLineAroundCode = (line: string): string | null => {
+  const runs = [...line.matchAll(/`+/g)];
+  let result = "";
+  let end = 0;
+  for (let i = 0; i < runs.length; i += 1) {
+    const [ticks] = runs[i];
+    const close = runs.findIndex(
+      (run, index) => index > i && run[0].length === ticks.length,
+    );
+    const prose = line.slice(end, runs[i].index);
+    if (close === -1 || ENDS_IN_BARE_LINK.test(prose)) return null;
+    end = runs[close].index + ticks.length;
+    result += sanitizeMarkdownProse(prose) + line.slice(runs[i].index, end);
+    i = close;
+  }
+  return result + sanitizeMarkdownProse(line.slice(end));
+};
+
+const sanitizeMarkdownParagraph = (paragraph: string): string => {
+  const lines = paragraph.split("\n").map(sanitizeLineAroundCode);
+  return lines.includes(null) || UNCERTAIN_INLINE_CODE.test(paragraph)
+    ? sanitizeMarkdownProse(paragraph)
+    : lines.join("\n");
+};
+
+/** Index of the line closing the fence opened at `start`; -1 when unsure. */
+const findFenceEnd = (lines: string[], start: number): number => {
+  const [, indent, fence] = lines[start].match(/^( {0,3})(`{3,})[^`]*$/) ?? [];
+  if (!fence) return -1;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    // A less indented line may end the list item, and the block with it.
+    if (line.trim() && !line.startsWith(indent)) return -1;
+    if (/^\s*`+\s*$/.test(line) && line.trim().length >= fence.length) {
+      return /^ {0,3}`/.test(line) ? i : -1;
+    }
+  }
+  return -1;
+};
+
+/**
+ * Neutralizes active content in a message but leaves its code as written:
+ * entities are not decoded inside code, so escaping there showed the reader
+ * `Map&lt;string&gt;`. Wherever it is not certain that Markdown reads the text
+ * as code, it is escaped like everything else.
+ */
+const sanitizeMarkdownText = (value: string): string => {
+  // A lone carriage return is a line break in Markdown but not here.
+  if (/\r(?!\n)/.test(value)) return sanitizeMarkdownProse(value);
+
+  const lines = value.split("\n");
+  const blocks: string[] = [];
+  let paragraph: string[] = [];
+  const flushParagraph = () => {
+    if (paragraph.length > 0) {
+      blocks.push(sanitizeMarkdownParagraph(paragraph.join("\n")));
+    }
+    paragraph = [];
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    if (FENCE_CHARACTERS.test(lines[i])) {
+      const end = findFenceEnd(lines, i);
+      // From a fence we cannot follow on, nothing says what is code.
+      if (end === -1) return sanitizeMarkdownProse(value);
+      flushParagraph();
+      blocks.push(lines.slice(i, end + 1).join("\n"));
+      i = end;
+    } else if (lines[i].trim()) {
+      paragraph.push(lines[i]);
+    } else {
+      flushParagraph();
+      blocks.push(lines[i]);
+    }
+  }
+  flushParagraph();
+  return blocks.join("\n");
+};
 
 const safeTitle = (title?: string | null): string =>
   cleanInlineText(title || i18n.t(I18nKey.TRANSCRIPT_EXPORT$DEFAULT_TITLE)) ||
@@ -515,11 +604,11 @@ export const eventsToMarkdown = (
   events: OpenHandsEvent[],
   options: TranscriptExportOptions,
 ): string => {
-  const lines = [`# ${sanitizeMarkdownText(safeTitle(options.title))}`, ""];
+  const lines = [`# ${sanitizeMarkdownProse(safeTitle(options.title))}`, ""];
 
   if (options.model) {
     lines.push(
-      `**${i18n.t(I18nKey.TRANSCRIPT_EXPORT$MODEL)}:** ${sanitizeMarkdownText(cleanInlineText(options.model))}`,
+      `**${i18n.t(I18nKey.TRANSCRIPT_EXPORT$MODEL)}:** ${sanitizeMarkdownProse(cleanInlineText(options.model))}`,
       "",
     );
   }
@@ -543,7 +632,7 @@ export const eventsToMarkdown = (
     } else if (entry.kind === "error") {
       const quoted = entry.content
         .split("\n")
-        .map((line) => `> ${sanitizeMarkdownText(line)}`)
+        .map((line) => `> ${sanitizeMarkdownProse(line)}`)
         .join("\n");
       lines.push(
         `## ${i18n.t(I18nKey.COMMON$ERROR)}`,

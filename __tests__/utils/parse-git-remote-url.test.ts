@@ -43,10 +43,30 @@ describe("parseGitRemoteUrl", () => {
     expect(result?.provider).toBe("gitlab");
   });
 
+  it.each([
+    [
+      "ssh://git@bitbucket.example.com:7999/team/repo.git",
+      "bitbucket.example.com",
+      "team/repo",
+    ],
+    ["ssh://git@github.com:22/owner/repo.git", "github.com", "owner/repo"],
+    [
+      "https://user:token@git.example.com:8443/team/repo.git",
+      "git.example.com",
+      "team/repo",
+    ],
+  ])(
+    "does not read the port in %s as part of the repository",
+    (url, host, repo) => {
+      const result = parseGitRemoteUrl(url);
+
+      expect(result?.host).toBe(host);
+      expect(result?.repository).toBe(repo);
+    },
+  );
+
   it("parses Bitbucket Cloud URLs", () => {
-    const result = parseGitRemoteUrl(
-      "https://bitbucket.org/owner/repo.git",
-    );
+    const result = parseGitRemoteUrl("https://bitbucket.org/owner/repo.git");
     expect(result?.provider).toBe("bitbucket");
     expect(result?.repository).toBe("owner/repo");
   });

@@ -70,8 +70,11 @@ export function parseGitRemoteUrl(
   const url = remoteUrl?.trim();
   if (!url) return null;
 
-  // git@host:owner/repo(.git)
-  const scpMatch = url.match(/^[^@\s]+@([^:\s]+):(.+)$/);
+  // git@host:owner/repo(.git). Never for a URL with a scheme: what follows
+  // the colon in `ssh://git@host:7999/owner/repo` is a port, not a path.
+  const scpMatch = url.includes("://")
+    ? null
+    : url.match(/^[^@\s]+@([^:\s]+):(.+)$/);
   if (scpMatch) {
     const host = scpMatch[1];
     return buildParsedGitRemoteUrl(url, host, scpMatch[2]);

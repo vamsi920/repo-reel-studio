@@ -415,6 +415,10 @@ export const constructRepositoryUrl = (
   return `${baseUrl}/${repositoryName}`;
 };
 
+/** A branch name in a URL: `#`, `%`, `&`… are escaped, `/` stays a separator. */
+const encodeBranchName = (branchName: string): string =>
+  branchName.split("/").map(encodeURIComponent).join("/");
+
 /**
  * Construct the branch URL for different providers
  * @param provider The git provider
@@ -436,22 +440,23 @@ export const constructBranchUrl = (
   host?: string | null,
 ): string => {
   const baseUrl = getGitProviderBaseUrl(provider, host);
+  const branch = encodeBranchName(branchName);
 
   switch (provider) {
     case "github":
-      return `${baseUrl}/${repositoryName}/tree/${branchName}`;
+      return `${baseUrl}/${repositoryName}/tree/${branch}`;
     case "forgejo":
-      return `${baseUrl}/${repositoryName}/src/branch/${branchName}`;
+      return `${baseUrl}/${repositoryName}/src/branch/${branch}`;
     case "gitlab":
-      return `${baseUrl}/${repositoryName}/-/tree/${branchName}`;
+      return `${baseUrl}/${repositoryName}/-/tree/${branch}`;
     case "bitbucket":
-      return `${baseUrl}/${repositoryName}/src/${branchName}`;
+      return `${baseUrl}/${repositoryName}/src/${branch}`;
     case "bitbucket_data_center": {
       // Bitbucket Server format: /projects/{PROJECT}/repos/{repo}/browse?at=refs/heads/{branch}
       const parts = repositoryName.split("/");
       if (parts.length >= 2) {
         const [project, repo] = parts;
-        return `${baseUrl}/projects/${project}/repos/${repo}/browse?at=refs/heads/${branchName}`;
+        return `${baseUrl}/projects/${project}/repos/${repo}/browse?at=refs/heads/${branch}`;
       }
       return "";
     }
@@ -460,7 +465,7 @@ export const constructBranchUrl = (
       const parts = repositoryName.split("/");
       if (parts.length === 3) {
         const [org, project, repo] = parts;
-        return `${baseUrl}/${org}/${project}/_git/${repo}?version=GB${branchName}`;
+        return `${baseUrl}/${org}/${project}/_git/${repo}?version=GB${branch}`;
       }
       return "";
     }
