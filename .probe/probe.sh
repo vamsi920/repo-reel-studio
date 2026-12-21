@@ -1,16 +1,15 @@
 export PATH=/usr/local/bin:/usr/bin:/bin:$PATH
-/opt/rea/node srv.mjs & sleep 3
-now() { date +%s%3N; }
-cap() { sed "s#EXE#$2#" in.json > in-$1.json; s=$(now)
-  timeout -k 5 ${3:-150} rea capture-browser-scenario in-$1.json --format json > out-$1.json 2> err-$1.txt; c=$?
-  echo "== REA $1: exit $c in $(($(now)-s))ms"; tail -c 300 err-$1.txt; [ $c = 0 ] || head -c 900 out-$1.json; echo
-  echo "left: $(ps -eo args | grep -c '[c]hromium/chromium')"; ps -eo pid,ppid,pgid,etimes,args | grep '[c]hromium/chromium' | cut -c1-1200 | head -1; pkill -9 chromium; sleep 1; }
-direct() { l=$1; shift; d=$(mktemp -d); s=$(now); "$@" --user-data-dir=$d --remote-debugging-port=0 about:blank > dl-$l.txt 2>&1 &
- s=$(now); for i in $(seq 1 60); do ls $TMPDIR/*/DevToolsActivePort >/dev/null 2>&1 && break; sleep 1; done
- echo "== DIRECT $l: $(ls $TMPDIR/*/DevToolsActivePort 2>/dev/null | wc -l) $(($(now)-s))ms"; tail -4 dl-$l.txt; pkill -9 chromium; sleep 1; rm -rf $TMPDIR/*; }
-free -m | head -2
-cap wrapper /usr/bin/chromium
-direct plain chromium --headless=new --no-sandbox
-DBUS_SESSION_BUS_ADDRESS=disabled: direct nodbus chromium --headless=new --no-sandbox --disable-gpu --disable-dev-shm-usage
-printf '#!/bin/sh\nexport DBUS_SESSION_BUS_ADDRESS=disabled:\nexec /usr/lib/chromium/chromium "$@" --disable-gpu --disable-dev-shm-usage\n' > w.sh; chmod +x w.sh
-cap wrapped $PWD/w.sh
+[ -n "$TMPDIR" ] || export TMPDIR=$LONG
+echo "TMPDIR=$TMPDIR"
+mkdir -p parity/browser
+cat > app.mjs <<'X'
+import http from 'node:http';
+http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end('<title>x</title><h1>hello '+q.url+'</h1><form action="/b"><input name=a><input type=submit></form>')}).listen(process.env.PORT,'127.0.0.1');
+X
+echo '{"rea":{},"legacy":{"start":"/opt/rea/node app.mjs","url":"http://127.0.0.1:5911"},"target":{"start":"/opt/rea/node app.mjs","url":"http://127.0.0.1:5912"}}' > parity/apps.json
+echo '{"name":"form","start_url":{"url":"{{BASE}}/"},"actions":[{"step_id":"f","action":"fill","locator":{"kind":"css","selector":"input[name=a]"},"value":{"source":"literal","value":"z"}},{"step_id":"s","action":"click","locator":{"kind":"css","selector":"input[type=submit]"}},{"step_id":"h","action":"goto","destination":{"url":"{{BASE}}/b"},"wait_until":"load"}]}' > parity/browser/a.json
+s=$(date +%s); /opt/rea/node replay.mjs --rea --characterize; echo "== HARNESS exit $? in $(($(date +%s)-s))s"
+grep -A12 '"blocked"\|"results"' .neome/rea-characterize-report.json | head -30
+echo "left: $(ps -eo args | grep -c '[c]hromium/chromium')"; ls $TMPDIR /tmp
+sed "s#EXE#/usr/bin/chromium#" in.json > i.json; /opt/rea/node srv.mjs & sleep 2
+s=$(date +%s); timeout -k 5 100 rea capture-browser-scenario i.json --format json | head -c 120; echo "== REA direct (own TMPDIR) ${PIPESTATUS[0]} in $(($(date +%s)-s))s"
