@@ -210,15 +210,20 @@ export function LandingCubes({
     if (!el) return;
     const reduced =
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    if (!hasWebGL()) {
-      setFallback(true);
-      phaseRef.current?.("ship");
-      return;
-    }
     let disposed = false;
     let cleanup = () => {};
+    const showStillLogo = () => {
+      if (disposed) return;
+      setFallback(true);
+      phaseRef.current?.("ship");
+    };
+    if (!hasWebGL()) {
+      showStillLogo();
+      return;
+    }
 
-    void import("three").then((THREE) => {
+    const start = async () => {
+      const THREE = await import("three");
       if (disposed) return;
       const renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -445,7 +450,10 @@ export function LandingCubes({
         renderer.dispose();
         renderer.domElement.remove();
       };
-    });
+    };
+    // The chunk can be gone (a tab older than the last deploy, no network) and
+    // WebGL can still refuse a context: show the still logo, not a blank hero.
+    start().catch(showStillLogo);
 
     return () => {
       disposed = true;
