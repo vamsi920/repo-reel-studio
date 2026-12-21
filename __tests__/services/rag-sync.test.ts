@@ -15,8 +15,10 @@ import {
   batchDocuments,
   buildSource,
   inputFromSource,
+  sourceConfigFor,
   syncSource,
 } from "#/services/rag-sync";
+import { versionHash } from "#/lib/rag/text";
 
 const ragService = vi.hoisted(() => ({
   createSource: vi.fn(),
@@ -106,6 +108,89 @@ describe("buildSource", () => {
     expect(built.documents[1].chunks[0].heading_path).toMatch(
       /^src\/app\.ts:1-/,
     );
+  });
+
+  describe("secrets", () => {
+    // Made-up key, joined so secret scanners stay quiet.
+    const BEGIN = ["-----BEGIN", "PRIVATE", "KEY-----"].join(" ");
+    const END = ["-----END", "PRIVATE", "KEY-----"].join(" ");
+    const KEY = [
+      BEGIN,
+      ...Array.from(
+        { length: 50 },
+        (_, i) =>
+          `MIIFAKE${String(i).padStart(3, "0")}${"fakeFAKE12".repeat(5)}`,
+      ),
+      END,
+    ].join("\n");
+
+    it("removes a pasted private key that is longer than one passage", async () => {
+      const built = await buildSource({
+        kind: "text",
+        title: "Runbook",
+        text: `# Deploy\n\nUse this key.\n\n${KEY}\n\nThen deploy.`,
+      });
+
+      const sent = JSON.stringify(built.documents);
+      expect(sent).not.toMatch(/FAKE|PRIVATE KEY/);
+      expect(sent).toContain("Then deploy.");
+      expect(built.redacted).toBe(1);
+    });
+
+    it("keeps line numbers of code after a removed key", async () => {
+      const content = `const key = \`${KEY}\`;\n\nexport function start() {\n${"  work();\n".repeat(400)}}\n`;
+      ragService.githubFiles.mockResolvedValue({
+        repository: "acme/api",
+        files: [{ path: "src/key.ts", sha: "s1", content }],
+      });
+
+      const built = await buildSource({
+        kind: "github",
+        repository: "acme/api",
+      });
+
+      const line = content.split("\n").indexOf("export function start() {") + 1;
+      const start = built.documents[0].chunks.find((c) =>
+        c.content.startsWith("export function start"),
+      );
+      expect(start?.heading_path).toMatch(new RegExp(`^src/key\\.ts:${line}-`));
+      expect(JSON.stringify(built.documents)).not.toContain("FAKE");
+    });
+
+    it("keeps secrets out of titles, headings, links and the saved source", async () => {
+      const secret = "hunter2hunter2";
+      const input = {
+        kind: "text" as const,
+        title: `password: ${secret}`,
+        text: `# Token: ${secret}\n\nBody text.`,
+      };
+      ragService.fetchUrl.mockResolvedValue({
+        url: `https://example.com/a?token=${secret}`,
+        title: "",
+        mime: "text/html",
+        text: "Page text.",
+      });
+
+      const pasted = await buildSource(input);
+      const page = await buildSource({
+        kind: "url",
+        url: "https://example.com/a",
+      });
+
+      expect(
+        JSON.stringify([pasted, page, sourceConfigFor(input)]),
+      ).not.toContain(secret);
+      expect(pasted.redacted).toBe(1);
+    });
+
+    it("re-indexes documents an older redaction already stored", async () => {
+      const text = "Nothing secret here.";
+      const built = await buildSource({ kind: "text", title: "A", text });
+
+      expect(built.documents[0].version_hash).not.toBe(
+        versionHash(`3:${text}`),
+      );
+    });
   });
 
   it("turns active workspace memory into one document per record", async () => {

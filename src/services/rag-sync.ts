@@ -27,7 +27,7 @@ import type { KnowledgeRepository } from "#/lib/knowledge/knowledge-engine";
  * Part of every document hash: bump it when chunking or redaction changes so
  * the next re-sync re-indexes documents whose source text did not change.
  */
-export const INGEST_PIPELINE_VERSION = 3;
+export const INGEST_PIPELINE_VERSION = 4;
 
 /** The service accepts 250 chunks per request; leave room for small documents. */
 const CHUNKS_PER_REQUEST = 200;
@@ -79,20 +79,27 @@ export function sourceConfigFor(input: SourceInput): {
       return {
         name:
           input.files
-            .map((f) => f.name)
+            .map((f) => redactSecrets(f.name).text)
             .join(", ")
             .slice(0, 300) || "Files",
         config: {},
       };
     case "text":
       return {
-        name: input.title,
+        name: redactSecrets(input.title).text,
         // The saved copy is what a re-sync reads, and every team member can
         // read it: it must not keep a secret the passages had removed.
-        config: { title: input.title, text: redactSecrets(input.text).text },
+        config: {
+          title: redactSecrets(input.title).text,
+          text: redactSecrets(input.text).text,
+        },
       };
     case "url":
-      return { name: input.url, config: { url: input.url } };
+      // Reading the page again needs the address as it was given.
+      return {
+        name: redactSecrets(input.url).text,
+        config: { url: input.url },
+      };
     case "github":
       return {
         name: `${input.repository}${input.ref ? `@${input.ref}` : ""}`,
@@ -144,6 +151,12 @@ export function inputFromSource(source: RagSource): SourceInput | null {
   }
 }
 
+/**
+ * Builds the document the service stores. `chunks` must come from text that
+ * went through `redactSecrets` as a whole (`redacted` counts what it removed);
+ * the names around the text are cleaned here, because they are embedded and
+ * shown with every passage.
+ */
 function toPayload(
   externalId: string,
   title: string,
@@ -152,31 +165,37 @@ function toPayload(
     uri?: string | null;
     mime?: string | null;
     hashOf: string;
+    redacted: number;
     meta?: Record<string, unknown>;
   },
   stats: { redactions: number[]; truncated: string[] },
 ): IngestDocumentPayload {
+  const cleanTitle = redactSecrets(title);
+  const cleanId = redactSecrets(externalId).text;
+  // A title often repeats the text, so its secrets are not counted twice.
+  stats.redactions.push(Math.max(extra.redacted, cleanTitle.redacted));
   let kept = chunks;
   if (kept.length > MAX_CHUNKS_PER_DOCUMENT) {
-    stats.truncated.push(title);
+    stats.truncated.push(cleanTitle.text);
     kept = kept.slice(0, MAX_CHUNKS_PER_DOCUMENT);
   }
   return {
-    external_id: externalId,
-    title,
-    uri: extra.uri ?? null,
+    // Two names that differ only in their secret must stay two documents.
+    external_id:
+      cleanId === externalId
+        ? externalId
+        : `${cleanId}#${versionHash(externalId)}`,
+    title: cleanTitle.text,
+    uri: extra.uri ? redactSecrets(extra.uri).text : null,
     mime: extra.mime ?? null,
     version_hash: versionHash(`${INGEST_PIPELINE_VERSION}:${extra.hashOf}`),
     meta: extra.meta ?? {},
-    chunks: kept.map((chunk) => {
-      const clean = redactSecrets(chunk.content);
-      stats.redactions.push(clean.redacted);
-      return {
-        content: clean.text,
-        heading_path: chunk.headingPath,
-        tokens: chunk.tokens,
-      };
-    }),
+    chunks: kept.map((chunk) => ({
+      content: chunk.content,
+      // Code passages carry the file path here.
+      heading_path: redactSecrets(chunk.headingPath).text,
+      tokens: chunk.tokens,
+    })),
   };
 }
 
@@ -221,17 +240,22 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
           unreadable.push(file.name);
           continue;
         }
+        const clean = redactSecrets(read.text);
         // Converted office/PDF text is markdown-like; code keeps its extension.
         const chunks = chunkDocument(
           read.format === "text" ? file.name : `${file.name}.md`,
-          read.text,
+          clean.text,
         );
         documents.push(
           toPayload(
             `file:${file.name}`,
             file.name,
             chunks,
-            { mime: file.type || read.format, hashOf: read.text },
+            {
+              mime: file.type || read.format,
+              hashOf: clean.text,
+              redacted: clean.redacted,
+            },
             stats,
           ),
         );
@@ -239,7 +263,8 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
       return finish(documents, false, stats, unreadable);
     }
     case "text": {
-      const chunks = chunkMarkdown(input.text);
+      const clean = redactSecrets(input.text);
+      const chunks = chunkMarkdown(clean.text);
       documents.push(
         toPayload(
           "text",
@@ -248,7 +273,8 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
           {
             mime: "text/markdown",
             // Same hash for the pasted text and for its saved, redacted copy.
-            hashOf: redactSecrets(input.text).text,
+            hashOf: clean.text,
+            redacted: clean.redacted,
           },
           stats,
         ),
@@ -257,13 +283,19 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
     }
     case "url": {
       const page = await RagService.fetchUrl(input.url);
-      const chunks = chunkMarkdown(page.text);
+      const clean = redactSecrets(page.text);
+      const chunks = chunkMarkdown(clean.text);
       documents.push(
         toPayload(
           page.url,
           page.title || page.url,
           chunks,
-          { uri: page.url, mime: page.mime, hashOf: page.text },
+          {
+            uri: page.url,
+            mime: page.mime,
+            hashOf: clean.text,
+            redacted: clean.redacted,
+          },
           stats,
         ),
       );
@@ -273,7 +305,8 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
       const repo = await RagService.githubFiles(input.repository, input.ref);
       const ref = input.ref || "HEAD";
       for (const file of repo.files) {
-        const chunks = chunkDocument(file.path, file.content);
+        const clean = redactSecrets(file.content);
+        const chunks = chunkDocument(file.path, clean.text);
         documents.push(
           toPayload(
             file.path,
@@ -282,6 +315,7 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
             {
               uri: `https://github.com/${repo.repository}/blob/${ref}/${file.path}`,
               hashOf: file.sha,
+              redacted: clean.redacted,
             },
             stats,
           ),
@@ -294,22 +328,25 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
       if (!knowledge) throw new Error("kt_not_found");
       for (const page of knowledge.pages) {
         const files = (page.relevantFiles ?? []).map((f) => f.path);
-        const body = [
-          page.description,
-          page.contentMarkdown,
-          files.length ? `Files: ${files.join(", ")}` : "",
-        ]
-          .filter(Boolean)
-          .join("\n\n");
+        const clean = redactSecrets(
+          [
+            page.description,
+            page.contentMarkdown,
+            files.length ? `Files: ${files.join(", ")}` : "",
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        );
         documents.push(
           toPayload(
             page.id,
             page.title,
-            chunkMarkdown(body),
+            chunkMarkdown(clean.text),
             {
               uri: `/kt/${encodeURIComponent(input.repositoryId)}/${encodeURIComponent(page.id)}`,
               mime: "text/markdown",
-              hashOf: `${knowledge.commitSha}:${body}`,
+              hashOf: `${knowledge.commitSha}:${clean.text}`,
+              redacted: clean.redacted,
               meta: { commit: knowledge.commitSha },
             },
             stats,
@@ -323,7 +360,9 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
         (r) => r.status === "active",
       );
       for (const record of records) {
-        const text = `${record.statement}\n\nKind: ${record.kind}. Subject: ${record.subject}.${record.tags.length ? ` Tags: ${record.tags.join(", ")}.` : ""}`;
+        const { text, redacted } = redactSecrets(
+          `${record.statement}\n\nKind: ${record.kind}. Subject: ${record.subject}.${record.tags.length ? ` Tags: ${record.tags.join(", ")}.` : ""}`,
+        );
         documents.push(
           toPayload(
             record.id,
@@ -338,6 +377,7 @@ export async function buildSource(input: SourceInput): Promise<BuiltSource> {
             {
               mime: "text/plain",
               hashOf: text,
+              redacted,
               meta: { kind: record.kind, pinned: record.pinned },
             },
             stats,

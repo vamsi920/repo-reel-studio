@@ -167,6 +167,121 @@ describe("redactSecrets and versionHash", () => {
     expect(redactSecrets(code)).toEqual({ text: code, redacted: 0 });
   });
 
+  // Every value below is made up; joined so secret scanners stay quiet.
+  const FAKE_AWS = ["wJalrFAKE", "K7MDENG/bPxRfiCY", "NOTREAL0KEY"].join("/");
+  const PEM_BEGIN = ["-----BEGIN", "RSA PRIVATE", "KEY-----"].join(" ");
+  const PEM_END = ["-----END", "RSA PRIVATE", "KEY-----"].join(" ");
+  const PEM_LINE =
+    "MIIFAKEfakeFAKE0123456789+/fakeFAKEfake0123456789FAKEfakeFAKE01+/";
+  const pemBody = (lines: number) => Array(lines).fill(PEM_LINE).join("\n");
+
+  it.each([
+    ['{ "password": "hunter2hunter2" }', '{ "password": "[REDACTED]" }'],
+    [
+      `"aws_secret_access_key": "${FAKE_AWS}",`,
+      '"aws_secret_access_key": "[REDACTED]",',
+    ],
+    [`AWS_SECRET_ACCESS_KEY=${FAKE_AWS}`, "AWS_SECRET_ACCESS_KEY=[REDACTED]"],
+    ["DB_PASSWORD=P@ssw0rd!2024", "DB_PASSWORD=[REDACTED]"],
+    ["export DB_PASSWORD=correcthorse", "export DB_PASSWORD=[REDACTED]"],
+    ["Use password: hunter2hunter2.", "Use password: [REDACTED]."],
+    ["**Password:** `hunter2hunter2`", "**Password:** `[REDACTED]`"],
+    [
+      '{\\"clientSecret\\":\\"abc123def456\\"}',
+      '{\\"clientSecret\\":\\"[REDACTED]\\"}',
+    ],
+    [
+      'const password: string = "hunter2hunter2";',
+      'const password: string = "[REDACTED]";',
+    ],
+    ["Uid=app;Pwd=Sup3rSecret9;Db=x", "Uid=app;Pwd=[REDACTED];Db=x"],
+    [
+      "postgres://app:Sup3rSecret9@host/db",
+      "postgres://app:[REDACTED]@host/db",
+    ],
+    [
+      "url = redis://:p@ss-Word1@cache:6379/0",
+      "url = redis://:[REDACTED]@cache:6379/0",
+    ],
+  ])("redacts only the value in %s", (input, expected) => {
+    expect(redactSecrets(input)).toEqual({ text: expected, redacted: 1 });
+    // The saved copy of pasted text is redacted again on every re-sync.
+    expect(redactSecrets(expected)).toEqual({ text: expected, redacted: 0 });
+  });
+
+  it.each([
+    "password: required",
+    "token: string",
+    "token: Uint8Array;",
+    "password: process.env.DB_PASSWORD",
+    "password: process.env.DB_PASSWORD_2,",
+    "const password = getPassword()",
+    "const secret = await loadSecretV2(env1);",
+    "password: <your-password>",
+    "DB_PASSWORD=<your-password>",
+    "DB_PASSWORD=${DB_PASSWORD_V2}",
+    "API_TOKEN=$CI_TOKEN_2",
+    '"password": "${DB_PASS_2}"',
+    '"LOGIN$PASSWORD_LABEL": "Enter your password2 here"',
+    '"password": "Use at least 8 characters"',
+    'passwordLabel: "AUTH$PASSWORD_2",',
+    'tokenEnv: "GITHUB_TOKEN_2",',
+    "interface A { password: z.string().min(8), secretName: prod-db-2024 }",
+    "secrets: I18nKey.ENVIRONMENT$CAPABILITY_SECRETS,",
+    "max_tokens: 4096000",
+    "secretary: jane2024smith",
+    "PWD=/Users/someone/project2024",
+    "token_url: https://auth2.example.com/oauth2/token",
+    "See https://example.com:8080/a?mail=me@example.com",
+    "postgres://${USER}:${PASS}@host/db and postgres://<user>:<password>@host",
+  ])("leaves %s alone", (text) => {
+    expect(redactSecrets(text)).toEqual({ text, redacted: 0 });
+  });
+
+  it("removes a whole private key as one secret and keeps the line count", () => {
+    const text = `before\n${PEM_BEGIN}\n${pemBody(50)}\n${PEM_END}\nafter`;
+    const clean = redactSecrets(text);
+    expect(clean.redacted).toBe(1);
+    expect(clean.text).toBe(`before\n${REDACTED}${"\n".repeat(51)}\nafter`);
+  });
+
+  it.each([
+    ["plain", `${PEM_BEGIN}\nProc-Type: 4,ENCRYPTED\n\n${pemBody(20)}\nabc=`],
+    ["quoted", `> ${PEM_BEGIN}\n> ${pemBody(20).replace(/\n/g, "\n> ")}`],
+    ["escaped", `"key": "${PEM_BEGIN}\\n${pemBody(5).replace(/\n/g, "\\n")}`],
+  ])("removes a %s private key that was cut off", (_name, key) => {
+    const clean = redactSecrets(`intro\n${key}\n\nThe rest stays.`);
+    expect(clean.redacted).toBe(1);
+    expect(clean.text).not.toMatch(/FAKE|BEGIN/);
+    expect(clean.text).toContain("The rest stays.");
+    expect(clean.text.split("\n")).toHaveLength(key.split("\n").length + 3);
+  });
+
+  it("stays fast on 1 MB of hostile input", () => {
+    const parts = [
+      "password=",
+      "password ",
+      "-eyJ",
+      "a://b:",
+      'token:"',
+      "secret_",
+      PEM_BEGIN,
+      `${PEM_BEGIN}\n`,
+      " ",
+      "a",
+      "\\",
+      "token=a.",
+    ];
+    const started = performance.now();
+    for (const part of parts) {
+      redactSecrets(part.repeat(Math.ceil(1_000_000 / part.length)));
+      redactSecrets(
+        `password="${part.repeat(Math.ceil(1_000_000 / part.length))}`,
+      );
+    }
+    expect(performance.now() - started).toBeLessThan(15_000);
+  }, 60_000);
+
   it("hashes identical text identically and different text differently", () => {
     expect(versionHash("same")).toBe(versionHash("same"));
     expect(versionHash("same")).not.toBe(versionHash("same."));
