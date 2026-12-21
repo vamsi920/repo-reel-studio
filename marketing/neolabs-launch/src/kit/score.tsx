@@ -8,7 +8,7 @@ import React, { createContext, useContext } from "react";
 import { AbsoluteFill, Audio, Easing, Sequence, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { C, FPS, GRADIENT, H, W, clamp } from "./theme";
 
-export type TrackKey = "night" | "future" | "promo" | "deep";
+export type TrackKey = "night" | "future" | "promo" | "deep" | "optim" | "orch" | "sunset" | "fbass" | "circuit";
 
 /** bpm and first-beat phase measured from the audio (scripts/analyse-music.mjs);
  * segments are [first bar, number of bars] of the source track. */
@@ -17,6 +17,12 @@ export const TRACKS: Record<TrackKey, { bpm: number; phase: number; segments: [n
   future: { bpm: 80, phase: 0.012, segments: [[0, 15], [38, 5]], gain: 0.42 },
   promo: { bpm: 116, phase: 0.012, segments: [[1, 25], [79, 4]], gain: 0.55 },
   deep: { bpm: 126.75, phase: 0.081, segments: [[0, 24], [47, 8]], gain: 0.85 },
+  // The cube films (measured the same way).
+  optim: { bpm: 123.9, phase: 0.521, segments: [[0, 25], [59, 6]], gain: 0.5 },
+  orch: { bpm: 120, phase: 0.16, segments: [[0, 22], [57, 8]], gain: 0.56 },
+  sunset: { bpm: 100, phase: 0.573, segments: [[0, 19], [64, 6]], gain: 0.48 },
+  fbass: { bpm: 150, phase: 0.794, segments: [[0, 29], [49, 8]], gain: 0.36 },
+  circuit: { bpm: 109.05, phase: 0.021, segments: [[0, 19], [29, 8]], gain: 0.4 },
 };
 
 export const beatFrames = (track: TrackKey) => (60 / TRACKS[track].bpm) * FPS;
@@ -27,7 +33,7 @@ const TR_LEN: Record<Transition, number> = { cut: 0, fade: 14, push: 16, pushUp:
 export type SceneDef = { C: React.FC; beats: number; tr?: Transition; trLen?: number };
 
 type Ctx = { lead: number; dur: number; bf: number; start: number };
-const SceneCtx = createContext<Ctx>({ lead: 0, dur: 300, bf: 18, start: 0 });
+export const SceneCtx = createContext<Ctx>({ lead: 0, dur: 300, bf: 18, start: 0 });
 
 /** Frame within the scene, 0 at its cut (negative while it is transitioning in). */
 export function useF() {
@@ -114,7 +120,7 @@ function toStyle(a: Look, b: Look): React.CSSProperties {
   };
 }
 
-function Soundtrack({ track, frames }: { track: TrackKey; frames: number }) {
+export function Soundtrack({ track, frames }: { track: TrackKey; frames: number }) {
   const t = TRACKS[track];
   const bar = (4 * 60) / t.bpm;
   const xf = 4;

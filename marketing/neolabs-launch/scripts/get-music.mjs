@@ -11,6 +11,12 @@ export const TRACKS = [
   { key: "promo", title: "Business Promotion", by: "MickeysCat", page: "https://pixabay.com/music/corporate-business-promotion-background-music-no-copyright-641451/", url: "https://cdn.pixabay.com/download/audio/2026/11/24/audio_99b52d515f.mp3?filename=mickeyscat-business-promotion-background-music-no-copyright-641451.mp3" },
   { key: "night", title: "Driving at night", by: "Joackkenny", page: "https://pixabay.com/music/synthwave-driving-at-night-650951/", url: "https://cdn.pixabay.com/download/audio/2026/12/12/audio_3ae710d2fc.mp3?filename=joackkenny-driving-at-night-650951.mp3" },
   { key: "deep", title: "Sealed Deep", by: "drmseq", page: "https://pixabay.com/music/ambient-sealed-deep-650707/", url: "https://cdn.pixabay.com/download/audio/2026/12/12/audio_d9b22f821d.mp3?filename=drmseq-sealed-deep-650707.mp3" },
+  // The cube films (checked 2026-12-21).
+  { key: "optim", title: "Upbeat Corporate Optimistic Strategy", by: "alexrockbeat", page: "https://pixabay.com/music/corporate-upbeat-corporate-optimistic-strategy-631550/", url: "https://cdn.pixabay.com/download/audio/2026/11/04/audio_734e4263c1.mp3?filename=alexrockbeat-upbeat-corporate-optimistic-strategy-631550.mp3" },
+  { key: "orch", title: "Uplifting Classical Orchestral", by: "MiroMaxMusic", page: "https://pixabay.com/music/orchestral-uplifting-classical-orchestral-no-copyright-653062/", url: "https://cdn.pixabay.com/download/audio/2026/12/16/audio_409e8322e9.mp3?filename=miromaxmusic-uplifting-classical-orchestral-no-copyright-653062.mp3" },
+  { key: "sunset", title: "Sunset Chill Nature", by: "finley-chill", page: "https://pixabay.com/music/pop-sunset-chill-nature-529994/", url: "https://cdn.pixabay.com/download/audio/2026/05/06/audio_61d9dda1d4.mp3?filename=finley-chill-sunset-chill-nature-529994.mp3" },
+  { key: "fbass", title: "Future Bass", by: "MiroMaxMusic", page: "https://pixabay.com/music/future-bass-future-bass-no-copyright-637821/", url: "https://cdn.pixabay.com/download/audio/2026/11/16/audio_b3ea77461f.mp3?filename=miromaxmusic-future-bass-no-copyright-637821.mp3" },
+  { key: "circuit", title: "Tech Circuit Data Stream", by: "alex-morgan", page: "https://pixabay.com/music/techno-trance-tech-circuit-data-stream-578473/", url: "https://cdn.pixabay.com/download/audio/2026/08/01/audio_5d4086c86b.mp3?filename=alex-morgan-tech-circuit-data-stream-578473.mp3" },
 ];
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -40,6 +40,9 @@ export const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as 
 /** Where the finished product lives, shown on every end card. */
 export const SITE = "labs.neodevx.com";
 
+/** Resolves once the typefaces are in; words made of cubes are sampled from them. */
+export let fontsReady: Promise<unknown> = Promise.resolve();
+
 if (typeof document !== "undefined") {
   const handle = delayRender("fonts", { timeoutInMilliseconds: 60000 });
   const faces = [
@@ -47,7 +50,7 @@ if (typeof document !== "undefined") {
     new FontFace("Plex Mono", `url(${staticFile("fonts/PlexMono-Regular.ttf")})`, { weight: "400" }),
     new FontFace("Plex Mono", `url(${staticFile("fonts/PlexMono-Medium.ttf")})`, { weight: "500 700" }),
   ];
-  Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l))))
+  fontsReady = Promise.all(faces.map((f) => f.load().then((l) => document.fonts.add(l))))
     .catch(() => undefined)
     .finally(() => continueRender(handle));
 }
