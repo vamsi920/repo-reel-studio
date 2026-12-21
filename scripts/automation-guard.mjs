@@ -32,8 +32,8 @@
  * automation turned itself off. Enforcement uses only real controls: the
  * automation service's PATCH `enabled` and `POST /runs/{id}/cancel`. Spend
  * comes from the runtime's reported costs (run `cost`, and the conversation's
- * `accumulated_cost` while a run is live); a run that reported no cost is
- * never counted as free spend -- it is simply not counted.
+ * `accumulated_cost` while a run is live or after it was resumed); a run that
+ * reported no cost is never counted as free spend -- it is simply not counted.
  *
  * Alerts go to a desktop notification (macOS / Linux) and, when a webhook
  * URL is set, to that webhook (Slack and Discord payloads are recognised). A completed run whose RESULT line says
@@ -51,6 +51,7 @@ import {
   ACTIVE,
   decide,
   policyWindowMs,
+  readAutomations,
   readRunsSince,
 } from "./automation-guard-policy.mjs";
 import { MAX_ATTEMPTS } from "./automation-run-recovery.mjs";
@@ -59,8 +60,6 @@ export { decide, windowSpend } from "./automation-guard-policy.mjs";
 
 /** Only this many of an automation's newest runs are looked at for alerts. */
 const ALERT_RUNS = 50;
-const AUTOMATIONS_PER_PAGE = 100;
-const MAX_AUTOMATIONS = 1000;
 const QUIET_AFTER_MS = 2 * 60 * 60 * 1000;
 const MAX_CANCELLED_NOTES = 200;
 /** How long a resumed conversation may take to report that it is running. */
@@ -355,20 +354,6 @@ export function createAutomationGuard({
     forgetOldAlerts(automation.id, runs);
   }
 
-  async function listAutomations() {
-    const all = [];
-    for (let offset = 0; offset < MAX_AUTOMATIONS; ) {
-      const page = await request(
-        `${automationUrl}/api/automation/v1?limit=${AUTOMATIONS_PER_PAGE}&offset=${offset}`,
-      );
-      const items = page?.automations ?? page?.items ?? [];
-      all.push(...items);
-      if (items.length < AUTOMATIONS_PER_PAGE) break;
-      offset += AUTOMATIONS_PER_PAGE;
-    }
-    return all;
-  }
-
   /** The runs a policy counts; without one, the newest page for alerts. */
   async function readRuns(automation, policy) {
     const { runs, complete } = await readRunsSince(
@@ -392,10 +377,16 @@ export function createAutomationGuard({
     const liveCosts = {};
     if (policy?.daily_budget_usd != null) {
       for (const run of runs) {
-        if (ACTIVE.has(run.status) && run.conversation_id) {
-          const cost = await liveCost(run.conversation_id);
-          if (cost != null) liveCosts[run.id] = cost;
-        }
+        // The service never updates the cost of a FAILED run, so what a
+        // resumed one goes on to spend is only known by its conversation.
+        // The last amount seen is kept: the conversation can be deleted.
+        const resumed = state.resumedRuns?.[run.id];
+        if (!run.conversation_id || !(ACTIVE.has(run.status) || resumed))
+          continue;
+        const cost = (await liveCost(run.conversation_id)) ?? resumed?.cost;
+        if (cost == null) continue;
+        liveCosts[run.id] = cost;
+        if (resumed) resumed.cost = cost;
       }
     }
     const { cancel, pause } = decide(policy, runs, liveCosts, now());
@@ -494,7 +485,7 @@ export function createAutomationGuard({
       const cancelled = {};
       /** @type {Record<string, unknown>} */
       const paused = {};
-      for (const automation of await listAutomations()) {
+      for (const automation of await readAutomations(request, automationUrl)) {
         try {
           const policy = policies.automations?.[automation.id];
           const hasPolicy = !!policy || !!notes.paused?.[automation.id];

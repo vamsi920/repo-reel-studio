@@ -21,10 +21,13 @@
  * Dependency-free (node: builtins only), never throws out of tick().
  */
 
+import { readAutomations } from "./automation-guard-policy.mjs";
+
 export const MAX_ATTEMPTS = 2;
 export const RECOVERY_WINDOW_MS = 30 * 60 * 1000;
+/** The longest window a spend limit covers (automation-guard-policy.mjs). */
+const KEEP_RESUMED_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_DELAY_S = 30;
-const MAX_AUTOMATIONS = 100;
 /** A quota error fails a burst of runs at once; each one is to be resumed. */
 const RUNS_PER_AUTOMATION = 50;
 
@@ -88,6 +91,9 @@ export function createRunRecovery({
 }) {
   const headers = { "X-Session-API-Key": key };
   state.recovery ??= {};
+  // Outlives `recovery`: the automation guard adds what these runs spent after
+  // they were resumed to the daily budget.
+  state.resumedRuns ??= {};
 
   async function get(url) {
     const res = await fetchImpl(url, { headers });
@@ -141,6 +147,10 @@ export function createRunRecovery({
     );
     record.attempts += 1;
     record.resumedAt = new Date(now()).toISOString();
+    state.resumedRuns[run.id] = {
+      ...state.resumedRuns[run.id],
+      resumedAt: record.resumedAt,
+    };
     log.log(
       `[run-recovery] run ${run.id.slice(0, 8)} failed on a transient error; resumed conversation ${run.conversation_id.slice(0, 8)} (attempt ${record.attempts}/${MAX_ATTEMPTS}) -> ${res.status}`,
     );
@@ -151,14 +161,15 @@ export function createRunRecovery({
       if (now() - Date.parse(record.failedAt) > RECOVERY_WINDOW_MS)
         delete state.recovery[id];
     }
+    for (const [id, { resumedAt }] of Object.entries(state.resumedRuns)) {
+      if (now() - Date.parse(resumedAt) > KEEP_RESUMED_MS)
+        delete state.resumedRuns[id];
+    }
   }
 
   async function tick() {
     try {
-      const page = await get(
-        `${automationUrl}/api/automation/v1?limit=${MAX_AUTOMATIONS}`,
-      );
-      for (const automation of page?.automations ?? page?.items ?? []) {
+      for (const automation of await readAutomations(get, automationUrl)) {
         try {
           const runs = await get(
             `${automationUrl}/api/automation/v1/${automation.id}/runs?limit=${RUNS_PER_AUTOMATION}`,

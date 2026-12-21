@@ -19,11 +19,13 @@ function setup({
   detail = QUOTA_ERROR,
   completedAt = "2026-10-08T17:59:00Z",
   newerRuns = 0,
+  otherAutomations = 0,
 }: {
   status?: string;
   detail?: string;
   completedAt?: string;
   newerRuns?: number;
+  otherAutomations?: number;
 } = {}) {
   const resumed: string[] = [];
   const state: Record<string, unknown> = {};
@@ -37,8 +39,19 @@ function setup({
       resumed.push(url);
       return reply({ success: true });
     }
-    if (url.includes("/api/automation/v1?"))
-      return reply({ automations: [{ id: "auto-1" }] });
+    if (url.includes("/api/automation/v1?")) {
+      const { searchParams } = new URL(url);
+      const offset = Number(searchParams.get("offset") ?? 0);
+      return reply({
+        automations: [
+          ...Array.from({ length: otherAutomations }, (_, i) => ({
+            id: `other-${i}`,
+          })),
+          { id: "auto-1" },
+        ].slice(offset, offset + Number(searchParams.get("limit"))),
+      });
+    }
+    if (url.includes("/v1/other-")) return reply({ runs: [] });
     if (url.includes("/auto-1/runs?"))
       return reply({
         runs: [
@@ -99,6 +112,14 @@ describe("automation run recovery", () => {
 
   it("still resumes a failed run after a burst of newer ones", async () => {
     const { recovery, resumed } = setup({ newerRuns: 10 });
+
+    await recovery.tick();
+
+    expect(resumed).toHaveLength(1);
+  });
+
+  it("reads automations beyond the first page of the list", async () => {
+    const { recovery, resumed } = setup({ otherAutomations: 100 });
 
     await recovery.tick();
 

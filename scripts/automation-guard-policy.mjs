@@ -48,6 +48,28 @@ export async function readRunsSince(readPage, now, windowMs = DAY_MS) {
   return { runs: [...runs.values()], complete: false };
 }
 
+const AUTOMATIONS_PER_PAGE = 100;
+const MAX_AUTOMATIONS = 1000;
+
+/**
+ * Every automation of the service, page by page.
+ * @param {(url: string) => Promise<any>} getJson
+ * @param {string} automationUrl
+ */
+export async function readAutomations(getJson, automationUrl) {
+  const all = [];
+  for (let offset = 0; offset < MAX_AUTOMATIONS; ) {
+    const page = await getJson(
+      `${automationUrl}/api/automation/v1?limit=${AUTOMATIONS_PER_PAGE}&offset=${offset}`,
+    );
+    const items = page?.automations ?? page?.items ?? [];
+    all.push(...items);
+    if (items.length < AUTOMATIONS_PER_PAGE) break;
+    offset += AUTOMATIONS_PER_PAGE;
+  }
+  return all;
+}
+
 /**
  * How far back a policy looks.
  * @param {{ daily_budget_usd?: number | null, max_runs_per_hour?: number | null } | undefined} policy
@@ -59,11 +81,13 @@ export function policyWindowMs(policy) {
 
 /**
  * Rolling-window spend: reported costs of runs that started inside the window
- * plus the live cost of runs still going. Returns the total and the time the
+ * plus the live cost of runs still going. A failed run that was resumed goes on
+ * spending after the service closed its books on it; its conversation's cost
+ * counts when that is higher. Returns the total and the time the
  * total will fall back under `cap` as old runs leave the window.
  *
  * @param {Array<{ id: string, status: string, cost?: number | null, created_at?: string, started_at?: string }>} runs
- * @param {Record<string, number>} liveCosts run id -> live accumulated cost
+ * @param {Record<string, number>} liveCosts run id -> its conversation's cost
  * @param {number} now
  * @param {number | null} [cap]
  */
@@ -72,12 +96,7 @@ export function windowSpend(runs, liveCosts, now, cap = null) {
     .filter((run) => now - runTime(run) < DAY_MS)
     .map((run) => ({
       at: runTime(run),
-      cost:
-        ACTIVE.has(run.status) && typeof liveCosts[run.id] === "number"
-          ? liveCosts[run.id]
-          : typeof run.cost === "number"
-            ? run.cost
-            : 0,
+      cost: Math.max(liveCosts[run.id] ?? 0, run.cost ?? 0),
     }))
     .sort((a, b) => a.at - b.at);
   const spent = inWindow.reduce((sum, entry) => sum + entry.cost, 0);

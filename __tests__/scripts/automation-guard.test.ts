@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { createRunRecovery } from "../../scripts/automation-run-recovery.mjs";
 import {
   alertPayload,
   createAutomationGuard,
@@ -497,5 +498,88 @@ describe("createAutomationGuard", () => {
     await guard.tick();
 
     expect(desktop).toHaveLength(600);
+  });
+
+  it("counts what a run spent after run recovery resumed it, long after that", async () => {
+    // Failed at $0.30; the resumed conversation went on to $2.40.
+    const run = {
+      id: "run-1",
+      status: "FAILED",
+      cost: 0.3,
+      conversation_id: "c1",
+      created_at: minutesAgo(3),
+      completed_at: minutesAgo(2),
+    };
+    let clock = NOW;
+    let conversation: Record<string, unknown> | null = {
+      execution_status: "error",
+    };
+    const writes: string[] = [];
+    const fetchImpl = async (url: string, init: { method?: string } = {}) => {
+      const { pathname } = new URL(url);
+      const reply = (data: unknown) => ({
+        ok: data !== null,
+        status: data === null ? 404 : 200,
+        text: async () => JSON.stringify(data),
+      });
+      if (init.method) {
+        writes.push(`${init.method} ${pathname}`);
+        return reply({});
+      }
+      if (pathname === "/api/settings")
+        return reply({
+          misc_settings: {
+            automation_policies: {
+              alerts: { on: "off" },
+              automations: { "auto-1": { daily_budget_usd: 2 } },
+            },
+          },
+        });
+      if (pathname === "/api/automation/v1")
+        return reply({
+          automations: [{ id: "auto-1", name: "Nightly fix", enabled: true }],
+        });
+      if (pathname.endsWith("/runs")) return reply({ runs: [run] });
+      if (pathname.endsWith("/events/search"))
+        return reply({
+          items: [{ kind: "ConversationErrorEvent", detail: "429" }],
+        });
+      return reply(conversation);
+    };
+    const options = {
+      automationUrl: "http://auto",
+      agentUrl: "http://agent",
+      key: "k",
+      state: {},
+      save: () => {},
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      log: { log: () => {}, error: () => {} },
+      now: () => clock,
+    };
+    const recovery = createRunRecovery(options);
+    const guard = createAutomationGuard({ ...options, desktop: () => {} });
+    const tick = async () => {
+      writes.length = 0;
+      await recovery.tick();
+      await guard.tick();
+    };
+    const pause = "PATCH /api/automation/v1/auto-1";
+
+    await tick();
+    expect(writes).toEqual(["POST /api/conversations/c1/run"]);
+
+    conversation = {
+      execution_status: "finished",
+      stats: { usage_to_metrics: { agent: { accumulated_cost: 2.4 } } },
+    };
+    clock += 10 * 60_000;
+    await tick();
+    expect(writes).toContain(pause);
+
+    // Run recovery has forgotten the run, and its chat has been deleted.
+    conversation = null;
+    clock += 5 * 60 * 60_000;
+    await tick();
+    expect(writes).toContain(pause);
   });
 });
