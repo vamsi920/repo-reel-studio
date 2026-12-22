@@ -44,6 +44,17 @@ ERROR_MAP: dict[type, tuple[int, str]] = {
 }
 
 
+# Scripted provider failures for {"error": "<kind>"} turns.
+TURN_ERRORS: dict[str, type] = {
+    "authentication": LLMAuthenticationError,
+    "rate_limit": LLMRateLimitError,
+    "context_window": LLMContextWindowExceedError,
+    "bad_request": LLMBadRequestError,
+    "timeout": LLMTimeoutError,
+    "service_unavailable": LLMServiceUnavailableError,
+}
+
+
 def build_trajectory() -> list[Message | Exception]:
     """Build the scripted trajectory for the E2E test.
 
@@ -344,6 +355,8 @@ def _parse_trajectory_turns(raw_turns: list[dict]) -> list[Message | Exception]:
     Each turn is a dict with either:
       - {"tool_call": {"name": ..., "arguments": ...}}  → tool-call message
       - {"text": "..."}  → text reply message
+      - {"error": "<kind>"}  → the provider fails that call; kinds are the
+        keys of TURN_ERRORS (rate_limit, service_unavailable, timeout, ...)
     """
     messages: list[Message | Exception] = []
     for i, turn in enumerate(raw_turns):
@@ -374,9 +387,17 @@ def _parse_trajectory_turns(raw_turns: list[dict]) -> list[Message | Exception]:
                     content=[TextContent(text=turn["text"])],
                 )
             )
+        elif "error" in turn:
+            kind = turn["error"]
+            if kind not in TURN_ERRORS:
+                raise ValueError(
+                    f"[mock-llm] turn {i}: unknown error {kind!r}; "
+                    f"use one of {sorted(TURN_ERRORS)}"
+                )
+            messages.append(TURN_ERRORS[kind](f"[mock-llm] scripted {kind}"))
         else:
             raise ValueError(
-                f"[mock-llm] turn {i} has neither 'tool_call' nor 'text': {turn!r}"
+                f"[mock-llm] turn {i} has neither 'tool_call', 'text' nor 'error': {turn!r}"
             )
     return messages
 

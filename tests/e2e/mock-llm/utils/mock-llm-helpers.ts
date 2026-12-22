@@ -837,7 +837,8 @@ export async function resetToOpenHandsAgentViaUI(page: Page) {
 
 /**
  * Register a named trajectory on the mock LLM server.
- * Each turn is: { tool_call: { name, arguments } } or { text: "..." }
+ * Each turn is: { tool_call: { name, arguments } }, { text: "..." } or
+ * { error: kind } (the provider fails that call)
  */
 export async function registerTrajectory(
   request: APIRequestContext,
@@ -850,6 +851,15 @@ export async function registerTrajectory(
         };
       }
     | { text: string }
+    | {
+        error:
+          | "authentication"
+          | "rate_limit"
+          | "context_window"
+          | "bad_request"
+          | "timeout"
+          | "service_unavailable";
+      }
   >,
 ) {
   const resp = await request.post(
