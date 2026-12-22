@@ -1,13 +1,14 @@
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
+import {
+  settledStudioCallIds,
+  withActionId,
+} from "#/services/studio-call-receipts";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   SynthControlAction,
 } from "#/types/agent-server/core";
-import {
-  isMessageEvent,
-  isSynthControlActionEvent,
-} from "#/types/agent-server/type-guards";
+import { isSynthControlActionEvent } from "#/types/agent-server/type-guards";
 import {
   SYNTH_CONTROL_COMMANDS,
   SYNTH_RESULT_PREFIX,
@@ -156,7 +157,7 @@ function postReceipt(
   context: DispatchContext,
   payload: Record<string, unknown>,
 ) {
-  context.postResult(receipt(payload));
+  context.postResult(receipt(withActionId(payload, context.actionId)));
 }
 
 function isCommand(value: string): value is SynthControlCommand {
@@ -1042,7 +1043,11 @@ export async function replayMissedSynthCommands(
   // A call the studio already answered, or one the agent moved on from, is
   // history: answering it again wakes the agent (BF-279). This must not
   // depend on the handled list, which starts empty and can be lost.
-  const settled = settledSynthActionIds(events);
+  const settled = settledStudioCallIds(
+    events,
+    isSynthControlActionEvent,
+    SYNTH_RESULT_PREFIX,
+  );
   events.forEach((event) => {
     if (!isSynthControlActionEvent(event)) return;
     const id = String(event.id);
@@ -1067,12 +1072,15 @@ export async function replayMissedSynthCommands(
     }
     if (command === "generate") {
       if (store.markActionHandled(project.id, id)) {
-        postReceipt(context, {
-          status: "rejected",
-          reason: "studio_was_away",
-          guidance:
-            "The studio was not open when this generate call arrived, so no dataset was produced. Call describe, then generate again.",
-        });
+        postReceipt(
+          { ...context, actionId: id },
+          {
+            status: "rejected",
+            reason: "studio_was_away",
+            guidance:
+              "The studio was not open when this generate call arrived, so no dataset was produced. Call describe, then generate again.",
+          },
+        );
         replayed.push(id);
       }
       continue;
@@ -1087,41 +1095,6 @@ export async function replayMissedSynthCommands(
     replayed.push(id);
   }
   return replayed;
-}
-
-/**
- * Ids of synth_control calls that are already settled in the history: a
- * studio receipt or a later agent event (other than another synth_control
- * call, which the agent issues without waiting for the receipt) follows them.
- */
-function settledSynthActionIds(events: readonly OpenHandsEvent[]): Set<string> {
-  const settled = new Set<string>();
-  let answeredLater = false;
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const event = events[i];
-    if (isSynthControlActionEvent(event)) {
-      if (answeredLater) settled.add(String(event.id));
-    } else if (isSynthReceiptMessage(event) || event.source === "agent") {
-      answeredLater = true;
-    }
-  }
-  return settled;
-}
-
-function isSynthReceiptMessage(event: OpenHandsEvent): boolean {
-  if (!isMessageEvent(event) || event.source !== "user") return false;
-  const content = (event as { llm_message?: { content?: unknown } }).llm_message
-    ?.content;
-  if (!Array.isArray(content)) return false;
-  return content.some(
-    (part) =>
-      part &&
-      typeof part === "object" &&
-      typeof (part as { text?: unknown }).text === "string" &&
-      (part as { text: string }).text
-        .trimStart()
-        .startsWith(SYNTH_RESULT_PREFIX),
-  );
 }
 
 /* ── describe ──────────────────────────────────────────────────────────── */

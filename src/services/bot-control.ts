@@ -1,5 +1,9 @@
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
+  settledStudioCallIds,
+  withActionId,
+} from "#/services/studio-call-receipts";
+import {
   deliverReceipt,
   findUnansweredReceipt,
 } from "#/services/client-tool-receipts";
@@ -45,10 +49,7 @@ import {
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
-import {
-  isBotControlActionEvent,
-  isMessageEvent,
-} from "#/types/agent-server/type-guards";
+import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
 import type {
   BotControlAction,
   OpenHandsEvent,
@@ -1155,7 +1156,7 @@ export async function handleBotControlAction(
   context: BotDispatchContext,
 ): Promise<void> {
   const post = (payload: Record<string, unknown>) =>
-    context.postResult(receipt(payload));
+    context.postResult(receipt(withActionId(payload, context.actionId)));
 
   if (!isCommand(action.command)) {
     if (mayAnswerWithoutProject(context))
@@ -1608,39 +1609,6 @@ const HELD_COMMANDS: ReadonlySet<string> = new Set([
   "schedule",
 ]);
 
-function isBotResultMessage(event: OpenHandsEvent): boolean {
-  if (!isMessageEvent(event) || event.source !== "user") return false;
-  const content = (event as { llm_message?: { content?: unknown } }).llm_message
-    ?.content;
-  if (!Array.isArray(content)) return false;
-  return content.some(
-    (part) =>
-      part &&
-      typeof part === "object" &&
-      typeof (part as { text?: unknown }).text === "string" &&
-      (part as { text: string }).text.trimStart().startsWith(BOT_RESULT_PREFIX),
-  );
-}
-
-/**
- * Ids of bot_control calls that are already settled in the history: a
- * studio receipt or a later agent event (other than another bot_control
- * call, which the agent issues without waiting for the receipt) follows them.
- */
-function settledBotActionIds(events: readonly OpenHandsEvent[]): Set<string> {
-  const settled = new Set<string>();
-  let answeredLater = false;
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const event = events[i];
-    if (isBotControlActionEvent(event)) {
-      if (answeredLater) settled.add(String(event.id));
-    } else if (isBotResultMessage(event) || event.source === "agent") {
-      answeredLater = true;
-    }
-  }
-  return settled;
-}
-
 /**
  * Catch-up for commands that arrived while the bot's page was closed. Reads
  * and bookkeeping are handled now; anything that would change something is
@@ -1657,7 +1625,11 @@ export async function replayMissedBotCommands(
   // A call the studio already answered, or one the bot moved on from, is
   // history: answering it again wakes the agent (BF-279). This must not
   // depend on the handled list, which starts empty and can be lost.
-  const settled = settledBotActionIds(events);
+  const settled = settledStudioCallIds(
+    events,
+    isBotControlActionEvent,
+    BOT_RESULT_PREFIX,
+  );
   events.forEach((event) => {
     if (!isBotControlActionEvent(event)) return;
     const id = String(event.id);
@@ -1690,6 +1662,7 @@ export async function replayMissedBotCommands(
       if (store.markActionHandled(bot.id, id)) {
         context.postResult(
           receipt({
+            action_id: id,
             status: "rejected",
             reason: "studio_was_away",
             guidance: `The bot's page was not open when this ${command} call arrived, so nothing ran. Call describe, then decide whether it is still needed.`,

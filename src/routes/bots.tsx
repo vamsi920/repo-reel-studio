@@ -417,8 +417,11 @@ function useReplayMissedCommands(conversationId: string) {
   React.useEffect(() => {
     if (replayedRef.current || eventCount === 0) return undefined;
     const timer = setTimeout(() => {
+      const { events, loadedConversationId } = useEventStore.getState();
+      // Events left over from the page the user came from are not ours.
+      if (loadedConversationId !== conversationId) return;
       replayedRef.current = true;
-      void replayMissedBotCommands(useEventStore.getState().events, {
+      void replayMissedBotCommands(events, {
         postResult: createBotResultPoster(conversationId),
         conversationId,
       });

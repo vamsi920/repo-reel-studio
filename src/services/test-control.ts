@@ -1,13 +1,14 @@
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
+import {
+  settledStudioCallIds,
+  withActionId,
+} from "#/services/studio-call-receipts";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   TestControlAction,
 } from "#/types/agent-server/core";
-import {
-  isMessageEvent,
-  isTestControlActionEvent,
-} from "#/types/agent-server/type-guards";
+import { isTestControlActionEvent } from "#/types/agent-server/type-guards";
 import {
   TEST_CONTROL_COMMANDS,
   TEST_RESULT_PREFIX,
@@ -183,7 +184,7 @@ function postReceipt(
   context: DispatchContext,
   payload: Record<string, unknown>,
 ) {
-  context.postResult(receipt(payload));
+  context.postResult(receipt(withActionId(payload, context.actionId)));
 }
 
 function isCommand(value: string): value is TestControlCommand {
@@ -1062,41 +1063,6 @@ export function shouldContinueMidPlan({
 
 /* ── Replay ────────────────────────────────────────────────────────────── */
 
-function isTestReceiptMessage(event: OpenHandsEvent): boolean {
-  if (!isMessageEvent(event) || event.source !== "user") return false;
-  const content = (event as { llm_message?: { content?: unknown } }).llm_message
-    ?.content;
-  if (!Array.isArray(content)) return false;
-  return content.some(
-    (part) =>
-      part &&
-      typeof part === "object" &&
-      typeof (part as { text?: unknown }).text === "string" &&
-      (part as { text: string }).text
-        .trimStart()
-        .startsWith(TEST_RESULT_PREFIX),
-  );
-}
-
-/**
- * Ids of test_control calls that are already settled in the history: a
- * studio receipt or a later agent event (other than another test_control
- * call, which the agent issues without waiting for the receipt) follows them.
- */
-function settledTestActionIds(events: readonly OpenHandsEvent[]): Set<string> {
-  const settled = new Set<string>();
-  let answeredLater = false;
-  for (let i = events.length - 1; i >= 0; i -= 1) {
-    const event = events[i];
-    if (isTestControlActionEvent(event)) {
-      if (answeredLater) settled.add(String(event.id));
-    } else if (isTestReceiptMessage(event) || event.source === "agent") {
-      answeredLater = true;
-    }
-  }
-  return settled;
-}
-
 /**
  * Catch-up for commands the studio never saw while the tab was away. `run`
  * and `prove` are answered with a rejection (re-running them unasked would
@@ -1113,7 +1079,11 @@ export async function replayMissedTestCommands(
   // A call the studio already answered, or one the agent moved on from, is
   // history: answering it again wakes the agent (BF-279). This must not
   // depend on the handled list, which starts empty and can be lost.
-  const settled = settledTestActionIds(events);
+  const settled = settledStudioCallIds(
+    events,
+    isTestControlActionEvent,
+    TEST_RESULT_PREFIX,
+  );
   events.forEach((event) => {
     if (!isTestControlActionEvent(event)) return;
     const id = String(event.id);
@@ -1138,11 +1108,14 @@ export async function replayMissedTestCommands(
     }
     if (command === "run" || command === "prove") {
       if (store.markActionHandled(project.id, id)) {
-        postReceipt(context, {
-          status: "rejected",
-          reason: "studio_was_away",
-          guidance: `The studio was not open when this ${command} call arrived, so nothing ran. Call describe, then ${command} again.`,
-        });
+        postReceipt(
+          { ...context, actionId: id },
+          {
+            status: "rejected",
+            reason: "studio_was_away",
+            guidance: `The studio was not open when this ${command} call arrived, so nothing ran. Call describe, then ${command} again.`,
+          },
+        );
         replayed.push(id);
       }
       continue;

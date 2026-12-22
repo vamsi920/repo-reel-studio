@@ -1190,6 +1190,42 @@ describe("mount-time replay of an old conversation (BF-279)", () => {
     expect(postResult).not.toHaveBeenCalled();
   });
 
+  // @spec BF-399 — a call made before the socket opened is not "answered"
+  // just because the agent wrote something after it (client tools are
+  // fire-and-forget, so it always does).
+  it("replays a recent call the agent moved on from when no receipt names it", async () => {
+    seedProject();
+    const postResult = vi.fn();
+    const idReceipt = (id: string, actionId: string) =>
+      ({
+        ...(receipt(id, ONE_MINUTE_OLD) as object),
+        llm_message: {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: `${SYNTH_RESULT_PREFIX}${JSON.stringify({ status: "ok", action_id: actionId })}`,
+            },
+          ],
+        },
+      }) as never;
+
+    const replayed = await replayMissedSynthCommands(
+      [
+        call("m1", "describe", ONE_MINUTE_OLD),
+        idReceipt("r3", "m1"),
+        call("m2", "describe", ONE_MINUTE_OLD),
+        agentMessage("a2", ONE_MINUTE_OLD),
+      ],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+
+    expect(replayed).toEqual(["m2"]);
+    expect(parseReceipt(postResult.mock.calls[0][0] as string).action_id).toBe(
+      "m2",
+    );
+  });
+
   it("still replays a call missed a minute ago", async () => {
     seedProject();
     const postResult = vi.fn();
