@@ -23,6 +23,7 @@ import { useBreakpoint } from "#/hooks/use-breakpoint";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
 import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
+import { useConfirmedMissing } from "#/hooks/use-confirmed-missing";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { pauseConversation } from "#/hooks/mutation/conversation-mutation-utils";
 import { OpenRepositoryDialog } from "#/components/features/home/open-repository-dialog";
@@ -41,6 +42,7 @@ import {
   receipt,
   shouldAutoContinue,
   shouldContinueMidPlan,
+  statusWhenConversationFound,
   type PostResultFn,
 } from "#/services/modernization-control";
 import { useEventStore } from "#/stores/use-event-store";
@@ -917,14 +919,25 @@ function ModernizeScreen() {
     data: conversation,
     isFetched,
     error,
+    dataUpdatedAt,
+    refetch,
   } = useUserConversation(conversationId);
-  const conversationMissing =
+  const answeredMissing =
     Boolean(conversationId) && isFetched && !error && !conversation;
+  const conversationMissing = useConfirmedMissing({
+    answeredMissing,
+    dataUpdatedAt,
+    refetch,
+  });
   React.useEffect(() => {
-    if (conversationMissing && project && project.status !== "failed") {
+    if (!project) return;
+    if (conversationMissing && project.status !== "failed") {
       setStatus(project.id, "failed");
+    } else if (conversation && project.status === "failed") {
+      // It answers again: the run never stopped.
+      setStatus(project.id, statusWhenConversationFound(project));
     }
-  }, [conversationMissing, project, setStatus]);
+  }, [conversationMissing, conversation, project, setStatus]);
 
   if (!projectId) return <ProjectsScreen />;
 

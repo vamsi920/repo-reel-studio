@@ -5,6 +5,7 @@ import {
   withNextStep,
   RECEIPT_NEXT_STEP,
   COMMAND_SHAPES,
+  statusWhenConversationFound,
 } from "#/services/modernization-control";
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
@@ -1268,5 +1269,38 @@ describe("a run that stopped before the migration was complete", () => {
         },
       }),
     ).toBe(true);
+  });
+});
+
+describe("statusWhenConversationFound", () => {
+  const step = (id: string, phase: string, status: string) =>
+    ({ id, phase, title: id, status }) as never;
+
+  it("puts a project the studio wrongly marked failed back where its plan is", () => {
+    expect(
+      statusWhenConversationFound({
+        plan: [
+          step("u", "understand", "done"),
+          step("s", "specify", "pending"),
+          step("m", "migrate", "pending"),
+        ],
+        currentStepId: null,
+        report: null,
+      }),
+    ).toBe("planned");
+    expect(
+      statusWhenConversationFound({
+        plan: [step("m", "migrate", "active"), step("v", "verify", "pending")],
+        currentStepId: "m",
+        report: null,
+      }),
+    ).toBe("migrating");
+    expect(
+      statusWhenConversationFound({
+        plan: [],
+        currentStepId: null,
+        report: { summary: "x" } as never,
+      }),
+    ).toBe("done");
   });
 });

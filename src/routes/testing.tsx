@@ -32,6 +32,7 @@ import { useResizablePanels } from "#/hooks/use-resizable-panels";
 import { useBreakpoint } from "#/hooks/use-breakpoint";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { useConfirmedMissing } from "#/hooks/use-confirmed-missing";
 import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { OpenRepositoryDialog } from "#/components/features/home/open-repository-dialog";
@@ -945,9 +946,17 @@ function TestingScreen() {
     data: conversation,
     isFetched,
     error,
+    dataUpdatedAt,
+    refetch,
   } = useUserConversation(conversationId);
-  const conversationMissing =
-    Boolean(conversationId) && isFetched && !error && !conversation;
+  // Asked twice before it counts as lost: a busy server once answered
+  // "not found" for a conversation in the middle of a long command.
+  const conversationMissing = useConfirmedMissing({
+    answeredMissing:
+      Boolean(conversationId) && isFetched && !error && !conversation,
+    dataUpdatedAt,
+    refetch,
+  });
   React.useEffect(() => {
     if (conversationMissing && project && project.status !== "failed")
       setStatus(project.id, "failed");

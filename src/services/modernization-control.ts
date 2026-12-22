@@ -49,6 +49,7 @@ import {
   STEP_STATUSES,
   type ComponentKind,
   type MigrationPhase,
+  type ProjectStatus,
   type ModernizationControlCommand,
   type StepStatus,
 } from "#/constants/modernization-control";
@@ -427,6 +428,34 @@ export function runStoppedMidPlan({
   if (project.questions.some((q) => q.status === "open")) return false;
   if (project.approvals.some((a) => a.status === "pending")) return false;
   return true;
+}
+
+/** The project status that reads right while a step of this phase is worked on. */
+export function statusForPhase(phase: MigrationPhase): ProjectStatus {
+  if (phase === "understand") return "discovering";
+  if (phase === "interview") return "interviewing";
+  if (phase === "specify" || phase === "characterize") return "planned";
+  if (phase === "verify" || phase === "report") return "verifying";
+  return "migrating";
+}
+
+/**
+ * The status a project marked "failed" (its conversation was not found)
+ * goes back to once the conversation answers again. "failed" is only ever
+ * set for a missing conversation, and the busy hosted server once answered
+ * "not found" for a conversation in the middle of a long command: the run
+ * went on while the studio said "Needs attention" for good.
+ */
+export function statusWhenConversationFound(
+  project: Pick<ModernizationProject, "plan" | "currentStepId" | "report">,
+): ProjectStatus {
+  if (project.report) return "done";
+  if (project.plan.length === 0) return "discovering";
+  const current =
+    project.plan.find((s) => s.id === project.currentStepId) ??
+    project.plan.find((s) => s.status === "active") ??
+    project.plan.find((s) => s.status === "pending");
+  return current ? statusForPhase(current.phase) : "verifying";
 }
 
 /**
@@ -1291,14 +1320,7 @@ async function handleModernizationControlActionNow(
           // The project status follows the phase being worked on, so the
           // header and the list read right without the agent managing it.
           const phase = project.plan.find((s) => s.id === stepId)?.phase;
-          if (phase === "understand") store.setStatus(projectId, "discovering");
-          else if (phase === "interview")
-            store.setStatus(projectId, "interviewing");
-          else if (phase === "specify" || phase === "characterize")
-            store.setStatus(projectId, "planned");
-          else if (phase === "verify" || phase === "report")
-            store.setStatus(projectId, "verifying");
-          else if (phase) store.setStatus(projectId, "migrating");
+          if (phase) store.setStatus(projectId, statusForPhase(phase));
         }
         if (status === "failed") {
           store.appendLog(projectId, {
