@@ -1394,7 +1394,12 @@ export async function reaLane({
     target: selfCheck ? null : apps.target.url,
     scenarios: 0,
     unchanged: 0,
-    freshData: Boolean(apps.fixture),
+    // The harness starts each app for every capture, so an app that keeps
+    // no store is on fresh data by construction; one with a store needs the
+    // fixture copied over it first. (Counting only the fixture made a
+    // stateless web app fail verify forever with rea_not_fresh_data.)
+    freshData:
+      Boolean(apps.fixture) || (!apps.legacy.store && !apps.target?.store),
     synthApplied: Boolean(apps.synth?.sql && apps.fixture),
     harnessNormalization: ["drop_response_header_names"],
     results: [],

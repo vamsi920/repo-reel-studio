@@ -432,7 +432,15 @@ createServer((req, res) => {
       apps: apps("hello"),
       files: [join(root, "parity/browser/home.json")],
     });
-    expect(same).toMatchObject({ kind: "rea", scenarios: 1, unchanged: 1 });
+    // Neither app keeps data, and the harness started each one for every
+    // capture: that is fresh data. Before, only a fixture counted, so a
+    // stateless web app could never pass verify (rea_not_fresh_data).
+    expect(same).toMatchObject({
+      kind: "rea",
+      scenarios: 1,
+      unchanged: 1,
+      freshData: true,
+    });
     expect(same.results[0].evidence.compare).toBe("ev_cmp");
     // Both captures hit the legacy port: REA refuses to compare origins.
     const lines = readFileSync(log, "utf8").trim().split("\n");
@@ -454,6 +462,18 @@ createServer((req, res) => {
       { step: "home", artifact: "dom", status: "changed", reason: null },
     ]);
 
+    // An app that keeps a store but has no fixture to reset it from is not
+    // on fresh data.
+    const stored = await reaLane({
+      root,
+      apps: {
+        ...apps("hello"),
+        legacy: { ...side(5961, "hello"), store: "data/app.sqlite" },
+      },
+      files: [join(root, "parity/browser/home.json")],
+    });
+    expect(stored.freshData).toBe(false);
+
     // Response header names are the only thing the harness takes out.
     const stripped = stripResponseHeaderNames({
       events: {
@@ -468,7 +488,7 @@ createServer((req, res) => {
         (i: { header_names: string[] }) => i.header_names,
       ),
     ).toEqual([[], ["accept"]]);
-  });
+  }, 90_000);
 
   it("refuses to start an app on a port something else already answers on", async () => {
     const root = mkdtempSync(join(tmpdir(), "neome-port-"));
