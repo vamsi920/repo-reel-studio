@@ -824,7 +824,43 @@ async function synthData(
   return;
 }
 
-export async function handleModernizationControlAction(
+/**
+ * The agent fires its calls without waiting for receipts, and some are slow
+ * (verify reads the replay reports through the runtime). Run them one at a
+ * time per conversation, in arrival order, so a quick call is never judged
+ * against state a slower earlier call has not written yet: "complete" used
+ * to be refused while "verify done" was still reading its reports.
+ */
+const queues = new Map<string, Promise<void>>();
+/** A call never waits longer than this for the one before it. */
+export const QUEUE_WAIT_MAX_MS = 120_000;
+
+export function handleModernizationControlAction(
+  action: ModernizationControlAction,
+  context: DispatchContext,
+): Promise<void> {
+  const key = context.conversationId ?? "";
+  const previous = queues.get(key) ?? Promise.resolve();
+  // A call stuck in the runtime must not hold every later call for good.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const waited = Promise.race([
+    previous.catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, QUEUE_WAIT_MAX_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+  const next = waited.then(() =>
+    handleModernizationControlActionNow(action, context),
+  );
+  queues.set(key, next);
+  const settled = () => {
+    if (queues.get(key) === next) queues.delete(key);
+  };
+  next.then(settled, settled);
+  return next;
+}
+
+async function handleModernizationControlActionNow(
   action: ModernizationControlAction,
   context: DispatchContext,
 ): Promise<void> {

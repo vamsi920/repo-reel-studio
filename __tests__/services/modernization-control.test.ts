@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   handleModernizationControlAction,
+  QUEUE_WAIT_MAX_MS,
   withNextStep,
   RECEIPT_NEXT_STEP,
   COMMAND_SHAPES,
@@ -581,6 +582,82 @@ describe("parity proven by Neo ME's own replay", () => {
     expect(noSynth).toMatchObject({
       detail: "characterization_without_synth_data",
     });
+  });
+
+  it("handles the agent's calls in the order it made them, even when one is slow", async () => {
+    // The agent fires calls without waiting for receipts. Seen on the local
+    // stack (2026-12-22): "verify done" was still reading the replay reports
+    // when "complete" arrived, so complete was judged against a plan with
+    // verify still active, refused, and the run stopped at 100%.
+    report = replayReport();
+    reaReport = reaOk();
+    await run("record_discovery", {
+      components: [{ name: "API", kind: "backend", evidence: ["app.py"] }],
+    });
+    await run("set_plan", {
+      steps: [{ id: "check", phase: "verify", title: "Replay parity" }],
+    });
+    await run("update_progress", { step_id: "check", status: "active" });
+    const slow = vi.fn(async (command: string) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 30);
+      });
+      return runInWorkspace(command);
+    });
+    const receipts: Record<string, unknown>[] = [];
+    const fire = (command: string, payload: Record<string, unknown>) =>
+      handleModernizationControlAction(action(command, payload), {
+        postResult: (m: string) => receipts.push(parseReceipt(m)),
+        conversationId: CONVERSATION,
+        runInWorkspace: slow,
+        now: () => NOW,
+      });
+    const calls = [
+      fire("update_progress", {
+        step_id: "check",
+        status: "done",
+        stats: { tests_total: 4, tests_passing: 4 },
+      }),
+      fire("checkpoint", { label: "parity proven" }),
+      fire("complete", { summary: "Done." }),
+    ];
+    await Promise.all(calls);
+    expect(receipts.map((r) => r.status)).toEqual(["ok", "ok", "ok"]);
+    expect(receipts[2]).toMatchObject({ completed: true });
+  });
+
+  it("does not let a call stuck in the runtime hold the later ones for good", async () => {
+    vi.useFakeTimers();
+    try {
+      const hung = vi.fn(() => new Promise<never>(() => {}));
+      const receipts: Record<string, unknown>[] = [];
+      await run("record_discovery", {
+        components: [{ name: "API", kind: "backend", evidence: ["app.py"] }],
+      });
+      void handleModernizationControlAction(action("describe"), {
+        postResult: () => {},
+        conversationId: CONVERSATION,
+        runInWorkspace: hung,
+        now: () => NOW,
+      });
+      const later = handleModernizationControlAction(
+        action("log", { text: "still here" }),
+        {
+          postResult: (m: string) => receipts.push(parseReceipt(m)),
+          conversationId: CONVERSATION,
+          now: () => NOW,
+        },
+      );
+      await vi.advanceTimersByTimeAsync(QUEUE_WAIT_MAX_MS + 1);
+      await later;
+      const { log } =
+        useModernizationStudioStore.getState().projects[
+          Object.keys(useModernizationStudioStore.getState().projects)[0]
+        ];
+      expect(log.some((l) => l.text === "still here")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("generates Synth data from the legacy schema into parity/synth", async () => {
