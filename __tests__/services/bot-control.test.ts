@@ -24,6 +24,7 @@ import {
 } from "#/constants/bot-control";
 import { isBotReceiptEvent } from "#/utils/bot-receipt";
 import {
+  BOTS_STORAGE_KEY,
   activeMission,
   openDecisions,
   useBotsStore,
@@ -371,6 +372,25 @@ describe("bot_control dispatcher", () => {
       answer: APPROVE_OPTION_ID,
     });
     expect(botOf(id).stats).toMatchObject({ decisionsAnswered: 1, actions: 1 });
+  });
+
+  it("a held action approved in another tab is not run again here", async () => {
+    const id = seedBot({ autonomy: "ask_first" });
+    const [held] = await dispatch("act", SET_DARK);
+    const decisionId = held.decision_id as string;
+    // The other tab saved its answer; no sync event has reached this tab.
+    const saved = JSON.parse(localStorage.getItem(BOTS_STORAGE_KEY)!);
+    saved.state.bots[id].decisions = saved.state.bots[id].decisions.map(
+      (d: { id: string }) =>
+        d.id === decisionId
+          ? { ...d, status: "answered", answer: APPROVE_OPTION_ID }
+          : d,
+    );
+    localStorage.setItem(BOTS_STORAGE_KEY, JSON.stringify(saved));
+
+    expect(await answer(id, decisionId, APPROVE_OPTION_ID)).toEqual([]);
+    expect(botOf(id).decisions[0]).toMatchObject({ status: "answered" });
+    expect(botOf(id).stats.actions).toBe(0);
   });
 
   it("denying a held action runs nothing and posts a declined receipt", async () => {

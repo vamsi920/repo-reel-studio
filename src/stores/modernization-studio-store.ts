@@ -7,6 +7,10 @@ import type {
   StepStatus,
 } from "#/constants/modernization-control";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import {
+  persistedStudioCard,
+  reloadOnOtherTabWrite,
+} from "./studio-persisted-card";
 
 /**
  * Neo ME (modernization engine) studio state.
@@ -285,6 +289,9 @@ export function emptyProject(input: {
   };
 }
 
+export const MODERNIZATION_STUDIO_STORAGE_KEY =
+  "openhands-modernization-studio";
+
 export const useModernizationStudioStore = create<ModernizationStudioStore>()(
   persist(
     (set, get) => {
@@ -364,7 +371,26 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
         answerQuestion: (projectId, questionId, selected, other) => {
           const project = get().projects[projectId];
           const question = project?.questions.find((q) => q.id === questionId);
-          if (!project || !question) return null;
+          if (!project || !question || question.status === "answered") {
+            return null;
+          }
+          // Another tab may have answered it already: show that answer here
+          // and send nothing, so the agent never gets two.
+          const saved = persistedStudioCard<ChoiceQuestion>(
+            MODERNIZATION_STUDIO_STORAGE_KEY,
+            projectId,
+            "questions",
+            questionId,
+          );
+          if (saved?.status === "answered") {
+            patchProject(projectId, (p) => ({
+              ...p,
+              questions: p.questions.map((q) =>
+                q.id === questionId ? { ...q, ...saved } : q,
+              ),
+            }));
+            return null;
+          }
           const answered: ChoiceQuestion = {
             ...question,
             status: "answered",
@@ -416,7 +442,22 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
         resolveApproval: (projectId, approvalId, status, comment) => {
           const project = get().projects[projectId];
           const approval = project?.approvals.find((a) => a.id === approvalId);
-          if (!project || !approval) return null;
+          if (!project || approval?.status !== "pending") return null;
+          const saved = persistedStudioCard<ApprovalRequest>(
+            MODERNIZATION_STUDIO_STORAGE_KEY,
+            projectId,
+            "approvals",
+            approvalId,
+          );
+          if (saved && saved.status !== "pending") {
+            patchProject(projectId, (p) => ({
+              ...p,
+              approvals: p.approvals.map((a) =>
+                a.id === approvalId ? { ...a, ...saved } : a,
+              ),
+            }));
+            return null;
+          }
           const resolved: ApprovalRequest = { ...approval, status, comment };
           patchProject(projectId, (p) => ({
             ...p,
@@ -460,7 +501,7 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
       };
     },
     {
-      name: "openhands-modernization-studio",
+      name: MODERNIZATION_STUDIO_STORAGE_KEY,
       version: 1,
       storage: createJSONStorage(() => localStorage),
     },
@@ -472,6 +513,10 @@ export { newId as newModernizationId };
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
 registerCloudSyncedStore(
-  "openhands-modernization-studio",
+  MODERNIZATION_STUDIO_STORAGE_KEY,
+  useModernizationStudioStore,
+);
+reloadOnOtherTabWrite(
+  MODERNIZATION_STUDIO_STORAGE_KEY,
   useModernizationStudioStore,
 );

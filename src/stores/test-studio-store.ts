@@ -10,6 +10,10 @@ import type {
 } from "#/lib/testing/model";
 import { DEFAULT_GATES } from "#/lib/testing/gates";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import {
+  persistedStudioCard,
+  reloadOnOtherTabWrite,
+} from "./studio-persisted-card";
 
 /**
  * Neo Test studio state.
@@ -282,6 +286,8 @@ export function latestReport(
   return undefined;
 }
 
+export const TEST_STUDIO_STORAGE_KEY = "openhands-test-studio";
+
 export const useTestStudioStore = create<TestStudioStore>()(
   persist(
     (set, get) => {
@@ -367,7 +373,26 @@ export const useTestStudioStore = create<TestStudioStore>()(
         answerQuestion: (projectId, questionId, selected, other) => {
           const project = get().projects[projectId];
           const question = project?.questions.find((q) => q.id === questionId);
-          if (!project || !question) return null;
+          if (!project || !question || question.status === "answered") {
+            return null;
+          }
+          // Another tab may have answered it already: show that answer here
+          // and send nothing, so the agent never gets two.
+          const saved = persistedStudioCard<ChoiceQuestion>(
+            TEST_STUDIO_STORAGE_KEY,
+            projectId,
+            "questions",
+            questionId,
+          );
+          if (saved?.status === "answered") {
+            patchProject(projectId, (p) => ({
+              ...p,
+              questions: p.questions.map((q) =>
+                q.id === questionId ? { ...q, ...saved } : q,
+              ),
+            }));
+            return null;
+          }
           const answered: ChoiceQuestion = {
             ...question,
             status: "answered",
@@ -457,7 +482,7 @@ export const useTestStudioStore = create<TestStudioStore>()(
       };
     },
     {
-      name: "openhands-test-studio",
+      name: TEST_STUDIO_STORAGE_KEY,
       version: 2,
       storage: createJSONStorage(() => localStorage),
       // v2: `kt` on every project.
@@ -482,4 +507,5 @@ export { newId as newTestId };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("openhands-test-studio", useTestStudioStore);
+registerCloudSyncedStore(TEST_STUDIO_STORAGE_KEY, useTestStudioStore);
+reloadOnOtherTabWrite(TEST_STUDIO_STORAGE_KEY, useTestStudioStore);

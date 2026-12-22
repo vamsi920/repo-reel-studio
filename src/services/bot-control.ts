@@ -41,11 +41,13 @@ import {
 } from "#/lib/bots/model";
 import {
   activeMission,
+  BOTS_STORAGE_KEY,
   findBotForConversation,
   openDecisions,
   useBotsStore,
   type BotRecord,
 } from "#/stores/bots-store";
+import { persistedStudioCard } from "#/stores/studio-persisted-card";
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
@@ -1503,6 +1505,20 @@ export async function answerBotDecision(
   const bot = freshBot(botId);
   const decision = bot?.decisions.find((d) => d.id === decisionId);
   if (!bot || decision?.status !== "open") return;
+  // Answered in another tab already (its copy is saved before any sync
+  // event reaches this one): pick that answer up instead of running the
+  // held command a second time.
+  const saved = persistedStudioCard<BotDecision>(
+    BOTS_STORAGE_KEY,
+    botId,
+    "decisions",
+    decisionId,
+    "bots",
+  );
+  if (saved && saved.status !== "open") {
+    await useBotsStore.persist.rehydrate();
+    return;
+  }
   const option = decision.options.find((o) => o.id === optionId);
   if (!option) return;
   const store = useBotsStore.getState();

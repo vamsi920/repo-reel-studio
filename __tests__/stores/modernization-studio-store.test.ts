@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_LOG_ENTRIES,
   planProgress,
@@ -70,5 +70,83 @@ describe("modernization studio store", () => {
     }
     expect(project().log).toHaveLength(MAX_LOG_ENTRIES);
     expect(project().log[0].text).toBe("25");
+  });
+
+  // Break/fix 2026-12-22: the same card answered in two tabs sent the agent
+  // two contradicting answers.
+  it("answers a card once, also when another tab already answered it", () => {
+    const store = useModernizationStudioStore.getState();
+    const project = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    const question = {
+      id: "target",
+      title: "Target?",
+      kind: "single" as const,
+      options: [
+        { id: "ts", label: "TypeScript" },
+        { id: "js", label: "Modern JS" },
+      ],
+      allowOther: false,
+      status: "open" as const,
+      selected: [],
+      at: new Date().toISOString(),
+    };
+    store.askQuestion(project.id, question);
+    // Another tab answers: only localStorage has its answer.
+    const key = "openhands-modernization-studio";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.state.projects[project.id].questions[0] = {
+      ...question,
+      status: "answered",
+      selected: ["ts"],
+    };
+    localStorage.setItem(key, JSON.stringify(saved));
+
+    expect(store.answerQuestion(project.id, "target", ["js"])).toBeNull();
+    const shown =
+      useModernizationStudioStore.getState().projects[project.id].questions[0];
+    expect(shown).toMatchObject({ status: "answered", selected: ["ts"] });
+    // And this tab's own second click is refused too.
+    expect(store.answerQuestion(project.id, "target", ["js"])).toBeNull();
+
+    store.requestApproval(project.id, {
+      id: "go",
+      what: "Start",
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+    expect(store.resolveApproval(project.id, "go", "approved")).not.toBeNull();
+    expect(store.resolveApproval(project.id, "go", "changes")).toBeNull();
+
+    // The agent may ask the same question again: that one can be answered.
+    store.askQuestion(project.id, { ...question, title: "Target, again?" });
+    expect(store.answerQuestion(project.id, "target", ["js"])).not.toBeNull();
+    // A saved copy that cannot be read does not block an answer.
+    store.askQuestion(project.id, { ...question, id: "db" });
+    localStorage.setItem(key, "{not json");
+    expect(store.answerQuestion(project.id, "db", ["ts"])).not.toBeNull();
+  });
+
+  it("reloads when another tab saves the studio", async () => {
+    const store = useModernizationStudioStore.getState();
+    const project = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    const key = "openhands-modernization-studio";
+    const saved = JSON.parse(localStorage.getItem(key)!);
+    saved.state.projects[project.id].name = "renamed in another tab";
+    const newValue = JSON.stringify(saved);
+    localStorage.setItem(key, newValue);
+
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue }));
+
+    await vi.waitFor(() =>
+      expect(
+        useModernizationStudioStore.getState().projects[project.id].name,
+      ).toBe("renamed in another tab"),
+    );
   });
 });

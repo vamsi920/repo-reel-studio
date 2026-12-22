@@ -4,6 +4,7 @@ import {
   MAX_RUNS,
   cacheRun,
   getCachedRun,
+  SYNTH_STUDIO_STORAGE_KEY,
   useSynthStudioStore,
   type SynthRun,
 } from "#/stores/synth-studio-store";
@@ -354,6 +355,43 @@ describe("synth studio store", () => {
     expect(migrated.projects.p).toMatchObject({
       documents: [],
       requirements: [],
+    });
+  });
+
+  it("does not answer a card another tab already answered", () => {
+    const store = useSynthStudioStore.getState();
+    const { id } = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    const question = {
+      id: "q",
+      title: "Which?",
+      kind: "single" as const,
+      options: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+      allowOther: false,
+      status: "open" as const,
+      selected: [],
+      at: new Date().toISOString(),
+    };
+    store.askQuestion(id, question);
+    const saved = JSON.parse(localStorage.getItem(SYNTH_STUDIO_STORAGE_KEY)!);
+    saved.state.projects[id].questions[0] = {
+      ...question,
+      status: "answered",
+      selected: ["a"],
+    };
+    localStorage.setItem(SYNTH_STUDIO_STORAGE_KEY, JSON.stringify(saved));
+
+    expect(store.answerQuestion(id, "q", ["b"])).toBeNull();
+    expect(
+      useSynthStudioStore.getState().projects[id].questions[0],
+    ).toMatchObject({
+      status: "answered",
+      selected: ["a"],
     });
   });
 });

@@ -20,6 +20,10 @@ import type { ExportFormat, ExportedFile } from "#/lib/synth/exporters";
 import type { ValidationReport } from "#/lib/synth/validate";
 import type { DocRequirement, DocumentFormat } from "#/lib/synth/documents";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import {
+  persistedStudioCard,
+  reloadOnOtherTabWrite,
+} from "./studio-persisted-card";
 
 /**
  * Neo Synth studio state.
@@ -344,6 +348,8 @@ function mergeEntity(existing: Entity, incoming: Entity): Entity {
   };
 }
 
+export const SYNTH_STUDIO_STORAGE_KEY = "openhands-synth-studio";
+
 export const useSynthStudioStore = create<SynthStudioStore>()(
   persist(
     (set, get) => {
@@ -560,7 +566,26 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
         answerQuestion: (projectId, questionId, selected, other) => {
           const project = get().projects[projectId];
           const question = project?.questions.find((q) => q.id === questionId);
-          if (!project || !question) return null;
+          if (!project || !question || question.status === "answered") {
+            return null;
+          }
+          // Another tab may have answered it already: show that answer here
+          // and send nothing, so the agent never gets two.
+          const saved = persistedStudioCard<ChoiceQuestion>(
+            SYNTH_STUDIO_STORAGE_KEY,
+            projectId,
+            "questions",
+            questionId,
+          );
+          if (saved?.status === "answered") {
+            patchProject(projectId, (p) => ({
+              ...p,
+              questions: p.questions.map((q) =>
+                q.id === questionId ? { ...q, ...saved } : q,
+              ),
+            }));
+            return null;
+          }
           const answered: ChoiceQuestion = {
             ...question,
             status: "answered",
@@ -641,7 +666,7 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
       };
     },
     {
-      name: "openhands-synth-studio",
+      name: SYNTH_STUDIO_STORAGE_KEY,
       version: 2,
       storage: createJSONStorage(() => localStorage),
       // v2: document projects (documents + requirements on every project).
@@ -689,4 +714,5 @@ export { newId as newSynthId };
 
 // A merged cloud copy (another browser, localhost or production) replaces
 // the in-memory state.
-registerCloudSyncedStore("openhands-synth-studio", useSynthStudioStore);
+registerCloudSyncedStore(SYNTH_STUDIO_STORAGE_KEY, useSynthStudioStore);
+reloadOnOtherTabWrite(SYNTH_STUDIO_STORAGE_KEY, useSynthStudioStore);

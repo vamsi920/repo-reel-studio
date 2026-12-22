@@ -3,6 +3,7 @@ import {
   MAX_LOG_ENTRIES,
   MAX_RUNS,
   latestReport,
+  TEST_STUDIO_STORAGE_KEY,
   useTestStudioStore,
   type TestRun,
 } from "#/stores/test-studio-store";
@@ -185,5 +186,42 @@ describe("test studio store", () => {
     const project = useTestStudioStore.getState().projects[id];
     expect(project.status).toBe("done");
     expect(project.schedule?.automationId).toBe("auto-1");
+  });
+
+  it("does not answer a card another tab already answered", () => {
+    const store = useTestStudioStore.getState();
+    const { id } = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    const question = {
+      id: "q",
+      title: "Which?",
+      kind: "single" as const,
+      options: [
+        { id: "a", label: "A" },
+        { id: "b", label: "B" },
+      ],
+      allowOther: false,
+      status: "open" as const,
+      selected: [],
+      at: new Date().toISOString(),
+    };
+    store.askQuestion(id, question);
+    const saved = JSON.parse(localStorage.getItem(TEST_STUDIO_STORAGE_KEY)!);
+    saved.state.projects[id].questions[0] = {
+      ...question,
+      status: "answered",
+      selected: ["a"],
+    };
+    localStorage.setItem(TEST_STUDIO_STORAGE_KEY, JSON.stringify(saved));
+
+    expect(store.answerQuestion(id, "q", ["b"])).toBeNull();
+    expect(
+      useTestStudioStore.getState().projects[id].questions[0],
+    ).toMatchObject({
+      status: "answered",
+      selected: ["a"],
+    });
   });
 });
