@@ -51,6 +51,7 @@ interface WorkbenchHandlers {
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
+  onContinue: () => void;
   busy: boolean;
 }
 
@@ -109,7 +110,14 @@ export function latestOpenDecisionKey(
 
 function buildWorkbenchCards(
   project: ModernizationProject,
-  { postResult, onStart, onPause, onResume, busy }: WorkbenchHandlers,
+  {
+    postResult,
+    onStart,
+    onPause,
+    onResume,
+    onContinue,
+    busy,
+  }: WorkbenchHandlers,
 ): { key: string; node: React.ReactNode }[] {
   return [
     { key: "live", node: <LiveMigrationCard project={project} /> },
@@ -121,6 +129,7 @@ function buildWorkbenchCards(
           onStart={onStart}
           onPause={onPause}
           onResume={onResume}
+          onContinue={onContinue}
           busy={busy}
         />
       ),
@@ -155,6 +164,7 @@ export function ModernizationWorkbench({
   onStart,
   onPause,
   onResume,
+  onContinue,
   busy,
 }: {
   projectId: string;
@@ -162,6 +172,7 @@ export function ModernizationWorkbench({
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
+  onContinue: () => void;
   busy: boolean;
 }) {
   const { t } = useTranslation("openhands");
@@ -211,6 +222,7 @@ export function ModernizationWorkbench({
     onStart,
     onPause,
     onResume,
+    onContinue,
     busy,
   });
   return (

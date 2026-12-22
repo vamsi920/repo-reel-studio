@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Atualizações da equipe",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Pesquisa",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Confiabilidade",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestão de issues"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestão de issues",
+  "NEOME$CONTINUE": "Continuar",
+  "NEOME$STOPPED_NOTICE": "O agente parou antes de terminar a migração. Continuar retoma de onde parou.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Uma chamada ao modelo falhou e o agente parou antes de terminar a migração. Continuar tenta de novo de onde parou."
 }

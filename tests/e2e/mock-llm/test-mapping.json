@@ -5,6 +5,18 @@
 
   "mappings": [
     {
+      "comment": "Neo ME (application modernization studio)",
+      "sources": [
+        "src/routes/modernize*.tsx",
+        "src/components/features/modernization/**",
+        "src/services/modernization-*.ts",
+        "src/stores/modernization-studio-store.ts",
+        "src/lib/modernization/**",
+        "src/utils/modernization-receipt.ts"
+      ],
+      "tests": ["modernize"]
+    },
+    {
       "comment": "Settings UI, LLM profiles, agent config",
       "sources": [
         "src/components/features/settings/**",

@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "팀 업데이트",
   "AUTOMATIONS$CATEGORY_RESEARCH": "리서치",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "안정성",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "이슈 관리"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "이슈 관리",
+  "NEOME$CONTINUE": "계속",
+  "NEOME$STOPPED_NOTICE": "마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 이어집니다.",
+  "NEOME$STOPPED_ERROR_NOTICE": "모델 호출이 실패해 마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 다시 시도합니다."
 }

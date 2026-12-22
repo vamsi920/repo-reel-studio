@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Ekip güncellemeleri",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Araştırma",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Güvenilirlik",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Sorun yönetimi"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Sorun yönetimi",
+  "NEOME$CONTINUE": "Sürdür",
+  "NEOME$STOPPED_NOTICE": "Ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Bir model çağrısı başarısız oldu, bu yüzden ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden yeniden dener."
 }

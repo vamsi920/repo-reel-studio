@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Team-Updates",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Recherche",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Zuverlässigkeit",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue-Verwaltung"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue-Verwaltung",
+  "NEOME$CONTINUE": "Weiter",
+  "NEOME$STOPPED_NOTICE": "Der Agent hat angehalten, bevor die Migration fertig war. Mit Weiter macht er dort weiter, wo er aufgehört hat.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Ein Modellaufruf ist fehlgeschlagen, daher hat der Agent vor Ende der Migration angehalten. Weiter versucht es dort erneut, wo er aufgehört hat."
 }

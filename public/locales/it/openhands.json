@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Aggiornamenti del team",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Ricerca",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Affidabilità",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestione delle issue"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestione delle issue",
+  "NEOME$CONTINUE": "Continua",
+  "NEOME$STOPPED_NOTICE": "L’agente si è fermato prima della fine della migrazione. Continua lo riprende da dove si era interrotto.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Una chiamata al modello non è riuscita, quindi l’agente si è fermato prima della fine della migrazione. Continua riprova da dove si era interrotto."
 }

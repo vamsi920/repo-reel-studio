@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "チームの最新情報",
   "AUTOMATIONS$CATEGORY_RESEARCH": "リサーチ",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "信頼性",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "課題管理"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "課題管理",
+  "NEOME$CONTINUE": "続行",
+  "NEOME$STOPPED_NOTICE": "移行が終わる前にエージェントが停止しました。「続行」を押すと中断したところから再開します。",
+  "NEOME$STOPPED_ERROR_NOTICE": "モデルの呼び出しに失敗したため、移行が終わる前にエージェントが停止しました。「続行」で中断したところから再試行します。"
 }

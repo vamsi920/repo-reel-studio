@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Actualités de l'équipe",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Recherche",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Fiabilité",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestion des tickets"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestion des tickets",
+  "NEOME$CONTINUE": "Continuer",
+  "NEOME$STOPPED_NOTICE": "L’agent s’est arrêté avant la fin de la migration. Continuer le relance là où il s’était arrêté.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Un appel au modèle a échoué : l’agent s’est arrêté avant la fin de la migration. Continuer réessaie là où il s’était arrêté."
 }

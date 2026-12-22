@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Novetats de l'equip",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Recerca",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Fiabilitat",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestió d'incidències"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestió d'incidències",
+  "NEOME$CONTINUE": "Continua",
+  "NEOME$STOPPED_NOTICE": "L’agent s’ha aturat abans d’acabar la migració. Continua el reprèn on s’havia quedat.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Ha fallat una crida al model i l’agent s’ha aturat abans d’acabar la migració. Continua ho torna a provar on s’havia quedat."
 }

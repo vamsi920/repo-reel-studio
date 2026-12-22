@@ -374,6 +374,57 @@ export function shouldContinueMidPlan({
 }
 
 /**
+ * Sent by the Continue button of a stopped run. While the studio was not
+ * listening (page closed, socket dropped) the agent's calls were not recorded,
+ * so it re-reports what it finished before going on.
+ */
+export const CONTINUE_AFTER_STOP_MESSAGE =
+  "You stopped before the migration was complete. Call describe first. The studio may not have recorded steps you finished while it was not listening: report each step that is really done again with update_progress (and checkpoint), then continue with the next step until a card needs me or the migration is complete.";
+
+/** Conversation states in which the agent does nothing until it is told to. */
+const STOPPED_EXECUTION_STATUSES = new Set([
+  "idle",
+  "finished",
+  "error",
+  "stuck",
+  "paused",
+]);
+
+/**
+ * Whether the run has stopped before the migration was complete, with
+ * nothing waiting on the user, so the studio must say so and offer Continue. The automatic nudges
+ * above cover a few stops while the page is open; this covers what they do
+ * not: a model error, a run that ended while nobody watched (the owner's run
+ * of 2026-12-21 stayed "migrating, 3 of 13" with only a Pause button), and a
+ * run the nudges gave up on. `executionStatus` null means not known yet.
+ */
+export function runStoppedMidPlan({
+  executionStatus,
+  project,
+}: {
+  executionStatus: string | null | undefined;
+  project: Pick<
+    ModernizationProject,
+    "status" | "questions" | "approvals" | "plan"
+  >;
+}): boolean {
+  if (!executionStatus || !STOPPED_EXECUTION_STATUSES.has(executionStatus))
+    return false;
+  if (
+    project.status !== "migrating" &&
+    project.status !== "verifying" &&
+    project.status !== "discovering"
+  )
+    return false;
+  // With every step settled the run is still not done until `complete` is
+  // accepted; a refused `complete` followed by a stop is the same dead end.
+  if (project.plan.length === 0) return false;
+  if (project.questions.some((q) => q.status === "open")) return false;
+  if (project.approvals.some((a) => a.status === "pending")) return false;
+  return true;
+}
+
+/**
  * Spend checkpoint. A Gemini run once spent $35 looping on one environment
  * problem with nobody watching. Each project has an approved spend limit
  * (SPEND_STEP_USD to start); when a running conversation reaches it, the

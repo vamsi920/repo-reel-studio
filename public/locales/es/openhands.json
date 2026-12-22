@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Novedades del equipo",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Investigación",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Fiabilidad",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestión de incidencias"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestión de incidencias",
+  "NEOME$CONTINUE": "Continuar",
+  "NEOME$STOPPED_NOTICE": "El agente se detuvo antes de terminar la migración. Continuar lo retoma donde lo dejó.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Falló una llamada al modelo y el agente se detuvo antes de terminar la migración. Continuar lo reintenta donde lo dejó."
 }

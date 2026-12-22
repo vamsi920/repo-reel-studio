@@ -1103,3 +1103,93 @@ describe("a fresh tab re-sent an old conversation's history (BF-279)", () => {
     );
   });
 });
+
+// The owner's run (2026-12-21) ended with the project at "migrating, 3 of 13"
+// and a conversation that was no longer working: the studio offered only
+// Pause, so nothing a user could click set it going again.
+describe("a run that stopped before the migration was complete", () => {
+  const project = {
+    status: "migrating" as const,
+    questions: [],
+    approvals: [],
+    plan: [
+      {
+        id: "a",
+        phase: "migrate" as const,
+        title: "Port",
+        status: "pending" as const,
+      },
+    ],
+  };
+
+  it("is offered a way to continue whenever the agent is not working", async () => {
+    const { runStoppedMidPlan } =
+      await import("#/services/modernization-control");
+    for (const executionStatus of [
+      "error",
+      "finished",
+      "idle",
+      "stuck",
+      "paused",
+    ]) {
+      expect(runStoppedMidPlan({ executionStatus, project })).toBe(true);
+    }
+  });
+
+  it("is not offered while the agent works, the user owes an answer, or the plan is done", async () => {
+    const { runStoppedMidPlan } =
+      await import("#/services/modernization-control");
+    expect(runStoppedMidPlan({ executionStatus: "running", project })).toBe(
+      false,
+    );
+    expect(runStoppedMidPlan({ executionStatus: null, project })).toBe(false);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "waiting_for_confirmation",
+        project,
+      }),
+    ).toBe(false);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "error",
+        project: {
+          ...project,
+          approvals: [{ id: "x", what: "w", status: "pending", at: "t" }],
+        },
+      }),
+    ).toBe(false);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "error",
+        project: { ...project, status: "paused" },
+      }),
+    ).toBe(false);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "finished",
+        project: { ...project, plan: [] },
+      }),
+    ).toBe(false);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "finished",
+        project: { ...project, status: "done" },
+      }),
+    ).toBe(false);
+  });
+
+  it("is offered when every step is settled but complete was not accepted", async () => {
+    const { runStoppedMidPlan } =
+      await import("#/services/modernization-control");
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "finished",
+        project: {
+          ...project,
+          status: "verifying",
+          plan: [{ ...project.plan[0], status: "done" as const }],
+        },
+      }),
+    ).toBe(true);
+  });
+});

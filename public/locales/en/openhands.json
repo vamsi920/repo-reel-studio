@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Team updates",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Research",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Reliability",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue management"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue management",
+  "NEOME$CONTINUE": "Continue",
+  "NEOME$STOPPED_NOTICE": "The agent stopped before the migration was finished. Continue picks it up where it left off.",
+  "NEOME$STOPPED_ERROR_NOTICE": "A model call failed, so the agent stopped before the migration was finished. Continue tries again from where it left off."
 }

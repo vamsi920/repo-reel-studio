@@ -30,6 +30,7 @@ import { FolderBrowserModal } from "#/components/features/home/workspace-dropdow
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
 import {
   AUTO_CONTINUE_MESSAGE,
+  CONTINUE_AFTER_STOP_MESSAGE,
   MID_PLAN_CONTINUE_MESSAGE,
   START_MIGRATION_APPROVAL_ID,
   SPEND_STEP_USD,
@@ -333,6 +334,25 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
     }
   }, [conversationId, sendUserMessage, setStatus, project.id, t]);
 
+  // A run that stopped with plan work left (model error, page closed while it
+  // ran, nudges given up): the user's way to set it going again.
+  // A double click lands before `busy` re-renders the button disabled.
+  const continuingRef = React.useRef(false);
+  const onContinue = React.useCallback(async () => {
+    if (continuingRef.current) return;
+    continuingRef.current = true;
+    setBusy(true);
+    try {
+      await AgentServerConversationService.resumeConversation(conversationId);
+      await sendUserMessage(CONTINUE_AFTER_STOP_MESSAGE);
+    } catch {
+      displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
+    } finally {
+      continuingRef.current = false;
+      setBusy(false);
+    }
+  }, [conversationId, sendUserMessage, t]);
+
   const workbench = (
     <ModernizationWorkbench
       projectId={project.id}
@@ -340,6 +360,7 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
       onStart={onStart}
       onPause={onPause}
       onResume={onResume}
+      onContinue={onContinue}
       busy={busy}
     />
   );

@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "تحديثات الفريق",
   "AUTOMATIONS$CATEGORY_RESEARCH": "البحث",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "الموثوقية",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "إدارة المشكلات"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "إدارة المشكلات",
+  "NEOME$CONTINUE": "متابعة",
+  "NEOME$STOPPED_NOTICE": "توقف الوكيل قبل اكتمال الترحيل. اضغط متابعة ليكمل من حيث توقف.",
+  "NEOME$STOPPED_ERROR_NOTICE": "فشل استدعاء النموذج، فتوقف الوكيل قبل اكتمال الترحيل. اضغط متابعة ليحاول مجددًا من حيث توقف."
 }

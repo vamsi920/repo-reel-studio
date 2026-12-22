@@ -5166,5 +5166,8 @@
   "AUTOMATIONS$CATEGORY_TEAM_UPDATES": "Оновлення команди",
   "AUTOMATIONS$CATEGORY_RESEARCH": "Дослідження",
   "AUTOMATIONS$CATEGORY_RELIABILITY": "Надійність",
-  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Керування задачами"
+  "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Керування задачами",
+  "NEOME$CONTINUE": "Продовжити роботу",
+  "NEOME$STOPPED_NOTICE": "Агент зупинився, не завершивши міграцію. «Продовжити роботу» відновить її з місця зупинки.",
+  "NEOME$STOPPED_ERROR_NOTICE": "Виклик моделі не вдався, тож агент зупинився, не завершивши міграцію. «Продовжити роботу» спробує знову з місця зупинки."
 }

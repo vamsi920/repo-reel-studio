@@ -1,11 +1,13 @@
 import { act, fireEvent, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 import { ModernizationWorkbench } from "#/components/features/modernization/studio/modernization-workbench";
 import {
   useModernizationStudioStore,
   type ChoiceQuestion,
 } from "#/stores/modernization-studio-store";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 // The live box reads conversation metrics through the websocket/query
 // stack; this suite is about ordering, so it renders a stand-in.
@@ -71,6 +73,7 @@ describe("ModernizationWorkbench", () => {
         onStart={vi.fn()}
         onPause={vi.fn()}
         onResume={vi.fn()}
+        onContinue={vi.fn()}
         busy={false}
       />,
     );
@@ -100,6 +103,7 @@ describe("ModernizationWorkbench", () => {
         onStart={vi.fn()}
         onPause={vi.fn()}
         onResume={vi.fn()}
+        onContinue={vi.fn()}
         busy={false}
       />,
     );
@@ -121,6 +125,7 @@ describe("ModernizationWorkbench", () => {
         onStart={vi.fn()}
         onPause={vi.fn()}
         onResume={vi.fn()}
+        onContinue={vi.fn()}
         busy={false}
       />,
     );
@@ -154,6 +159,7 @@ describe("ModernizationWorkbench", () => {
           onStart={vi.fn()}
           onPause={vi.fn()}
           onResume={vi.fn()}
+          onContinue={vi.fn()}
           busy={false}
         />,
       );
@@ -175,5 +181,71 @@ describe("ModernizationWorkbench", () => {
       Element.prototype.scrollIntoView = original;
       vi.useRealTimers();
     }
+  });
+});
+
+describe("PlanCard when the run has stopped mid-plan", () => {
+  let projectId: string;
+  beforeEach(() => {
+    vi.useFakeTimers();
+    const store = useModernizationStudioStore.getState();
+    store.reset();
+    projectId = store.createProject({
+      name: "app",
+      source: { kind: "folder", name: "/work/app" },
+    }).id;
+    store.setPlan(
+      projectId,
+      [{ id: "m", phase: "migrate", title: "Port", status: "pending" }],
+      "m",
+    );
+    store.setStatus(projectId, "migrating");
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    useConversationStateStore.setState({ execution_status: null });
+  });
+
+  function renderPlan(onContinue = vi.fn()) {
+    renderWithProviders(
+      <ModernizationWorkbench
+        projectId={projectId}
+        postResult={vi.fn()}
+        onStart={vi.fn()}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onContinue={onContinue}
+        busy={false}
+      />,
+    );
+    return onContinue;
+  }
+
+  it("says the run stopped after a model error and Continue sets it going", () => {
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.ERROR,
+    });
+    const onContinue = renderPlan();
+    act(() => {
+      vi.advanceTimersByTime(16_000);
+    });
+
+    expect(screen.getByTestId("neome-stopped-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("neome-pause")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("neome-continue"));
+    expect(onContinue).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Pause, not Continue, while the agent is working", () => {
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    renderPlan();
+    act(() => {
+      vi.advanceTimersByTime(16_000);
+    });
+
+    expect(screen.queryByTestId("neome-continue")).not.toBeInTheDocument();
+    expect(screen.getByTestId("neome-pause")).toBeInTheDocument();
   });
 });

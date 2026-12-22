@@ -27,7 +27,13 @@ import {
   MIGRATION_PHASES,
   type MigrationPhase,
 } from "#/constants/modernization-control";
-import { receipt, type PostResultFn } from "#/services/modernization-control";
+import {
+  receipt,
+  runStoppedMidPlan,
+  type PostResultFn,
+} from "#/services/modernization-control";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { TechLogo, techLabel } from "../tech-logos";
 
 export const PHASE_LABEL_KEY: Record<MigrationPhase, I18nKey> = {
@@ -431,20 +437,46 @@ function StepIcon({ status }: { status: PlanStep["status"] }) {
   }
 }
 
+/** A stop shorter than this is the gap between two turns or a nudge. */
+export const STOPPED_NOTICE_DELAY_MS = 15_000;
+
+/** True once `value` has stayed true for `delayMs`. */
+function useHeldTrue(value: boolean, delayMs: number): boolean {
+  const [held, setHeld] = React.useState(false);
+  React.useEffect(() => {
+    if (!value) {
+      setHeld(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setHeld(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return value && held;
+}
+
 export function PlanCard({
   project,
   onStart,
   onPause,
   onResume,
+  onContinue,
   busy,
 }: {
   project: ModernizationProject;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
+  onContinue: () => void;
   busy: boolean;
 }) {
   const { t } = useTranslation("openhands");
+  const executionStatus = useConversationStateStore((s) => s.execution_status);
+  // The run stopped with work left and nothing waiting on the user: say so
+  // and offer Continue instead of a Pause that has nothing to pause.
+  const stopped = useHeldTrue(
+    runStoppedMidPlan({ executionStatus, project }),
+    STOPPED_NOTICE_DELAY_MS,
+  );
   const byPhase = React.useMemo(() => {
     const map = new Map<MigrationPhase, PlanStep[]>();
     for (const phase of MIGRATION_PHASES) map.set(phase, []);
@@ -480,7 +512,18 @@ export function PlanCard({
                 : t(I18nKey.NEOME$START_MIGRATION_NOW)}
             </button>
           ) : null}
-          {running ? (
+          {stopped ? (
+            <button
+              type="button"
+              data-testid="neome-continue"
+              disabled={busy}
+              onClick={onContinue}
+              className="ame-btn-primary ame-btn-sm"
+            >
+              {t(I18nKey.NEOME$CONTINUE)}
+            </button>
+          ) : null}
+          {running && !stopped ? (
             <button
               type="button"
               data-testid="neome-pause"
@@ -504,6 +547,17 @@ export function PlanCard({
           ) : null}
         </div>
       </div>
+      {stopped ? (
+        <p
+          role="status"
+          data-testid="neome-stopped-notice"
+          className="text-sm text-[var(--warning-600,#b45309)]"
+        >
+          {executionStatus === ExecutionStatus.ERROR
+            ? t(I18nKey.NEOME$STOPPED_ERROR_NOTICE)
+            : t(I18nKey.NEOME$STOPPED_NOTICE)}
+        </p>
+      ) : null}
       {project.plan.length === 0 ? (
         <p className="text-sm text-[var(--text-tertiary)]">
           {t(I18nKey.NEOME$PLAN_EMPTY)}

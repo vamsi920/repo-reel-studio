@@ -1,6 +1,7 @@
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import {
   AUTO_CONTINUE_MESSAGE,
+  CONTINUE_AFTER_STOP_MESSAGE,
   MID_PLAN_CONTINUE_MESSAGE,
   STUCK_CONTINUE_MESSAGE,
 } from "#/services/modernization-control";
@@ -24,6 +25,7 @@ export function isModernizationReceiptEvent(event: OpenHandsEvent): boolean {
   // The studio's own "keep going" nudges are plumbing too.
   if (
     text === AUTO_CONTINUE_MESSAGE ||
+    text === CONTINUE_AFTER_STOP_MESSAGE ||
     text === MID_PLAN_CONTINUE_MESSAGE ||
     text === STUCK_CONTINUE_MESSAGE ||
     text === LLM_RECOVERY_MESSAGE
