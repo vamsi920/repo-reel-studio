@@ -52,7 +52,7 @@ import {
   createConversationResultPoster,
   handleOnboardingControlAction,
 } from "#/services/onboarding-control";
-import { handleModernizationControlAction } from "#/services/modernization-control";
+import { dispatchLiveModernizationCall } from "#/services/modernization-missed-calls";
 import { handleSynthControlAction } from "#/services/synth-control";
 import { handleTestControlAction } from "#/services/test-control";
 import {
@@ -942,17 +942,21 @@ export function ConversationWebSocketProvider({
           // Neo ME: the modernization agent driving the studio workbench
           // (discovery, choice cards, plan, live progress, checkpoints).
           if (conversationId && isModernizationControlActionEvent(event)) {
-            void handleModernizationControlAction(event.action, {
-              postResult: createConversationResultPoster(conversationId),
-              conversationId,
-              actionId: String(event.id),
-              actionAt: event.timestamp,
-              runInWorkspace: createWorkspaceRunner(
+            const { events: history, loadedConversationId } =
+              useEventStore.getState();
+            void dispatchLiveModernizationCall(
+              event,
+              loadedConversationId === conversationId ? history : [],
+              {
+                postResult: createConversationResultPoster(conversationId),
                 conversationId,
-                conversationUrl,
-                sessionApiKey,
-              ),
-            });
+                runInWorkspace: createWorkspaceRunner(
+                  conversationId,
+                  conversationUrl,
+                  sessionApiKey,
+                ),
+              },
+            );
           }
 
           // Neo Synth: the synthetic-data agent driving its studio (schema

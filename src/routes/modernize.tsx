@@ -41,6 +41,7 @@ import {
   receipt,
   shouldAutoContinue,
   shouldContinueMidPlan,
+  type PostResultFn,
 } from "#/services/modernization-control";
 import { useEventStore } from "#/stores/use-event-store";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
@@ -58,6 +59,8 @@ import {
   statusLabelKey,
 } from "#/components/features/modernization/studio/modernization-workbench";
 import { NEOME_SYSTEM_BRIEF } from "#/components/features/modernization/brief";
+import { replayMissedModernizationCalls } from "#/services/modernization-missed-calls";
+import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { launchWithRea } from "#/lib/modernization/rea-mcp";
 import {
   displayErrorToast,
@@ -66,6 +69,9 @@ import {
 import type { Branch, GitRepository } from "#/types/git";
 import type { Provider } from "#/types/settings";
 import type { LocalWorkspace } from "#/types/workspace";
+
+/** Quiet time before unanswered calls in the loaded history are replayed. */
+const REPLAY_SETTLE_MS = 1500;
 
 /** Tab ids for the mobile layout; not user-facing text. */
 const MOBILE_TABS = ["chat", "workbench"] as const;
@@ -251,6 +257,51 @@ function useStudioSpendLimit(
   }, [approved]);
 }
 
+/**
+ * Applies calls the agent made while this page was not listening (reload,
+ * tab closed, the seconds before the socket opened): they only reach the
+ * page through the loaded history, which the socket never dispatches
+ * (BF-399). Runs once the history stops changing, and again after it grows.
+ */
+function useReplayMissedCalls(
+  conversationId: string,
+  postResult: PostResultFn,
+) {
+  const eventCount = useEventStore((s) => s.events.length);
+  const { data: conversation } = useUserConversation(conversationId);
+  const conversationUrl = conversation?.conversation_url ?? null;
+  const sessionApiKey = conversation?.session_api_key ?? null;
+  const loaded = conversation !== undefined && conversation !== null;
+  React.useEffect(() => {
+    // Without the conversation's runtime address a replayed verify could
+    // not read the harness reports and would be wrongly refused.
+    if (eventCount === 0 || !loaded) return undefined;
+    const timer = setTimeout(() => {
+      const { events, loadedConversationId } = useEventStore.getState();
+      // Never apply another conversation's calls left over from the page
+      // the user came from.
+      if (loadedConversationId !== conversationId) return;
+      void replayMissedModernizationCalls(events, {
+        postResult,
+        conversationId,
+        runInWorkspace: createWorkspaceRunner(
+          conversationId,
+          conversationUrl,
+          sessionApiKey,
+        ),
+      }).catch(() => {});
+    }, REPLAY_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [
+    eventCount,
+    loaded,
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    postResult,
+  ]);
+}
+
 function StudioPanes({ project }: { project: ModernizationProject }) {
   const { t } = useTranslation("openhands");
   const isMobile = useBreakpoint();
@@ -287,6 +338,7 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
 
   useStudioAutoContinue(project, sendUserMessage);
   useStudioSpendLimit(project, conversationId);
+  useReplayMissedCalls(conversationId, postResult);
 
   const onStart = React.useCallback(async () => {
     setBusy(true);

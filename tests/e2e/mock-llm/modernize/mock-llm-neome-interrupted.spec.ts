@@ -22,6 +22,7 @@ import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+import { waitForAgentIdle } from "./neome-e2e-helpers";
 import {
   activateTrajectory,
   BACKEND_URL,
@@ -146,6 +147,11 @@ test.describe("Neo ME run interrupted by a model outage", () => {
       }),
       call("set_plan", { steps: PLAN, current_step_id: "migrate" }),
       { text: "The plan is ready. Click Start migration and I will begin?" },
+      // Receipts that land after the agent stopped (the studio catching up
+      // on calls made before its socket opened) wake it once more.
+      { text: "Noted. Waiting for you to click Start migration?" },
+      { text: "Noted. Waiting for you to click Start migration?" },
+      { text: "Noted. Waiting for you to click Start migration?" },
     ]);
     await activateTrajectory(request, "neome-before-outage");
 
@@ -174,6 +180,8 @@ test.describe("Neo ME run interrupted by a model outage", () => {
     await expect(plan.getByText("Port server.js")).toBeVisible({
       timeout: 120_000,
     });
+    // Let the agent read every receipt and stop before the outage starts.
+    await waitForAgentIdle(request, () => conversationId);
 
     // From here on the provider fails: every model call answers 500.
     await registerTrajectory(request, "neome-outage", [

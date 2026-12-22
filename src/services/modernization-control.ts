@@ -74,6 +74,7 @@ import {
   markActionSeen,
   mayAnswerWithoutProject,
 } from "#/services/studio-action-freshness";
+import { withActionId } from "#/services/studio-call-receipts";
 
 /**
  * Dispatcher for the `modernization_control` client tool (Neo ME).
@@ -138,11 +139,15 @@ export function receipt(payload: Record<string, unknown>): string {
   return `${MODERNIZATION_RESULT_PREFIX}${JSON.stringify(payload)}`;
 }
 
+/**
+ * Every receipt names the call it answers, so a page that reopens can tell
+ * exactly which calls were never answered (BF-399).
+ */
 function postReceipt(
   context: DispatchContext,
   payload: Record<string, unknown>,
 ) {
-  context.postResult(receipt(payload));
+  context.postResult(receipt(withActionId(payload, context.actionId)));
 }
 
 function isCommand(value: string): value is ModernizationControlCommand {
