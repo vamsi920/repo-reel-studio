@@ -20,6 +20,7 @@ import {
   type CommandMenuItemDefinition,
   createCommandMenuItems,
 } from "./command-menu-items";
+import { useChatItems } from "./use-chat-items";
 
 const COMMAND_MENU_LISTBOX_ID = "command-menu-results";
 const COMMAND_MENU_OPTION_ID_PREFIX = "command-menu-option";
@@ -33,6 +34,7 @@ const COMMAND_MENU_FOCUSABLE_SELECTOR =
   'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
 const EMPTY_QUERY = "";
 const EMPTY_RESULTS_ACTIVE_INDEX = -1;
+const MAX_CHATS = 10;
 
 function getOptionId(item: CommandMenuItemDefinition) {
   return `${COMMAND_MENU_OPTION_ID_PREFIX}-${item.id}`;
@@ -153,13 +155,14 @@ export function CommandMenu() {
     [],
   );
 
-  const filteredItems = React.useMemo(
-    () =>
-      items.filter((item) =>
+  const chats = useChatItems(query);
+  const filteredItems = React.useMemo(() => {
+    const matching = (candidates: CommandMenuItemDefinition[]) =>
+      candidates.filter((item) =>
         matchesQuery({ item, query, translate: (key) => t(key) }),
-      ),
-    [items, query, t],
-  );
+      );
+    return [...matching(items), ...matching(chats).slice(0, MAX_CHATS)];
+  }, [items, chats, query, t]);
 
   React.useEffect(() => {
     setActiveIndex((currentIndex) => {

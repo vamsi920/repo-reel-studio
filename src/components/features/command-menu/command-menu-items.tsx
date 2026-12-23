@@ -55,7 +55,11 @@ export const COMMAND_MENU_ROUTE = {
   usage: "/usage",
 } as const;
 
-export type CommandMenuGroupId = "navigation" | "settings" | "actions";
+export type CommandMenuGroupId =
+  | "navigation"
+  | "settings"
+  | "actions"
+  | "chats";
 export type CommandMenuItemId =
   | "new-chat"
   | "customize"
@@ -81,7 +85,8 @@ export type CommandMenuItemId =
   | "onboarding-agent"
   | "start-tutorial"
   | "ai-guide"
-  | "toggle-sidebar";
+  | "toggle-sidebar"
+  | `chat-${string}`;
 
 export interface CommandMenuItemDefinition {
   id: CommandMenuItemId;
@@ -102,12 +107,14 @@ export const COMMAND_MENU_GROUP_LABELS: Record<CommandMenuGroupId, I18nKey> = {
   navigation: I18nKey.COMMAND_MENU$GROUP_NAVIGATION,
   settings: I18nKey.COMMAND_MENU$GROUP_SETTINGS,
   actions: I18nKey.COMMAND_MENU$GROUP_ACTIONS,
+  chats: I18nKey.COMMAND_MENU$GROUP_CHATS,
 };
 
 export const COMMAND_MENU_GROUP_ORDER: CommandMenuGroupId[] = [
   "navigation",
   "settings",
   "actions",
+  "chats",
 ];
 
 /**

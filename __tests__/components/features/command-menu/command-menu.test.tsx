@@ -7,6 +7,7 @@ import {
   CommandMenuTrigger,
 } from "#/components/features/command-menu";
 import { COMMAND_MENU_ROUTE } from "#/components/features/command-menu/command-menu-items";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { useCommandMenuStore } from "#/stores/command-menu-store";
 import { useSidebarStore } from "#/stores/sidebar-store";
 import { useTutorialStore } from "#/components/features/tutorial/tutorial-store";
@@ -195,5 +196,40 @@ describe("CommandMenuTrigger", () => {
     expect(
       await screen.findByRole("combobox", { name: SEARCH_LABEL_KEY }),
     ).toBeInTheDocument();
+  });
+});
+
+// @spec BF-508 — an older chat could not be found by its name
+describe("CommandMenu - chats", () => {
+  const chat = (id: string, title: string) => ({
+    id,
+    title,
+    updated_at: "2026-12-23T18:00:00Z",
+    selected_repository: null,
+  });
+
+  it("finds a chat by its name and opens it", async () => {
+    const search = vi
+      .spyOn(AgentServerConversationService, "searchConversations")
+      .mockResolvedValue({
+        items: [chat("one", "Fix filenamify"), chat("two", "Kanban board")],
+        next_page_id: null,
+      } as never);
+    useCommandMenuStore.getState().open();
+    const { navigate } = renderCommandMenu();
+    expect(search).not.toHaveBeenCalled();
+
+    await userEvent.type(
+      await screen.findByRole("combobox", { name: SEARCH_LABEL_KEY }),
+      "filenam",
+    );
+    const option = await screen.findByRole("option", {
+      name: /Fix filenamify/,
+    });
+    expect(screen.queryByText("Kanban board")).not.toBeInTheDocument();
+    await userEvent.click(option);
+
+    expect(navigate).toHaveBeenCalledWith("/conversations/one");
+    search.mockRestore();
   });
 });
