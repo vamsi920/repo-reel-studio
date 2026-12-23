@@ -97,6 +97,8 @@ describe("createAutomationGuard", () => {
     enabled = true,
     recovery = {},
     conversationStatus = "finished",
+    working = [],
+    liveCost = 0,
   }: {
     runs: Record<string, unknown>[];
     misc?: Record<string, unknown>;
@@ -104,7 +106,16 @@ describe("createAutomationGuard", () => {
     enabled?: boolean;
     recovery?: Record<string, unknown>;
     conversationStatus?: string;
+    /** Conversations that are working right now, and what each has spent. */
+    working?: Record<string, unknown>[];
+    liveCost?: number;
   }) {
+    const automation = {
+      id: "auto-1",
+      name: "Nightly fix",
+      enabled,
+      last_triggered_at: minutesAgo(5),
+    };
     const calls: { method: string; url: string; body?: unknown }[] = [];
     const desktop: string[] = [];
     const reply = (data: unknown, status = 200) => ({
@@ -126,14 +137,7 @@ describe("createAutomationGuard", () => {
         return reply({ misc_settings: misc });
       if (url.includes("/api/automation/v1?"))
         return reply({
-          automations: [
-            {
-              id: "auto-1",
-              name: "Nightly fix",
-              enabled,
-              last_triggered_at: minutesAgo(5),
-            },
-          ],
+          automations: [automation],
         });
       if (url.includes("/auto-1/runs?")) return reply({ runs });
       if (url.includes("/events/search"))
@@ -145,6 +149,14 @@ describe("createAutomationGuard", () => {
               llm_message: { content: [{ type: "text", text: report }] },
             },
           ],
+        });
+      if (url.includes("/api/conversations/search?"))
+        return reply({ items: working });
+      if (url === "http://agent/api/conversations/c-live")
+        return reply({
+          stats: {
+            usage_to_metrics: { default: { accumulated_cost: liveCost } },
+          },
         });
       if (url === "http://agent/api/conversations/c1")
         return reply({ execution_status: conversationStatus });
@@ -165,7 +177,7 @@ describe("createAutomationGuard", () => {
       },
       alertWebhookEnv: "",
     });
-    return { guard, calls, desktop };
+    return { guard, calls, desktop, automation };
   }
 
   it("alerts once for a run that completed but reported RESULT: FAILED", async () => {
@@ -316,6 +328,71 @@ describe("createAutomationGuard", () => {
         },
       },
     });
+  });
+
+  it("counts a live run, which does not know its conversation yet, against the budget", async () => {
+    const { guard, calls } = setup({
+      runs: [
+        {
+          id: "run-1",
+          status: "RUNNING",
+          conversation_id: null,
+          cost: null,
+          created_at: minutesAgo(5),
+        },
+      ],
+      misc: {
+        automation_policies: {
+          alerts: { on: "off" },
+          automations: { "auto-1": { daily_budget_usd: 1 } },
+        },
+      },
+      working: [{ id: "c-live", tags: { automationrunid: "run-1" } }],
+      liveCost: 1.2,
+    });
+    await guard.tick();
+    expect(
+      calls
+        .filter((c) => c.method !== "GET")
+        .map((c) => `${c.method} ${c.url}`),
+    ).toEqual(
+      expect.arrayContaining([
+        "POST http://auto/api/automation/v1/runs/run-1/cancel",
+        "PATCH http://auto/api/automation/v1/auto-1",
+      ]),
+    );
+  });
+
+  it("still counts that run after cancelling it: the pause is not lifted on the next tick", async () => {
+    const run: Record<string, unknown> = {
+      id: "run-1",
+      status: "RUNNING",
+      conversation_id: null,
+      cost: null,
+      created_at: minutesAgo(5),
+    };
+    const working = [{ id: "c-live", tags: { automationrunid: "run-1" } }];
+    const misc: Record<string, unknown> = {
+      automation_policies: {
+        alerts: { on: "off" },
+        automations: { "auto-1": { daily_budget_usd: 1 } },
+      },
+    };
+    const { guard, calls, automation } = setup({
+      runs: [run],
+      misc,
+      working,
+      liveCost: 1.2,
+    });
+    await guard.tick();
+    // What the service and the settings hold after that tick.
+    run.status = "CANCELLED";
+    working.length = 0;
+    automation.enabled = false;
+    misc.automation_guard = { paused: { "auto-1": { reason: "budget" } } };
+    calls.length = 0;
+    await guard.tick();
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
   });
 
   it("turns a guard-paused automation back on once it is under budget", async () => {

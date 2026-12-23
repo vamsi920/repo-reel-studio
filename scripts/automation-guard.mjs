@@ -55,6 +55,7 @@ import {
   readRunsSince,
 } from "./automation-guard-policy.mjs";
 import { MAX_ATTEMPTS } from "./automation-run-recovery.mjs";
+import { readWorkingRunConversations } from "./automation-run-stopper.mjs";
 
 export { decide, windowSpend } from "./automation-guard-policy.mjs";
 
@@ -62,6 +63,9 @@ export { decide, windowSpend } from "./automation-guard-policy.mjs";
 const ALERT_RUNS = 50;
 const QUIET_AFTER_MS = 2 * 60 * 60 * 1000;
 const MAX_CANCELLED_NOTES = 200;
+/** The budget looks back a day; a run is first seen a little after it began. */
+const KEEP_LIVE_RUNS_MS = 25 * 60 * 60 * 1000;
+
 /** How long a resumed conversation may take to report that it is running. */
 const RESUME_SETTLE_MS = 30 * 1000;
 
@@ -238,6 +242,18 @@ export function createAutomationGuard({
   // tick. `alerted` is the list older versions wrote.
   guardState.alertedRuns ??= {};
 
+  /**
+   * Runs seen at work: their conversation and what it had spent when last
+   * read. @type {Record<string, { conversationId: string, cost: number, at: number }>}
+   */
+  guardState.liveRuns ??= {};
+
+  function forgetOldLiveRuns() {
+    for (const [id, { at }] of Object.entries(guardState.liveRuns)) {
+      if (now() - at > KEEP_LIVE_RUNS_MS) delete guardState.liveRuns[id];
+    }
+  }
+
   function wasAlerted(automationId, runId) {
     return (
       guardState.alerted?.includes(runId) ||
@@ -376,17 +392,38 @@ export function createAutomationGuard({
   async function enforce(automation, runs, policy, notes, alerts) {
     const liveCosts = {};
     if (policy?.daily_budget_usd != null) {
+      // A live run does not know its conversation yet; the conversation
+      // knows its run. Without this a run was only counted once it ended.
+      const working = runs.some((run) => ACTIVE.has(run.status))
+        ? await readWorkingRunConversations(request, agentUrl)
+        : new Map();
       for (const run of runs) {
         // The service never updates the cost of a FAILED run, so what a
         // resumed one goes on to spend is only known by its conversation.
         // The last amount seen is kept: the conversation can be deleted.
         const resumed = state.resumedRuns?.[run.id];
-        if (!run.conversation_id || !(ACTIVE.has(run.status) || resumed))
+        // Neither does it book what a cancelled or timed-out run spent, or
+        // which conversation spent it: forgotten, the budget looked unspent
+        // and the automation was switched on again right after its pause.
+        const known = guardState.liveRuns[run.id];
+        const conversationId =
+          run.conversation_id ??
+          working.get(run.id)?.id ??
+          known?.conversationId;
+        const unbooked = !!known && run.cost == null;
+        if (!conversationId || !(ACTIVE.has(run.status) || resumed || unbooked))
           continue;
-        const cost = (await liveCost(run.conversation_id)) ?? resumed?.cost;
+        const cost =
+          (await liveCost(conversationId)) ?? resumed?.cost ?? known?.cost;
         if (cost == null) continue;
         liveCosts[run.id] = cost;
         if (resumed) resumed.cost = cost;
+        if (ACTIVE.has(run.status) || unbooked)
+          guardState.liveRuns[run.id] = {
+            conversationId,
+            cost,
+            at: known?.at ?? now(),
+          };
       }
     }
     const { cancel, pause } = decide(policy, runs, liveCosts, now());
@@ -406,7 +443,14 @@ export function createAutomationGuard({
         if (/-> 409/.test(error.message)) continue;
         throw error;
       }
-      cancelledNotes[runId] = { reason, at, automation_id: automation.id };
+      cancelledNotes[runId] = {
+        reason,
+        at,
+        automation_id: automation.id,
+        ...(liveCosts[runId] != null
+          ? { spent_usd: Number(liveCosts[runId].toFixed(4)) }
+          : {}),
+      };
       log.log(
         `[automation-guard] cancelled run ${runId.slice(0, 8)} of "${automation.name}" (${reason})`,
       );
@@ -521,6 +565,7 @@ export function createAutomationGuard({
           cancelled: { ...cancelled, ...pruneCancelled(notes, cancelled) },
         });
       }
+      forgetOldLiveRuns();
       save();
     } catch (error) {
       log.error(`[automation-guard] ${error.message}`);

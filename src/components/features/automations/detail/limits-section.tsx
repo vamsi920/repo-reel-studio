@@ -61,11 +61,18 @@ export function LimitsSection({ automationId }: LimitsSectionProps) {
     setOneAtATime(!!policy?.skip_overlapping_runs);
   }, [loaded, automationId]);
 
-  // As of when the runs were fetched, which keeps render pure.
-  const spent = useMemo(
-    () => windowSpend(runs ?? [], {}, dataUpdatedAt).spent,
-    [runs, dataUpdatedAt],
-  );
+  // As of when the runs were fetched, which keeps render pure. The service
+  // books nothing for a cancelled run; the guard noted what it had spent.
+  const cancelled = data?.guard.cancelled;
+  const spent = useMemo(() => {
+    const noted = Object.fromEntries(
+      Object.entries(cancelled ?? {}).map(([id, note]) => [
+        id,
+        note?.spent_usd ?? 0,
+      ]),
+    );
+    return windowSpend(runs ?? [], noted, dataUpdatedAt).spent;
+  }, [runs, cancelled, dataUpdatedAt]);
 
   const handleSave = () => {
     const budgetValue = budget.trim() === "" ? null : Number(budget);

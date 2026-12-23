@@ -40,7 +40,13 @@ export interface GuardNotes {
   >;
   cancelled?: Record<
     string,
-    { reason: GuardCancelReason; at: string; automation_id: string } | null
+    {
+      reason: GuardCancelReason;
+      at: string;
+      automation_id: string;
+      /** What the run had spent by then; its own record never says. */
+      spent_usd?: number;
+    } | null
   >;
 }
 

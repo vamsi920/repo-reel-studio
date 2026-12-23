@@ -21,8 +21,9 @@
  * the app's forms, runs automation-run-recovery.mjs, which resumes runs
  * that died on a transient LLM error (429 / quota / overloaded), and
  * automation-guard.mjs, which enforces spend caps, rate limits and overlap
- * policies and sends failure alerts, and bot-check-ins.mjs, which wakes Neo
- * Bots on the schedule their owner chose.
+ * policies and sends failure alerts, automation-run-stopper.mjs, which ends
+ * the work of runs that were cancelled or timed out, and bot-check-ins.mjs,
+ * which wakes Neo Bots on the schedule their owner chose.
  *
  * Dependency-free (node: builtins only) so it ships in the Docker image and
  * the desktop app unchanged. It never throws out of the loop: a GitHub or
@@ -53,6 +54,7 @@ import {
 import { createAutomationGuard } from "./automation-guard.mjs";
 import { createBotCheckIns } from "./bot-check-ins.mjs";
 import { createRunRecovery } from "./automation-run-recovery.mjs";
+import { createRunStopper } from "./automation-run-stopper.mjs";
 
 export { CI_SOURCE, repoSlug };
 const GITHUB_API = "https://api.github.com";
@@ -637,6 +639,16 @@ export function createBridge(
     log,
   });
 
+  // After the guard, so the runs it cancels stop working on the same tick.
+  const runStopper = createRunStopper({
+    automationUrl,
+    agentUrl,
+    key,
+    state,
+    fetchImpl,
+    log,
+  });
+
   // Neo Bots that asked for check-ins are woken here, app open or not.
   const botCheckIns = createBotCheckIns({
     agentUrl,
@@ -707,6 +719,7 @@ export function createBridge(
     await backfillAutomations();
     await recovery.tick();
     await guard.tick();
+    await runStopper.tick();
     await botCheckIns.tick();
     if (!secret) {
       log.error(

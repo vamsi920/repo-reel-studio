@@ -186,7 +186,7 @@ COPY vendor/agentops/ /opt/agent-canvas/vendor/agentops/
 # the bridge a container has no way to receive GitHub events, so GitHub- and
 # CI-triggered automations never fire; recovery resumes runs that die on a
 # transient LLM error.
-COPY scripts/github-event-bridge.mjs scripts/automation-run-recovery.mjs scripts/automation-guard.mjs scripts/automation-guard-policy.mjs scripts/bot-check-ins.mjs scripts/automation-delivery-contract.mjs scripts/automation-event-trigger.mjs /opt/agent-canvas/scripts/
+COPY scripts/automation-schedule-fixes.py scripts/github-event-bridge.mjs scripts/automation-run-recovery.mjs scripts/automation-guard.mjs scripts/automation-guard-policy.mjs scripts/automation-run-stopper.mjs scripts/bot-check-ins.mjs scripts/automation-delivery-contract.mjs scripts/automation-event-trigger.mjs /opt/agent-canvas/scripts/
 
 # Per-person access on a shared host (NEO_MULTI_USER=1, see AGENTS.md).
 COPY scripts/agent-access/ /opt/agent-canvas/scripts/agent-access/
