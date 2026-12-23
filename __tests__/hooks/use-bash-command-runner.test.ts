@@ -46,6 +46,45 @@ class MockWebSocket {
 }
 
 describe("useBashCommandRunner", () => {
+  it("never takes another panel's command for its own", async () => {
+    vi.stubGlobal("WebSocket", MockWebSocket);
+    const { result, unmount } = renderHook(() =>
+      useBashCommandRunner(
+        "https://runtime.example.com/api/conversations/conv-1",
+        null,
+        true,
+      ),
+    );
+    const socket = MockWebSocket.instance!;
+    socket.open();
+    const branch = result.current("git branch", "/workspace", 10);
+    const remote = result.current("git remote", "/workspace", 10);
+
+    // The server sends every command of every panel, tab and chat to all.
+    const finish = (
+      id: string,
+      command: string,
+      stdout: string,
+      cwd = "/workspace",
+    ) => {
+      socket.receive({ kind: "BashCommand", id, command, cwd });
+      socket.receive({
+        kind: "BashOutput",
+        command_id: id,
+        stdout,
+        exit_code: 0,
+      });
+    };
+    finish("files", "find . -type f", "./links.db");
+    finish("elsewhere", "git branch", "other-project", "/other");
+    finish("remote", "git remote", "origin");
+    finish("branch", "git branch", "main");
+
+    expect((await branch).stdout).toBe("main");
+    expect((await remote).stdout).toBe("origin");
+    unmount();
+  });
+
   afterEach(() => {
     MockWebSocket.instance = null;
     vi.unstubAllGlobals();
@@ -76,7 +115,7 @@ describe("useBashCommandRunner", () => {
       JSON.stringify({ command: "pwd", cwd: "/workspace", timeout: 30 }),
     ]);
 
-    socket.receive({ kind: "BashCommand", id: "command-1" });
+    socket.receive({ kind: "BashCommand", id: "command-1", command: "pwd" });
     socket.receive({
       kind: "BashOutput",
       command_id: "command-1",
@@ -115,7 +154,11 @@ describe("useBashCommandRunner", () => {
       }),
     ]);
 
-    socket.receive({ kind: "BashCommand", id: "command-1" });
+    socket.receive({
+      kind: "BashCommand",
+      id: "command-1",
+      command: "git status",
+    });
     socket.receive({
       kind: "BashOutput",
       command_id: "command-1",

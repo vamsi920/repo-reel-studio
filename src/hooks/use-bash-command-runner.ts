@@ -9,17 +9,15 @@ import type { CommandResult } from "#/api/runtime-service/agent-server-runtime-s
 import { sendWebSocketAuth } from "#/utils/websocket-auth";
 import { buildBashWebSocketUrl } from "#/utils/websocket-url";
 
-interface WaitingCommand {
+interface PendingCommand {
   command: string;
   cwd: string;
-  timeout: number;
   resolve: (result: CommandResult) => void;
   reject: (error: Error) => void;
 }
 
-interface PendingCommand {
-  resolve: (result: CommandResult) => void;
-  reject: (error: Error) => void;
+interface WaitingCommand extends PendingCommand {
+  timeout: number;
 }
 
 interface ActiveCommand extends PendingCommand {
@@ -51,9 +49,11 @@ function isBashError(event: BashEvent): event is BashError {
  * executes a bash command and returns a Promise that resolves when the
  * final `BashOutput` (non-null `exit_code`) arrives.
  *
- * Commands are correlated using a FIFO queue: each `BashCommand` echo
- * received from the server is paired with the oldest outstanding request in
- * the queue, and subsequent `BashOutput` events are matched by `command_id`.
+ * The server sends every command to every open socket, so an echo may belong
+ * to another panel, tab or chat (a file listing once showed up as the branch
+ * name). Each `BashCommand` echo is paired with the oldest outstanding request
+ * for the same command in the same folder, and subsequent `BashOutput` events
+ * are matched by `command_id`.
  *
  * Commands are buffered until the socket's open handler sends authentication.
  */
@@ -88,7 +88,7 @@ export function useBashCommandRunner(
         resolve,
         reject,
       } of waitingQueueRef.current) {
-        pendingQueueRef.current.push({ resolve, reject });
+        pendingQueueRef.current.push({ command, cwd, resolve, reject });
         ws.send(JSON.stringify({ command, cwd, timeout }));
       }
       waitingQueueRef.current = [];
@@ -103,9 +103,13 @@ export function useBashCommandRunner(
       }
 
       if (isBashCommand(data)) {
-        // Associate the next pending request with the server-assigned command_id
-        const pending = pendingQueueRef.current.shift();
-        if (pending) {
+        const { command, cwd } = data;
+        const index = pendingQueueRef.current.findIndex(
+          (request) =>
+            request.command === command && (!cwd || request.cwd === cwd),
+        );
+        if (index >= 0) {
+          const [pending] = pendingQueueRef.current.splice(index, 1);
           activeCommandsRef.current.set(data.id, {
             ...pending,
             stdout: [],
@@ -185,7 +189,7 @@ export function useBashCommandRunner(
             reject,
           });
         } else {
-          pendingQueueRef.current.push({ resolve, reject });
+          pendingQueueRef.current.push({ command, cwd, resolve, reject });
           ws.send(JSON.stringify({ command, cwd, timeout }));
         }
       }),
