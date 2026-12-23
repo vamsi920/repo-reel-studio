@@ -128,7 +128,7 @@ export function RagHome() {
   return (
     <div
       data-testid="rag-home"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 md:pb-16"
     >
       <RagPageHeader>
         {available ? (
@@ -175,14 +175,14 @@ export function RagHome() {
 
       <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {(collections.data ?? []).map((collection) => (
-          <li key={collection.id}>
+          <li key={collection.id} className="min-w-0">
             <button
               type="button"
               data-testid="rag-collection-card"
               onClick={() => navigate(`${RAG_BASE_PATH}/${collection.id}`)}
               className={`${ragCardClassName} flex h-full w-full flex-col gap-2 text-left hover:border-[var(--primary-500)]`}
             >
-              <span className="text-base font-medium text-[var(--text-primary)]">
+              <span className="max-w-full break-words text-base font-medium text-[var(--text-primary)]">
                 {collection.name}
               </span>
               {collection.description ? (

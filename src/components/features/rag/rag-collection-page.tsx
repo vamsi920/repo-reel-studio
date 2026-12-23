@@ -17,6 +17,7 @@ import {
   ragMutedClassName,
   ragSecondaryButtonClassName,
 } from "./rag-shared";
+import { keepActiveTabVisible } from "#/utils/keep-active-tab-visible";
 
 export const RAG_TABS = ["sources", "ask", "quality", "connect"] as const;
 export type RagTab = (typeof RAG_TABS)[number];
@@ -54,7 +55,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
   return (
     <div
       data-testid="rag-collection-page"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 [&>*]:shrink-0"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 md:pb-16 [&>*]:shrink-0"
     >
       <button
         type="button"
@@ -130,6 +131,7 @@ export function RagCollectionPage({ collectionId }: { collectionId: string }) {
           ) : null}
           <ErrorNote error={error} />
           <div
+            ref={keepActiveTabVisible}
             role="tablist"
             className="flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border-color)]"
           >

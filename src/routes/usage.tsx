@@ -22,6 +22,7 @@ import {
 } from "#/components/features/usage/usage-workspace-select";
 import { useRealUsageRealtime } from "#/hooks/use-real-usage-realtime";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
+import { keepActiveTabVisible } from "#/utils/keep-active-tab-visible";
 
 const TABS = [
   { id: "overview", labelKey: I18nKey.USAGE$TAB_OVERVIEW },
@@ -104,7 +105,7 @@ export default function UsageRoute() {
   return (
     <div
       data-testid="usage-route"
-      className="flex h-full flex-col gap-6 overflow-y-auto p-4 md:p-6"
+      className="flex h-full flex-col gap-6 overflow-y-auto p-4 md:p-6 md:pb-16"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -122,6 +123,7 @@ export default function UsageRoute() {
       </header>
 
       <div
+        ref={keepActiveTabVisible}
         role="tablist"
         aria-label={t(I18nKey.USAGE$PAGE_TITLE)}
         className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border-color)] [&>*]:shrink-0"

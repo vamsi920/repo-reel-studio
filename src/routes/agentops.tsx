@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { useAgentOpsWorkspaceActivity } from "#/hooks/use-agentops-workspace-activity";
+import { keepActiveTabVisible } from "#/utils/keep-active-tab-visible";
 
 /**
  * AgentOps Control Tower.
@@ -56,7 +57,7 @@ function AgentOpsScreen() {
   return (
     <main
       data-testid="agentops-screen"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 md:pb-16"
     >
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
@@ -70,7 +71,10 @@ function AgentOpsScreen() {
         </p>
       </header>
 
-      <nav className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border-color)]">
+      <nav
+        ref={keepActiveTabVisible}
+        className="flex shrink-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-[var(--border-color)]"
+      >
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}

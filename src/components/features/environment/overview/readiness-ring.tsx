@@ -39,7 +39,7 @@ export function ReadinessRing({
     <div
       data-testid="readiness-ring"
       data-score={clamped}
-      className="flex items-center gap-5"
+      className="flex flex-wrap items-center gap-5"
     >
       <div className="relative" style={{ width: SIZE, height: SIZE }}>
         <svg
@@ -86,7 +86,7 @@ export function ReadinessRing({
         </div>
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
         <span className="ame-eyebrow">
           {t(I18nKey.ENVIRONMENT$READINESS_EYEBROW)}
         </span>

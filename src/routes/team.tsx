@@ -14,6 +14,7 @@ import {
   teamMutedTextClassName,
 } from "#/components/features/teams/team-labels";
 import { cn } from "#/utils/utils";
+import { keepActiveTabVisible } from "#/utils/keep-active-tab-visible";
 
 /** What every team tab receives from this layout. */
 export interface TeamOutletContext {
@@ -119,7 +120,10 @@ function TeamScreen() {
     };
     body = (
       <>
-        <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]">
+        <nav
+          ref={keepActiveTabVisible}
+          className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]"
+        >
           {TABS.map((tab) => (
             <NavLink
               key={tab.to}
@@ -149,7 +153,7 @@ function TeamScreen() {
   return (
     <main
       data-testid="team-screen"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 md:pb-16"
     >
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">

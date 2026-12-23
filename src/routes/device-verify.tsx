@@ -63,7 +63,7 @@ export default function DeviceVerify() {
 
   if (verificationResult) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full mx-auto p-6 bg-card rounded-lg shadow-lg">
           <div className="text-center">
             <div
@@ -114,7 +114,7 @@ export default function DeviceVerify() {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+                className="px-4 py-2 bg-primary text-[var(--oh-color-base)] rounded-md hover:bg-primary/90"
               >
                 {t(I18nKey.DEVICE$TRY_AGAIN)}
               </button>
@@ -127,7 +127,7 @@ export default function DeviceVerify() {
 
   if (isProcessing) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full mx-auto p-6 bg-card rounded-lg shadow-lg">
           <div className="text-center">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-4" />
@@ -191,7 +191,7 @@ export default function DeviceVerify() {
 
   if (isAuthed && !userCode) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="max-w-md w-full mx-auto p-6 bg-card rounded-lg shadow-lg">
           <H1 className="text-2xl mb-4 text-center">
             {t(I18nKey.DEVICE$AUTHORIZATION_TITLE)}
@@ -218,7 +218,7 @@ export default function DeviceVerify() {
             </div>
             <button
               type="submit"
-              className="w-full px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90"
+              className="w-full px-4 py-2 bg-primary text-[var(--oh-color-base)] rounded-md hover:bg-primary/90"
             >
               {t(I18nKey.DEVICE$CONTINUE)}
             </button>
@@ -230,7 +230,7 @@ export default function DeviceVerify() {
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white mx-auto mb-4" />
           <p className="text-muted-foreground">
@@ -242,7 +242,7 @@ export default function DeviceVerify() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="max-w-md w-full mx-auto p-6 bg-card rounded-lg shadow-lg text-center">
         <H1 className="text-2xl mb-4">{t(I18nKey.DEVICE$AUTH_REQUIRED)}</H1>
         <p className="text-muted-foreground">

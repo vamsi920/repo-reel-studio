@@ -3,6 +3,7 @@ import { PlugZap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
+import { keepActiveTabVisible } from "#/utils/keep-active-tab-visible";
 
 /**
  * Environment.
@@ -51,7 +52,7 @@ function EnvironmentScreen() {
   return (
     <main
       data-testid="environment-screen"
-      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6"
+      className="flex h-full min-h-0 flex-col gap-4 overflow-y-auto p-4 md:p-6 md:pb-16"
     >
       <header className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
@@ -65,7 +66,10 @@ function EnvironmentScreen() {
         </p>
       </header>
 
-      <nav className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]">
+      <nav
+        ref={keepActiveTabVisible}
+        className="flex gap-1 overflow-x-auto border-b border-[var(--border-color)]"
+      >
         {TABS.map((tab) => (
           <NavLink
             key={tab.to}

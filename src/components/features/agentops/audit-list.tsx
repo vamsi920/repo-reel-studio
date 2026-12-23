@@ -104,7 +104,7 @@ export function AuditList({
               {ACTION_ICONS[record.action] ?? <Flag size={14} />}
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm text-[var(--text-primary)]">
+              <span className="break-words text-sm text-[var(--text-primary)] [overflow-wrap:anywhere]">
                 {auditSummaryText(record.summary, t)}
               </span>
               <span className="text-xs text-[var(--text-tertiary)]">
