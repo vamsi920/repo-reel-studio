@@ -105,6 +105,30 @@ describe("OnboardingDock", () => {
     );
   });
 
+  it("sits in the empty phone top bar, not on top of page buttons", () => {
+    // At the bottom it covered "Install", "Connect" and "View all" on nearly
+    // every page of a phone.
+    renderDock("/plugins");
+    const trigger = screen.getByTestId("onboarding-dock-trigger");
+    expect(trigger).toHaveClass("max-md:top-0.5", "max-md:bottom-auto");
+    cleanup();
+    act(() => {
+      useOnboardingCopilotStore.getState().requestCredentials({
+        requestId: "linear:default",
+        capability: "issue-tracker",
+        providerId: "linear",
+        instanceKey: "default",
+        fields: ["apiKey"],
+      });
+    });
+    // A chat has its own header in that place.
+    renderDock("/conversations/abc");
+    expect(screen.getByTestId("onboarding-dock-trigger")).not.toHaveClass(
+      "max-md:top-0.5",
+    );
+    act(() => useOnboardingCopilotStore.getState().clearCredentialRequest());
+  });
+
   it("flags a pending credential request on the trigger", () => {
     act(() => {
       useOnboardingCopilotStore.getState().requestCredentials({

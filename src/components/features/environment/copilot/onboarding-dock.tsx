@@ -99,9 +99,12 @@ export function OnboardingDock() {
   const testStudio = new RegExp(`^${buildAgentCanvasPath("/testing")}/[^/]+$`);
   if (!pending && testStudio.test(location.pathname)) return null;
 
-  // On a phone the chat composer fills the bottom edge, so the launcher sat
-  // on top of it next to the send button.
-  const coversComposer = !pending && isConversationPagePath(location.pathname);
+  // On a phone the launcher sits in the empty end of the 48px top bar, left of
+  // the tutorial icon: at the bottom it covered the buttons of nearly every
+  // page. A chat has its own header there and its composer fills the bottom
+  // edge, so in a chat it only shows for a pending credential request.
+  const isChatPage = isConversationPagePath(location.pathname);
+  const coversComposer = !pending && isChatPage;
 
   return (
     <>
@@ -126,6 +129,8 @@ export function OnboardingDock() {
           // silently hidden behind it.
           pending ? "z-[65]" : "z-40",
           coversComposer && "max-md:hidden",
+          !isChatPage &&
+            "max-md:bottom-auto max-md:right-10 max-md:top-0.5 max-md:border-transparent max-md:bg-transparent max-md:shadow-none",
         )}
       >
         <Sparkles size={14} aria-hidden className="text-[var(--primary-500)]" />
@@ -163,6 +168,7 @@ export function OnboardingDock() {
               "flex-col gap-3 overflow-y-auto rounded-[var(--radius-lg)]",
               "border border-[var(--border-color)] bg-[var(--background-primary)] p-4",
               "shadow-[var(--shadow-lg)]",
+              !isChatPage && "max-md:bottom-auto max-md:top-14",
               // Same tour-precedence reasoning as the trigger button above.
               pending ? "z-[65]" : "z-40",
             )}
