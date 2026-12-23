@@ -16,6 +16,9 @@ const ALLOWED_AD_HOC_HTTP_FILES = new Set([
   // Neo-owned companion service, not the agent-server this guard protects.
   // It has no generated SDK client — see AGENTS.md, "AgentOps Control Tower".
   "api/agentops-service/agentops-service.api.ts",
+  // POST /api/neo-preview is answered by the hosted gateway itself
+  // (scripts/agent-access/gateway.mjs), not by the agent-server.
+  "api/app-preview.ts",
 ]);
 
 function collectSourceFiles(dir: string): string[] {

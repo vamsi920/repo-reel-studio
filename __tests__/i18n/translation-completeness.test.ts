@@ -163,6 +163,7 @@ describe("translation.json", () => {
     // Words that really are spelled the same in these languages.
     const sameIn: Record<string, string[]> = {
       Name: ["de"],
+      Chats: ["de", "es"],
       Dashboard: ["de"],
       Tokens: ["ca", "de", "es", "fr", "pt"],
       Prompt: ["de", "it", "pt"],

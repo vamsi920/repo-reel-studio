@@ -32,6 +32,7 @@ vi.mock("#/api/agent-server-config", () => ({
   getAgentServerWorkingDir: vi.fn(() => "workspace/project"),
   shouldLoadPublicSkills: vi.fn(() => true),
   syncBakedSessionApiKey: vi.fn(),
+  usesUserSessions: vi.fn(() => false),
 }));
 vi.mock("#/api/agent-server-compatibility", () => ({
   // The real local stack advertises every tool (browser included).
