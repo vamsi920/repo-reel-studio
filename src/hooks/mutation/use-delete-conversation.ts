@@ -5,6 +5,7 @@ import { removeConversationScratchWorkspaces } from "#/lib/teams/scratch-workspa
 import { useEventStore } from "#/stores/use-event-store";
 import { getHttpResponseStatus } from "#/utils/api-error-message";
 import { clearConversationLocalStorage } from "#/utils/conversation-local-storage";
+import { editConversationListCache } from "#/lib/conversation-list-cache";
 import { removeConversationFromLists } from "./conversation-mutation-utils";
 
 /** Deletes under way, so a second confirm joins the first one's request. */
@@ -53,6 +54,34 @@ export const useDeleteConversation = () => {
   return useMutation({
     mutationFn: (variables: { conversationId: string }) =>
       deleteOnce(variables.conversationId),
+    // The server answers only once a running chat's current step ends, which
+    // can take minutes (BF-406). The row goes at once; a failed delete puts
+    // the lists back as they were.
+    onMutate: async ({ conversationId }) => {
+      // A second confirm joins the first delete; only the first one may
+      // restore the lists, or it would restore them without the row.
+      if (deletionsInFlight.has(conversationId)) return undefined;
+      const lists = { queryKey: ["user", "conversations"] };
+      await queryClient.cancelQueries(lists);
+      const shown = queryClient.getQueriesData(lists);
+      let remembered: Parameters<
+        Parameters<typeof editConversationListCache>[0]
+      >[0] = [];
+      editConversationListCache((items) => {
+        remembered = items;
+        return items;
+      });
+      removeConversationFromLists(queryClient, conversationId);
+      return { shown, remembered };
+    },
+    onError: (_error, _variables, context) => {
+      if (!context) return;
+      context.shown.forEach(([key, data]) =>
+        queryClient.setQueryData(key, data),
+      );
+      const { remembered } = context;
+      if (remembered.length > 0) editConversationListCache(() => remembered);
+    },
     onSuccess: async (_, { conversationId }) => {
       clearConversationLocalStorage(conversationId);
       // A studio reads its chat from these caches and would go on showing the

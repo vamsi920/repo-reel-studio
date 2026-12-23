@@ -222,6 +222,98 @@ describe("useDeleteConversation", () => {
     ).toEqual(left);
   });
 
+  // BF-406: the server answers a delete only once a running chat's current
+  // step ends, and the row stayed listed until then.
+  it("hides the row at once while the server is still deleting it", async () => {
+    let finish: () => void = () => undefined;
+    vi.spyOn(
+      AgentServerConversationService,
+      "deleteConversation",
+    ).mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const listKey = ["user", "conversations", "paginated", 20, "local", null];
+    const scope = { backendId: "local", orgId: null, owner: "alice" };
+    const items = [{ id: "row" }, { id: "other" }] as AppConversation[];
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(listKey, {
+      pages: [{ items, next_page_id: null }],
+      pageParams: [undefined],
+    });
+    writeConversationListCache(scope, items);
+    const { result } = renderHook(() => useDeleteConversation(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    const deletion = result.current.mutateAsync({ conversationId: "row" });
+
+    await waitFor(() => {
+      const shown = queryClient.getQueryData<{
+        pages: { items: AppConversation[] }[];
+      }>(listKey);
+      expect(shown?.pages[0].items.map((item) => item.id)).toEqual(["other"]);
+    });
+    expect(
+      readConversationListCache(scope)?.pages[0].items.map((item) => item.id),
+    ).toEqual(["other"]);
+    finish();
+    await deletion;
+  });
+
+  it("puts the row back when a delete confirmed twice fails", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    vi.spyOn(
+      AgentServerConversationService,
+      "deleteConversation",
+    ).mockReturnValue(
+      new Promise<void>((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const listKey = ["user", "conversations", "paginated", 20, "local", null];
+    const items = [{ id: "row" }, { id: "other" }] as AppConversation[];
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: false } },
+    });
+    queryClient.setQueryData(listKey, {
+      pages: [{ items, next_page_id: null }],
+      pageParams: [undefined],
+    });
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const first = renderHook(() => useDeleteConversation(), { wrapper });
+    const second = renderHook(() => useDeleteConversation(), { wrapper });
+
+    const one = first.result.current
+      .mutateAsync({ conversationId: "row" })
+      .catch(() => undefined);
+    await waitFor(() =>
+      expect(
+        AgentServerConversationService.deleteConversation,
+      ).toHaveBeenCalled(),
+    );
+    const two = second.result.current
+      .mutateAsync({ conversationId: "row" })
+      .catch(() => undefined);
+    fail(new Error("boom"));
+    await Promise.all([one, two]);
+
+    const shown = queryClient.getQueryData<{
+      pages: { items: AppConversation[] }[];
+    }>(listKey);
+    expect(shown?.pages[0].items.map((item) => item.id)).toEqual([
+      "row",
+      "other",
+    ]);
+  });
+
   it("counts a 400 for a conversation that is already gone as deleted", async () => {
     vi.spyOn(
       AgentServerConversationService,
