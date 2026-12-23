@@ -157,6 +157,8 @@ async function suppressAnalytics(page: Page) {
     window.localStorage.setItem("analytics-consent", "false");
     window.localStorage.setItem("openhands-telemetry-consent", "denied");
     window.localStorage.setItem("openhands-telemetry-first-use", "true");
+    // The first-visit tour opens a moment later and covers what is clicked.
+    window.localStorage.setItem("neo-tutorial-seen", "1");
   });
 }
 
