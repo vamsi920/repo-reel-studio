@@ -2387,7 +2387,6 @@
   "KT$LOADING": "リポジトリを読み込み中…",
   "KT$GENERATE": "ナレッジを生成",
   "KT$STARTING": "開始中…",
-  "KT$STATUS": "{{status}}…",
   "KT$VIEW_KNOWLEDGE": "ナレッジを表示",
   "KT$READ": "読む",
   "KT$WATCH_KT": "KTを見る",

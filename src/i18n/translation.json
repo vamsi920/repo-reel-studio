@@ -40595,23 +40595,6 @@
     "tr": "Başlatılıyor…",
     "uk": "Запуск…"
   },
-  "KT$STATUS": {
-    "en": "{{status}}…",
-    "ja": "{{status}}…",
-    "zh-CN": "{{status}}…",
-    "zh-TW": "{{status}}…",
-    "ko-KR": "{{status}}…",
-    "no": "{{status}}…",
-    "ar": "{{status}}…",
-    "de": "{{status}}…",
-    "fr": "{{status}}…",
-    "it": "{{status}}…",
-    "pt": "{{status}}…",
-    "es": "{{status}}…",
-    "ca": "{{status}}…",
-    "tr": "{{status}}…",
-    "uk": "{{status}}…"
-  },
   "KT$VIEW_KNOWLEDGE": {
     "en": "View Knowledge",
     "ja": "ナレッジを表示",

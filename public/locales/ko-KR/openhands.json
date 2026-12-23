@@ -2387,7 +2387,6 @@
   "KT$LOADING": "저장소를 불러오는 중…",
   "KT$GENERATE": "지식 생성",
   "KT$STARTING": "시작하는 중…",
-  "KT$STATUS": "{{status}}…",
   "KT$VIEW_KNOWLEDGE": "지식 보기",
   "KT$READ": "읽기",
   "KT$WATCH_KT": "KT 보기",

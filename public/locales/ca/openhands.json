@@ -2387,7 +2387,6 @@
   "KT$LOADING": "S'estan carregant els repositoris…",
   "KT$GENERATE": "Genera coneixement",
   "KT$STARTING": "S'està iniciant…",
-  "KT$STATUS": "{{status}}…",
   "KT$VIEW_KNOWLEDGE": "Mostra el coneixement",
   "KT$READ": "Llegeix",
   "KT$WATCH_KT": "Mira el KT",

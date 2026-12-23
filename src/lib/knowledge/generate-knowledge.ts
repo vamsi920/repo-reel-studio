@@ -23,6 +23,10 @@ import {
   KT_PAGES_DIR,
 } from "./kt-workspace-export";
 import { resolveAppRoute } from "#/lib/model-routing/app-side";
+import {
+  clearGenerationMark,
+  markGenerationStarted,
+} from "./in-flight-generation";
 
 /** Fire-and-forget, mirrors src/api/workspace-memory/workspace-memory-supabase-sync.ts's
  * queueSupabaseMemorySync pattern — never blocks or fails generation. Both
@@ -136,6 +140,7 @@ export async function generateKnowledge(
     conversationUrl,
     sessionApiKey,
   );
+  if (backendId) markGenerationStarted(backendId, snapshot.repositoryId);
   try {
     // Best-effort: real code-structure evidence from the same analyzer
     // CodeGraph uses, so structure determination isn't guessing from file
@@ -193,5 +198,7 @@ export async function generateKnowledge(
     const message = error instanceof Error ? error.message : String(error);
     store.setError(snapshot.repositoryId, message, attempt);
     displayErrorToast(message);
+  } finally {
+    if (backendId) clearGenerationMark(backendId, snapshot.repositoryId);
   }
 }

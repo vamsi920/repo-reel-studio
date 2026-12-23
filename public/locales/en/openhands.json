@@ -2387,7 +2387,6 @@
   "KT$LOADING": "Loading repositories…",
   "KT$GENERATE": "Generate Knowledge",
   "KT$STARTING": "Starting…",
-  "KT$STATUS": "{{status}}…",
   "KT$VIEW_KNOWLEDGE": "View Knowledge",
   "KT$READ": "Read",
   "KT$WATCH_KT": "Watch KT",

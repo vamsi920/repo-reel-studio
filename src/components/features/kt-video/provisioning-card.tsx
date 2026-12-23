@@ -34,6 +34,10 @@ function stepForStatus(status: DeepWikiTaskStatus): number {
   }
 }
 
+/** The step name to show for a DeepWiki status, never its internal code. */
+export const labelKeyForStatus = (status: DeepWikiTaskStatus) =>
+  STEP_LABEL_KEYS[stepForStatus(status)];
+
 /** Maps the pre-generation provisioning stage and DeepWiki's own real task
  * status onto one fixed 5-step sequence — the only two stages that come
  * before DeepWiki has a task at all are provisioning-side; the rest mirror

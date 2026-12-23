@@ -4,6 +4,8 @@ import { renderWithProviders } from "test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import KtList from "#/routes/kt-list";
 import { useKnowledgeStore } from "#/stores/knowledge-store";
+import { generateKnowledge } from "#/lib/knowledge/generate-knowledge";
+import { markGenerationStarted } from "#/lib/knowledge/in-flight-generation";
 import type { RepoCandidate } from "#/lib/knowledge/connected-repositories";
 
 const connected: RepoCandidate[] = [];
@@ -75,7 +77,10 @@ describe("KtList", () => {
       byRepositoryId: {},
       provisioningByRepositoryId: {},
     });
-    listGeneratedRepositories.mockResolvedValue({ summaries: [], error: false });
+    listGeneratedRepositories.mockResolvedValue({
+      summaries: [],
+      error: false,
+    });
   });
 
   afterEach(() => {
@@ -84,6 +89,58 @@ describe("KtList", () => {
       provisioningByRepositoryId: {},
     });
     vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  // @spec BF-510 — a reload forgot the job, and its result was never saved
+  it("picks a running generation up again after a reload", async () => {
+    const candidate = { ...UNPROVISIONED, workingDir: "/workspace/api" };
+    setConnected(candidate);
+    markGenerationStarted("local", candidate.repositoryId);
+
+    renderWithProviders(<KtList />);
+
+    await waitFor(() => expect(generateKnowledge).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(generateKnowledge).mock.calls[0][0].repositoryId).toBe(
+      candidate.repositoryId,
+    );
+  });
+
+  it("starts nothing by itself for a repository nobody generated", async () => {
+    setConnected({ ...UNPROVISIONED, workingDir: "/workspace/api" });
+
+    renderWithProviders(<KtList />);
+
+    await screen.findByTestId("kt-generate-button");
+    expect(generateKnowledge).not.toHaveBeenCalled();
+  });
+
+  // @spec BF-509 — the button read "determining_structure…"
+  it("names the step instead of showing its internal code", async () => {
+    const candidate = { ...UNPROVISIONED, workingDir: "/workspace/api" };
+    setConnected(candidate);
+    const store = useKnowledgeStore.getState();
+    store.startGenerating(
+      {
+        repositoryId: candidate.repositoryId,
+        owner: "acme",
+        repo: "api",
+        branch: "main",
+        commitSha: "abc123",
+        localPath: "/workspace/api",
+      },
+      null,
+      null,
+    );
+    store.setProgress(candidate.repositoryId, {
+      status: "determining_structure",
+    } as never);
+
+    renderWithProviders(<KtList />);
+
+    const button = await screen.findByTestId("kt-generate-button");
+    expect(button).toHaveTextContent("KT$PROVISIONING_STEP_STRUCTURE");
+    expect(button).not.toHaveTextContent("determining_structure");
   });
 
   it("keeps a failed generation visible on the card", async () => {
@@ -167,8 +224,10 @@ describe("KtList", () => {
   });
 
   it("shows a loading placeholder, not the empty state, until the persisted lookup settles", async () => {
-    let resolveList: (value: { summaries: never[]; error: boolean }) => void =
-      () => {};
+    let resolveList: (value: {
+      summaries: never[];
+      error: boolean;
+    }) => void = () => {};
     listGeneratedRepositories.mockReturnValue(
       new Promise((resolve) => {
         resolveList = resolve;
@@ -240,7 +299,10 @@ describe("KtList", () => {
 
   it("keeps the loading placeholder while conversation history is still loading", async () => {
     connectedLoading = true;
-    listGeneratedRepositories.mockResolvedValue({ summaries: [], error: false });
+    listGeneratedRepositories.mockResolvedValue({
+      summaries: [],
+      error: false,
+    });
 
     renderWithProviders(<KtList />);
 
@@ -298,7 +360,10 @@ describe("KtList", () => {
   // the plain "nothing generated yet" empty state instead of an error.
   it("shows a load-error state, not the generic empty state, when the connected-repositories lookup errors", async () => {
     connectedError = true;
-    listGeneratedRepositories.mockResolvedValue({ summaries: [], error: false });
+    listGeneratedRepositories.mockResolvedValue({
+      summaries: [],
+      error: false,
+    });
 
     renderWithProviders(<KtList />);
 
@@ -321,7 +386,10 @@ describe("KtList", () => {
     );
     expect(listGeneratedRepositories).toHaveBeenCalledTimes(1);
 
-    listGeneratedRepositories.mockResolvedValue({ summaries: [], error: false });
+    listGeneratedRepositories.mockResolvedValue({
+      summaries: [],
+      error: false,
+    });
     await user.click(screen.getByTestId("kt-list-retry"));
 
     expect(connectedRefetch).toHaveBeenCalledTimes(1);
@@ -476,10 +544,7 @@ describe("KtList", () => {
     renderWithProviders(<KtList />);
     await screen.findByTestId("kt-repo-card");
 
-    await user.type(
-      screen.getByTestId("kt-search-input"),
-      "zzz-no-match",
-    );
+    await user.type(screen.getByTestId("kt-search-input"), "zzz-no-match");
 
     expect(await screen.findByTestId("kt-search-no-results")).toHaveTextContent(
       "KT$SEARCH_NO_RESULTS",

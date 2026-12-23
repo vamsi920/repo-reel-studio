@@ -15,7 +15,11 @@ import { useNavigation } from "#/context/navigation-context";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { I18nKey } from "#/i18n/declaration";
 import { OpenRepositoryDialog } from "#/components/features/home/open-repository-dialog";
-import { ProvisioningCard } from "#/components/features/kt-video/provisioning-card";
+import {
+  labelKeyForStatus,
+  ProvisioningCard,
+} from "#/components/features/kt-video/provisioning-card";
+import { wasGenerating } from "#/lib/knowledge/in-flight-generation";
 import type { Branch, GitRepository } from "#/types/git";
 import type { Provider } from "#/types/settings";
 import {
@@ -248,7 +252,7 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
   const errorMessage =
     (state?.status === "error" ? state.error : null) ?? submitError;
 
-  const handleGenerate = async () => {
+  const handleGenerate = async ({ resumed = false } = {}) => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -258,7 +262,8 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
         candidate.conversationUrl,
         candidate.sessionApiKey,
         { startGenerating, setProgress, setReady, setError },
-        (path) => navigate?.(path),
+        // Nobody asked for the page to change when it was only picked up.
+        (path) => !resumed && navigate?.(path),
         {},
         backend.id,
       );
@@ -271,6 +276,18 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
       setIsSubmitting(false);
     }
   };
+
+  // A reload loses the job this page was waiting for: join it again.
+  const shouldResume =
+    !state &&
+    !isReady &&
+    !isSubmitting &&
+    !submitError &&
+    Boolean(candidate.workingDir) &&
+    wasGenerating(backend.id, candidate.repositoryId);
+  useEffect(() => {
+    if (shouldResume) void handleGenerate({ resumed: true });
+  }, [shouldResume]);
 
   return (
     <div
@@ -300,7 +317,7 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
       ) : (
         <button
           type="button"
-          onClick={handleGenerate}
+          onClick={() => void handleGenerate()}
           disabled={isGenerating}
           data-testid="kt-generate-button"
           className="ame-btn-primary ame-btn-sm self-start disabled:cursor-not-allowed disabled:opacity-60"
@@ -313,7 +330,7 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
             >
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
               {state?.progress?.status
-                ? t(I18nKey.KT$STATUS, { status: state.progress.status })
+                ? `${t(labelKeyForStatus(state.progress.status))}…`
                 : t(I18nKey.KT$STARTING)}
             </span>
           ) : (

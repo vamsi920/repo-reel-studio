@@ -2387,7 +2387,6 @@
   "KT$LOADING": "正在載入儲存庫…",
   "KT$GENERATE": "產生知識",
   "KT$STARTING": "正在啟動…",
-  "KT$STATUS": "{{status}}…",
   "KT$VIEW_KNOWLEDGE": "檢視知識",
   "KT$READ": "閱讀",
   "KT$WATCH_KT": "觀看 KT",
