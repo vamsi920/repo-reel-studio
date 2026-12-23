@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Aynı işlemleri tekrarlayarak takıldı, yaklaşımını değiştirmesi istendi",
   "NEOME$SPEND_WHAT": "${{limit}} sınırının ötesine devam edilsin mi?",
   "NEOME$SPEND_WHY": "Bu çalışma ${{spent}} harcadı ve sınırınızda duraklatıldı. ${{next}} değerine kadar izin vermek için onaylayın veya burada durmak için değişiklik isteyin.",
+  "NEOME$REA_BLOCKED_WHAT": "Tarayıcı denetimi olmadan bitirilsin mi?",
+  "NEOME$REA_BLOCKED_WHY": "Bu çalıştırmanın kullandığı makinede tarayıcı başlatılamıyor; bu yüzden eski ve yeni uygulamayı gerçek bir tarayıcıda sayfa sayfa karşılaştıran denetim burada çalışamaz. Diğer denetimler geçerli olmaya devam eder: her istek ve saklanan veriler aynı olmalıdır. Tarayıcı denetimi olmadan devam etmek için onaylayın ya da durup başka bir makinede çalıştırmak için değişiklik isteyin.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Kaynak dosyalar okunuyor ve diyagramlar yerleştiriliyor…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Bölümler planlanıyor…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Senaryo yazılıyor ({{total}} bölümden {{completed}}.)…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Sorun yönetimi",
   "NEOME$CONTINUE": "Sürdür",
   "NEOME$STOPPED_NOTICE": "Ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Bir model çağrısı başarısız oldu, bu yüzden ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden yeniden dener."
+  "NEOME$STOPPED_ERROR_NOTICE": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener."
 }

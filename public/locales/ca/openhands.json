@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Encallat repetint-se, se li ha demanat canviar d'enfocament",
   "NEOME$SPEND_WHAT": "Continuar més enllà de ${{limit}}?",
   "NEOME$SPEND_WHY": "Aquesta execució ha gastat ${{spent}} i s'ha aturat al teu límit. Aprova per permetre fins a ${{next}} o demana canvis per aturar-te aquí.",
+  "NEOME$REA_BLOCKED_WHAT": "Acabar sense la comprovació al navegador?",
+  "NEOME$REA_BLOCKED_WHY": "No es pot iniciar cap navegador a la màquina que fa servir aquesta execució, així que la comprovació que compara l'aplicació antiga i la nova pàgina a pàgina en un navegador real no es pot fer aquí. Les altres comprovacions continuen: cada sol·licitud i les dades desades han de coincidir. Aprova per continuar sense la comprovació al navegador, o demana canvis per aturar-te i executar-la en una altra màquina.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Llegint fitxers font i organitzant diagrames…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planificant els capítols…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Escrivint el guió (capítol {{completed}} de {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestió d'incidències",
   "NEOME$CONTINUE": "Continua",
   "NEOME$STOPPED_NOTICE": "L’agent s’ha aturat abans d’acabar la migració. Continua el reprèn on s’havia quedat.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Ha fallat una crida al model i l’agent s’ha aturat abans d’acabar la migració. Continua ho torna a provar on s’havia quedat."
+  "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’ha aturat per un error abans d’acabar la migració (ha fallat una crida al model o el servidor de l’agent). Continua ho torna a provar on s’havia quedat."
 }

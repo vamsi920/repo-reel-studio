@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Hing in Wiederholungen fest, wurde gebeten, den Ansatz zu ändern",
   "NEOME$SPEND_WHAT": "Über ${{limit}} hinaus weitermachen?",
   "NEOME$SPEND_WHY": "Dieser Lauf hat ${{spent}} ausgegeben und an Ihrem Limit pausiert. Genehmigen Sie bis zu ${{next}} oder fordern Sie Änderungen an, um hier aufzuhören.",
+  "NEOME$REA_BLOCKED_WHAT": "Ohne die Browserprüfung abschließen?",
+  "NEOME$REA_BLOCKED_WHY": "Auf dem Rechner dieses Laufs lässt sich kein Browser starten, daher kann die Prüfung, die alte und neue App Seite für Seite in einem echten Browser vergleicht, hier nicht laufen. Die übrigen Prüfungen gelten weiter: Jede Anfrage und alle gespeicherten Daten müssen übereinstimmen. Genehmigen Sie, um ohne Browserprüfung weiterzumachen, oder fordern Sie Änderungen an, um anzuhalten und sie auf einem anderen Rechner auszuführen.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Quelldateien werden gelesen und Diagramme angeordnet…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Kapitel werden geplant…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Skript wird geschrieben (Kapitel {{completed}} von {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue-Verwaltung",
   "NEOME$CONTINUE": "Weiter",
   "NEOME$STOPPED_NOTICE": "Der Agent hat angehalten, bevor die Migration fertig war. Mit Weiter macht er dort weiter, wo er aufgehört hat.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Ein Modellaufruf ist fehlgeschlagen, daher hat der Agent vor Ende der Migration angehalten. Weiter versucht es dort erneut, wo er aufgehört hat."
+  "NEOME$STOPPED_ERROR_NOTICE": "Der Agent wurde vor Ende der Migration durch einen Fehler angehalten (ein Modellaufruf oder der Agent-Server ist ausgefallen). Weiter versucht es dort erneut, wo er aufgehört hat."
 }

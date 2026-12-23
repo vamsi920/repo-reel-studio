@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Atascado repitiéndose, se le pidió cambiar de enfoque",
   "NEOME$SPEND_WHAT": "¿Seguir más allá de ${{limit}}?",
   "NEOME$SPEND_WHY": "Esta ejecución ha gastado ${{spent}} y se pausó en tu límite. Aprueba para permitir hasta ${{next}} o pide cambios para detenerte aquí.",
+  "NEOME$REA_BLOCKED_WHAT": "¿Terminar sin la comprobación en el navegador?",
+  "NEOME$REA_BLOCKED_WHY": "No se puede iniciar un navegador en la máquina que usa esta ejecución, así que la comprobación que compara la app antigua y la nueva página a página en un navegador real no puede hacerse aquí. Las demás comprobaciones siguen aplicándose: cada solicitud y los datos guardados deben coincidir. Aprueba para seguir sin la comprobación en el navegador, o pide cambios para detenerte y ejecutarla en otra máquina.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Leyendo archivos fuente y organizando diagramas…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planificando los capítulos…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Escribiendo el guion (capítulo {{completed}} de {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestión de incidencias",
   "NEOME$CONTINUE": "Continuar",
   "NEOME$STOPPED_NOTICE": "El agente se detuvo antes de terminar la migración. Continuar lo retoma donde lo dejó.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Falló una llamada al modelo y el agente se detuvo antes de terminar la migración. Continuar lo reintenta donde lo dejó."
+  "NEOME$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar la migración (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó."
 }

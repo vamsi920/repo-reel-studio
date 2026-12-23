@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Bloqué à se répéter, il lui a été demandé de changer d'approche",
   "NEOME$SPEND_WHAT": "Continuer au-delà de ${{limit}} ?",
   "NEOME$SPEND_WHY": "Cette exécution a dépensé ${{spent}} et s'est mise en pause à votre limite. Approuvez pour autoriser jusqu'à ${{next}}, ou demandez des modifications pour s'arrêter ici.",
+  "NEOME$REA_BLOCKED_WHAT": "Terminer sans la vérification dans le navigateur ?",
+  "NEOME$REA_BLOCKED_WHY": "Aucun navigateur ne peut démarrer sur la machine utilisée par cette exécution : la vérification qui compare l'ancienne et la nouvelle application page par page dans un vrai navigateur ne peut donc pas s'exécuter ici. Les autres vérifications s'appliquent toujours : chaque requête et les données enregistrées doivent correspondre. Approuvez pour continuer sans la vérification dans le navigateur, ou demandez des modifications pour arrêter et l'exécuter sur une autre machine.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Lecture des fichiers source et mise en page des diagrammes…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planification des chapitres…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Rédaction du script (chapitre {{completed}} sur {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestion des tickets",
   "NEOME$CONTINUE": "Continuer",
   "NEOME$STOPPED_NOTICE": "L’agent s’est arrêté avant la fin de la migration. Continuer le relance là où il s’était arrêté.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Un appel au modèle a échoué : l’agent s’est arrêté avant la fin de la migration. Continuer réessaie là où il s’était arrêté."
+  "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant la fin de la migration (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté."
 }

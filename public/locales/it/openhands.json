@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Bloccato a ripetersi, gli è stato chiesto di cambiare approccio",
   "NEOME$SPEND_WHAT": "Continuare oltre ${{limit}}?",
   "NEOME$SPEND_WHY": "Questa esecuzione ha speso ${{spent}} e si è messa in pausa al tuo limite. Approva per consentire fino a ${{next}}, oppure chiedi modifiche per fermarti qui.",
+  "NEOME$REA_BLOCKED_WHAT": "Completare senza il controllo nel browser?",
+  "NEOME$REA_BLOCKED_WHY": "Sulla macchina usata da questa esecuzione non si può avviare un browser, quindi il controllo che confronta pagina per pagina la vecchia e la nuova app in un browser reale non può essere eseguito qui. Gli altri controlli restano validi: ogni richiesta e i dati salvati devono coincidere. Approva per continuare senza il controllo nel browser, oppure chiedi modifiche per fermarti ed eseguirlo su un'altra macchina.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Lettura dei file sorgente e disposizione dei diagrammi…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Pianificazione dei capitoli…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Scrittura del copione (capitolo {{completed}} di {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestione delle issue",
   "NEOME$CONTINUE": "Continua",
   "NEOME$STOPPED_NOTICE": "L’agente si è fermato prima della fine della migrazione. Continua lo riprende da dove si era interrotto.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Una chiamata al modello non è riuscita, quindi l’agente si è fermato prima della fine della migrazione. Continua riprova da dove si era interrotto."
+  "NEOME$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima della fine della migrazione (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto."
 }

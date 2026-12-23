@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "同じ操作を繰り返したため、別の方法を試すよう指示しました",
   "NEOME$SPEND_WHAT": "${{limit}} を超えて続けますか？",
   "NEOME$SPEND_WHY": "この実行は ${{spent}} を使い、上限で一時停止しました。${{next}} まで許可するには承認、ここで止めるには変更を依頼してください。",
+  "NEOME$REA_BLOCKED_WHAT": "ブラウザーチェックなしで完了しますか？",
+  "NEOME$REA_BLOCKED_WHY": "この実行で使うマシンではブラウザーを起動できないため、旧アプリと新アプリを実際のブラウザーでページごとに比較するチェックはここでは実行できません。ほかのチェックは引き続き適用されます。すべてのリクエストと保存データが一致する必要があります。ブラウザーチェックなしで続けるには承認し、停止して別のマシンで実行するには変更を依頼してください。",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "ソースファイルを読み込み、図を配置しています…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "チャプターを計画しています…",
   "KT$TUTORIAL_PROGRESS_WRITING": "台本を執筆中（{{total}} チャプター中 {{completed}}）…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "課題管理",
   "NEOME$CONTINUE": "続行",
   "NEOME$STOPPED_NOTICE": "移行が終わる前にエージェントが停止しました。「続行」を押すと中断したところから再開します。",
-  "NEOME$STOPPED_ERROR_NOTICE": "モデルの呼び出しに失敗したため、移行が終わる前にエージェントが停止しました。「続行」で中断したところから再試行します。"
+  "NEOME$STOPPED_ERROR_NOTICE": "移行が終わる前に、エラーでエージェントが停止しました（モデルの呼び出しまたはエージェントサーバーの障害）。「続行」で中断したところから再試行します。"
 }

@@ -87924,20 +87924,20 @@
     "uk": "Агент зупинився, не завершивши міграцію. «Продовжити роботу» відновить її з місця зупинки."
   },
   "NEOME$STOPPED_ERROR_NOTICE": {
-    "en": "A model call failed, so the agent stopped before the migration was finished. Continue tries again from where it left off.",
-    "ja": "モデルの呼び出しに失敗したため、移行が終わる前にエージェントが停止しました。「続行」で中断したところから再試行します。",
-    "zh-CN": "模型调用失败，代理在迁移完成前停止了。点击“继续运行”从中断处重试。",
-    "zh-TW": "模型呼叫失敗，代理在遷移完成前停止了。點擊「繼續執行」從中斷處重試。",
-    "ko-KR": "모델 호출이 실패해 마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 다시 시도합니다.",
-    "no": "Et modellkall feilet, så agenten stoppet før migreringen var ferdig. Fortsett prøver igjen der det slapp.",
-    "ar": "فشل استدعاء النموذج، فتوقف الوكيل قبل اكتمال الترحيل. اضغط متابعة ليحاول مجددًا من حيث توقف.",
-    "de": "Ein Modellaufruf ist fehlgeschlagen, daher hat der Agent vor Ende der Migration angehalten. Weiter versucht es dort erneut, wo er aufgehört hat.",
-    "fr": "Un appel au modèle a échoué : l’agent s’est arrêté avant la fin de la migration. Continuer réessaie là où il s’était arrêté.",
-    "it": "Una chiamata al modello non è riuscita, quindi l’agente si è fermato prima della fine della migrazione. Continua riprova da dove si era interrotto.",
-    "pt": "Uma chamada ao modelo falhou e o agente parou antes de terminar a migração. Continuar tenta de novo de onde parou.",
-    "es": "Falló una llamada al modelo y el agente se detuvo antes de terminar la migración. Continuar lo reintenta donde lo dejó.",
-    "ca": "Ha fallat una crida al model i l’agent s’ha aturat abans d’acabar la migració. Continua ho torna a provar on s’havia quedat.",
-    "tr": "Bir model çağrısı başarısız oldu, bu yüzden ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden yeniden dener.",
-    "uk": "Виклик моделі не вдався, тож агент зупинився, не завершивши міграцію. «Продовжити роботу» спробує знову з місця зупинки."
+    "en": "The agent stopped with an error before the migration was finished (a model call or the agent server failed). Continue tries again from where it left off.",
+    "ja": "移行が終わる前に、エラーでエージェントが停止しました（モデルの呼び出しまたはエージェントサーバーの障害）。「続行」で中断したところから再試行します。",
+    "zh-CN": "代理在迁移完成前因错误停止（模型调用或代理服务器出错）。点击“继续运行”从中断处重试。",
+    "zh-TW": "代理在遷移完成前因錯誤停止（模型呼叫或代理伺服器出錯）。點擊「繼續執行」從中斷處重試。",
+    "ko-KR": "마이그레이션이 끝나기 전에 오류로 에이전트가 멈췄습니다(모델 호출 또는 에이전트 서버 오류). 계속을 누르면 멈춘 곳에서 다시 시도합니다.",
+    "no": "Agenten stoppet med en feil før migreringen var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
+    "ar": "توقف الوكيل بسبب خطأ قبل اكتمال الترحيل (فشل استدعاء النموذج أو خادم الوكيل). اضغط متابعة ليحاول مجددًا من حيث توقف.",
+    "de": "Der Agent wurde vor Ende der Migration durch einen Fehler angehalten (ein Modellaufruf oder der Agent-Server ist ausgefallen). Weiter versucht es dort erneut, wo er aufgehört hat.",
+    "fr": "L’agent s’est arrêté sur une erreur avant la fin de la migration (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
+    "it": "L’agente si è fermato per un errore prima della fine della migrazione (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
+    "pt": "O agente parou com um erro antes de terminar a migração (uma chamada ao modelo ou o servidor do agente falhou). Continuar tenta de novo de onde parou.",
+    "es": "El agente se detuvo por un error antes de terminar la migración (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó.",
+    "ca": "L’agent s’ha aturat per un error abans d’acabar la migració (ha fallat una crida al model o el servidor de l’agent). Continua ho torna a provar on s’havia quedat.",
+    "tr": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
+    "uk": "Агент зупинився через помилку, не завершивши міграцію (збій виклику моделі або сервера агента). «Продовжити роботу» спробує знову з місця зупинки."
   }
 }

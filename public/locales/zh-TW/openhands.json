@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "因重複相同操作而卡住，已要求其換一種方法",
   "NEOME$SPEND_WHAT": "超過 ${{limit}} 後繼續嗎？",
   "NEOME$SPEND_WHY": "本次執行已花費 ${{spent}}，在您的上限處自動暫停。核准以允許最多 ${{next}}，或要求修改以在此停止。",
+  "NEOME$REA_BLOCKED_WHAT": "不進行瀏覽器檢查就完成嗎？",
+  "NEOME$REA_BLOCKED_WHY": "此執行所用的機器無法啟動瀏覽器，因此無法在真實瀏覽器中逐頁比較新舊應用程式。其他檢查仍然有效：每個請求和儲存的資料都必須一致。核准則不進行瀏覽器檢查繼續，或要求修改以停止並在另一台機器上執行。",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "正在讀取原始檔並排列圖表…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "正在規劃章節…",
   "KT$TUTORIAL_PROGRESS_WRITING": "正在撰寫腳本（第 {{completed}}/{{total}} 章）…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "問題管理",
   "NEOME$CONTINUE": "繼續執行",
   "NEOME$STOPPED_NOTICE": "遷移尚未完成，代理已停止。點擊「繼續執行」從中斷處接著進行。",
-  "NEOME$STOPPED_ERROR_NOTICE": "模型呼叫失敗，代理在遷移完成前停止了。點擊「繼續執行」從中斷處重試。"
+  "NEOME$STOPPED_ERROR_NOTICE": "代理在遷移完成前因錯誤停止（模型呼叫或代理伺服器出錯）。點擊「繼續執行」從中斷處重試。"
 }

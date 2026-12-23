@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "같은 작업을 반복해 멈췄습니다. 다른 접근을 요청했습니다",
   "NEOME$SPEND_WHAT": "${{limit}}를 넘어 계속할까요?",
   "NEOME$SPEND_WHY": "이 실행은 ${{spent}}를 사용했고 한도에서 일시 중지되었습니다. ${{next}}까지 허용하려면 승인하고, 여기서 멈추려면 변경을 요청하세요.",
+  "NEOME$REA_BLOCKED_WHAT": "브라우저 검사 없이 마칠까요?",
+  "NEOME$REA_BLOCKED_WHY": "이 실행이 쓰는 머신에서 브라우저를 시작할 수 없어 실제 브라우저에서 이전 앱과 새 앱을 페이지별로 비교하는 검사를 여기서 실행할 수 없습니다. 다른 검사는 그대로 적용됩니다. 모든 요청과 저장된 데이터가 일치해야 합니다. 브라우저 검사 없이 계속하려면 승인하고, 멈추고 다른 머신에서 실행하려면 변경을 요청하세요.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "소스 파일을 읽고 다이어그램을 배치하는 중…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "챕터를 계획하는 중…",
   "KT$TUTORIAL_PROGRESS_WRITING": "대본 작성 중 ({{total}}개 중 {{completed}}번째 챕터)…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "이슈 관리",
   "NEOME$CONTINUE": "계속",
   "NEOME$STOPPED_NOTICE": "마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 이어집니다.",
-  "NEOME$STOPPED_ERROR_NOTICE": "모델 호출이 실패해 마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 다시 시도합니다."
+  "NEOME$STOPPED_ERROR_NOTICE": "마이그레이션이 끝나기 전에 오류로 에이전트가 멈췄습니다(모델 호출 또는 에이전트 서버 오류). 계속을 누르면 멈춘 곳에서 다시 시도합니다."
 }

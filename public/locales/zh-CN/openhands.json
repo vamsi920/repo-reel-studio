@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "因重复相同操作而卡住，已要求其换一种方法",
   "NEOME$SPEND_WHAT": "超过 ${{limit}} 后继续吗？",
   "NEOME$SPEND_WHY": "本次运行已花费 ${{spent}}，在您的上限处自动暂停。批准以允许最多 ${{next}}，或请求修改以在此停止。",
+  "NEOME$REA_BLOCKED_WHAT": "不进行浏览器检查就完成吗？",
+  "NEOME$REA_BLOCKED_WHY": "此运行所用的机器无法启动浏览器，因此无法在真实浏览器中逐页比较新旧应用。其他检查仍然有效：每个请求和存储的数据都必须一致。批准则不进行浏览器检查继续，或请求修改以停止并在另一台机器上运行。",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "正在读取源文件并排布图表…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "正在规划章节…",
   "KT$TUTORIAL_PROGRESS_WRITING": "正在撰写脚本（第 {{completed}}/{{total}} 章）…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "问题管理",
   "NEOME$CONTINUE": "继续运行",
   "NEOME$STOPPED_NOTICE": "迁移尚未完成，代理已停止。点击“继续运行”从中断处接着进行。",
-  "NEOME$STOPPED_ERROR_NOTICE": "模型调用失败，代理在迁移完成前停止了。点击“继续运行”从中断处重试。"
+  "NEOME$STOPPED_ERROR_NOTICE": "代理在迁移完成前因错误停止（模型调用或代理服务器出错）。点击“继续运行”从中断处重试。"
 }

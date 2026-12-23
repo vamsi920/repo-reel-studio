@@ -4171,6 +4171,8 @@
   "NEOME$STUCK_NOTICE": "Satt fast i gjentakelser, bedt om å endre tilnærming",
   "NEOME$SPEND_WHAT": "Fortsette forbi ${{limit}}?",
   "NEOME$SPEND_WHY": "Denne kjøringen har brukt ${{spent}} og stoppet ved grensen din. Godkjenn for å tillate opptil ${{next}}, eller be om endringer for å stoppe her.",
+  "NEOME$REA_BLOCKED_WHAT": "Fullføre uten nettlesersjekken?",
+  "NEOME$REA_BLOCKED_WHY": "Det går ikke å starte en nettleser på maskinen denne kjøringen bruker, så sjekken som sammenligner gammel og ny app side for side i en ekte nettleser kan ikke kjøres her. De andre sjekkene gjelder fortsatt: hver forespørsel og alle lagrede data må stemme. Godkjenn for å fortsette uten nettlesersjekken, eller be om endringer for å stoppe og kjøre den på en annen maskin.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Leser kildefiler og plasserer diagrammer…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planlegger kapitlene…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Skriver manus (kapittel {{completed}} av {{total}})…",
@@ -5169,5 +5171,5 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Saksbehandling",
   "NEOME$CONTINUE": "Fortsett",
   "NEOME$STOPPED_NOTICE": "Agenten stoppet før migreringen var ferdig. Fortsett tar opp arbeidet der det slapp.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Et modellkall feilet, så agenten stoppet før migreringen var ferdig. Fortsett prøver igjen der det slapp."
+  "NEOME$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før migreringen var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp."
 }
