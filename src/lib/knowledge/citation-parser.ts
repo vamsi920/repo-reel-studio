@@ -1,19 +1,20 @@
 /**
- * Extracts real `(path, startLine, endLine)` citations DeepWiki writes into
- * generated page markdown, e.g. `Sources: [src/index.ts:12-34]()`.
+ * Extracts the `(path, startLine, endLine)` citations that DeepWiki writes into
+ * generated page markdown, in both forms its `post_process_wiki_content`
+ * (`vendor/deepwiki-open/api/services/wiki/content.py`) leaves behind:
  *
- * Direct port of the same regex the vendored backend's own
- * `post_process_wiki_content` uses (`_GENERIC_RE` in
- * `vendor/deepwiki-open/api/services/wiki/content.py`) — for `type: "local"`
- * repos (Neo's only mode), that function's `_citation_link` always
- * returns `None` (no web host to link to), so every citation-resolution
- * branch leaves the `[path:start-end]()` marker untouched in the final
- * content instead of rewriting it into a real link. That means these
- * citations survive verbatim into `page.contentMarkdown` and can be parsed
- * client-side without any backend schema change.
+ * - `[src/index.ts:12-34]()` for a local checkout, which has no web address;
+ * - `[src/index.ts:12-34](https://github.com/o/r/blob/main/src/index.ts#L12-L34)`
+ *   for a repository on GitHub, GitLab or Bitbucket.
+ *
+ * Any other link is not a citation, so a linked one must point into the
+ * repository's files (`/blob/`, `/-/blob/` or `/src/`).
  */
 const CITATION_RE =
-  /\[([^[\]\s()]+?\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?\]\(\)/g;
+  /\[((?:[^[\]\s()\\]|\\[[\]])+?\.[A-Za-z0-9]+)(?::(\d+)(?:-(\d+))?)?\]\((?:https?:\/\/[^\s/]+\/\S+?\/(?:blob|src)\/\S*?)?\)/g;
+
+/** Every page opens with links to all of its files; those are not citations. */
+const RELEVANT_FILES_RE = /<details>[\s\S]*?<\/details>/gi;
 
 export interface CitedRange {
   startLine?: number;
@@ -24,10 +25,12 @@ export interface CitedRange {
  * are typically narrower follow-up references, not a better range. */
 export function extractCitedRanges(content: string): Map<string, CitedRange> {
   const byPath = new Map<string, CitedRange>();
+  const body = content.replace(RELEVANT_FILES_RE, "");
   CITATION_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
-  while ((match = CITATION_RE.exec(content)) !== null) {
-    const [, path, start, end] = match;
+  while ((match = CITATION_RE.exec(body)) !== null) {
+    const [, label, start, end] = match;
+    const path = label.replace(/\\/g, "");
     if (byPath.has(path)) continue;
     byPath.set(path, {
       startLine: start ? Number(start) : undefined,

@@ -36,11 +36,18 @@ export function reviewKnowledgeQuality(
         kind: "no-citations",
         detail: `"${page.title}" cites no source files — it may be paraphrasing prose (e.g. a README) instead of the code it claims to document.`,
       });
-    } else if (cited.size < THIN_CITATION_THRESHOLD) {
+    } else if (
+      // A page about one or two files cannot cite three.
+      cited.size <
+      Math.min(
+        THIN_CITATION_THRESHOLD,
+        page.relevantFiles.length || THIN_CITATION_THRESHOLD,
+      )
+    ) {
       flags.push({
         pageId: page.id,
         kind: "thin-citation-count",
-        detail: `"${page.title}" cites only ${cited.size} location(s) — thin grounding for a page meant to explain real implementation.`,
+        detail: `"${page.title}" cites only ${cited.size} file(s) — thin grounding for a page meant to explain real implementation.`,
       });
     }
 

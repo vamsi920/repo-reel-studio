@@ -88,7 +88,9 @@ describe("reviewKnowledgeQuality", () => {
       knowledge([
         page({
           contentMarkdown: "See [src/a.ts:1]() and [src/b.ts:2]().",
-          relevantFiles: [{ path: "src/a.ts" }, { path: "src/b.ts" }],
+          relevantFiles: ["a", "b", "c", "d"].map((name) => ({
+            path: `src/${name}.ts`,
+          })),
         }),
       ]),
     );
@@ -99,6 +101,20 @@ describe("reviewKnowledgeQuality", () => {
         kind: "thin-citation-count",
       }),
     ]);
+  });
+
+  // @spec BF-512 — a page about two files cannot cite three
+  it("does not flag a short page that cites every file it is about", () => {
+    const flags = reviewKnowledgeQuality(
+      knowledge([
+        page({
+          contentMarkdown: "See [src/a.ts:1]() and [src/b.ts:2]().",
+          relevantFiles: [{ path: "src/a.ts" }, { path: "src/b.ts" }],
+        }),
+      ]),
+    );
+
+    expect(flags).toEqual([]);
   });
 
   it("does not flag a page with three or more citations", () => {

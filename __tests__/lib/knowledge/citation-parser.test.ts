@@ -52,6 +52,40 @@ describe("extractCitedRanges", () => {
     expect(ranges.size).toBe(2);
   });
 
+  // @spec BF-512 — every page of a GitHub repository was marked "cites no
+  // source files", because its citations are links
+  it("parses the linked citations of a hosted repository", () => {
+    const ranges = extractCitedRanges(
+      [
+        "[filenamify.js:85-157](https://github.com/o/r/blob/main/filenamify.js#L85-L157)",
+        "[src/a.ts:9](https://gitlab.com/g/sub/r/-/blob/main/src/a.ts#L9)",
+        "[src/b.py:1-2](https://bitbucket.org/o/r/src/main/src/b.py#lines-1:2)",
+        "[app/\\[id\\]/page.tsx:3](https://github.com/o/r/blob/main/app/[id]/page.tsx#L3)",
+      ].join(", "),
+    );
+
+    expect(Object.fromEntries(ranges)).toEqual({
+      "filenamify.js": { startLine: 85, endLine: 157 },
+      "src/a.ts": { startLine: 9, endLine: undefined },
+      "src/b.py": { startLine: 1, endLine: 2 },
+      "app/[id]/page.tsx": { startLine: 3, endLine: undefined },
+    });
+  });
+
+  it("does not count the page's own list of files, or links elsewhere", () => {
+    const ranges = extractCitedRanges(
+      `<details>
+<summary>Relevant source files</summary>
+
+- [src/a.ts](https://github.com/o/r/blob/main/src/a.ts)
+</details>
+
+See [example.com](https://example.com) and [docs.md](https://example.com/docs.md).`,
+    );
+
+    expect(ranges.size).toBe(0);
+  });
+
   it("ignores non-citation markdown links", () => {
     const ranges = extractCitedRanges(
       "A real [link](https://example.com) is not a citation.",
