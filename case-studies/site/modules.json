@@ -73,8 +73,8 @@
   },
   {
     "href": "ame-testing/",
-    "title": "Testing AME, round 2",
+    "title": "Testing AME, round 3",
     "state": "Published",
-    "summary": "We rechecked all 85 reported problems and ran 54 scenarios. 33 problems are fixed, 27 partly and 21 not. 13 scenarios passed and 20 failed. AME is good at explaining and planning software, but no app it built or converted runs yet."
+    "summary": "We ran the full list of 105 tests again, plus 20 real-life scenarios. 38 of 105 passed, 24 partly worked and 38 failed. 5 of the 20 passed. AME is good at understanding and fixing software, but no app it built or converted works yet."
   }
 ]
