@@ -268,11 +268,11 @@ export function FolderBrowserModal({
         </div>
 
         {/* Body: sidebar + main */}
-        <div className="flex flex-1 min-h-0">
+        <div className="flex flex-1 min-h-0 max-md:flex-col">
           {/* Sidebar */}
           <aside
             data-testid="folder-browser-sidebar"
-            className="w-[180px] shrink-0 border-r border-[var(--oh-border-input)] bg-[var(--oh-surface)] py-3 overflow-y-auto"
+            className="w-[180px] shrink-0 border-r border-[var(--oh-border-input)] bg-[var(--oh-surface)] py-3 overflow-y-auto max-md:max-h-[40%] max-md:w-full max-md:border-r-0 max-md:border-b"
           >
             <SidebarSection
               label={t(I18nKey.HOME$FAVORITES)}
@@ -289,7 +289,7 @@ export function FolderBrowserModal({
           </aside>
 
           {/* Main */}
-          <div className="flex-1 flex flex-col min-w-0">
+          <div className="flex-1 flex flex-col min-h-0 min-w-0">
             {/* Nav row */}
             <div className="flex items-center gap-2 px-4 py-2 border-b border-[var(--oh-border-input)]">
               <button
@@ -311,7 +311,7 @@ export function FolderBrowserModal({
             </div>
 
             {/* Column headers */}
-            <div className="grid grid-cols-[1fr_120px] px-4 py-1 border-b border-[var(--oh-border-input)] text-xs text-[var(--oh-text-secondary)] font-semibold">
+            <div className="grid grid-cols-[1fr_auto] gap-2 md:grid-cols-[1fr_120px] px-4 py-1 border-b border-[var(--oh-border-input)] text-xs text-[var(--oh-text-secondary)] font-semibold">
               <span>{t(I18nKey.HOME$NAME)}</span>
               <span>{t(I18nKey.HOME$KIND)}</span>
             </div>
@@ -365,7 +365,7 @@ export function FolderBrowserModal({
                   <button
                     type="button"
                     onClick={() => setCurrentPath(entry.path)}
-                    className="grid grid-cols-[1fr_120px] items-center w-full select-none text-left px-4 py-1.5 text-sm text-white hover:bg-[var(--oh-interactive-hover)] cursor-pointer"
+                    className="grid grid-cols-[1fr_auto] gap-2 md:grid-cols-[1fr_120px] items-center w-full select-none text-left px-4 py-1.5 text-sm text-white hover:bg-[var(--oh-interactive-hover)] cursor-pointer"
                     data-testid={`folder-browser-entry-${entry.name}`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -383,7 +383,7 @@ export function FolderBrowserModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[var(--oh-border-input)]">
+        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-3 border-t border-[var(--oh-border-input)]">
           <BrandButton
             type="button"
             variant="secondary"

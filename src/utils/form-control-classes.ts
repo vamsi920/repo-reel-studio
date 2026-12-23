@@ -137,7 +137,7 @@ export const formControlButtonClassName = cn(
   "inline-flex w-fit cursor-pointer items-center justify-center gap-2 px-3",
   formControlRadiusClassName,
   formControlTransitionClassName,
-  "text-sm font-normal disabled:cursor-not-allowed disabled:opacity-30",
+  "whitespace-nowrap text-sm font-normal disabled:cursor-not-allowed disabled:opacity-30",
 );
 
 /** Helper text under a left-aligned {@link SettingsSwitch} (40px track + gap-2). */

@@ -20,7 +20,7 @@ export function SaveAsSecretToggle({
     <label
       data-testid={`mcp-install-save-secret-${fieldKey}`}
       className={cn(
-        "flex items-center gap-2 px-3 py-2 mt-0.5 rounded-lg border cursor-pointer transition-colors",
+        "flex flex-wrap items-center gap-2 px-3 py-2 mt-0.5 rounded-lg border cursor-pointer transition-colors",
         checked
           ? "border-green-500/35 bg-green-500/10"
           : "border-[var(--oh-border)] bg-transparent hover:bg-white/[0.03]",
@@ -57,7 +57,7 @@ export function SaveAsSecretToggle({
       <span className="text-sm">{t(I18nKey.MCP$ALSO_SAVE_AS_SECRET)}</span>
       <code
         className={cn(
-          "ml-auto text-[11px] font-mono tracking-tight border rounded px-1.5 py-0.5",
+          "ml-auto min-w-0 break-all text-[11px] font-mono tracking-tight border rounded px-1.5 py-0.5",
           checked
             ? "text-success border-green-500/35 bg-white/[0.04]"
             : "text-tertiary-alt border-[var(--oh-border)]",

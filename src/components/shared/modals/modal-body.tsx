@@ -36,6 +36,7 @@ export function ModalBody({
       className={cn(
         "bg-base-secondary flex flex-col gap-6 items-center p-6 rounded-xl",
         modalWidthClassName(width),
+        MODAL_MAX_WIDTH_VIEWPORT,
         className,
       )}
     >
