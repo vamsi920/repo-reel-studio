@@ -512,6 +512,9 @@ function variablesForSource(source: ProjectSource): CreateVariables {
       gitProvider: (source.gitProvider ?? "github") as Provider,
       branch: source.branch,
     },
+    // Its own checkout, so a second project on the same repository does not
+    // build on the first one's spec, parity tests and reports (BF-409).
+    repositoryWorkspaceKey: source.workspaceKey,
   };
 }
 

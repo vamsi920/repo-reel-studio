@@ -318,6 +318,42 @@ describe("useCreateConversation", () => {
     ]);
   });
 
+  it("launches a studio project in its own folder without saving it as a workspace", async () => {
+    // @spec BF-409 — two Neo ME projects on one repository never share a checkout
+    // Arrange
+    const createSpy = vi
+      .spyOn(AgentServerConversationService, "createConversation")
+      .mockResolvedValue({
+        id: "task-id",
+        app_conversation_id: "conv-studio",
+        agent_server_url: "http://agent-server.local",
+      } as never);
+    addWorkspacesMock.mockClear();
+    const { result } = renderHook(() => useCreateConversation(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={new QueryClient()}>
+          {children}
+        </QueryClientProvider>
+      ),
+    });
+
+    // Act
+    await result.current.mutateAsync({
+      query: "hi",
+      repository: { name: "acme/app", gitProvider: "github" },
+      repositoryWorkspaceKey: "me_123",
+    });
+
+    // Assert
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workingDirOverride: "/home/u/workspace/project/projects/me_123/acme/app",
+        workspaceMode: "local_repo",
+      }),
+    );
+    expect(addWorkspacesMock).not.toHaveBeenCalled();
+  });
+
   it("warns when a GitHub repo is attached to a local conversation but no clone instruction could be built", async () => {
     const consoleWarnSpy = vi
       .spyOn(console, "warn")

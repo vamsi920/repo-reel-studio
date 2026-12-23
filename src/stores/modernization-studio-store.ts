@@ -32,6 +32,11 @@ export interface ProjectSource {
   name: string;
   branch?: string;
   gitProvider?: string;
+  /**
+   * The project's own checkout folder key (repository projects created since
+   * BF-409; older ones have none and keep the shared per-repository folder).
+   */
+  workspaceKey?: string;
 }
 
 export interface StackComponent {
@@ -316,7 +321,11 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
         ...EMPTY_STATE,
 
         createProject: (input) => {
-          const project = emptyProject(input);
+          const base = emptyProject(input);
+          const project =
+            base.source.kind === "repository" && !base.source.workspaceKey
+              ? { ...base, source: { ...base.source, workspaceKey: base.id } }
+              : base;
           set((state) => ({
             projects: { ...state.projects, [project.id]: project },
             activeProjectId: project.id,

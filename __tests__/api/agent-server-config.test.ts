@@ -94,6 +94,18 @@ describe("agent server config", () => {
     );
   });
 
+  it("gives a studio project its own repo folder", () => {
+    // @spec BF-409 — a new Neo ME project must not work on top of another project's files
+    vi.stubEnv("VITE_WORKING_DIR", "/srv/workspaces/");
+
+    expect(buildRepoWorkingDir("acme/app", "me_1a2b")).toBe(
+      "/srv/workspaces/projects/me_1a2b/acme/app",
+    );
+    expect(buildRepoWorkingDir("acme/app", "../x y")).toBe(
+      "/srv/workspaces/projects/x-y/acme/app",
+    );
+  });
+
   it("recognises only the per-conversation hex folder as throwaway", () => {
     expect(
       isPerConversationWorkingDir(

@@ -151,6 +151,12 @@ export interface CreateConversationVariables {
   plugins?: PluginSpec[];
   workingDir?: string;
   workspaceMode?: WorkspaceMode;
+  /**
+   * A studio project that owns its own checkout of `repository` (local
+   * backends): the clone goes to `<base>/projects/<key>/<owner>/<repo>` and is
+   * not added to the saved workspaces.
+   */
+  repositoryWorkspaceKey?: string;
   // Launch from a specific AgentProfile (local backend). When omitted, the
   // active AgentProfile (if any) is used so home-composed conversations
   // launch from the user's selected profile (#3727).
@@ -207,6 +213,7 @@ export const useCreateConversation = () => {
         repository,
         workingDir,
         workspaceMode,
+        repositoryWorkspaceKey,
         parentConversationId,
         agentType,
         agentProfileId,
@@ -448,7 +455,7 @@ export const useCreateConversation = () => {
       let effectiveWorkspaceMode = workspaceMode;
       if (repository && !workingDir && !isCloud) {
         effectiveWorkingDir = await resolveAbsoluteAgentServerPath(
-          buildRepoWorkingDir(repository.name),
+          buildRepoWorkingDir(repository.name, repositoryWorkspaceKey),
         );
         effectiveWorkspaceMode = workspaceMode ?? "local_repo";
       }
@@ -552,7 +559,12 @@ export const useCreateConversation = () => {
         });
       }
 
-      if (repository && effectiveWorkingDir && !workingDir) {
+      if (
+        repository &&
+        effectiveWorkingDir &&
+        !workingDir &&
+        !repositoryWorkspaceKey
+      ) {
         await registerRepoWorkspace(repository.name, effectiveWorkingDir);
         queryClient.invalidateQueries({
           queryKey: LOCAL_WORKSPACES_QUERY_KEYS.all,

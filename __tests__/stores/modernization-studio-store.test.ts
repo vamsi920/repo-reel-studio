@@ -28,6 +28,18 @@ describe("modernization studio store", () => {
     expect(useModernizationStudioStore.getState().activeProjectId).toBeNull();
   });
 
+  it("gives each repository project its own workspace key", () => {
+    // @spec BF-409 — a second project on the same repository starts clean
+    const store = useModernizationStudioStore.getState();
+    const source = { kind: "repository" as const, name: "acme/app" };
+    const first = store.createProject({ name: "app", source });
+    const second = store.createProject({ name: "app", source });
+
+    expect(first.source.workspaceKey).toBe(first.id);
+    expect(second.source.workspaceKey).toBe(second.id);
+    expect(source).not.toHaveProperty("workspaceKey");
+  });
+
   it("counts real steps, weights the ratio and ignores skipped steps", () => {
     expect(
       planProgress([

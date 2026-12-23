@@ -223,20 +223,36 @@ export function buildConversationWorkingDir(conversationId: string): string {
 }
 
 const REPO_WORKSPACES_SUBDIR = "repos";
+const PROJECT_WORKSPACES_SUBDIR = "projects";
+
+function safePathSegments(value: string): string[] {
+  return value
+    .split("/")
+    .map((segment) => segment.trim().replace(/[^A-Za-z0-9._-]/g, "-"))
+    .filter((segment) => segment && segment !== "." && segment !== "..");
+}
 
 /**
  * Stable per-repository checkout folder (`<base>/repos/<owner>/<repo>`).
  * Unlike `buildConversationWorkingDir`, every conversation on the same repo
  * lands in the same folder, so the repo becomes a real, reusable workspace
  * instead of a throwaway `<hex>` directory per conversation.
+ *
+ * With a `projectKey` (a studio project such as Neo ME) the checkout is
+ * `<base>/projects/<key>/<owner>/<repo>` instead: that project's restarts
+ * keep its files, and another project on the same repository starts clean
+ * rather than on top of the first one's spec, tests and reports (BF-409).
  */
-export function buildRepoWorkingDir(repoFullName: string): string {
+export function buildRepoWorkingDir(
+  repoFullName: string,
+  projectKey?: string,
+): string {
   const base = getAgentServerWorkingDir().replace(/\/+$/, "");
-  const segments = repoFullName
-    .split("/")
-    .map((segment) => segment.trim().replace(/[^A-Za-z0-9._-]/g, "-"))
-    .filter((segment) => segment && segment !== "." && segment !== "..");
-  return [base, REPO_WORKSPACES_SUBDIR, ...segments].join("/");
+  const key = projectKey ? safePathSegments(projectKey).join("-") : "";
+  const prefix = key
+    ? [base, PROJECT_WORKSPACES_SUBDIR, key]
+    : [base, REPO_WORKSPACES_SUBDIR];
+  return [...prefix, ...safePathSegments(repoFullName)].join("/");
 }
 
 /** Matches the `<32-hex>` folder name `buildConversationWorkingDir` creates. */
