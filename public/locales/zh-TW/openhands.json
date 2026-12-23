@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "智慧代理已停止",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "完成",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "智慧代理拒絕任務",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "Neo 的伺服器在工作時重新啟動了。此聊天和您的檔案都已保留。點選繼續，Neo 會從停下的地方接著做。",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo 在完成之前停下了。此聊天和您的檔案都已保留。點選繼續，Neo 會從停下的地方接著做。",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo 更正了一個步驟並重試",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "智慧代理錯誤",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "智慧代理正在等待用戶確認待處理的操作。",

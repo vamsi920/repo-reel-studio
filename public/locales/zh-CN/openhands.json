@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "智能体已停止",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "完成",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "智能体拒绝任务",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "Neo 的服务器在工作时重新启动了。此聊天和您的文件都已保留。点击继续，Neo 会从停下的地方接着做。",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo 在完成之前停下了。此聊天和您的文件都已保留。点击继续，Neo 会从停下的地方接着做。",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo 更正了一个步骤并重试",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "智能体错误",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "代理正在等待用户确认待处理的操作。",

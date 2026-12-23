@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "Agenten har stoppet.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Ferdig",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "Agenten har avvist oppgaven.",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "Neos server startet på nytt mens den jobbet. Chatten og filene dine er tatt vare på. Velg Fortsett, så tar Neo opp tråden.",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo stoppet før den var ferdig. Chatten og filene dine er tatt vare på. Velg Fortsett, så tar Neo opp tråden.",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo rettet et trinn og prøvde på nytt",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Agentfeil",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "Agenten venter på brukerbekreftelse for den ventende handlingen.",

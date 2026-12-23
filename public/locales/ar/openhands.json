@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "توقف الوكيل.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "تم",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "رفض الوكيل المهمة.",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "أُعيد تشغيل خادم Neo أثناء العمل. هذه المحادثة وملفاتك محفوظة. تابع، وسيكمل Neo من حيث توقف.",
+  "CHAT_INTERFACE$RUN_STOPPED": "توقف Neo قبل أن ينتهي. هذه المحادثة وملفاتك محفوظة. تابع، وسيكمل Neo من حيث توقف.",
   "CHAT_INTERFACE$STEP_RETRIED": "صحّح Neo إحدى الخطوات وأعاد المحاولة",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "خطأ في الوكيل",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "الوكيل ينتظر تأكيد المستخدم للإجراء المعلق.",

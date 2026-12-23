@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "エージェントが停止しました",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "完了",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "エージェントがタスクを拒否しました",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "作業中に Neo のサーバーが再起動しました。このチャットとファイルは保存されています。続行すると、Neo は中断したところから再開します。",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo は完了する前に停止しました。このチャットとファイルは保存されています。続行すると、Neo は中断したところから再開します。",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo が手順を修正して再試行しました",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "エージェントエラー",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "ユーザーの確認を待っています",

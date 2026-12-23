@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "L'agent s'est arrêté.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Terminé",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "L'agent a rejeté la tâche.",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "Le serveur de Neo a redémarré pendant le travail. Cette discussion et vos fichiers sont conservés. Continuez, et Neo reprend là où il s'est arrêté.",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo s'est arrêté avant d'avoir fini. Cette discussion et vos fichiers sont conservés. Continuez, et Neo reprend là où il s'est arrêté.",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo a corrigé une étape et réessayé",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Erreur de l'agent",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "L'agent attend la confirmation de l'utilisateur pour l'action en attente.",

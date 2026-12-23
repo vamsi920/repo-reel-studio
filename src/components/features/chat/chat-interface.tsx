@@ -32,6 +32,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
 import { SERVER_CONNECTION_ERROR_MESSAGE } from "#/constants/server-connection-error";
+import { interruptedRunMessage } from "#/utils/interrupted-run";
 import { ErrorMessageBanner } from "./error-message-banner";
 import { SkillInstallRestartBanner } from "./skill-install-restart-banner";
 import { LlmNotConfiguredBanner } from "#/components/features/home/llm-not-configured-banner";
@@ -564,6 +565,14 @@ export function ChatInterface() {
     onChatBodyScroll,
   };
 
+  const interruptedMessage =
+    curAgentState === AgentState.ERROR &&
+    !errorMessage &&
+    pendingMessages.length === 0 &&
+    totalEvents > 0
+      ? interruptedRunMessage(allConversationEvents)
+      : null;
+
   // Get server status indicator props
   const isStartingStatus =
     curAgentState === AgentState.LOADING || curAgentState === AgentState.INIT;
@@ -708,6 +717,18 @@ export function ChatInterface() {
             <SkillInstallRestartBanner conversationId={conversationId} />
             <BtwMessages conversationId={conversationId} />
             {aboveComposer}
+            {interruptedMessage && (
+              <ErrorMessageBanner
+                message={interruptedMessage}
+                onContinue={() =>
+                  handleSendMessage(
+                    t(I18nKey.CHAT_INTERFACE$INPUT_CONTINUE_MESSAGE),
+                    [],
+                    [],
+                  )
+                }
+              />
+            )}
             {errorMessage && (
               <ErrorMessageBanner
                 message={errorMessage}

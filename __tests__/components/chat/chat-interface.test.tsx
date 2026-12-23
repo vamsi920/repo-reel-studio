@@ -1530,3 +1530,74 @@ describe("ChatInterface - Tracking", () => {
     expect(trackInitialQuerySubmittedMock).not.toHaveBeenCalled();
   });
 });
+
+// @spec BF-506 — after a server restart a chat only said "Error"
+describe("ChatInterface - a run that stopped halfway", () => {
+  const userMessage = {
+    id: "user-1",
+    source: "user",
+    timestamp: "2026-12-23T18:00:00.000000",
+    llm_message: { role: "user", content: [{ type: "text", text: "Fix it" }] },
+    activated_microagents: [],
+    extended_content: [],
+  } as unknown as MessageEvent;
+  const show = (...events: unknown[]) => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.ERROR,
+    } as ReturnType<typeof useAgentState>);
+    useErrorMessageStore.setState({ errorMessage: null });
+    useOptimisticUserMessageStore.setState({ pendingMessages: [] });
+    useEventStore.setState({
+      events: [userMessage, ...events] as never,
+      uiEvents: [userMessage, ...events] as never,
+    });
+    renderChatInterfaceWithRouter();
+  };
+  const restarted = {
+    id: "error-1",
+    kind: "AgentErrorEvent",
+    source: "agent",
+    timestamp: "2026-12-23T18:01:00.000000",
+    tool_name: "terminal",
+    tool_call_id: "call-1",
+    error:
+      "A restart occurred while this tool was in progress. This may indicate a fatal memory error or system crash.",
+  };
+
+  afterEach(() => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.AWAITING_USER_INPUT,
+    } as ReturnType<typeof useAgentState>);
+    useEventStore.setState({ events: [], uiEvents: [] });
+  });
+
+  it("says that the server restarted and offers to continue", async () => {
+    mockSend.mockClear();
+    show(restarted);
+
+    expect(
+      screen.getByText("CHAT_INTERFACE$RUN_STOPPED_BY_RESTART"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("error-message-banner-continue"));
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+  });
+
+  it("says that it stopped when nothing tells why", () => {
+    show();
+    expect(screen.getByText("CHAT_INTERFACE$RUN_STOPPED")).toBeInTheDocument();
+  });
+
+  it("adds nothing when the run reported its own error", () => {
+    show({
+      id: "error-2",
+      kind: "ConversationErrorEvent",
+      source: "environment",
+      timestamp: "2026-12-23T18:01:00.000000",
+      code: "LLMError",
+      detail: "The provider refused",
+    });
+    expect(
+      screen.queryByText(/CHAT_INTERFACE\$RUN_STOPPED/),
+    ).not.toBeInTheDocument();
+  });
+});

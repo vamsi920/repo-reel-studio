@@ -20,6 +20,8 @@ interface ErrorMessageBannerProps {
   code?: string | null;
   onDismiss?: () => void;
   onRetry?: () => void;
+  /** Tells the agent to go on after a run that stopped halfway. */
+  onContinue?: () => void;
   /** Recovery action (e.g. re-authenticate) shown for credential failures. */
   onReauth?: () => void;
 }
@@ -31,6 +33,7 @@ export function ErrorMessageBanner({
   code,
   onDismiss,
   onRetry,
+  onContinue,
   onReauth,
 }: ErrorMessageBannerProps) {
   const { t, i18n } = useTranslation("openhands");
@@ -203,6 +206,17 @@ export function ErrorMessageBanner({
             data-testid="error-message-banner-retry"
           >
             {t(I18nKey.CHAT_INTERFACE$MESSAGE_RETRY)}
+          </button>
+        )}
+
+        {onContinue && (
+          <button
+            type="button"
+            onClick={onContinue}
+            className="cursor-pointer rounded-md border border-[var(--oh-border)] px-2 py-1 text-xs font-normal text-[var(--oh-foreground)] hover:bg-[var(--oh-interactive-hover)]"
+            data-testid="error-message-banner-continue"
+          >
+            {t(I18nKey.BUTTON$CONTINUE)}
           </button>
         )}
 

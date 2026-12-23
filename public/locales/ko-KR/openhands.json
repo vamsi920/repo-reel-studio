@@ -696,6 +696,8 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "에이전트가 중지되었습니다.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "완료",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "에이전트가 작업을 거부했습니다.",
+  "CHAT_INTERFACE$RUN_STOPPED_BY_RESTART": "작업 중에 Neo 서버가 다시 시작되었습니다. 이 채팅과 파일은 그대로 있습니다. 계속을 누르면 Neo가 멈춘 곳부터 이어서 합니다.",
+  "CHAT_INTERFACE$RUN_STOPPED": "Neo가 끝내기 전에 멈췄습니다. 이 채팅과 파일은 그대로 있습니다. 계속을 누르면 Neo가 멈춘 곳부터 이어서 합니다.",
   "CHAT_INTERFACE$STEP_RETRIED": "Neo가 단계를 수정하고 다시 시도했습니다",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "에이전트 오류",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "에이전트가 대기 중인 작업에 대한 사용자 확인을 기다리고 있습니다.",
