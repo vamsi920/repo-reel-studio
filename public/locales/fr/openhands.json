@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "L’agent s’est arrêté avant d’avoir terminé. Continuer le relance là où il s’était arrêté.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant d’avoir terminé (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
   "TESTING$STOP_RUN": "Arrêter l’exécution",
-  "TESTING$RUN_ENDED_EARLY": "La dernière exécution des tests s’est arrêtée avant la fin de toutes les suites, par exemple à cause d’un redémarrage du serveur. Relancez-la."
+  "TESTING$RUN_ENDED_EARLY": "La dernière exécution des tests s’est arrêtée avant la fin de toutes les suites, par exemple à cause d’un redémarrage du serveur. Relancez-la.",
+  "NEOME$PAUSING_NOTICE": "Mise en pause… l'agent s'arrête dès que la commande ou l'appel au modèle en cours se termine. Reprendre apparaîtra alors.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : l'agent attend toujours la réponse du modèle d'IA. Si le modèle ne répond pas dans les 5 minutes, le serveur d'agent réessaie ; après plusieurs échecs, l'exécution s'arrête sur une erreur. La pause ne prend effet qu'à la fin de l'appel en cours.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : une commande lancée par l'agent est toujours en cours (installations et suites de tests peuvent prendre ce temps). L'exécution reprend d'elle-même à sa fin."
 }

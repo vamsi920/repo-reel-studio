@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "O agente parou antes de terminar o trabalho. Continuar retoma de onde parou.",
   "STUDIO$STOPPED_ERROR_NOTICE": "O agente parou com um erro antes de terminar o trabalho (uma chamada ao modelo ou o servidor do agente falhou). Continuar tenta de novo de onde parou.",
   "TESTING$STOP_RUN": "Parar execução",
-  "TESTING$RUN_ENDED_EARLY": "A última execução de testes terminou antes de todas as suítes acabarem, por exemplo porque o servidor reiniciou. Execute de novo."
+  "TESTING$RUN_ENDED_EARLY": "A última execução de testes terminou antes de todas as suítes acabarem, por exemplo porque o servidor reiniciou. Execute de novo.",
+  "NEOME$PAUSING_NOTICE": "Pausando… o agente para quando o comando ou a chamada ao modelo atual terminar. Retomar aparece em seguida.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Nenhuma atividade nova há {{minutes}} min: o agente ainda está aguardando a resposta do modelo de IA. Se o modelo não responder em 5 minutos, o servidor do agente tenta de novo; após várias tentativas falhas, a execução para com um erro. A pausa só vale quando a chamada atual terminar.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Nenhuma atividade nova há {{minutes}} min: um comando iniciado pelo agente ainda está em execução (instalações e testes podem levar esse tempo). A execução continua sozinha quando ele terminar."
 }

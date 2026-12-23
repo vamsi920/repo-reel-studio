@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "L’agent s’ha aturat abans d’acabar la feina. Continua el reprèn on s’havia quedat.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agent s’ha aturat per un error abans d’acabar la feina (ha fallat una crida al model o el servidor de l’agent). Continua ho torna a provar on s’havia quedat.",
   "TESTING$STOP_RUN": "Atura l’execució",
-  "TESTING$RUN_ENDED_EARLY": "L’última execució de proves va acabar abans que finalitzessin totes les suites, per exemple perquè el servidor es va reiniciar. Torna-la a executar."
+  "TESTING$RUN_ENDED_EARLY": "L’última execució de proves va acabar abans que finalitzessin totes les suites, per exemple perquè el servidor es va reiniciar. Torna-la a executar.",
+  "NEOME$PAUSING_NOTICE": "S'està posant en pausa… l'agent s'atura quan acaba l'ordre o la crida al model en curs. Llavors apareix Reprèn.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Cap activitat nova des de fa {{minutes}} min: l'agent encara espera la resposta del model d'IA. Si el model no respon en 5 minuts, el servidor de l'agent ho torna a provar; després de diversos intents fallits, l'execució s'atura amb un error. La pausa només té efecte quan acaba la crida en curs.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Cap activitat nova des de fa {{minutes}} min: una ordre que ha iniciat l'agent encara s'executa (les instal·lacions i les proves poden trigar això). L'execució continua sola quan acaba."
 }

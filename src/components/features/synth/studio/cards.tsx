@@ -1,4 +1,5 @@
 import React from "react";
+import { QuietRunNotice } from "#/components/features/modernization/studio/quiet-run-notice";
 import {
   agentServerTimestampMs,
   formatAgentServerClock,
@@ -198,6 +199,7 @@ export function LiveCard({ project }: { project: SynthProject }) {
           {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
       </div>
+      <QuietRunNotice testId="synth-quiet-notice" running={thinking} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         <Stat

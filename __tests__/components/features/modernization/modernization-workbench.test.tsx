@@ -8,6 +8,7 @@ import {
 } from "#/stores/modernization-studio-store";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { useEventStore } from "#/stores/use-event-store";
 
 // The live box reads conversation metrics through the websocket/query
 // stack; this suite is about ordering, so it renders a stand-in.
@@ -204,6 +205,7 @@ describe("PlanCard when the run has stopped mid-plan", () => {
   afterEach(() => {
     vi.useRealTimers();
     useConversationStateStore.setState({ execution_status: null });
+    useEventStore.getState().clearEvents();
   });
 
   function renderPlan(onContinue = vi.fn()) {
@@ -247,5 +249,169 @@ describe("PlanCard when the run has stopped mid-plan", () => {
 
     expect(screen.queryByTestId("neome-continue")).not.toBeInTheDocument();
     expect(screen.getByTestId("neome-pause")).toBeInTheDocument();
+  });
+  // BF-413: a model call that never answers keeps the run "running" for up to
+  // 5 minutes per try (6 tries) with nothing on screen but the working motion.
+  it("says when a running migration has shown no activity for five minutes", () => {
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    renderPlan();
+    act(() => {
+      vi.advanceTimersByTime(4 * 60_000);
+    });
+    expect(screen.queryByTestId("neome-quiet-notice")).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(61_000);
+    });
+    const notice = screen.getByTestId("neome-quiet-notice");
+    expect(notice).toHaveAttribute("data-waiting-on", "model");
+    expect(screen.getByTestId("neome-pause")).toBeInTheDocument();
+  });
+
+  it("names a long command instead of the model when a command has not answered", () => {
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    renderPlan();
+    act(() => {
+      vi.advanceTimersByTime(3 * 60_000);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const command: any = {
+        id: "act-1",
+        timestamp: "2026-12-23T10:00:00Z",
+        source: "agent",
+        kind: "ActionEvent",
+        action: { kind: "TerminalAction", command: "npm install" },
+        tool_name: "terminal",
+        tool_call_id: "call-1",
+        tool_call: { id: "call-1", name: "terminal", arguments: {} },
+        llm_response_id: "resp-1",
+        thought: [],
+      };
+      useEventStore.getState().addEvent(command);
+    });
+    // The new event is activity: the clock starts again from it.
+    act(() => {
+      vi.advanceTimersByTime(3 * 60_000);
+    });
+    expect(screen.queryByTestId("neome-quiet-notice")).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(2 * 60_000 + 1_000);
+    });
+    expect(screen.getByTestId("neome-quiet-notice")).toHaveAttribute(
+      "data-waiting-on",
+      "command",
+    );
+  });
+
+  // BF-414: Pause cannot cut a model call or command short; until it ends the
+  // run keeps going, and a Resume clicked meanwhile only queues a message.
+  it("says Pausing, not Resume, while a paused project's run is still going", () => {
+    useModernizationStudioStore.getState().setStatus(projectId, "paused");
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    renderPlan();
+
+    expect(screen.getByTestId("neome-pausing-notice")).toBeInTheDocument();
+    expect(screen.queryByTestId("neome-resume")).not.toBeInTheDocument();
+
+    act(() => {
+      useConversationStateStore.setState({
+        execution_status: ExecutionStatus.PAUSED,
+      });
+    });
+    expect(
+      screen.queryByTestId("neome-pausing-notice"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("neome-resume")).toBeInTheDocument();
+  });
+
+  it("counts the quiet time from the newest event when a reload loads history", () => {
+    vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+    // After a reload the history arrives before the run's status does.
+    renderPlan();
+    act(() => {
+      // History of a run that last did something six minutes ago.
+      for (const [id, at] of [
+        ["m-1", "2026-12-23T11:50:00Z"],
+        ["m-2", "2026-12-23T11:54:00Z"],
+      ]) {
+        useEventStore.getState().addEvent({
+          id,
+          timestamp: at,
+          source: "user",
+          kind: "MessageEvent",
+          llm_message: { role: "user", content: [] },
+        } as unknown as Parameters<
+          ReturnType<typeof useEventStore.getState>["addEvent"]
+        >[0]);
+      }
+    });
+    // The state snapshot sent when the socket reconnects is not activity.
+    act(() => {
+      useEventStore.getState().addEvent({
+        id: "state-1",
+        timestamp: "2026-12-23T12:00:00Z",
+        source: "environment",
+        kind: "ConversationStateUpdateEvent",
+        key: "full_state",
+        value: {},
+      } as unknown as Parameters<
+        ReturnType<typeof useEventStore.getState>["addEvent"]
+      >[0]);
+    });
+    // One render saw both history events: a batch, timed by the newest one.
+    act(() => {
+      useConversationStateStore.setState({
+        execution_status: ExecutionStatus.RUNNING,
+      });
+    });
+    act(() => {
+      vi.advanceTimersByTime(15_000);
+    });
+    expect(screen.getByTestId("neome-quiet-notice")).toBeInTheDocument();
+  });
+
+  it("times a live event by its arrival, so a server clock running behind raises no notice", () => {
+    vi.setSystemTime(new Date("2026-12-23T12:00:00Z"));
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    renderPlan();
+    const add = (event: Record<string, unknown>) =>
+      act(() => {
+        useEventStore
+          .getState()
+          .addEvent(
+            event as unknown as Parameters<
+              ReturnType<typeof useEventStore.getState>["addEvent"]
+            >[0],
+          );
+      });
+    // Stats after a model call, then the agent's next message, both stamped
+    // ten minutes behind the browser's clock.
+    add({
+      id: "state-1",
+      timestamp: "2026-12-23T11:50:00Z",
+      source: "environment",
+      kind: "ConversationStateUpdateEvent",
+      key: "stats",
+      value: {},
+    });
+    add({
+      id: "m-1",
+      timestamp: "2026-12-23T11:50:01Z",
+      source: "agent",
+      kind: "MessageEvent",
+      llm_message: { role: "assistant", content: [] },
+    });
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+
+    expect(screen.queryByTestId("neome-quiet-notice")).not.toBeInTheDocument();
   });
 });

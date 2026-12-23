@@ -8,6 +8,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { SynthWorkbench } from "#/components/features/synth/studio/synth-workbench";
 import { useSynthStudioStore } from "#/stores/synth-studio-store";
 import { runGeneration, type GenerateRequest } from "#/services/synth-control";
@@ -629,5 +631,32 @@ describe("SynthWorkbench", () => {
         "15:16:31synth describe",
       ]);
     });
+  });
+
+  // BF-413 (same blind spot as Neo ME): a model call that never answers left
+  // only the rotating "thinking" phrase on screen for up to half an hour.
+  it("says what the agent waits on after five quiet minutes of thinking", () => {
+    vi.useFakeTimers();
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    try {
+      render();
+      expect(
+        screen.queryByTestId("synth-quiet-notice"),
+      ).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(5 * 60_000 + 1_000);
+      });
+
+      expect(screen.getByTestId("synth-quiet-notice")).toHaveAttribute(
+        "data-waiting-on",
+        "model",
+      );
+    } finally {
+      useConversationStateStore.setState({ execution_status: null });
+      vi.useRealTimers();
+    }
   });
 });

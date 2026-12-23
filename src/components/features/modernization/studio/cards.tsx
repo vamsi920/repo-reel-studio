@@ -35,6 +35,7 @@ import {
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { useHeldTrue } from "#/hooks/use-held-true";
+import { QuietRunNotice } from "./quiet-run-notice";
 import { TechLogo, techLabel } from "../tech-logos";
 
 export const PHASE_LABEL_KEY: Record<MigrationPhase, I18nKey> = {
@@ -475,6 +476,10 @@ export function PlanCard({
 
   const running =
     project.status === "migrating" || project.status === "verifying";
+  const agentWorking = executionStatus === ExecutionStatus.RUNNING;
+  // Pause cannot cut a model call or a command short (BF-414): until the
+  // current one ends the run keeps going, and Resume would only queue.
+  const pausing = project.status === "paused" && agentWorking;
   const canStart =
     project.status === "planned" ||
     project.status === "interviewing" ||
@@ -523,7 +528,8 @@ export function PlanCard({
               {t(I18nKey.NEOME$PAUSE)}
             </button>
           ) : null}
-          {project.status === "paused" || project.status === "failed" ? (
+          {(project.status === "paused" && !pausing) ||
+          project.status === "failed" ? (
             <button
               type="button"
               data-testid="neome-resume"
@@ -545,6 +551,23 @@ export function PlanCard({
           {executionStatus === ExecutionStatus.ERROR
             ? t(I18nKey.NEOME$STOPPED_ERROR_NOTICE)
             : t(I18nKey.NEOME$STOPPED_NOTICE)}
+        </p>
+      ) : null}
+      <QuietRunNotice
+        testId="neome-quiet-notice"
+        running={
+          (running || project.status === "discovering") &&
+          agentWorking &&
+          !stopped
+        }
+      />
+      {pausing ? (
+        <p
+          role="status"
+          data-testid="neome-pausing-notice"
+          className="text-sm text-[var(--text-secondary)]"
+        >
+          {t(I18nKey.NEOME$PAUSING_NOTICE)}
         </p>
       ) : null}
       {project.plan.length === 0 ? (

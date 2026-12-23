@@ -1,6 +1,8 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { TestWorkbench } from "#/components/features/testing/studio/test-workbench";
 import { useTestStudioStore } from "#/stores/test-studio-store";
 import { buildReport } from "#/lib/testing/report";
@@ -743,5 +745,32 @@ describe("TestWorkbench", () => {
     expect(postResult).toHaveBeenCalledWith(
       expect.stringContaining('"finding_id":"f1"'),
     );
+  });
+
+  // BF-413 (same blind spot as Neo ME): a model call that never answers left
+  // only the rotating "thinking" phrase on screen for up to half an hour.
+  it("says what the agent waits on after five quiet minutes of thinking", () => {
+    vi.useFakeTimers();
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    try {
+      render();
+      expect(
+        screen.queryByTestId("testing-quiet-notice"),
+      ).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(5 * 60_000 + 1_000);
+      });
+
+      expect(screen.getByTestId("testing-quiet-notice")).toHaveAttribute(
+        "data-waiting-on",
+        "model",
+      );
+    } finally {
+      useConversationStateStore.setState({ execution_status: null });
+      vi.useRealTimers();
+    }
   });
 });

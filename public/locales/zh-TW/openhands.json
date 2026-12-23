@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "工作尚未完成，代理已停止。點擊「繼續執行」從中斷處接著進行。",
   "STUDIO$STOPPED_ERROR_NOTICE": "代理在工作完成前因錯誤停止（模型呼叫或代理伺服器出錯）。點擊「繼續執行」從中斷處重試。",
   "TESTING$STOP_RUN": "停止執行",
-  "TESTING$RUN_ENDED_EARLY": "上次測試執行在所有套件完成之前就結束了，例如因為伺服器重新啟動。請重新執行。"
+  "TESTING$RUN_ENDED_EARLY": "上次測試執行在所有套件完成之前就結束了，例如因為伺服器重新啟動。請重新執行。",
+  "NEOME$PAUSING_NOTICE": "正在暫停……目前的指令或模型呼叫結束後代理會停止，屆時會出現「恢復」。",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "已有 {{minutes}} 分鐘沒有新動態：代理仍在等待 AI 模型回覆。如果模型 5 分鐘內沒有回覆，代理伺服器會重試；多次失敗後執行會因錯誤而停止。暫停要等目前的呼叫結束後才生效。",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "已有 {{minutes}} 分鐘沒有新動態：代理啟動的指令仍在執行（安裝和測試可能需要這麼久）。指令結束後執行會自動繼續。"
 }

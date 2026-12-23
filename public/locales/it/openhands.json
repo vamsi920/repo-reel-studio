@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "L’agente si è fermato prima di finire il lavoro. Continua lo riprende da dove si era interrotto.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima di finire il lavoro (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
   "TESTING$STOP_RUN": "Interrompi l’esecuzione",
-  "TESTING$RUN_ENDED_EARLY": "L’ultima esecuzione dei test è terminata prima che tutte le suite finissero, per esempio per un riavvio del server. Eseguila di nuovo."
+  "TESTING$RUN_ENDED_EARLY": "L’ultima esecuzione dei test è terminata prima che tutte le suite finissero, per esempio per un riavvio del server. Eseguila di nuovo.",
+  "NEOME$PAUSING_NOTICE": "Messa in pausa… l'agente si ferma quando termina il comando o la chiamata al modello in corso. Allora comparirà Riprendi.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Nessuna nuova attività da {{minutes}} min: l'agente sta ancora aspettando la risposta del modello di IA. Se il modello non risponde entro 5 minuti, il server dell'agente riprova; dopo vari tentativi falliti l'esecuzione si ferma con un errore. La pausa ha effetto solo al termine della chiamata in corso.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Nessuna nuova attività da {{minutes}} min: un comando avviato dall'agente è ancora in esecuzione (installazioni e test possono richiedere questo tempo). L'esecuzione prosegue da sola quando termina."
 }

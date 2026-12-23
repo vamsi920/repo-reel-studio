@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "Ajan iş bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
   "STUDIO$STOPPED_ERROR_NOTICE": "Ajan, iş bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
   "TESTING$STOP_RUN": "Çalıştırmayı durdur",
-  "TESTING$RUN_ENDED_EARLY": "Son test çalıştırması tüm paketler bitmeden sona erdi; örneğin sunucu yeniden başlamış olabilir. Yeniden çalıştırın."
+  "TESTING$RUN_ENDED_EARLY": "Son test çalıştırması tüm paketler bitmeden sona erdi; örneğin sunucu yeniden başlamış olabilir. Yeniden çalıştırın.",
+  "NEOME$PAUSING_NOTICE": "Duraklatılıyor… ajan mevcut komut veya model çağrısı bitince durur. Ardından Sürdür görünür.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "{{minutes}} dakikadır yeni etkinlik yok: ajan hâlâ yapay zekâ modelinin yanıtını bekliyor. Model 5 dakika içinde yanıt vermezse ajan sunucusu yeniden dener; birkaç başarısız denemeden sonra çalışma bir hatayla durur. Duraklatma ancak mevcut çağrı bittiğinde etkili olur.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "{{minutes}} dakikadır yeni etkinlik yok: ajanın başlattığı bir komut hâlâ çalışıyor (kurulumlar ve test paketleri bu kadar sürebilir). Komut bitince çalışma kendiliğinden devam eder."
 }

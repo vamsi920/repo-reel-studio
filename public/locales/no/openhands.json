@@ -5181,5 +5181,8 @@
   "STUDIO$STOPPED_NOTICE": "Agenten stoppet før arbeidet var ferdig. Fortsett tar det opp der det slapp.",
   "STUDIO$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før arbeidet var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
   "TESTING$STOP_RUN": "Stopp kjøringen",
-  "TESTING$RUN_ENDED_EARLY": "Den siste testkjøringen sluttet før alle suitene var ferdige, for eksempel fordi serveren startet på nytt. Kjør den igjen."
+  "TESTING$RUN_ENDED_EARLY": "Den siste testkjøringen sluttet før alle suitene var ferdige, for eksempel fordi serveren startet på nytt. Kjør den igjen.",
+  "NEOME$PAUSING_NOTICE": "Setter på pause … agenten stopper når den pågående kommandoen eller modellkallet er ferdig. Gjenoppta vises da.",
+  "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Ingen ny aktivitet på {{minutes}} min: agenten venter fortsatt på svar fra AI-modellen. Svarer ikke modellen innen 5 minutter, prøver agentserveren igjen; etter flere mislykkede forsøk stopper kjøringen med en feil. Pause virker først når det pågående kallet er ferdig.",
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Ingen ny aktivitet på {{minutes}} min: en kommando agenten startet kjører fortsatt (installasjoner og testsamlinger kan ta så lang tid). Kjøringen fortsetter av seg selv når den er ferdig."
 }
