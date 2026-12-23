@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   FLOOR_KB,
   LOW_KB,
+  WATCH_KB,
   MemoryGuard,
   agentProcesses,
   readMemory,
@@ -88,6 +89,13 @@ describe("memory guard of the hosted server", () => {
     const { instance, kill } = guard(memory);
     instance.check();
     expect(kill).not.toHaveBeenCalled();
+  });
+
+  it("looks more often once memory gets low", () => {
+    const wait = (availableKb: number) =>
+      guard({ availableKb, stalledPercent: 0 }).instance.check();
+    expect(wait(WATCH_KB - 1)).toBeLessThanOrEqual(50);
+    expect(wait(WATCH_KB + 1)).toBeGreaterThan(wait(WATCH_KB - 1));
   });
 
   it("gives the machine time to recover before it stops another", () => {

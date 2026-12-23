@@ -24,6 +24,12 @@ const STALLED_PERCENT = 15;
 /** Stopping anything smaller would not help. */
 const WORTH_STOPPING_KB = 80_000;
 const CHECK_MS = 250;
+/**
+ * A command can take hundreds of megabytes in CHECK_MS, more than FLOOR_KB
+ * leaves. So with less than this left, look much more often.
+ */
+export const WATCH_KB = 1_000_000;
+const WATCH_MS = 40;
 const SWEEP_MS = 2_000;
 const FLOOR_PAUSE_MS = 1_000;
 /** The stall figure needs this long to forget what was just stopped. */
@@ -111,8 +117,14 @@ export class MemoryGuard {
     this.stoppedAt = -Infinity;
   }
 
+  /** Returns how long to wait before the next look, in milliseconds. */
   check() {
-    const { availableKb, stalledPercent } = this.memory();
+    const memory = this.memory();
+    this.stopLargestIfShort(memory);
+    return memory.availableKb < WATCH_KB ? WATCH_MS : CHECK_MS;
+  }
+
+  stopLargestIfShort({ availableKb, stalledPercent }) {
     const since = this.now() - this.stoppedAt;
     const empty = availableKb < FLOOR_KB && since >= FLOOR_PAUSE_MS;
     const stalled =
@@ -158,7 +170,8 @@ export class MemoryGuard {
     } catch {
       /* not allowed in every container; the guard works without it */
     }
-    setInterval(() => this.check(), CHECK_MS).unref();
+    const look = () => setTimeout(look, this.check()).unref();
+    look();
     setInterval(() => this.sweep(), SWEEP_MS).unref();
   }
 }
