@@ -289,8 +289,7 @@ tmux -L semi capture-pane -p; tmux -L semi kill-server`,
         const { code, output } = await shell(
           "ana",
           `python3 -c 'import time; list(iter(lambda: (${pause}, b"x" * 20_000_000), None))'`,
-          // The test machine has far more memory to fill than the live one.
-          150,
+          60,
         );
         assert.equal(code, 137, output);
         for (const name of ["ana", "ben"]) {

@@ -43,12 +43,36 @@ const read = (file) => {
   }
 };
 
-export function readMemory(proc = "/proc") {
+const stalledPercentOf = (pressure) =>
+  Number(/^full avg10=([\d.]+)/m.exec(pressure)?.[1] ?? 0);
+
+/**
+ * What is left under the container's own limit (`docker run --memory`), which
+ * /proc/meminfo knows nothing about. File pages can be dropped, those in use
+ * at a price: half of them count as free, as in the kernel's MemAvailable.
+ */
+function limitLeftKb(cgroup) {
+  const limit = Number.parseInt(read(`${cgroup}/memory.max`), 10);
+  if (!Number.isFinite(limit)) return Infinity; // "max", or no limit file
+  const stat = read(`${cgroup}/memory.stat`);
+  const bytes = (name) =>
+    Number(new RegExp(`^${name} (\\d+)`, "m").exec(stat)?.[1] ?? 0);
+  const used = Number(read(`${cgroup}/memory.current`));
+  const free = limit - used + bytes("inactive_file") + bytes("active_file") / 2;
+  return Math.max(0, Math.round(free / 1024));
+}
+
+export function readMemory(proc = "/proc", cgroup = "/sys/fs/cgroup") {
   const available = /^MemAvailable:\s+(\d+)/m.exec(read(`${proc}/meminfo`));
-  const stalled = /^full avg10=([\d.]+)/m.exec(read(`${proc}/pressure/memory`));
   return {
-    availableKb: available ? Number(available[1]) : Infinity,
-    stalledPercent: stalled ? Number(stalled[1]) : 0,
+    availableKb: Math.min(
+      available ? Number(available[1]) : Infinity,
+      limitLeftKb(cgroup),
+    ),
+    stalledPercent: Math.max(
+      stalledPercentOf(read(`${proc}/pressure/memory`)),
+      stalledPercentOf(read(`${cgroup}/memory.pressure`)),
+    ),
   };
 }
 

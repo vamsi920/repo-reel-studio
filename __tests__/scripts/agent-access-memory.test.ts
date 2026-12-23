@@ -130,7 +130,7 @@ describe("memory guard of the hosted server", () => {
     );
     writeFileSync(path.join(proc, "42/cmdline"), "node\0app.js\0");
 
-    expect(readMemory(proc)).toEqual({
+    expect(readMemory(proc, path.join(proc, "no-cgroup"))).toEqual({
       availableKb: 101_000,
       stalledPercent: 41.5,
     });
@@ -138,5 +138,28 @@ describe("memory guard of the hosted server", () => {
       entry(42, 7, "node\0app.js\0", 51_234),
     ]);
     rmSync(proc, { recursive: true });
+  });
+
+  it("respects the container's own memory limit", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "neo-memory-"));
+    const write = (name: string, text: string) =>
+      writeFileSync(path.join(dir, name), text);
+    // A machine with plenty left, and a container that has nearly none.
+    write("meminfo", "MemAvailable:   14000000 kB\n");
+    write("memory.max", `${4_000_000 * 1024}\n`);
+    write("memory.current", `${3_900_000 * 1024}\n`);
+    write(
+      "memory.stat",
+      `anon 1\ninactive_file ${20_000 * 1024}\nactive_file ${40_000 * 1024}\n`,
+    );
+    write("memory.pressure", "some avg10=30.00\nfull avg10=22.50 avg60=1.00\n");
+    expect(readMemory(dir, dir)).toEqual({
+      availableKb: 140_000,
+      stalledPercent: 22.5,
+    });
+
+    write("memory.max", "max\n");
+    expect(readMemory(dir, dir).availableKb).toBe(14_000_000);
+    rmSync(dir, { recursive: true });
   });
 });

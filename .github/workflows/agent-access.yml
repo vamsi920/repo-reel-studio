@@ -56,19 +56,14 @@ jobs:
           while read -r pair; do args+=(--build-arg "$pair"); done < <(
             sed -n '/\[build.args\]/,/^$/s/^ *\([A-Z_]*\) = "\(.*\)"$/\1=\2/p' fly.agent-server.toml)
           docker build -f docker/Dockerfile "${args[@]}" -t agent-access-test .
-      # The live machine has none. With swap, a command that eats all memory
-      # first spills to disk for some 20 s, which froze this machine, test
-      # and all, now and then.
-      - name: Turn swap off, as on the live machine
-        run: |
-          free -m
-          sudo swapoff -a
-          free -m
       # Every value is made up. The test looks for "planted-host-secret" from
       # inside a person's stack and must not find it.
+      # The memory limit, without swap as on the live machine, keeps the check
+      # that fills all memory from taking GitHub's own runner down with it.
       - name: Start it the way Fly does
         run: |
           docker run -d --name neo --network host \
+            --memory=4g --memory-swap=4g \
             -v neo_agent_data:/home/openhands/.openhands \
             -e PORT=8000 \
             -e NEO_MULTI_USER=1 \
