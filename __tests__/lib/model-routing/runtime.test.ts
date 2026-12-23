@@ -211,3 +211,77 @@ describe("handleLlmErrorForRouting", () => {
     expect(switchProfile).not.toHaveBeenCalled();
   });
 });
+
+describe("a refused key or an empty account", () => {
+  const send = () =>
+    prepareChatTurn({
+      conversationId: CONV,
+      text: "Continue",
+      hasImages: false,
+      isBusy: false,
+      isAcp: false,
+    });
+
+  it.each([
+    [
+      "LLMAuthenticationError",
+      "litellm.AuthenticationError: Incorrect API key",
+    ],
+    ["APIError", "litellm.APIError: Your credit balance is too low"],
+  ])(
+    "hands the chat the saved profile again on the next send (%s)",
+    async (code, detail) => {
+      seed("manual");
+      await handleLlmErrorForRouting({ conversationId: CONV, code, detail });
+      expect(switchProfile).not.toHaveBeenCalled();
+
+      await send();
+      expect(switchProfile).toHaveBeenCalledExactlyOnceWith(CONV, "flash");
+      await send();
+      expect(switchProfile).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("leaves the profile alone after an outage", async () => {
+    seed("manual");
+    await handleLlmErrorForRouting({
+      conversationId: CONV,
+      code: "LLMServiceUnavailableError",
+      detail: "litellm.InternalServerError: down",
+    });
+    await send();
+    expect(switchProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("the same failure in two tabs", () => {
+  it("switches and resumes once", async () => {
+    const held = new Set<string>();
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: async (
+          name: string,
+          _options: unknown,
+          work: (lock: object | null) => Promise<unknown>,
+        ) => {
+          if (held.has(name)) return work(null);
+          held.add(name);
+          return work({}).finally(() => held.delete(name));
+        },
+      },
+    });
+    seed("auto");
+    const fail = () =>
+      handleLlmErrorForRouting({
+        conversationId: CONV,
+        eventId: "error-1",
+        code: "LLMRateLimitError",
+        detail: "litellm.RateLimitError: slow down",
+      });
+    const outcomes = await Promise.all([fail(), fail()]);
+    vi.unstubAllGlobals();
+
+    expect(resumeConversation).toHaveBeenCalledTimes(1);
+    expect(outcomes.filter((o) => o?.recovered)).toHaveLength(1);
+  });
+});

@@ -760,6 +760,7 @@ export function ConversationWebSocketProvider({
               // and resumes the run, which clears the banner.
               handleLlmErrorForRouting({
                 conversationId,
+                eventId: errorEvent.id,
                 code: errorEvent.code,
                 detail: errorEvent.detail,
                 queryClient,

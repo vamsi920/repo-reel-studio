@@ -1,3 +1,6 @@
+import { claimStudioCall } from "#/services/studio-call-claim";
+import { useErrorMessageStore } from "#/stores/error-message-store";
+import { isLlmBillingExhausted } from "#/utils/llm-error-detail";
 import type { QueryClient } from "@tanstack/react-query";
 import { v4 as uuidv4 } from "uuid";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -134,6 +137,43 @@ function applySwitchLocally(
   }
 }
 
+/** Chats whose provider refused the key or the bill since their last send. */
+const accountRefused = new Set<string>();
+
+function isAccountRefusal(
+  code: string | null | undefined,
+  detail: string | null | undefined,
+): boolean {
+  return (
+    classifyLlmError(code, detail) === "auth" || isLlmBillingExhausted(detail)
+  );
+}
+
+/**
+ * A chat carries its own copy of the profile, key included. After "your key
+ * was refused" people fix the key in LLM Profiles and come back, and the chat
+ * went on sending the old one. Applying the same profile again hands it over.
+ */
+async function reloadRefusedProfile(conversationId: string): Promise<void> {
+  // The banner also speaks for a failure from before this page was loaded.
+  const shown = useErrorMessageStore.getState();
+  const refused =
+    accountRefused.has(conversationId) ||
+    (shown.errorType === "conversation" &&
+      isAccountRefusal(shown.errorCode, shown.errorMessage));
+  const profileName = getConversationProfile(conversationId);
+  if (!refused || !profileName) return;
+  try {
+    await withTimeout(
+      AgentServerConversationService.switchProfile(conversationId, profileName),
+      SWITCH_TIMEOUT_MS,
+    );
+    accountRefused.delete(conversationId);
+  } catch {
+    // Send anyway: the provider says again what is wrong.
+  }
+}
+
 export interface PrepareTurnArgs {
   conversationId: string;
   text: string;
@@ -161,6 +201,7 @@ export async function prepareChatTurn(
   const store = useModelRoutingStore.getState();
   store.startTurn(conversationId);
   if (isAcp || isBusy) return null;
+  await reloadRefusedProfile(conversationId);
   if (getConversationRoutingMode(conversationId) !== "auto") return null;
   if (store.profiles.length === 0) return null;
 
@@ -240,13 +281,16 @@ export interface FallbackOutcome {
  */
 export async function handleLlmErrorForRouting(args: {
   conversationId: string;
+  /** Every open tab gets the same error event; one of them switches. */
+  eventId?: string | null;
   code: string | null | undefined;
   detail: string | null | undefined;
   queryClient?: QueryClient;
 }): Promise<FallbackOutcome | null> {
-  const { conversationId, code, detail, queryClient } = args;
+  const { conversationId, eventId, code, detail, queryClient } = args;
   const kind = classifyLlmError(code, detail);
   if (!kind) return null;
+  if (isAccountRefusal(code, detail)) accountRefused.add(conversationId);
 
   const store = useModelRoutingStore.getState();
   const currentName = getConversationProfile(conversationId);
@@ -297,7 +341,8 @@ export async function handleLlmErrorForRouting(args: {
     at: Date.now(),
   };
 
-  try {
+  let resumed = false;
+  const failOver = async () => {
     await withTimeout(
       AgentServerConversationService.switchProfile(
         conversationId,
@@ -306,7 +351,7 @@ export async function handleLlmErrorForRouting(args: {
       SWITCH_TIMEOUT_MS,
     );
     applySwitchLocally(conversationId, decision, queryClient);
-    const resumed =
+    resumed =
       await AgentServerConversationService.resumeConversation(conversationId);
     useModelRoutingStore.getState().recordDecision(decision, conversationId);
     reportToAgentOps(conversationId, {
@@ -319,7 +364,14 @@ export async function handleLlmErrorForRouting(args: {
       fromProfile: currentName,
       errorKind: kind,
     });
-    return { kind, recovered: resumed, decision };
+  };
+  try {
+    // A second tab asking later would run the finished answer once more.
+    await claimStudioCall(
+      eventId ? `failover-${eventId}` : undefined,
+      failOver,
+    );
+    return resumed ? { kind, recovered: true, decision } : none;
   } catch {
     return none;
   }
