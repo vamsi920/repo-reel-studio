@@ -275,22 +275,31 @@ tmux -L semi capture-pane -p; tmux -L semi kill-server`,
     );
     assert.match(output, /^got \/dev\/null$/m);
   });
-  await check(
-    "a command that eats all memory stops, not the server",
-    async () => {
-      const { code, output } = await shell(
-        "ana",
-        `python3 -c 'list(iter(lambda: b"x" * 50_000_000, None))'`,
-        // The test machine has far more memory to fill than the live one.
-        150,
-      );
-      assert.equal(code, 137, output);
-      for (const name of ["ana", "ben"]) {
-        const { status } = await call(name, "GET", "/server_info");
-        assert.equal(status, 200, `${name} lost their server`);
-      }
-    },
-  );
+  // Memory that fills over seconds, as in a test run, is what froze the live
+  // server; Neo's guard has to stop it (the workflow reads its log line). One
+  // grab after the other is faster than any guard: there the kernel must pick
+  // the command, not a server.
+  for (const [pace, pause] of [
+    ["slowly", "time.sleep(0.02)"],
+    ["at once", "None"],
+  ]) {
+    await check(
+      `a command that eats all memory ${pace} stops, not the server`,
+      async () => {
+        const { code, output } = await shell(
+          "ana",
+          `python3 -c 'import time; list(iter(lambda: (${pause}, b"x" * 20_000_000), None))'`,
+          // The test machine has far more memory to fill than the live one.
+          150,
+        );
+        assert.equal(code, 137, output);
+        for (const name of ["ana", "ben"]) {
+          const { status } = await call(name, "GET", "/server_info");
+          assert.equal(status, 200, `${name} lost their server`);
+        }
+      },
+    );
+  }
   await check("each person's agent is its own user, without root", async () => {
     const ids = [];
     for (const name of ["ana", "ben"]) {

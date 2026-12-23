@@ -85,7 +85,7 @@ jobs:
             agent-access-test
       - name: Check it from the outside
         run: node "$RUNNER_TEMP/smoke/smoke.mjs" http://127.0.0.1:8000 --isolation
-      - name: Neo stopped the command that ate all memory, not the kernel
+      - name: Neo's own guard stopped the slower one
         run: docker logs neo 2>&1 | grep "memory is short"
       - name: Server log
         if: failure()
