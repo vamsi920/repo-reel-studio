@@ -696,6 +696,7 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "El agente se ha detenido.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Hecho",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "El agente ha rechazado la tarea.",
+  "CHAT_INTERFACE$STEP_RETRIED": "Neo corrigió un paso y volvió a intentarlo",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Error del agente",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "El agente está esperando la confirmación del usuario para la acción pendiente.",
   "CHAT_INTERFACE$AGENT_ACTION_USER_CONFIRMED_MESSAGE": "¡La acción del agente ha sido confirmada!",

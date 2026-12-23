@@ -696,6 +696,7 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "توقف الوكيل.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "تم",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "رفض الوكيل المهمة.",
+  "CHAT_INTERFACE$STEP_RETRIED": "صحّح Neo إحدى الخطوات وأعاد المحاولة",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "خطأ في الوكيل",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "الوكيل ينتظر تأكيد المستخدم للإجراء المعلق.",
   "CHAT_INTERFACE$AGENT_ACTION_USER_CONFIRMED_MESSAGE": "تم تأكيد إجراء الوكيل!",

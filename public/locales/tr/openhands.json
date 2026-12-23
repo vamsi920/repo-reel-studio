@@ -696,6 +696,7 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "Ajan durdu.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Tamamlandı",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "Ajan görevi reddetti.",
+  "CHAT_INTERFACE$STEP_RETRIED": "Neo bir adımı düzeltip yeniden denedi",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Ajan hatası",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "Ajan, bekleyen işlem için kullanıcı onayını bekliyor.",
   "CHAT_INTERFACE$AGENT_ACTION_USER_CONFIRMED_MESSAGE": "Ajan eylemi onaylandı!",

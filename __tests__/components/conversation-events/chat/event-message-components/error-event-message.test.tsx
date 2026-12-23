@@ -34,5 +34,21 @@ describe("ErrorEventMessage", () => {
     );
 
     expect(screen.queryByText("COMMON$STOPPED")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("CHAT_INTERFACE$AGENT_ERROR_MESSAGE"),
+    ).toBeInTheDocument();
+  });
+
+  // @spec BF-504 — an empty tool call the model wrote again read "Agent error"
+  it.each([
+    "Error validating tool 'bash': 1 validation error for TerminalAction",
+    "Tool 'str_replace' not found. Available: ['terminal']",
+  ])("says that the agent corrected a step by itself: %s", (error) => {
+    renderWithProviders(<ErrorEventMessage event={errorEvent(error)} />);
+
+    expect(screen.getByText("CHAT_INTERFACE$STEP_RETRIED")).toBeInTheDocument();
+    expect(
+      screen.queryByText("CHAT_INTERFACE$AGENT_ERROR_MESSAGE"),
+    ).not.toBeInTheDocument();
   });
 });

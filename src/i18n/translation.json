@@ -11848,6 +11848,23 @@
     "uk": "Агент відхилив завдання.",
     "ca": "L'agent ha rebutjat la tasca."
   },
+  "CHAT_INTERFACE$STEP_RETRIED": {
+    "en": "Neo corrected a step and tried again",
+    "de": "Neo hat einen Schritt korrigiert und es erneut versucht",
+    "zh-CN": "Neo 更正了一个步骤并重试",
+    "zh-TW": "Neo 更正了一個步驟並重試",
+    "ko-KR": "Neo가 단계를 수정하고 다시 시도했습니다",
+    "no": "Neo rettet et trinn og prøvde på nytt",
+    "it": "Neo ha corretto un passaggio e ha riprovato",
+    "pt": "O Neo corrigiu uma etapa e tentou novamente",
+    "es": "Neo corrigió un paso y volvió a intentarlo",
+    "ar": "صحّح Neo إحدى الخطوات وأعاد المحاولة",
+    "fr": "Neo a corrigé une étape et réessayé",
+    "tr": "Neo bir adımı düzeltip yeniden denedi",
+    "ja": "Neo が手順を修正して再試行しました",
+    "uk": "Neo виправив крок і спробував ще раз",
+    "ca": "Neo ha corregit un pas i ho ha tornat a provar"
+  },
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": {
     "en": "Agent error",
     "de": "Agentenfehler",

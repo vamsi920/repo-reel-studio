@@ -11,6 +11,13 @@ import { ErrorMessage } from "../../../features/chat/error-message";
  */
 const INTERRUPTED_TOOL_CALL_PREFIX = "Tool call interrupted before completion.";
 
+/**
+ * How the SDK words a tool call the model wrote wrongly (a missing field, a
+ * tool that does not exist). It goes back to the model, which writes it again:
+ * nothing failed for the user, so no red error.
+ */
+const REWRITTEN_TOOL_CALL = /^(Error validating tool '|Tool '[^']*' not found)/;
+
 interface ErrorEventMessageProps {
   event: AgentErrorEvent;
 }
@@ -37,6 +44,7 @@ export function ErrorEventMessage({ event }: ErrorEventMessageProps) {
     <ErrorMessage
       classification={event.classification}
       defaultMessage={event.error}
+      isRetried={REWRITTEN_TOOL_CALL.test(event.error)}
     />
   );
 }

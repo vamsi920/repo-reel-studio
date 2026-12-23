@@ -696,6 +696,7 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "Агент зупинився.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Готово",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "Агент відхилив завдання.",
+  "CHAT_INTERFACE$STEP_RETRIED": "Neo виправив крок і спробував ще раз",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Помилка агента",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "Агент очікує підтвердження користувача для дії, що очікує на виконання.",
   "CHAT_INTERFACE$AGENT_ACTION_USER_CONFIRMED_MESSAGE": "Дію агента підтверджено!",

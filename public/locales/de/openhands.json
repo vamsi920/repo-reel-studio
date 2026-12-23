@@ -696,6 +696,7 @@
   "CHAT_INTERFACE$AGENT_STOPPED_MESSAGE": "Agent hat angehalten.",
   "CHAT_INTERFACE$AGENT_FINISHED_MESSAGE": "Fertig",
   "CHAT_INTERFACE$AGENT_REJECTED_MESSAGE": "Agent hat die Aufgabe abgelehnt.",
+  "CHAT_INTERFACE$STEP_RETRIED": "Neo hat einen Schritt korrigiert und es erneut versucht",
   "CHAT_INTERFACE$AGENT_ERROR_MESSAGE": "Agentenfehler",
   "CHAT_INTERFACE$AGENT_AWAITING_USER_CONFIRMATION_MESSAGE": "Agent wartet auf die Bestätigung des Benutzers für die ausstehende Aktion.",
   "CHAT_INTERFACE$AGENT_ACTION_USER_CONFIRMED_MESSAGE": "Die Aktion des Agenten wurde bestätigt!",
