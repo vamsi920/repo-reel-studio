@@ -142,6 +142,34 @@ describe("buildStartConversationRequest — lean skills index", () => {
   });
 });
 
+// @spec BF-507 — every chat believed it was the day the settings were saved
+describe("buildStartConversationRequest — current date", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each(["openhands", "acp"])(
+    "tells a new %s agent today's date, not the saved one",
+    (agent_kind) => {
+      vi.useFakeTimers({ now: new Date(2026, 11, 23, 14, 5) });
+      const payload = buildStartConversationRequest({
+        settings: {
+          ...DEFAULT_SETTINGS,
+          agent_settings: {
+            ...DEFAULT_SETTINGS.agent_settings,
+            agent_kind,
+            agent_context: { current_datetime: "2026-11-05T16:17:17Z" },
+          },
+        } as typeof DEFAULT_SETTINGS,
+      }) as unknown as {
+        agent_settings: { agent_context: { current_datetime: string } };
+      };
+
+      expect(payload.agent_settings.agent_context.current_datetime).toMatch(
+        /^2026-12-23T14:05[+-]\d\d:\d\d \(.+\)$/,
+      );
+    },
+  );
+});
+
 describe("buildStartConversationRequest", () => {
   it("includes the resolved title LLM profile when configured", () => {
     const payload = buildStartConversationRequest({

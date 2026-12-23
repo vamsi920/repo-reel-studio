@@ -909,6 +909,21 @@ function isFrontierModel(model: string | null): boolean {
   return Boolean(model) && lookupModelCapabilities(model).tier === "frontier";
 }
 
+/** The user's own date and time: `2026-12-23T14:05-05:00 (America/New_York)`. */
+export function localDateTime(now = new Date()): string {
+  const two = (value: number) => String(Math.floor(value)).padStart(2, "0");
+  const offset = -now.getTimezoneOffset();
+  const date = [
+    now.getFullYear(),
+    two(now.getMonth() + 1),
+    two(now.getDate()),
+  ].join("-");
+  const time = `${two(now.getHours())}:${two(now.getMinutes())}`;
+  const zone = `${offset < 0 ? "-" : "+"}${two(Math.abs(offset) / 60)}:${two(Math.abs(offset) % 60)}`;
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return `${date}T${time}${zone} (${timeZone})`;
+}
+
 function buildAgentContext(
   agentSettings: SettingsRecord,
   runtimeServicesInfo?: RuntimeServicesInfo | null,
@@ -965,6 +980,9 @@ function buildAgentContext(
 
   return {
     ...existingContext,
+    // Saved settings carry the time at which they were first saved; sent on
+    // as is, every later chat believed that it was still that day.
+    current_datetime: localDateTime(),
     // Public skills are bundled at build time from the @openhands/extensions
     // npm package and passed directly in agent_context.skills. Setting
     // load_public_skills to false tells the agent-server SDK to skip its own
