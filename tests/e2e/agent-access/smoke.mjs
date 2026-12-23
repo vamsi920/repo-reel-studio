@@ -263,6 +263,21 @@ if (isolation) {
       assert.equal(gone.status, 409, gone.text);
     },
   );
+  await check(
+    "a command that eats all memory stops, not the server",
+    async () => {
+      const hungry = shell(
+        "ana",
+        `python3 -c "x = []\nwhile True: x.append(b'x' * 200_000_000)"`,
+      );
+      const { code, output } = await hungry;
+      assert.equal(code, 137, output);
+      for (const name of ["ana", "ben"]) {
+        const { status } = await call(name, "GET", "/server_info");
+        assert.equal(status, 200, `${name} lost their server`);
+      }
+    },
+  );
   await check("each person's agent is its own user, without root", async () => {
     const ids = [];
     for (const name of ["ana", "ben"]) {

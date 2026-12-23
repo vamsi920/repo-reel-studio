@@ -28,6 +28,7 @@ import path from "node:path";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 
+import { MemoryGuard } from "./memory-guard.mjs";
 import {
   OWNER_TENANT,
   isTenantId,
@@ -271,7 +272,7 @@ export class Supervisor {
         "--",
         "/bin/bash",
         "-c",
-        `umask 077; mkdir -p "$TMPDIR"; exec ${APP_DIR}/entrypoint.sh`,
+        `echo 0 > /proc/self/oom_score_adj; umask 077; mkdir -p "$TMPDIR"; exec ${APP_DIR}/entrypoint.sh`,
       ],
       {
         // The owner keeps the working folder the server always had.
@@ -409,6 +410,14 @@ async function main() {
   const supervisor = new Supervisor();
   ensureUser(GATEWAY_USER, GATEWAY_UID, "/nonexistent");
   supervisor.prepare();
+  new MemoryGuard({
+    stacks: () =>
+      [...supervisor.running.values()].map(({ uid, child }) => ({
+        uid,
+        pid: child.pid,
+      })),
+    log,
+  }).start();
   mkdirSync(SOCKET_DIR, { recursive: true, mode: 0o711 });
   const socketFile = path.join(SOCKET_DIR, "supervisor.sock");
   rmSync(socketFile, { force: true });

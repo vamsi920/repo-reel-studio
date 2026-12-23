@@ -395,6 +395,12 @@ export function buildRuntimeServicesSystemSuffix(
       "still running when you finish, and page and API on the same port (serve",
       "both from one server or use the dev server's proxy; use relative URLs).",
       "Never tell the user to run it themselves just to see it.",
+      "",
+      "This server has about 2 GB of memory, shared with other people. A",
+      'command that ends with "Killed" (exit code 137) was stopped because',
+      "memory ran out: do not repeat it unchanged. Run a smaller piece (one",
+      "test file, one worker, no lint and type check at the same time), stop",
+      "dev servers you no longer need, and tell the user what you could not run.",
     );
   }
 

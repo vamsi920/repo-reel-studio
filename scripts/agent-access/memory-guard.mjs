@@ -1,0 +1,153 @@
+/**
+ * Keeps one agent's command from taking the shared server down for everybody.
+ *
+ * A large test run or build can ask for more memory than the machine has.
+ * There is no swap, so Linux then drops and rereads program code from disk
+ * without end: nothing answers for minutes, sign-ins and other people's chats
+ * included, long before the kernel would stop anything (seen 2026-12-23 with
+ * `npm test` of a small library). This stops the largest command an agent
+ * started while there is still room to do so. The agent sees "Killed" and can
+ * run something smaller.
+ *
+ * Neo's own services are never chosen. Used by supervisor.mjs, as root.
+ */
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import process from "node:process";
+
+/** Below this, stop something at once. */
+export const FLOOR_KB = 120_000;
+/** Below this, stop something if programs already wait for memory. */
+export const LOW_KB = 260_000;
+/** Percent of the last 10 s in which every program waited for memory. */
+const STALLED_PERCENT = 15;
+/** Stopping anything smaller would not help. */
+const WORTH_STOPPING_KB = 80_000;
+const CHECK_MS = 250;
+const SWEEP_MS = 2_000;
+const FLOOR_PAUSE_MS = 1_000;
+/** The stall figure needs this long to forget what was just stopped. */
+const STALL_PAUSE_MS = 10_000;
+
+const read = (file) => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return "";
+  }
+};
+
+export function readMemory(proc = "/proc") {
+  const available = /^MemAvailable:\s+(\d+)/m.exec(read(`${proc}/meminfo`));
+  const stalled = /^full avg10=([\d.]+)/m.exec(read(`${proc}/pressure/memory`));
+  return {
+    availableKb: available ? Number(available[1]) : Infinity,
+    stalledPercent: stalled ? Number(stalled[1]) : 0,
+  };
+}
+
+export function readProcesses(proc = "/proc") {
+  const processes = [];
+  for (const entry of readdirSync(proc)) {
+    if (!/^\d+$/.test(entry)) continue;
+    const status = read(`${proc}/${entry}/status`);
+    const field = (name) =>
+      Number(new RegExp(`^${name}:\\s+(\\d+)`, "m").exec(status)?.[1] ?? 0);
+    if (!status) continue;
+    processes.push({
+      pid: Number(entry),
+      parent: field("PPid"),
+      uid: field("Uid"),
+      memoryKb: field("VmRSS"),
+      command: read(`${proc}/${entry}/cmdline`),
+    });
+  }
+  return processes;
+}
+
+/**
+ * What agents started: every process of a stack's user except the stack's
+ * first process, the services it started, and copies of those services (the
+ * packaged agent server runs as two processes with one command line).
+ */
+export function agentProcesses(processes, stacks) {
+  const byPid = new Map(processes.map((entry) => [entry.pid, entry]));
+  const roots = new Map(stacks.map(({ uid, pid }) => [uid, pid]));
+  const isService = (entry) => {
+    const root = roots.get(entry.uid);
+    if (entry.pid === root || entry.parent === root) return true;
+    const parent = byPid.get(entry.parent);
+    return (
+      parent !== undefined &&
+      parent.uid === entry.uid &&
+      parent.command === entry.command &&
+      parent.parent === root
+    );
+  };
+  return processes.filter((entry) => roots.has(entry.uid) && !isService(entry));
+}
+
+export class MemoryGuard {
+  constructor({
+    stacks,
+    log,
+    memory = readMemory,
+    processes = readProcesses,
+    kill = (pid) => process.kill(pid, "SIGKILL"),
+    now = Date.now,
+  }) {
+    Object.assign(this, { stacks, log, memory, processes, kill, now });
+    this.stoppedAt = -Infinity;
+  }
+
+  check() {
+    const { availableKb, stalledPercent } = this.memory();
+    const since = this.now() - this.stoppedAt;
+    const empty = availableKb < FLOOR_KB && since >= FLOOR_PAUSE_MS;
+    const stalled =
+      availableKb < LOW_KB &&
+      stalledPercent >= STALLED_PERCENT &&
+      since >= STALL_PAUSE_MS;
+    if (!empty && !stalled) return;
+    const [largest] = agentProcesses(this.processes(), this.stacks())
+      .filter((entry) => entry.memoryKb >= WORTH_STOPPING_KB)
+      .sort((a, b) => b.memoryKb - a.memoryKb);
+    this.stoppedAt = this.now();
+    if (!largest) return;
+    try {
+      this.kill(largest.pid);
+      // Not its command line: that can hold somebody's data.
+      this.log(
+        `memory is short (${availableKb} kB left): stopped a process of uid ${largest.uid} that held ${largest.memoryKb} kB`,
+      );
+    } catch {
+      /* already gone */
+    }
+  }
+
+  /**
+   * Agents' commands give way to Neo's services when processors are busy, and
+   * are the kernel's first choice if memory runs out faster than check() sees.
+   */
+  sweep() {
+    for (const { pid } of agentProcesses(this.processes(), this.stacks())) {
+      try {
+        if (os.getPriority(pid) < 10) os.setPriority(pid, 10);
+        writeFileSync(`/proc/${pid}/oom_score_adj`, "500");
+      } catch {
+        /* already gone */
+      }
+    }
+  }
+
+  start() {
+    try {
+      // The gateway inherits this; stacks set theirs back (supervisor.mjs).
+      writeFileSync("/proc/self/oom_score_adj", "-900");
+    } catch {
+      /* not allowed in every container; the guard works without it */
+    }
+    setInterval(() => this.check(), CHECK_MS).unref();
+    setInterval(() => this.sweep(), SWEEP_MS).unref();
+  }
+}
