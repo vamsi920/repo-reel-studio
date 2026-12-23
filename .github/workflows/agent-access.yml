@@ -56,6 +56,14 @@ jobs:
           while read -r pair; do args+=(--build-arg "$pair"); done < <(
             sed -n '/\[build.args\]/,/^$/s/^ *\([A-Z_]*\) = "\(.*\)"$/\1=\2/p' fly.agent-server.toml)
           docker build -f docker/Dockerfile "${args[@]}" -t agent-access-test .
+      # The live machine has none. With swap, a command that eats all memory
+      # first spills to disk for some 20 s, which froze this machine, test
+      # and all, now and then.
+      - name: Turn swap off, as on the live machine
+        run: |
+          free -m
+          sudo swapoff -a
+          free -m
       # Every value is made up. The test looks for "planted-host-secret" from
       # inside a person's stack and must not find it.
       - name: Start it the way Fly does
