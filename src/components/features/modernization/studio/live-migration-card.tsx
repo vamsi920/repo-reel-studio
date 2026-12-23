@@ -280,6 +280,7 @@ export function LiveMigrationCard({
             </span>
           ) : null}
           <span
+            data-testid="neome-live-headline"
             className={cn(
               "truncate text-[var(--text-primary)]",
               thinking
@@ -287,9 +288,11 @@ export function LiveMigrationCard({
                 : "text-sm font-medium",
             )}
           >
-            {current
-              ? `${t(PHASE_LABEL_KEY[current.phase])} · ${current.title}`
-              : t(I18nKey.NEOME$LIVE_IDLE)}
+            {project.status === "done"
+              ? t(I18nKey.NEOME$STATUS_DONE)
+              : current
+                ? `${t(PHASE_LABEL_KEY[current.phase])} · ${current.title}`
+                : t(I18nKey.NEOME$LIVE_IDLE)}
           </span>
           <span className="text-xs text-[var(--text-tertiary)]">
             {t(I18nKey.NEOME$STAT_STEPS)} {progress.done}/{progress.total}
