@@ -266,11 +266,10 @@ if (isolation) {
   await check(
     "a command that eats all memory stops, not the server",
     async () => {
-      const hungry = shell(
+      const { code, output } = await shell(
         "ana",
-        `python3 -c "x = []\nwhile True: x.append(b'x' * 200_000_000)"`,
+        `python3 -c 'list(iter(lambda: b"x" * 50_000_000, None))'`,
       );
-      const { code, output } = await hungry;
       assert.equal(code, 137, output);
       for (const name of ["ana", "ben"]) {
         const { status } = await call(name, "GET", "/server_info");
