@@ -60,7 +60,12 @@ describe("useUrlSearch", () => {
     it("should clear results when provider becomes null", async () => {
       mockSearchGitRepositories.mockResolvedValue({
         items: [
-          { id: "1", full_name: "owner/repo", git_provider: "github", is_public: true },
+          {
+            id: "1",
+            full_name: "owner/repo",
+            git_provider: "github",
+            is_public: true,
+          },
         ],
         next_page_id: null,
       });
@@ -68,7 +73,8 @@ describe("useUrlSearch", () => {
       type TestProps = { inputValue: string; provider: "github" | null };
 
       const { result, rerender } = renderHook(
-        ({ inputValue, provider }: TestProps) => useUrlSearch(inputValue, provider),
+        ({ inputValue, provider }: TestProps) =>
+          useUrlSearch(inputValue, provider),
         {
           initialProps: {
             inputValue: "https://github.com/owner/repo",
@@ -99,7 +105,12 @@ describe("useUrlSearch", () => {
     it("should call GitService when input is a valid URL and provider is set", async () => {
       mockSearchGitRepositories.mockResolvedValue({
         items: [
-          { id: "1", full_name: "owner/repo", git_provider: "github", is_public: true },
+          {
+            id: "1",
+            full_name: "owner/repo",
+            git_provider: "github",
+            is_public: true,
+          },
         ],
         next_page_id: null,
       });
@@ -178,10 +189,12 @@ describe("useUrlSearch", () => {
         resolveSearch = resolve;
       });
 
-      mockSearchGitRepositories.mockReturnValue(searchPromise as Promise<{
-        items: [];
-        next_page_id: null;
-      }>);
+      mockSearchGitRepositories.mockReturnValue(
+        searchPromise as Promise<{
+          items: [];
+          next_page_id: null;
+        }>,
+      );
 
       const { result } = renderHook(() =>
         useUrlSearch("https://github.com/owner/repo", "github"),
@@ -208,7 +221,12 @@ describe("useUrlSearch", () => {
     it("should clear results when input changes from URL to non-URL", async () => {
       mockSearchGitRepositories.mockResolvedValue({
         items: [
-          { id: "1", full_name: "owner/repo", git_provider: "github", is_public: true },
+          {
+            id: "1",
+            full_name: "owner/repo",
+            git_provider: "github",
+            is_public: true,
+          },
         ],
         next_page_id: null,
       });
@@ -256,6 +274,9 @@ describe("useUrlSearch", () => {
       "https://github.com/octocat/Hello-World/tree/test/docs",
       "https://github.com/octocat/Hello-World?tab=readme#top",
       "  https://github.com/octocat/Hello-World ",
+      // BF-405: a bare owner/name, as people copy it from a README.
+      "octocat/Hello-World",
+      " octocat/Hello-World.git ",
     ])("offers the public repository behind %s", async (url) => {
       // The search only covers the user's own repositories.
       mockSearchGitRepositories.mockResolvedValue({
@@ -348,5 +369,20 @@ describe("useUrlSearch", () => {
     });
 
     expect(result.current.urlSearchResults[0].full_name).toBe("owner/second");
+  });
+
+  it("does not look up text that is not an owner/name pair", async () => {
+    const { result } = renderHook(() =>
+      useUrlSearch("node sample/with space", "github"),
+    );
+
+    await act(async () => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 10);
+      });
+    });
+
+    expect(mockGetRepositoryBranches).not.toHaveBeenCalled();
+    expect(result.current.urlSearchResults).toEqual([]);
   });
 });

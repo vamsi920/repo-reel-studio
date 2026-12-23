@@ -7,7 +7,7 @@ import { repositoryFromUrl } from "#/utils/parse-git-remote-url";
 const DEFAULT_BRANCH_NAMES = ["main", "master"];
 
 /**
- * The repositories a pasted URL stands for. The search only covers
+ * The repositories a pasted URL (or a bare owner/name) stands for. The search only covers
  * repositories the user is a member of, so anything else (a public
  * repository of someone else) is looked up by name: listing its branches
  * succeeds only when it exists and the connection can read it.

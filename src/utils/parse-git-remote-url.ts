@@ -103,10 +103,20 @@ export function isRepositoryUrl(input: string): boolean {
  * repository it points at (`.git`, `/tree/...`, `?query`, trailing slash).
  * `null` when it names no repository, or one hosted by another provider.
  */
+// "owner/name" as people copy it from a README (BF-405): one slash, the
+// characters GitHub allows in user and repository names, nothing else.
+const BARE_REPOSITORY =
+  /^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)\/([A-Za-z0-9._-]+)$/;
+
 export function repositoryFromUrl(
   input: string,
   provider: Provider,
 ): string | null {
+  const bare = BARE_REPOSITORY.exec(input.trim());
+  if (bare) {
+    const name = stripGitSuffix(bare[2]);
+    return name && name !== "." && name !== ".." ? `${bare[1]}/${name}` : null;
+  }
   if (!isRepositoryUrl(input)) return null;
   const parsed = parseGitRemoteUrl(input);
   if (!parsed?.repository) return null;
