@@ -157,6 +157,35 @@ export function listeningUid(port, tables = readTcpTables()) {
   return null;
 }
 
+/**
+ * The local address on which this Unix user listens on a port, or null. Two
+ * people can hold the same port number on 127.0.0.1 and ::1, so the caller
+ * must connect to exactly the address that was checked.
+ */
+export function listeningAddress(port, uid, tables = readTcpTables()) {
+  const wanted = `:${port.toString(16).toUpperCase().padStart(4, "0")}`;
+  const hosts = {
+    "0100007F": "127.0.0.1",
+    "00000000": "127.0.0.1",
+    "00000000000000000000000001000000": "::1",
+    "00000000000000000000000000000000": "::1",
+  };
+  for (const table of tables) {
+    for (const line of table.split("\n").slice(1)) {
+      const columns = line.trim().split(/\s+/);
+      if (
+        columns[3] === LISTENING &&
+        columns[1]?.endsWith(wanted) &&
+        Number(columns[7]) === uid
+      ) {
+        const host = hosts[columns[1].slice(0, -wanted.length)];
+        if (host) return host;
+      }
+    }
+  }
+  return null;
+}
+
 function readTcpTables() {
   return ["/proc/net/tcp", "/proc/net/tcp6"].map((file) => {
     try {

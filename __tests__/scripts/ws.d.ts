@@ -4,7 +4,10 @@ declare module "ws" {
   import type { IncomingMessage, Server } from "node:http";
 
   export class WebSocket extends EventEmitter {
-    constructor(url: string, options?: { origin?: string });
+    constructor(
+      url: string,
+      options?: { origin?: string; headers?: Record<string, string> },
+    );
     send(data: string): void;
     terminate(): void;
     on(event: "close", listener: (code: number) => void): this;

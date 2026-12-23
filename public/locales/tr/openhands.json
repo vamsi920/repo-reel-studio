@@ -1084,6 +1084,8 @@
   "STATUS$DISCONNECTED_REFRESH_PAGE": "Bağlantı kesildi. Lütfen sayfayı yenileyin",
   "BROWSER$URL_PLACEHOLDER": "URL yüklenmedi",
   "BROWSER$NO_PAGE_LOADED": "Henüz hiçbir sayfa yüklenmedi. Neo'e bir URL açmasını isteyin. Örnek: \"Open https://example.com\"",
+  "BROWSER$APP_NOT_RUNNING": "{{port}} numaralı bağlantı noktasında artık çalışan bir şey yok. Neo'dan uygulamayı yeniden başlatmasını isteyin.",
+  "BROWSER$APP_NOT_OPENED": "Uygulama açılamadı. Birazdan yeniden deneyin.",
   "BROWSER$PAGE_LOADED_NO_SCREENSHOT": "Sayfa yüklendi — ekran görüntüsü alınmadı. Burada önizlemek için Neo'dan ekran görüntüsü almasını isteyin.",
   "USER$AVATAR_PLACEHOLDER": "Kullanıcı avatarı yer tutucusu",
   "ACCOUNT_SETTINGS$LOGOUT": "Çıkış yap",

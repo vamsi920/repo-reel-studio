@@ -1084,6 +1084,8 @@
   "STATUS$DISCONNECTED_REFRESH_PAGE": "Desconectado. Por favor, atualize a página",
   "BROWSER$URL_PLACEHOLDER": "Nenhum URL carregado",
   "BROWSER$NO_PAGE_LOADED": "Ainda não foi carregada nenhuma página. Peça ao Neo para abrir um URL. Exemplo: \"Open https://example.com\"",
+  "BROWSER$APP_NOT_RUNNING": "Não há mais nada em execução na porta {{port}}. Peça ao Neo para iniciar o app novamente.",
+  "BROWSER$APP_NOT_OPENED": "Não foi possível abrir o app. Tente novamente em instantes.",
   "BROWSER$PAGE_LOADED_NO_SCREENSHOT": "Página carregada — nenhuma captura de ecrã foi feita. Peça ao Neo para tirar uma captura de ecrã para a pré-visualizar aqui.",
   "USER$AVATAR_PLACEHOLDER": "espaço reservado para avatar do usuário",
   "ACCOUNT_SETTINGS$LOGOUT": "Sair",

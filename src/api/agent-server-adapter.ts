@@ -20,7 +20,10 @@ import {
   computeWorkspaceId,
   WorkspaceContextService,
 } from "#/lib/workspace-memory";
-import { getAgentServerWorkingDir } from "./agent-server-config";
+import {
+  getAgentServerWorkingDir,
+  usesUserSessions,
+} from "./agent-server-config";
 import {
   getActiveBackend,
   getEffectiveLocalBackend,
@@ -379,6 +382,19 @@ export function buildRuntimeServicesSystemSuffix(
   } else {
     lines.push(
       "* Automation backend: not running in this dev mode (skip /api/automation calls).",
+    );
+  }
+
+  if (usesUserSessions()) {
+    lines.push(
+      "",
+      "Apps you start for the user: user sits at another computer. Neo turns a",
+      "full link such as http://localhost:5173/ in your answer into a private",
+      "preview they can click, so always give that link. For it to work: port",
+      "1024 or higher, started in the background so it outlives your command,",
+      "still running when you finish, and page and API on the same port (serve",
+      "both from one server or use the dev server's proxy; use relative URLs).",
+      "Never tell the user to run it themselves just to see it.",
     );
   }
 

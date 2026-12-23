@@ -1084,6 +1084,8 @@
   "STATUS$DISCONNECTED_REFRESH_PAGE": "切断されました。ページを更新してください",
   "BROWSER$URL_PLACEHOLDER": "URLが読み込まれていません",
   "BROWSER$NO_PAGE_LOADED": "まだページは読み込まれていません。NeoにURLを開くよう指示してください。例: \"Open https://example.com\"",
+  "BROWSER$APP_NOT_RUNNING": "ポート {{port}} では何も実行されていません。アプリをもう一度起動するよう Neo に依頼してください。",
+  "BROWSER$APP_NOT_OPENED": "アプリを開けませんでした。しばらくしてからもう一度お試しください。",
   "BROWSER$PAGE_LOADED_NO_SCREENSHOT": "ページは読み込まれましたが、スクリーンショットは取得されていません。ここでプレビューするには、Neoにスクリーンショットを撮るよう依頼してください。",
   "USER$AVATAR_PLACEHOLDER": "ユーザーアバターのプレースホルダー",
   "ACCOUNT_SETTINGS$LOGOUT": "ログアウト",

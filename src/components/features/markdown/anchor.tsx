@@ -1,5 +1,6 @@
 import React from "react";
 import { ExtraProps } from "react-markdown";
+import { hostedAppLinkProps } from "#/api/app-preview";
 
 // Matches a URL with an explicit scheme (`http:`, `mailto:`, `tel:`, etc.).
 const URL_SCHEME_RE = /^[a-z][a-z\d+.-]*:/i;
@@ -43,6 +44,7 @@ export function anchor({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
+      {...hostedAppLinkProps(href ?? "")}
     >
       {children}
     </a>

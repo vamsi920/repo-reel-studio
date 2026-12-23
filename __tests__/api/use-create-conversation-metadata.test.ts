@@ -46,6 +46,7 @@ vi.mock("@openhands/typescript-client/clients", async () => {
 });
 
 vi.mock("#/api/agent-server-config", () => ({
+  usesUserSessions: vi.fn(() => false),
   DEFAULT_WORKING_DIR: "workspace/project",
   getAgentServerBaseUrl: vi.fn(() => "http://localhost:54928"),
   getBakedSessionApiKey: vi.fn(() => "test-session-key"),

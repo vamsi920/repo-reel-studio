@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
+import { hostedAppLinkProps } from "#/api/app-preview";
 import { cn } from "#/utils/utils";
 import { copyTextToClipboard } from "#/utils/copy-text-to-clipboard";
 import CopyIcon from "#/icons/copy.svg?react";
@@ -119,6 +120,7 @@ export function BrowserChromeBar({ url, hasPage }: BrowserChromeBarProps) {
           title={t(I18nKey.BUTTON$OPEN_IN_NEW_TAB)}
           data-testid="browser-chrome-open-external"
           className={activeButtonClassName}
+          {...hostedAppLinkProps(url)}
         >
           <ExternalLink className={iconClassName} aria-hidden strokeWidth={2} />
         </a>

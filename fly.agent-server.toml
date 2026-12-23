@@ -27,7 +27,9 @@ primary_region = "iad"
     VITE_BASE_PATH = "/canvas"
 
 [env]
-  PORT = "8000"
+  # Not 8000: that is the port Django, FastAPI and http.server pick, and
+  # people's agents run those here. Same number as internal_port below.
+  PORT = "18999"
   NEO_MULTI_USER = "1"
   # Both public: every visitor's browser gets them too.
   SUPABASE_URL = "https://hyirnyyqwyvplwvuekda.supabase.co"
@@ -47,7 +49,7 @@ primary_region = "iad"
   initial_size = "10gb"
 
 [http_service]
-  internal_port = 8000
+  internal_port = 18999
   force_https = true
   auto_stop_machines = false
   auto_start_machines = true

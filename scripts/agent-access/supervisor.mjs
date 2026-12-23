@@ -221,6 +221,8 @@ export class Supervisor {
       status: ready ? "ready" : "starting",
       ...(ready ? { port: stack.ports.entry, key: record.key } : {}),
       slug: record.slug,
+      uid: stack.uid,
+      ownPorts: Object.values(stack.ports),
       llmKey: record.llmKey,
       startedAt: stack.startedAt,
     };

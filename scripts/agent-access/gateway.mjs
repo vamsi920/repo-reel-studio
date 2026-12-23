@@ -14,7 +14,19 @@ import { WebSocket, WebSocketServer } from "ws";
 
 import { CLAUDE_MODELS, loadClaudeModels } from "../load-claude-models.mjs";
 import { Identity, safeEqual } from "./identity.mjs";
-import { OWNER_TENANT } from "./tenants.mjs";
+import {
+  PREVIEW_API_PATH,
+  PREVIEW_PATH,
+  forwardSocketToApp,
+  forwardToApp,
+  isPreviewPort,
+  issueTicket,
+  openTicket,
+  previewCookie,
+  previewOf,
+  safePath,
+} from "./preview.mjs";
+import { OWNER_TENANT, listeningAddress } from "./tenants.mjs";
 
 const log = (...args) => console.log("[gateway]", ...args);
 
@@ -133,11 +145,18 @@ export function replaceMarker(body, key) {
 }
 
 export class Gateway {
-  constructor({ env, supervisor, identity, fetchImpl = fetch }) {
+  constructor({
+    env,
+    supervisor,
+    identity,
+    fetchImpl = fetch,
+    addressOf = listeningAddress,
+  }) {
     this.env = env;
     this.supervisor = supervisor;
     this.identity = identity ?? new Identity({ env, fetchImpl });
     this.fetch = fetchImpl;
+    this.addressOf = addressOf;
     this.origins = new Set(
       (env.NEO_APP_ORIGINS ?? "").split(/[\s,]+/).filter(Boolean),
     );
@@ -196,6 +215,8 @@ export class Gateway {
     // Forward exactly what was checked, never the raw request line.
     const path = pathname + url.search;
 
+    if (await this.onPreview(req, res, url)) return;
+
     if (req.method === "OPTIONS") {
       this.answer(req, res, 204, null, {
         "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, HEAD",
@@ -250,6 +271,11 @@ export class Gateway {
       return;
     }
 
+    if (pathname === PREVIEW_API_PATH) {
+      await this.onPreviewRequest(req, res, tenant);
+      return;
+    }
+
     const stack = await this.stackFor(tenant);
     if (stack.status !== "ready") {
       this.answer(
@@ -275,6 +301,93 @@ export class Gateway {
       return;
     }
     this.forward(req, res, stack, path);
+  }
+
+  // ── Apps an agent started (preview.mjs) ─────────────────────────────────
+
+  /** Where a person's app answers, or null when it is not running. */
+  async appAddress(tenant, port) {
+    const { stacks } = await this.supervisor.call("list");
+    const stack = stacks.find((candidate) => candidate.id === tenant);
+    // A stack's own services take a key; they are not apps to look at.
+    if (!stack || (stack.ownPorts ?? []).includes(port)) return null;
+    return this.addressOf(port, stack.uid);
+  }
+
+  /** The signed-in page asks for a way to open an app. */
+  async onPreviewRequest(req, res, tenant) {
+    if (req.method !== "POST") {
+      this.answer(req, res, 405, { detail: "Method not allowed" });
+      return;
+    }
+    let wanted;
+    try {
+      wanted = JSON.parse((await readBody(req, 16 * 1024)).toString("utf8"));
+    } catch {
+      /* refused below */
+    }
+    const port = wanted?.port;
+    if (!isPreviewPort(port)) {
+      this.answer(req, res, 400, { detail: "Not a port an app can use." });
+      return;
+    }
+    if (!(await this.appAddress(tenant, port))) {
+      this.answer(req, res, 409, {
+        detail: `Nothing is running on port ${port}.`,
+      });
+      return;
+    }
+    const link = new URLSearchParams({
+      ticket: issueTicket(this.identity, tenant, port),
+      to: safePath(wanted.path),
+    });
+    this.answer(req, res, 200, { path: `${PREVIEW_PATH}?${link}` });
+  }
+
+  /** The app this browser is looking at, or null. */
+  previewFor(req, pathname) {
+    // Neo's own pages always mean Neo, whatever else the browser has open.
+    if (this.origins.has(req.headers.origin)) return null;
+    if (
+      WORKSPACE_FILE.test(pathname) &&
+      this.identity.tenantOfCookie(req.headers.cookie)
+    ) {
+      return null;
+    }
+    return previewOf(this.identity, req.headers.cookie);
+  }
+
+  async onPreview(req, res, url) {
+    if (url.pathname === PREVIEW_PATH && req.method === "GET") {
+      const opened = openTicket(this.identity, url.searchParams.get("ticket"));
+      if (!opened) {
+        this.answer(req, res, 403, {
+          detail: "This link has run out. Open the app from Neo again.",
+        });
+        return true;
+      }
+      const before = previewOf(this.identity, req.headers.cookie);
+      this.answer(req, res, 302, null, {
+        Location: safePath(url.searchParams.get("to")),
+        "Set-Cookie": previewCookie(this.identity, opened),
+        "Referrer-Policy": "no-referrer",
+        // Two apps share this address: one must not run on the other's
+        // cached scripts, stored data or service worker.
+        ...(before?.port === opened.port && before.tenant === opened.tenant
+          ? {}
+          : { "Clear-Site-Data": '"cache", "storage"' }),
+      });
+      return true;
+    }
+    const preview = this.previewFor(req, url.pathname);
+    if (!preview) return false;
+    this.activity.set(preview.tenant, Date.now());
+    forwardToApp(req, res, {
+      host: await this.appAddress(preview.tenant, preview.port),
+      port: preview.port,
+      path: url.pathname + url.search,
+    });
+    return true;
   }
 
   forward(req, res, stack, path, { body, key = stack.key, drop } = {}) {
@@ -529,6 +642,19 @@ export class Gateway {
     socket.on("error", () => socket.destroy());
     const url = parseUrl(req);
     const { origin } = req.headers;
+    const preview = url && this.previewFor(req, url.pathname);
+    if (preview) {
+      this.appAddress(preview.tenant, preview.port)
+        .then((host) =>
+          forwardSocketToApp(req, socket, head, {
+            host,
+            port: preview.port,
+            path: url.pathname + url.search,
+          }),
+        )
+        .catch(() => socket.destroy());
+      return;
+    }
     if (
       !url?.pathname.startsWith("/sockets/") ||
       (origin && !this.origins.has(origin))

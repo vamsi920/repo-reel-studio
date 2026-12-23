@@ -40,7 +40,7 @@ export async function getAccessToken(): Promise<string | null> {
   return currentToken;
 }
 
-function isHostedBackend(url: string): boolean {
+export function isHostedBackend(url: string): boolean {
   const backend = getAgentServerBaseUrl();
   if (!backend) return false;
   try {

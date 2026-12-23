@@ -1084,6 +1084,8 @@
   "STATUS$DISCONNECTED_REFRESH_PAGE": "연결이 끊어졌습니다. 페이지를 새로고침하세요",
   "BROWSER$URL_PLACEHOLDER": "로드된 URL 없음",
   "BROWSER$NO_PAGE_LOADED": "아직 페이지가 로드되지 않았습니다. Neo에 URL을 열도록 요청하세요. 예시: \"Open https://example.com\"",
+  "BROWSER$APP_NOT_RUNNING": "포트 {{port}}에서 실행 중인 앱이 없습니다. Neo에게 앱을 다시 시작해 달라고 요청하세요.",
+  "BROWSER$APP_NOT_OPENED": "앱을 열 수 없습니다. 잠시 후 다시 시도하세요.",
   "BROWSER$PAGE_LOADED_NO_SCREENSHOT": "페이지가 로드되었지만 스크린샷이 캡처되지 않았습니다. 여기에서 미리 보려면 Neo에게 스크린샷을 요청하세요.",
   "USER$AVATAR_PLACEHOLDER": "사용자 아바타 플레이스홀더",
   "ACCOUNT_SETTINGS$LOGOUT": "로그아웃",

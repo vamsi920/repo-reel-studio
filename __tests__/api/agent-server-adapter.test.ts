@@ -67,7 +67,9 @@ vi.mock("@openhands/typescript-client/clients", () => ({
   }),
 }));
 
+const mockUsesUserSessions = vi.hoisted(() => vi.fn(() => false));
 vi.mock("#/api/agent-server-config", () => ({
+  usesUserSessions: mockUsesUserSessions,
   getAgentServerBaseUrl: vi.fn(() => "http://127.0.0.1:8000"),
   getAgentServerSessionApiKey: vi.fn(() => null),
   getAgentServerWorkingDir: mockGetAgentServerWorkingDir,
@@ -1347,6 +1349,17 @@ describe("buildRuntimeServicesSystemSuffix", () => {
     expect(suffix).toContain("Static-file server");
     // Should NOT mislabel a static-build frontend as "Vite frontend".
     expect(suffix).not.toContain("Vite frontend");
+  });
+
+  it("tells the hosted agent how the user can open an app it starts", () => {
+    const info = {
+      services: { agent_server: { url_from_agent: "http://localhost:18000" } },
+    };
+    expect(buildRuntimeServicesSystemSuffix(info)).not.toContain("preview");
+    mockUsesUserSessions.mockReturnValueOnce(true);
+    expect(buildRuntimeServicesSystemSuffix(info)).toContain(
+      "http://localhost:5173/",
+    );
   });
 
   it("explicitly mentions when automation is absent", () => {
