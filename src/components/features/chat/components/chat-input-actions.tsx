@@ -35,6 +35,7 @@ import { ContextMenuListItem } from "../../context-menu/context-menu-list-item";
 import { ContextMenu } from "#/ui/context-menu";
 import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { cn } from "#/utils/utils";
+import { flyoutSubmenuClassName } from "#/utils/flyout-submenu-classes";
 import {
   chatInputIconButtonClassName,
   formControlTransitionClassName,
@@ -319,11 +320,8 @@ export function ChatInputActions({
           {!isAgentSwitcherDisabled && (
             <div
               className={cn(
-                "absolute left-full top-[-4px] z-60 opacity-0 invisible pointer-events-none transition-all duration-200 ml-[1px]",
+                flyoutSubmenuClassName(activeSubmenu === "agent"),
                 "group-hover/overflow-agent:opacity-100 group-hover/overflow-agent:visible group-hover/overflow-agent:pointer-events-auto",
-                "hover:opacity-100 hover:visible hover:pointer-events-auto",
-                activeSubmenu === "agent" &&
-                  "opacity-100 visible pointer-events-auto",
               )}
             >
               <ContextMenu
@@ -385,11 +383,8 @@ export function ChatInputActions({
           </ContextMenuListItem>
           <div
             className={cn(
-              "absolute left-full top-[-4px] z-60 opacity-0 invisible pointer-events-none transition-all duration-200 ml-[1px]",
+              flyoutSubmenuClassName(activeSubmenu === "model"),
               "group-hover/overflow-model:opacity-100 group-hover/overflow-model:visible group-hover/overflow-model:pointer-events-auto",
-              "hover:opacity-100 hover:visible hover:pointer-events-auto",
-              activeSubmenu === "model" &&
-                "opacity-100 visible pointer-events-auto",
             )}
           >
             {/* overflow-y-auto (not overflow-visible) so a long ACP model list

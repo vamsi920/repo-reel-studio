@@ -4,6 +4,7 @@ import { useClickOutsideElement } from "#/hooks/use-click-outside-element";
 import { useActiveConversation } from "#/hooks/query/use-active-conversation";
 import { useUserProviders } from "#/hooks/use-user-providers";
 import { cn } from "#/utils/utils";
+import { flyoutSubmenuClassName } from "#/utils/flyout-submenu-classes";
 import { ContextMenu } from "#/ui/context-menu";
 import { ContextMenuListItem } from "../context-menu/context-menu-list-item";
 import { Divider } from "#/ui/divider";
@@ -114,11 +115,8 @@ export function ToolsContextMenu({
           </ContextMenuListItem>
           <div
             className={cn(
-              "absolute left-full top-[-4px] z-60 opacity-0 invisible pointer-events-none transition-all duration-200 ml-[1px]",
+              flyoutSubmenuClassName(activeSubmenu === "agent-profile"),
               "group-hover/agent-profile:opacity-100 group-hover/agent-profile:visible group-hover/agent-profile:pointer-events-auto",
-              "hover:opacity-100 hover:visible hover:pointer-events-auto",
-              activeSubmenu === "agent-profile" &&
-                "opacity-100 visible pointer-events-auto",
             )}
           >
             {/* overflow-y-auto so a long profile list scrolls within the menu;
@@ -156,11 +154,8 @@ export function ToolsContextMenu({
           {!isArchivedConversation && (
             <div
               className={cn(
-                "absolute left-full top-[-6px] z-60 opacity-0 invisible pointer-events-none transition-all duration-200 ml-[1px]",
+                flyoutSubmenuClassName(activeSubmenu === "git"),
                 "group-hover/git:opacity-100 group-hover/git:visible group-hover/git:pointer-events-auto",
-                "hover:opacity-100 hover:visible hover:pointer-events-auto",
-                activeSubmenu === "git" &&
-                  "opacity-100 visible pointer-events-auto",
               )}
             >
               <GitToolsSubmenu onClose={handleClose} />
@@ -187,11 +182,8 @@ export function ToolsContextMenu({
         {!isArchivedConversation && (
           <div
             className={cn(
-              "absolute left-full top-[-4px] z-60 opacity-0 invisible pointer-events-none transition-all duration-200 ml-[1px]",
+              flyoutSubmenuClassName(activeSubmenu === "macros"),
               "group-hover/macros:opacity-100 group-hover/macros:visible group-hover/macros:pointer-events-auto",
-              "hover:opacity-100 hover:visible hover:pointer-events-auto",
-              activeSubmenu === "macros" &&
-                "opacity-100 visible pointer-events-auto",
             )}
           >
             <MacrosSubmenu onClose={handleClose} />

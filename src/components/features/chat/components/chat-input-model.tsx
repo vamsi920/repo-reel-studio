@@ -184,7 +184,7 @@ export function ChatInputModel() {
           position="top"
           alignment="left"
           spacing="none"
-          className="z-[60] mb-2 min-w-[200px] max-w-[320px] max-h-[60vh] overflow-y-auto"
+          className="z-[60] mb-2 min-w-[200px] max-w-[min(320px,calc(100vw-5.5rem))] max-h-[60vh] overflow-y-auto"
         >
           <ChatInputModelMenuContent
             model={model}
