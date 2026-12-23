@@ -8,7 +8,7 @@
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -903,6 +903,28 @@ describe("dev-with-automation CLI", () => {
 });
 
 describe("service restart policy", () => {
+  it("covers every service a person's chats depend on", () => {
+    const source = readFileSync(
+      path.join(repoRoot, "scripts/dev-with-automation.mjs"),
+      "utf-8",
+    );
+    for (const service of [
+      "agent-server",
+      "automation",
+      "github-bridge",
+      "agentops",
+      "ingress",
+      "static",
+    ]) {
+      const start = source.indexOf(`spawnService(\n    "${service}",`);
+      expect(start, service).toBeGreaterThan(-1);
+      expect(
+        source.slice(start, source.indexOf("\n  );\n", start)),
+        service,
+      ).toContain("restart:");
+    }
+  });
+
   it("backs off exponentially, gives up, and resets after a healthy run", () => {
     const restart = {
       maxAttempts: 3,

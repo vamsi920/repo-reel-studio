@@ -307,6 +307,10 @@ ACCESS POINTS:
  */
 export const AUTOMATION_SCHEDULE_POLL_SECONDS = 5;
 
+/** What it corrects, and why, is in the file itself. */
+const AUTOMATION_SCHEDULE_FIXES = fileURLToPath(
+  new URL("./automation-schedule-fixes.py", import.meta.url),
+);
 const AUTOMATION_SERVER_BOOT = [
   "import os, sys, uvicorn",
   "try:",
@@ -315,6 +319,11 @@ const AUTOMATION_SERVER_BOOT = [
   `        scheduler.POLL_INTERVAL_SECONDS = int(os.environ.get('NEODEVEX_SCHEDULE_POLL_SECONDS', '${AUTOMATION_SCHEDULE_POLL_SECONDS}'))`,
   "except Exception as error:",
   "    print('neodevex: scheduler poll patch skipped:', error, file=sys.stderr)",
+  "try:",
+  "    import runpy",
+  `    runpy.run_path(${JSON.stringify(AUTOMATION_SCHEDULE_FIXES)}, run_name='__main__')`,
+  "except Exception as error:",
+  "    print('neodevex: schedule fixes skipped:', error, file=sys.stderr)",
   "uvicorn.main(args=['openhands.automation.app:app', *sys.argv[1:]])",
 ].join("\n");
 
@@ -692,7 +701,13 @@ function registerShutdownHook(hook) {
  * Restart policy for services whose failure would otherwise leave a feature
  * down for the whole session (benchmarked: a transient PyPI connection
  * refusal made `uvx` exit with code 2 and automations stayed unavailable
- * until the developer noticed and restarted the stack).
+ * until the developer noticed and restarted the stack). The agent server had
+ * none: one the system killed for memory left every chat at 502 for good.
+ */
+const KEEP_RUNNING = { maxAttempts: 5, baseDelayMs: 2_000 };
+
+/**
+ * When to start a service again that died, or null to leave it down.
  */
 export function nextRestartDelayMs(restart, attempt, livedMs) {
   if (!restart) return null;
@@ -988,6 +1003,7 @@ function startAgentServer(config) {
       cwd: safeConfig.workspacesPath,
       env: agentServerEnv,
       color: c.blue,
+      restart: KEEP_RUNNING,
       parseLogLine: parseAgentServerLogLine,
     },
   );
@@ -1203,6 +1219,7 @@ function startAgentOpsCollector(config) {
     {
       cwd: projectRoot,
       color: c.cyan,
+      restart: KEEP_RUNNING,
       env: {
         AGENTOPS_PORT: config.agentOpsPort.toString(),
         AGENT_SERVER_URL: `http://127.0.0.1:${config.agentServerPort}`,
@@ -1237,6 +1254,7 @@ function startIngress(config) {
     {
       cwd: projectRoot,
       color: c.yellow,
+      restart: KEEP_RUNNING,
     },
   );
 }
@@ -1749,6 +1767,7 @@ function startStaticFrontend(config, staticDir) {
     {
       cwd: config.canvasPath,
       color: c.magenta,
+      restart: KEEP_RUNNING,
     },
   );
 }

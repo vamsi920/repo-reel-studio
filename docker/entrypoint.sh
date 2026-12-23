@@ -259,6 +259,31 @@ cleanup() {
 }
 trap cleanup EXIT SIGINT SIGTERM
 
+# keep_running <name> <command...>: start a backend again when it dies. One the
+# kernel killed for memory used to stay down until somebody restarted the
+# container: the page loaded, and every chat failed with 502. Start it with `&`
+# and put $! in PIDS; a TERM to that process reaches the backend itself.
+# Waits 2, 4, 8 … 60 s between starts that die within a minute.
+keep_running() {
+  local name=$1 child="" code began wait_s=2
+  shift
+  trap - EXIT
+  trap 'kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' SIGTERM SIGINT
+  while true; do
+    began=$SECONDS
+    "$@" &
+    child=$!
+    code=0
+    wait "$child" || code=$?
+    if [ $((SECONDS - began)) -ge 60 ]; then wait_s=2; fi
+    log_error "$name exited with code $code; starting it again in ${wait_s}s"
+    sleep "$wait_s" &
+    child=$!
+    wait "$child" || true
+    wait_s=$((wait_s * 2 > 60 ? 60 : wait_s * 2))
+  done
+}
+
 # ── 0. Install the NeoDevX agent harness ────────────────────────────────────
 # Sub-agent definitions + the always-on harness skill, written into
 # ~/.openhands/{agents,skills} where the agent-server loads them for every run.
@@ -278,10 +303,10 @@ AGENT_SERVER_ARGS=(
 
 if command -v openhands-agent-server >/dev/null 2>&1; then
   # Binary build (production image)
-  openhands-agent-server "${AGENT_SERVER_ARGS[@]}" &
+  keep_running "Agent server" openhands-agent-server "${AGENT_SERVER_ARGS[@]}" &
 elif [ -x /agent-server/.venv/bin/python ]; then
   # Source build (development image)
-  /agent-server/.venv/bin/python -m openhands.agent_server "${AGENT_SERVER_ARGS[@]}" &
+  keep_running "Agent server" /agent-server/.venv/bin/python -m openhands.agent_server "${AGENT_SERVER_ARGS[@]}" &
 else
   log_error "Cannot find agent-server binary or source venv."
   exit 1
@@ -363,6 +388,13 @@ try:
 except Exception as error:
     print('neodevex: scheduler poll patch skipped:', error, file=sys.stderr)
 try:
+    import runpy
+    fixes = '/opt/agent-canvas/scripts/automation-schedule-fixes.py'
+    if os.path.exists(fixes):
+        runpy.run_path(fixes, run_name='__main__')
+except Exception as error:
+    print('neodevex: schedule fixes skipped:', error, file=sys.stderr)
+try:
     import openhands.automation.dispatcher as dispatcher
     from openhands.automation.models import AutomationRun, AutomationRunStatus
     from sqlalchemy import func, select
@@ -388,17 +420,17 @@ uvicorn.main(args=['openhands.automation.app:app', *sys.argv[1:]])"
 
 # The automation server uses uvicorn. Set AUTOMATION_PORT via its CLI.
 if python -c "import openhands.automation, uvicorn" 2>/dev/null; then
-  python -c "$AUTOMATION_SERVER_BOOT" \
+  keep_running "Automation server" python -c "$AUTOMATION_SERVER_BOOT" \
     --host 0.0.0.0 \
     --port "$AUTOMATION_PORT" &
   PIDS+=($!)
 elif command -v uvicorn >/dev/null 2>&1; then
-  uvicorn openhands.automation.app:app \
+  keep_running "Automation server" uvicorn openhands.automation.app:app \
     --host 0.0.0.0 \
     --port "$AUTOMATION_PORT" &
   PIDS+=($!)
 elif python -c "import openhands.automation" 2>/dev/null; then
-  python -m uvicorn openhands.automation.app:app \
+  keep_running "Automation server" python -m uvicorn openhands.automation.app:app \
     --host 0.0.0.0 \
     --port "$AUTOMATION_PORT" &
   PIDS+=($!)
@@ -424,7 +456,7 @@ mkdir -p "$AGENTOPS_STORE_DIR"
 AGENTOPS_PORT="$AGENTOPS_PORT" \
 AGENT_SERVER_URL="http://127.0.0.1:${AGENT_SERVER_PORT}" \
 LOCAL_BACKEND_API_KEY="$EFFECTIVE_SESSION_KEY" \
-  node /opt/agent-canvas/scripts/agentops-server.mjs &
+  keep_running "AgentOps collector" node /opt/agent-canvas/scripts/agentops-server.mjs &
 PIDS+=($!)
 
 # ── 2c. GitHub event bridge + automation run recovery ───────────────────
@@ -438,7 +470,7 @@ AGENT_SERVER_URL="http://127.0.0.1:${AGENT_SERVER_PORT}" \
 SESSION_API_KEY="$EFFECTIVE_SESSION_KEY" \
 GITHUB_BRIDGE_STATE="${STATE_DIR}/github-bridge-state.json" \
 NEODEVEX_APP_URL="${NEODEVEX_APP_URL:-http://localhost:${PORT:-8000}}" \
-  node /opt/agent-canvas/scripts/github-event-bridge.mjs &
+  keep_running "GitHub event bridge" node /opt/agent-canvas/scripts/github-event-bridge.mjs &
 PIDS+=($!)
 
 # ── 3. Wait for backends to be ready ─────────────────────────────────────────
@@ -540,8 +572,8 @@ log "All services started. Unified entry point: http://0.0.0.0:${PORT}/"
 
 # Keep the container alive while the static-server (ingress) is running.
 # Backend crashes (agent-server, automation) are tolerated — the proxy
-# returns 502 for downed routes, matching the non-Docker path where each
-# service is an independent host process.
+# returns 502 until keep_running has the service up again, matching the
+# non-Docker path (spawnService in dev-with-automation.mjs).
 #
 # Pattern: `sleep & wait $!` makes `wait` (a bash builtin) the foreground
 # operation.  Unlike a bare `sleep`, the builtin `wait` is interrupted

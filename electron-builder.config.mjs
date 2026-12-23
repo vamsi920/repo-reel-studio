@@ -285,7 +285,11 @@ const config = {
     // Scripts from project root. Mostly Node built-ins; the two spawned
     // servers additionally need RUNTIME_PACKAGES, restored into
     // Resources/app/node_modules by the afterPack hook.
-    { from: "../scripts", to: "scripts", filter: ["**/*.mjs", "**/*.cjs"] },
+    {
+      from: "../scripts",
+      to: "scripts",
+      filter: ["**/*.mjs", "**/*.cjs", "**/*.py"],
+    },
     // Centralised version / port / path config
     { from: "../config", to: "config" },
     // Pre-built static frontend (npm run build:app output)
