@@ -337,6 +337,29 @@ tmux -L semi capture-pane -p; tmux -L semi kill-server`,
     const processes = await shell("ana", "cat /proc/*/cmdline | tr '\\0' ' '");
     assert.ok(!processes.output.includes(benKey), "key in a command line");
   });
+  await check(
+    "Neo's own servers are not slowed down like commands",
+    async () => {
+      const { output } = await shell("ana", "sleep 3; ps -eo ni=,args=");
+      const servers = output
+        .split("\n")
+        .filter((line) => /agent-server --port|automation\.app/.test(line));
+      assert.ok(servers.length > 1, output);
+      for (const line of servers) assert.match(line, /^\s*0 /);
+    },
+  );
+  // Last: it ends ana's agent server.
+  await check("a killed agent server comes back by itself", async () => {
+    await shell("ana", "pkill -9 -f '[a]gent-server --port'", 5).catch(
+      () => {},
+    );
+    const { status } = await call("ana", "GET", "/server_info").catch(() => ({
+      status: 0,
+    }));
+    assert.notEqual(status, 200, "it was not killed");
+    await waitUntilReady("ana");
+    assert.equal((await shell("ana", "echo back")).output.trim(), "back");
+  });
 }
 
 fakes.close();

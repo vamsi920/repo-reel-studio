@@ -24,7 +24,9 @@ const entry = (
 const PROCESSES = [
   entry(1, 0, "supervisor", 60_000, 0),
   entry(10, 1, "entrypoint.sh", 3_000),
-  entry(11, 10, "agent-server", 5_000),
+  // The shell that starts the agent server again when it dies.
+  entry(9, 10, "entrypoint.sh", 2_000),
+  entry(11, 9, "agent-server", 5_000),
   // The packaged server's second process, and the largest one of all.
   entry(12, 11, "agent-server", 700_000),
   entry(13, 10, "automation"),

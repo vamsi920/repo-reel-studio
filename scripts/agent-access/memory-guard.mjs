@@ -67,21 +67,32 @@ export function readProcesses(proc = "/proc") {
 
 /**
  * What agents started: every process of a stack's user except the stack's
- * first process, the services it started, and copies of those services (the
- * packaged agent server runs as two processes with one command line).
+ * first process, the shells that start its services again when they die
+ * (keep_running in docker/entrypoint.sh: copies of that first process), the
+ * services themselves, and copies of those (the packaged agent server runs as
+ * two processes with one command line).
  */
 export function agentProcesses(processes, stacks) {
   const byPid = new Map(processes.map((entry) => [entry.pid, entry]));
   const roots = new Map(stacks.map(({ uid, pid }) => [uid, pid]));
-  const isService = (entry) => {
+  const isStarter = (entry) => {
     const root = roots.get(entry.uid);
-    if (entry.pid === root || entry.parent === root) return true;
+    return (
+      entry.pid === root ||
+      (entry.parent === root && entry.command === byPid.get(root)?.command)
+    );
+  };
+  const isStarted = (entry) => {
+    const parent = byPid.get(entry.parent);
+    return parent?.uid === entry.uid && isStarter(parent);
+  };
+  const isService = (entry) => {
+    if (isStarter(entry) || isStarted(entry)) return true;
     const parent = byPid.get(entry.parent);
     return (
-      parent !== undefined &&
-      parent.uid === entry.uid &&
+      parent?.uid === entry.uid &&
       parent.command === entry.command &&
-      parent.parent === root
+      isStarted(parent)
     );
   };
   return processes.filter((entry) => roots.has(entry.uid) && !isService(entry));
