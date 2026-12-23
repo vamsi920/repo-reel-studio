@@ -102,7 +102,7 @@ export function BotGoalBox({
           className="w-full resize-none rounded-xl border border-[var(--oh-border)] bg-base-secondary px-3.5 py-2.5 text-sm text-[var(--text-primary)] outline-none focus:border-[var(--nb-primary)]"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             <BotHomePicker
               home={home}
               onChange={setHome}

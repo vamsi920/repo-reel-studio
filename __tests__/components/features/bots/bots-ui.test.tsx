@@ -217,6 +217,19 @@ describe("BotBuilder", () => {
     return onSubmit;
   };
 
+  it("keeps the preview small on a phone, so the form has room", () => {
+    // The preview took all but one line of the dialog.
+    const { innerWidth } = window;
+    window.innerWidth = 375;
+    renderBuilder({ name: "Rex" });
+    const stage = screen.getByTestId("bot-builder-preview");
+    expect(Number(stage.querySelector("svg")!.getAttribute("width"))).toBe(72);
+    expect(screen.getByTestId("bot-builder-moods")).toHaveClass(
+      "max-md:hidden",
+    );
+    window.innerWidth = innerWidth;
+  });
+
   it("cannot be submitted without a name", () => {
     const onSubmit = renderBuilder({ name: "" });
     const submit = screen.getByTestId("bot-builder-submit");

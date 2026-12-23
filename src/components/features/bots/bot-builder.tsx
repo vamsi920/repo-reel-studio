@@ -37,6 +37,10 @@ import {
 } from "#/lib/bots/model";
 import { BotAvatar } from "./bot-avatar";
 import { BotHomePicker } from "./bot-home-picker";
+import {
+  SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH,
+  useBreakpoint,
+} from "#/hooks/use-breakpoint";
 import { BotCheckInSelect, BotModelSelect } from "./bot-setup";
 import { speakAs, useSpeechVoices, voicesSupported } from "./bot-voice";
 import {
@@ -192,6 +196,7 @@ export function BotBuilder({
   onSubmit,
 }: BotBuilderProps) {
   const { t } = useTranslation("openhands");
+  const isPhone = useBreakpoint(SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH);
   const [draft, setDraft] = React.useState<FullDraft>(() => fill(initial));
   const [tab, setTab] = React.useState<Tab>("look");
   const [previewMood, setPreviewMood] = React.useState<BotMood>("happy");
@@ -278,16 +283,19 @@ export function BotBuilder({
         className="flex h-[min(720px,92vh)] w-[min(960px,94vw)] flex-col overflow-hidden rounded-2xl border border-[var(--border-color)] bg-base-secondary text-[var(--text-primary)] shadow-2xl md:flex-row"
       >
         {/* Live preview */}
-        <div className="nb-stage flex shrink-0 flex-col items-center gap-4 p-6 md:w-[320px]">
+        <div
+          data-testid="bot-builder-preview"
+          className="nb-stage flex shrink-0 items-center gap-4 p-4 md:w-[320px] md:flex-col md:p-6"
+        >
           <BotAvatar
             look={draft.look}
             mood={previewMood}
             speaking={speaking}
-            size={200}
+            size={isPhone ? 72 : 200}
             label={name || t(I18nKey.BOTS$BUILDER_CREATE_TITLE)}
           />
-          <div className="text-center">
-            <div className="text-lg font-semibold">
+          <div className="min-w-0 flex-1 md:flex-none md:text-center">
+            <div className="break-words text-lg font-semibold">
               {name || t(I18nKey.BOTS$NAME_PLACEHOLDER)}
             </div>
             {draft.tagline ? (
@@ -296,7 +304,10 @@ export function BotBuilder({
               </div>
             ) : null}
           </div>
-          <div className="flex flex-col items-center gap-2">
+          <div
+            data-testid="bot-builder-moods"
+            className="flex flex-col items-center gap-2 max-md:hidden"
+          >
             <span className="text-[11px] uppercase tracking-wide text-[var(--text-tertiary)]">
               {t(I18nKey.BOTS$PREVIEW_MOOD)}
             </span>
@@ -317,7 +328,7 @@ export function BotBuilder({
             type="button"
             data-testid="bot-builder-randomize"
             onClick={() => patch({ look: randomLook() })}
-            className="ame-btn-secondary ame-btn-sm mt-auto flex items-center gap-2"
+            className="ame-btn-secondary ame-btn-sm flex items-center gap-2 md:mt-auto"
           >
             <Shuffle size={14} aria-hidden />
             {t(I18nKey.BOTS$RANDOMIZE)}
