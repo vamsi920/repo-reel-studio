@@ -9,6 +9,10 @@ import {
   SIDEBAR_ROW_INTERACTIVE_CLASS,
   sidebarNavRowClassName,
 } from "#/components/features/sidebar/sidebar-layout";
+import {
+  sectionNavClassName,
+  sectionNavListClassName,
+} from "#/utils/settings-like-page-layout-classes";
 import { I18nKey } from "#/i18n/declaration";
 import { useActiveBackendContext } from "#/contexts/active-backend-context";
 import { isNoBackend } from "#/api/backend-registry/active-store";
@@ -74,12 +78,12 @@ export function ExtensionsNavigation() {
   return (
     <aside
       data-testid="extensions-navbar-desktop"
-      className="hidden md:flex md:w-[260px] md:shrink-0 md:flex-col md:gap-2 md:sticky md:top-8 md:self-start"
+      className={cn(sectionNavClassName, "md:pt-8 md:pb-3 lg:pt-0 lg:pb-0")}
     >
       <span className="px-2 text-sm font-normal text-white">
         {t(I18nKey.NAV$CUSTOMIZE)}
       </span>
-      <div className="flex flex-col gap-0.5 pt-0.5">
+      <div className={sectionNavListClassName}>
         {EXTENSIONS_NAV_ITEMS.filter(
           (item) =>
             !(item.to === CLOUD_HIDDEN_EXTENSION_PATH && isCloudBackend),
@@ -152,7 +156,7 @@ export function ExtensionsNavigation() {
           );
         })}
       </div>
-      <div className="px-2 pt-3">
+      <div className="px-2 lg:pt-3">
         <BackendSyncedSettingsBadge />
       </div>
     </aside>

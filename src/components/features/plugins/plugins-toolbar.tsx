@@ -34,10 +34,13 @@ export function PluginsToolbar({
   const { t } = useTranslation("openhands");
 
   return (
-    <div data-testid="plugins-toolbar" className="flex items-stretch gap-2">
+    <div
+      data-testid="plugins-toolbar"
+      className="flex flex-wrap items-stretch gap-2"
+    >
       <div
         className={cn(
-          "relative flex flex-1 min-w-0 items-center",
+          "relative flex flex-1 basis-60 min-w-0 items-center",
           "rounded-lg border border-[var(--oh-border)] bg-base-secondary",
           searchBoxFocusClassName,
           "transition-colors",
@@ -75,7 +78,7 @@ export function PluginsToolbar({
 
       <div
         data-testid="plugins-status-filter"
-        className="flex shrink-0 items-center gap-1 rounded-lg border border-[var(--oh-border)] bg-base-secondary p-1"
+        className="flex max-w-full shrink-0 items-center gap-1 overflow-x-auto rounded-lg border border-[var(--oh-border)] bg-base-secondary p-1"
       >
         {STATUS_FILTERS.map((filter) => (
           <button
@@ -85,7 +88,7 @@ export function PluginsToolbar({
             aria-pressed={statusFilter === filter.value}
             onClick={() => onStatusFilterChange(filter.value)}
             className={cn(
-              "cursor-pointer rounded-md px-3 py-1 text-xs transition-colors",
+              "cursor-pointer whitespace-nowrap rounded-md px-3 py-1 text-xs transition-colors",
               statusFilter === filter.value
                 ? "bg-surface-raised text-white"
                 : "text-tertiary-alt hover:text-white",

@@ -1,5 +1,9 @@
 import { useTranslation } from "react-i18next";
 import { cn } from "#/utils/utils";
+import {
+  sectionNavClassName,
+  sectionNavListClassName,
+} from "#/utils/settings-like-page-layout-classes";
 import { Typography } from "#/ui/typography";
 import { I18nKey } from "#/i18n/declaration";
 import { SettingsNavRenderedItem } from "#/hooks/use-settings-nav-items";
@@ -29,15 +33,12 @@ export function SettingsDesktopSidebar({
   return (
     <aside
       data-testid="settings-navbar-desktop"
-      className={cn(
-        "hidden md:flex md:w-[260px] md:shrink-0 md:flex-col md:gap-2",
-        "md:sticky md:top-8 md:self-start md:pl-8",
-      )}
+      className={cn(sectionNavClassName, "md:pl-8")}
     >
       <Typography.Text className="px-2 text-sm font-normal text-white">
         {t(I18nKey.SETTINGS$TITLE)}
       </Typography.Text>
-      <div className="flex flex-col gap-0.5 pt-0.5">
+      <div className={sectionNavListClassName}>
         {desktopNavItems.map((renderedItem) => (
           <SidebarNavLink
             key={renderedItem.item.to}
@@ -51,7 +52,7 @@ export function SettingsDesktopSidebar({
         <IntegrationsSettingsLink />
         <CloudSettingsLink />
       </div>
-      <div className="px-2 pt-3">
+      <div className="px-2 lg:pt-3">
         <BackendSyncedSettingsBadge />
       </div>
     </aside>

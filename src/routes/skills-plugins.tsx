@@ -26,7 +26,10 @@ import { useNavigation } from "#/context/navigation-context";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
 import { buildPluginLaunchPath } from "#/utils/plugin-launch-url";
-import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
+import {
+  extensionsPageShellClassName,
+  settingsLikeMainScrollClassName,
+} from "#/utils/settings-like-page-layout-classes";
 import {
   extensionModuleCardGridClassName,
   extensionModuleCardGridContainerClassName,
@@ -207,13 +210,13 @@ export default function SkillsPluginsScreen() {
   return (
     <div
       data-testid="skills-plugins-screen"
-      className="flex h-full gap-4 md:gap-6 md:pl-8 lg:gap-10 lg:pl-10"
+      className={extensionsPageShellClassName}
     >
       <ExtensionsNavigation />
       <main className={cn(settingsLikeMainScrollClassName, "h-full")}>
         <div className="mx-auto flex w-full min-w-0 max-w-[800px] flex-col gap-6">
-          <div className="flex min-w-0 items-start justify-between gap-4">
-            <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 basis-64 space-y-1">
               <h2 className="text-xl font-semibold leading-6 text-foreground">
                 {t(I18nKey.SETTINGS$PLUGINS_TITLE)}
               </h2>

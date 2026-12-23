@@ -18,7 +18,7 @@ export function SettingsLayout({
 }: SettingsLayoutProps) {
   return (
     <div className="flex h-full flex-col md:pt-8">
-      <div className="flex min-h-0 flex-1 gap-10 md:items-start">
+      <div className="flex min-h-0 flex-1 flex-col md:gap-6 lg:flex-row lg:items-start lg:gap-10">
         <SettingsDesktopSidebar navigationItems={navigationItems} />
         <main className={settingsLayoutMainScrollClassName}>
           <div className="mx-auto w-full min-w-0 max-w-[800px]">{children}</div>

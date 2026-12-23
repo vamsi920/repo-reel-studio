@@ -88,8 +88,8 @@ export function SecretsSettingsScreen() {
   return (
     <div data-testid="secrets-settings-screen" className="flex flex-col gap-6">
       {view === "list" ? (
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 basis-64 space-y-1">
             <Typography.H2>{t(I18nKey.SETTINGS$NAV_SECRETS)}</Typography.H2>
             <p
               data-testid="settings-page-subtitle"

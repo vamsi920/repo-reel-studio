@@ -38,7 +38,10 @@ import {
   extensionModuleEmptyStateClassName,
 } from "#/utils/extension-module-card-classes";
 import { retrieveAxiosErrorMessage } from "#/utils/retrieve-axios-error-message";
-import { settingsLikeMainScrollClassName } from "#/utils/settings-like-page-layout-classes";
+import {
+  extensionsPageShellClassName,
+  settingsLikeMainScrollClassName,
+} from "#/utils/settings-like-page-layout-classes";
 import { cn } from "#/utils/utils";
 
 const SEARCH_URL_SYNC_DELAY_MS = 300;
@@ -252,7 +255,7 @@ function SkillsSettingsScreen() {
   return (
     <div
       data-testid="skills-settings-screen"
-      className="flex h-full gap-4 md:gap-6 md:pl-8 lg:gap-10 lg:pl-10"
+      className={extensionsPageShellClassName}
     >
       <ExtensionsNavigation />
       <main className={cn(settingsLikeMainScrollClassName, "h-full")}>
@@ -260,8 +263,8 @@ function SkillsSettingsScreen() {
           data-testid="skills-page"
           className="mx-auto flex w-full min-w-0 max-w-[1100px] flex-col gap-6"
         >
-          <div className="flex min-w-0 items-start justify-between gap-4">
-            <div className="min-w-0 space-y-1">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 flex-1 basis-64 space-y-1">
               <h2 className="text-xl font-semibold leading-6 text-foreground">
                 {t(I18nKey.SETTINGS$SKILLS_TITLE)}
               </h2>

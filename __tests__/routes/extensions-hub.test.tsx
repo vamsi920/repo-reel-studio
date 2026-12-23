@@ -12,7 +12,8 @@ vi.mock("react-router", () => ({
 }));
 
 vi.mock("#/hooks/use-breakpoint", () => ({
-  useBreakpoint: () => mockUseBreakpoint(),
+  SIDEBAR_RAIL_COLLAPSE_MAX_WIDTH: 767,
+  useBreakpoint: (width: number) => mockUseBreakpoint(width),
 }));
 
 vi.mock("#/components/features/skills/extensions-mobile-hub", () => ({
@@ -28,6 +29,13 @@ describe("ExtensionsHub", () => {
   });
 
   it("redirects desktop Customize navigation to MCP Servers", () => {
+    render(<ExtensionsHub />);
+
+    expect(mockNavigate).toHaveBeenCalledWith({ to: "/mcp", replace: true });
+  });
+
+  it("treats a 768px window as desktop, like the stylesheet that hides the hub there", () => {
+    mockUseBreakpoint.mockImplementation((width: number) => width >= 768);
     render(<ExtensionsHub />);
 
     expect(mockNavigate).toHaveBeenCalledWith({ to: "/mcp", replace: true });
