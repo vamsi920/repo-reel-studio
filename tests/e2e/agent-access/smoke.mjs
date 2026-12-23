@@ -230,6 +230,39 @@ if (isolation) {
     const { status, text } = await call("ben", "GET", "/api/automation/v1");
     assert.equal(status, 200, text);
   });
+  await check(
+    "a person can open their agent's app, others cannot",
+    async () => {
+      const port = 8765;
+      // One app bound to IPv4 only and one to IPv6 only, on the same port.
+      for (const [name, host] of [
+        ["ana", "127.0.0.1"],
+        ["ben", "::1"],
+      ]) {
+        await shell(
+          name,
+          `mkdir -p ~/app && cd ~/app && echo "app of ${name}" > index.html && (setsid python3 -m http.server ${port} --bind ${host} > /dev/null 2>&1 &) ; sleep 2`,
+        );
+      }
+      for (const name of ["ana", "ben"]) {
+        const asked = await call(name, "POST", "/api/neo-preview", {
+          port,
+          path: "/index.html",
+        });
+        assert.equal(asked.status, 200, asked.text);
+        const opened = await fetch(base + JSON.parse(asked.text).path, {
+          redirect: "manual",
+        });
+        assert.equal(opened.headers.get("location"), "/index.html");
+        const Cookie = opened.headers.get("set-cookie").split(";")[0];
+        const page = await fetch(`${base}/index.html`, { headers: { Cookie } });
+        assert.equal((await page.text()).trim(), `app of ${name}`);
+      }
+      await shell("ana", "pkill -f http.server; sleep 1");
+      const gone = await call("ana", "POST", "/api/neo-preview", { port });
+      assert.equal(gone.status, 409, gone.text);
+    },
+  );
   await check("each person's agent is its own user, without root", async () => {
     const ids = [];
     for (const name of ["ana", "ben"]) {
