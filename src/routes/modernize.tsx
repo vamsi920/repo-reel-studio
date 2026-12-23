@@ -26,6 +26,7 @@ import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
 import { useConfirmedMissing } from "#/hooks/use-confirmed-missing";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { pauseConversation } from "#/hooks/mutation/conversation-mutation-utils";
+import { stopDeletedProjectAgent } from "#/services/studio-project-cleanup";
 import { OpenRepositoryDialog } from "#/components/features/home/open-repository-dialog";
 import { FolderBrowserModal } from "#/components/features/home/workspace-dropdown/folder-browser-modal";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
@@ -862,8 +863,10 @@ function ProjectsScreen() {
           name={deleting.name}
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
+            const removed = projects[deleting.id];
             removeProject(deleting.id);
             setDeleting(null);
+            void stopDeletedProjectAgent(removed?.conversationId);
           }}
         />
       ) : null}

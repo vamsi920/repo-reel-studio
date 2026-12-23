@@ -13,6 +13,7 @@ import {
 } from "#/stores/synth-studio-store";
 import { useTestStudioStore } from "#/stores/test-studio-store";
 import { TEST_CONTROL_TOOL_NAME } from "#/constants/test-control";
+import * as conversationMutations from "#/hooks/mutation/conversation-mutation-utils";
 
 // Like the global mock, but interpolation values are shown so counts on the
 // project cards can be asserted.
@@ -262,6 +263,33 @@ describe("studio project list delete", () => {
 
       // Assert
       expect(store.getState().projects[id]).toBeUndefined();
+    },
+  );
+
+  // @spec BF-415: the agent of a deleted project kept running and spending,
+  // with no studio page left to stop it.
+  it.each(STUDIOS)(
+    "$base stops the project's agent when the project is deleted",
+    async ({ base, Screen, store, removeId }) => {
+      const pause = vi
+        .spyOn(conversationMutations, "pauseConversation")
+        .mockRejectedValue(new Error("server is restarting"));
+      const user = userEvent.setup();
+      const { id } = store.getState().createProject({
+        name: "shop",
+        source: { kind: "folder", name: "/work/shop" },
+      });
+      store.getState().setConversationId(id, "conv-1");
+      renderList(base, Screen);
+
+      await user.click(await screen.findByTestId(`${removeId}-${id}`));
+      expect(pause).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId("project-delete-confirm-button"));
+
+      expect(pause).toHaveBeenCalledExactlyOnceWith("conv-1");
+      // A stop that fails never brings the project back.
+      expect(store.getState().projects[id]).toBeUndefined();
+      pause.mockRestore();
     },
   );
 });

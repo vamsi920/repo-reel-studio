@@ -80,6 +80,7 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 import type { Branch, GitRepository } from "#/types/git";
 import type { Provider } from "#/types/settings";
 import type { LocalWorkspace } from "#/types/workspace";
+import { stopDeletedProjectAgent } from "#/services/studio-project-cleanup";
 
 /** Per-browser memory of the expanded (full-width) studio layout. */
 const EXPANDED_STORAGE_KEY = "testing-studio-expanded";
@@ -896,8 +897,10 @@ function ProjectsScreen() {
           name={deleting.name}
           onCancel={() => setDeleting(null)}
           onConfirm={() => {
+            const removed = projects[deleting.id];
             removeProject(deleting.id);
             setDeleting(null);
+            void stopDeletedProjectAgent(removed?.conversationId);
           }}
         />
       ) : null}
