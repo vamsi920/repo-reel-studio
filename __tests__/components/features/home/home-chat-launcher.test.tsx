@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
 import { HomeChatLauncher } from "#/components/features/home/home-chat-launcher";
+import { HOME_PROMPT_DRAFT_KEY } from "#/hooks/chat/use-draft-persistence";
+import { getConversationState } from "#/utils/conversation-local-storage";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 const mockNavigate = vi.fn();
@@ -284,6 +286,51 @@ describe("HomeChatLauncher", () => {
     await waitFor(() =>
       expect(mockNavigate).toHaveBeenCalledWith("/conversations/conv-abc"),
     );
+  });
+
+  it("hands words typed while the chat was being created to the new chat, not the sent ones", async () => {
+    sessionStorage.setItem(HOME_PROMPT_DRAFT_KEY, "hello world");
+    let finish: (
+      value: ReturnType<typeof makeConversationResponse>,
+    ) => void = () => {};
+    vi.spyOn(
+      AgentServerConversationService,
+      "createConversation",
+    ).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve as typeof finish;
+        }),
+    );
+    renderLauncher();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId("stub-chat-submit"));
+    await waitFor(() =>
+      expect(
+        AgentServerConversationService.createConversation,
+      ).toHaveBeenCalled(),
+    );
+    sessionStorage.setItem(HOME_PROMPT_DRAFT_KEY, "and also this");
+    finish(makeConversationResponse());
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(getConversationState("conv-abc").draftMessage).toBe("and also this");
+    expect(sessionStorage.getItem(HOME_PROMPT_DRAFT_KEY)).toBeNull();
+    localStorage.clear();
+
+    // Nothing new typed: the message just sent must not come back as a draft.
+    sessionStorage.setItem(HOME_PROMPT_DRAFT_KEY, "hello world");
+    mockNavigate.mockClear();
+    await user.click(screen.getByTestId("stub-chat-submit"));
+    await waitFor(() =>
+      expect(
+        AgentServerConversationService.createConversation,
+      ).toHaveBeenCalledTimes(2),
+    );
+    finish(makeConversationResponse());
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalled());
+    expect(getConversationState("conv-abc").draftMessage).toBeNull();
   });
 
   it("disables the chat input and won't create a conversation when no LLM is configured", async () => {

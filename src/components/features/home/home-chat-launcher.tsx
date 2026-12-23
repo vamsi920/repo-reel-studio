@@ -13,6 +13,7 @@ import type { WorkspaceMode } from "#/api/conversation-metadata-store";
 import { setPendingTaskAttachments } from "#/stores/pending-task-attachments-store";
 import { enqueueHomeTaskPendingMessage } from "#/utils/enqueue-home-task-pending-message";
 import { sendMessageWithAttachments } from "#/utils/send-message-with-attachments";
+import { setConversationState } from "#/utils/conversation-local-storage";
 import { useNavigation } from "#/context/navigation-context";
 import { useIsCreatingConversation } from "#/hooks/use-is-creating-conversation";
 import { Branch, GitRepository } from "#/types/git";
@@ -32,6 +33,14 @@ import { HomeHeaderTitle } from "./home-header/home-header-title";
 import { OpenLauncherButton } from "./open-launcher-button";
 import { OpenRepositoryDialog } from "./open-repository-dialog";
 import { HomeGitControlBarPreview } from "./home-git-control-bar-preview";
+
+const readHomeDraft = (): string | null => {
+  try {
+    return sessionStorage.getItem(HOME_PROMPT_DRAFT_KEY);
+  } catch {
+    return null; // sessionStorage not available
+  }
+};
 
 export function HomeChatLauncher() {
   const { t } = useTranslation("openhands");
@@ -81,6 +90,7 @@ export function HomeChatLauncher() {
     // API-key error on the first turn).
     if (llmBlocked) return;
 
+    const draftAtSubmit = readHomeDraft();
     const attachmentSnapshot = {
       images: [...images],
       files: [...files],
@@ -131,6 +141,14 @@ export function HomeChatLauncher() {
       try {
         const data = await createConversation(variables);
         toast.dismiss(toastId);
+        // Words typed while the chat was being created belong to that chat:
+        // the page switch used to throw them away.
+        const typedMeanwhile = readHomeDraft();
+        if (typedMeanwhile && typedMeanwhile !== draftAtSubmit) {
+          setConversationState(data.conversation_id, {
+            draftMessage: typedMeanwhile,
+          });
+        }
         try {
           sessionStorage.removeItem(HOME_PROMPT_DRAFT_KEY);
         } catch {
