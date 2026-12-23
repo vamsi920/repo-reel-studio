@@ -6,11 +6,14 @@
  *      answer still reaches the agent and the plan appears
  *   2. kill -9 during a long terminal command; after the restart the studio
  *      says the run stopped and Continue finishes the step
+ *   3. kill -9 while a model call is open (the provider hangs); after the
+ *      restart, with the provider answering again, Continue finishes the next
+ *      step
  *
- * The stack's launcher does not restart the agent-server, so the spec needs
- * NEOME_AGENT_SERVER_RESTART: an executable that starts the agent-server again
- * on port 18000 with the same environment (copy the command line and
- * environment of the running process). Skipped without it, so CI skips it.
+ * Since the launcher restarts a crashed service by itself, the spec's
+ * NEOME_AGENT_SERVER_RESTART executable may do nothing (`true`); it is still
+ * required, so CI (which never sets it) skips this slow spec. A real restart
+ * script that loses the race to the launcher only logs "address in use".
  */
 
 import { execSync, spawn } from "node:child_process";
@@ -30,6 +33,8 @@ import {
   resetMockLLM,
   routeSessionApiKey,
   seedLocalStorage,
+  setChatInput,
+  setMockLLMDelay,
 } from "../utils/mock-llm-helpers";
 import {
   getFolderBrowserPathSegments,
@@ -251,6 +256,50 @@ test.describe("Neo ME survives an agent-server crash", () => {
         .locator("li", { hasText: "Port server.js" })
         .locator(".line-through"),
     ).toBeVisible({ timeout: 120_000 });
+
+    // Crash 3: during an open model call (the provider hangs).
+    await waitForAgentIdle(request, () => conversationId);
+    await registerTrajectory(request, "neome-k5", [
+      call("update_progress", { step_id: "verify", status: "active" }),
+      { text: "Starting the parity replay?" },
+      { text: "Starting the parity replay?" },
+    ]);
+    await activateTrajectory(request, "neome-k5");
+    await setMockLLMDelay(request, 600);
+    await setChatInput(page, "Go on with the parity replay.");
+    await page.getByTestId("submit-button").click();
+    // The message is in the history, so the model call it starts is open.
+    // (Reading the conversation itself would wait on that call's lock.)
+    await expect
+      .poll(
+        async () => {
+          const r = await request.get(
+            `${BACKEND_URL}/api/conversations/${conversationId}/events/search?limit=20&sort_order=TIMESTAMP_DESC`,
+            { headers: { "X-Session-API-Key": SESSION_API_KEY } },
+          );
+          return JSON.stringify(await r.json()).includes(
+            "Go on with the parity replay.",
+          );
+        },
+        { timeout: 60_000, intervals: [1_000] },
+      )
+      .toBe(true);
+    await page.waitForTimeout(10_000);
+    await setMockLLMDelay(request, 0);
+    await crashAndRestart(request, 20_000);
+    await registerTrajectory(request, "neome-k6", [
+      call("update_progress", { step_id: "verify", status: "active" }),
+      { text: "Replaying parity now?" },
+      { text: "Replaying parity now?" },
+    ]);
+    await activateTrajectory(request, "neome-k6");
+    await expect(cont).toBeVisible({ timeout: 5 * 60_000 });
+    await cont.click();
+    await expect(page.getByTestId("neome-step-verify")).toHaveAttribute(
+      "data-status",
+      "active",
+      { timeout: 120_000 },
+    );
     expect(errors).toEqual([]);
   });
 
