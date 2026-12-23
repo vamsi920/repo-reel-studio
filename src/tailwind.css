@@ -729,12 +729,13 @@ button.extension-module-card-interactive {
 /* Active nav row: brand tint + brand ink instead of neutral grey. */
 .neo-nav-active {
   background-color: var(--neo-brand-tint);
-  color: var(--oh-color-primary);
+  /* Brand blue alone reads at 3.4:1 on its own tint in the light theme. */
+  color: color-mix(in srgb, var(--oh-color-primary) 65%, var(--oh-foreground));
   box-shadow: inset 2px 0 0 var(--oh-color-primary);
 }
 .neo-nav-active:hover {
   background-color: var(--neo-brand-tint-strong);
-  color: var(--oh-color-primary);
+  color: color-mix(in srgb, var(--oh-color-primary) 65%, var(--oh-foreground));
 }
 
 /* iOS Safari zooms the page when a focused field's text is under 16px. */
