@@ -328,10 +328,17 @@ export function ChoiceCard({
 }) {
   const { t } = useTranslation("openhands");
   const answerQuestion = useTestStudioStore((s) => s.answerQuestion);
-  const [selected, setSelected] = React.useState<string[]>(question.selected);
-  const [other, setOther] = React.useState(question.other ?? "");
+  const [draft, setSelected] = React.useState<string[]>(question.selected);
+  const [draftOther, setOther] = React.useState(question.other ?? "");
   const answered = question.status === "answered";
   const OTHER = "__other__";
+  // Once answered, show the saved answer: it may have been given in another
+  // tab, or before a reload, and this card's own draft knows nothing of it.
+  const savedAnswer = question.other
+    ? [...question.selected, OTHER]
+    : question.selected;
+  const selected = answered ? savedAnswer : draft;
+  const other = answered ? (question.other ?? "") : draftOther;
 
   const toggle = (id: string) => {
     if (answered) return;
