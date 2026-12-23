@@ -30,6 +30,7 @@ import {
 } from "#/lib/bots/model";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Neo Bots state.
@@ -365,7 +366,7 @@ export const useBotsStore = create<BotsStore>()(
     {
       name: BOTS_STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       // A bot saved before a field existed (here, or by an older browser
       // through the cloud copy) gets that field's quiet default on load.
       merge: (persisted, current) => ({

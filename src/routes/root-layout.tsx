@@ -55,6 +55,11 @@ const BotCompanion = React.lazy(() =>
     default: m.BotCompanion,
   })),
 );
+const StorageFullBanner = React.lazy(() =>
+  import("#/components/features/alerts/storage-full-banner").then((m) => ({
+    default: m.StorageFullBanner,
+  })),
+);
 const ConnectionHealthBanner = React.lazy(() =>
   import("#/components/features/environment/connection-health-banner").then(
     (m) => ({ default: m.ConnectionHealthBanner }),
@@ -173,6 +178,7 @@ export default function MainApp() {
                 </React.Suspense>
               )}
             <React.Suspense fallback={null}>
+              <StorageFullBanner />
               <ConnectionHealthBanner />
             </React.Suspense>
             <div

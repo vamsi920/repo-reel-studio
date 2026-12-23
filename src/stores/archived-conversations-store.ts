@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 export const ARCHIVED_CONVERSATIONS_STORAGE_KEY = "archived-conversations";
 
@@ -76,7 +77,7 @@ export const useArchivedConversationsStore =
       }),
       {
         name: ARCHIVED_CONVERSATIONS_STORAGE_KEY,
-        storage: createJSONStorage(() => localStorage),
+        storage: createJSONStorage(() => safeLocalStorage),
         partialize: (state): ArchivedConversationsState => ({
           archivesByBackendId: state.archivesByBackendId,
         }),

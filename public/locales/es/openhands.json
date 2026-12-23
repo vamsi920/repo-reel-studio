@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Sin actividad nueva desde hace {{minutes}} min: un comando que inició el agente sigue en ejecución (las instalaciones y los tests pueden tardar esto). La ejecución sigue sola cuando termina.",
   "ERROR$LLM_RATE_LIMITED_HINT": "El proveedor del modelo está limitando las solicitudes. Tu mensaje se conserva: espera un minuto y continúa, o cambia a otro modelo.",
   "ERROR$LLM_UNAVAILABLE_HINT": "El proveedor del modelo no respondió correctamente. Tu mensaje y el trabajo hecho se conservan: continúa en un momento, o cambia a otro modelo.",
-  "ERROR$LLM_BILLING_TITLE": "Se agotaron los créditos del proveedor del modelo"
+  "ERROR$LLM_BILLING_TITLE": "Se agotaron los créditos del proveedor del modelo",
+  "STORAGE_FULL$TITLE": "Neo no puede guardar en este navegador: su almacenamiento está lleno",
+  "STORAGE_FULL$BODY": "Tu último progreso solo se conserva en esta pestaña y se pierde si la recargas o la cierras. Libera espacio para guardarlo.",
+  "STORAGE_FULL$STILL_FULL": "Aún no se ha guardado: el almacenamiento sigue lleno. Mantén esta pestaña abierta mientras terminas tu trabajo actual.",
+  "STORAGE_FULL$FREE_UP": "Liberar espacio",
+  "STORAGE_FULL$RETRY": "Reintentar"
 }

@@ -8,6 +8,7 @@ import {
   type SavingsTotals,
   type WorkspaceActivityEvent,
 } from "#/lib/workspace-memory";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 const STORAGE_KEY = "neo-workspace-memory-telemetry";
 
@@ -142,7 +143,7 @@ export const useWorkspaceMemoryStore = create<WorkspaceMemoryStore>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       merge: (persisted, current) => ({
         ...current,
         ...(persisted as Partial<WorkspaceMemoryState> | undefined),

@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Nessuna nuova attività da {{minutes}} min: un comando avviato dall'agente è ancora in esecuzione (installazioni e test possono richiedere questo tempo). L'esecuzione prosegue da sola quando termina.",
   "ERROR$LLM_RATE_LIMITED_HINT": "Il fornitore del modello sta limitando le richieste. Il tuo messaggio è conservato: attendi un minuto e continua, oppure passa a un altro modello.",
   "ERROR$LLM_UNAVAILABLE_HINT": "Il fornitore del modello non ha risposto correttamente. Il tuo messaggio e il lavoro svolto sono conservati: continua tra poco, oppure passa a un altro modello.",
-  "ERROR$LLM_BILLING_TITLE": "I crediti del fornitore del modello sono esauriti"
+  "ERROR$LLM_BILLING_TITLE": "I crediti del fornitore del modello sono esauriti",
+  "STORAGE_FULL$TITLE": "Neo non riesce a salvare in questo browser: lo spazio di archiviazione è pieno",
+  "STORAGE_FULL$BODY": "Gli ultimi progressi restano solo in questa scheda e si perdono se la ricarichi o la chiudi. Libera spazio per salvarli.",
+  "STORAGE_FULL$STILL_FULL": "Non ancora salvato: lo spazio è ancora pieno. Tieni aperta questa scheda mentre finisci il lavoro in corso.",
+  "STORAGE_FULL$FREE_UP": "Libera spazio",
+  "STORAGE_FULL$RETRY": "Riprova"
 }

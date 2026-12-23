@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Ingen ny aktivitet på {{minutes}} min: en kommando agenten startet kjører fortsatt (installasjoner og testsamlinger kan ta så lang tid). Kjøringen fortsetter av seg selv når den er ferdig.",
   "ERROR$LLM_RATE_LIMITED_HINT": "Modelleverandøren begrenser forespørsler akkurat nå. Meldingen din er bevart: vent et minutt og fortsett, eller bytt til en annen modell.",
   "ERROR$LLM_UNAVAILABLE_HINT": "Modelleverandøren svarte ikke som den skulle. Meldingen din og arbeidet så langt er bevart: fortsett om et øyeblikk, eller bytt til en annen modell.",
-  "ERROR$LLM_BILLING_TITLE": "Kredittene hos modelleverandøren er brukt opp"
+  "ERROR$LLM_BILLING_TITLE": "Kredittene hos modelleverandøren er brukt opp",
+  "STORAGE_FULL$TITLE": "Neo kan ikke lagre i denne nettleseren: lagringen er full",
+  "STORAGE_FULL$BODY": "Den siste fremdriften din finnes bare i denne fanen og går tapt hvis du laster den inn på nytt eller lukker den. Frigjør plass for å lagre den.",
+  "STORAGE_FULL$STILL_FULL": "Fortsatt ikke lagret: lagringen er fortsatt full. Hold denne fanen åpen mens du gjør ferdig arbeidet ditt.",
+  "STORAGE_FULL$FREE_UP": "Frigjør plass",
+  "STORAGE_FULL$RETRY": "Prøv igjen"
 }

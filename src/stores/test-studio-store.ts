@@ -14,6 +14,7 @@ import {
   persistedStudioCard,
   reloadOnOtherTabWrite,
 } from "./studio-persisted-card";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Neo Test studio state.
@@ -504,7 +505,7 @@ export const useTestStudioStore = create<TestStudioStore>()(
     {
       name: TEST_STUDIO_STORAGE_KEY,
       version: 2,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       // v2: `kt` on every project.
       migrate: (persisted, version) => {
         const state = persisted as TestStudioState;

@@ -16,6 +16,7 @@ import {
   type RoutingMode,
   type RoutingPreferences,
 } from "#/lib/model-routing/types";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Client-side memory for model routing: per-profile health, per-conversation
@@ -199,7 +200,7 @@ export const useModelRoutingStore = create<ModelRoutingStore>()(
     }),
     {
       name: MODEL_ROUTING_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (s) => ({
         backendId: s.backendId,
         health: s.health,

@@ -11,6 +11,7 @@ import {
   persistedStudioCard,
   reloadOnOtherTabWrite,
 } from "./studio-persisted-card";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Neo ME (modernization engine) studio state.
@@ -515,7 +516,7 @@ export const useModernizationStudioStore = create<ModernizationStudioStore>()(
     {
       name: MODERNIZATION_STUDIO_STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
     },
   ),
 );

@@ -6,6 +6,7 @@ import {
   type OrganizeMode,
   type ThreadScope,
 } from "#/components/features/conversation-panel/conversation-panel-list-helpers";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * User-toggleable display preferences for the sidebar conversation list
@@ -147,7 +148,7 @@ export const useConversationPanelPreferencesStore =
       }),
       {
         name: "conversation-panel-preferences",
-        storage: createJSONStorage(() => localStorage),
+        storage: createJSONStorage(() => safeLocalStorage),
         // Only persist the data fields — actions are recreated on each load.
         partialize: (state): ConversationPanelPreferencesState => ({
           showOlderConversations: state.showOlderConversations,

@@ -1377,3 +1377,29 @@ describe("statusWhenConversationFound", () => {
     ).toBe("done");
   });
 });
+
+describe("modernization_control with the browser's storage full", () => {
+  it("still answers the agent and keeps the change in the tab when saving to localStorage fails", async () => {
+    // Arrange
+    const projectId = seedProject();
+    const quota = new DOMException("full", "QuotaExceededError");
+    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw quota;
+    });
+
+    // Act
+    let receipts: Record<string, unknown>[] = [];
+    try {
+      receipts = await dispatch("record_discovery", {
+        components: [{ name: "Web API", kind: "backend", evidence: ["a.py"] }],
+      });
+    } finally {
+      setItem.mockRestore();
+    }
+
+    // Assert
+    expect(receipts[0]?.status).toBe("ok");
+    const project = useModernizationStudioStore.getState().projects[projectId];
+    expect(project?.components.map((c) => c.name)).toContain("Web API");
+  });
+});

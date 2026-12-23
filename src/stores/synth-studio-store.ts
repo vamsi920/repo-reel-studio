@@ -24,6 +24,7 @@ import {
   persistedStudioCard,
   reloadOnOtherTabWrite,
 } from "./studio-persisted-card";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Neo Synth studio state.
@@ -668,7 +669,7 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
     {
       name: SYNTH_STUDIO_STORAGE_KEY,
       version: 2,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       // v2: document projects (documents + requirements on every project).
       migrate: (persisted, version) => {
         const state = persisted as SynthStudioState;

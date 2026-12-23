@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "{{minutes}} dakikadır yeni etkinlik yok: ajanın başlattığı bir komut hâlâ çalışıyor (kurulumlar ve test paketleri bu kadar sürebilir). Komut bitince çalışma kendiliğinden devam eder.",
   "ERROR$LLM_RATE_LIMITED_HINT": "Model sağlayıcısı şu anda istekleri sınırlıyor. Mesajınız korunuyor: bir dakika bekleyip devam edin veya başka bir modele geçin.",
   "ERROR$LLM_UNAVAILABLE_HINT": "Model sağlayıcısı düzgün yanıt vermedi. Mesajınız ve şimdiye kadarki çalışma korunuyor: birazdan devam edin veya başka bir modele geçin.",
-  "ERROR$LLM_BILLING_TITLE": "Model sağlayıcısının kredisi tükendi"
+  "ERROR$LLM_BILLING_TITLE": "Model sağlayıcısının kredisi tükendi",
+  "STORAGE_FULL$TITLE": "Neo bu tarayıcıda kaydedemiyor: depolama alanı dolu",
+  "STORAGE_FULL$BODY": "Son ilerlemeniz yalnızca bu sekmede tutuluyor; sekmeyi yenilerseniz veya kapatırsanız kaybolur. Kaydetmek için yer açın.",
+  "STORAGE_FULL$STILL_FULL": "Hâlâ kaydedilmedi: depolama hâlâ dolu. Mevcut işinizi bitirene kadar bu sekmeyi açık tutun.",
+  "STORAGE_FULL$FREE_UP": "Yer aç",
+  "STORAGE_FULL$RETRY": "Yeniden dene"
 }

@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Cap activitat nova des de fa {{minutes}} min: una ordre que ha iniciat l'agent encara s'executa (les instal·lacions i les proves poden trigar això). L'execució continua sola quan acaba.",
   "ERROR$LLM_RATE_LIMITED_HINT": "El proveïdor del model està limitant les sol·licituds. El teu missatge es conserva: espera un minut i continua, o canvia a un altre model.",
   "ERROR$LLM_UNAVAILABLE_HINT": "El proveïdor del model no ha respost correctament. El teu missatge i la feina feta es conserven: continua d'aquí a un moment, o canvia a un altre model.",
-  "ERROR$LLM_BILLING_TITLE": "S'han esgotat els crèdits del proveïdor del model"
+  "ERROR$LLM_BILLING_TITLE": "S'han esgotat els crèdits del proveïdor del model",
+  "STORAGE_FULL$TITLE": "Neo no pot desar en aquest navegador: l'emmagatzematge és ple",
+  "STORAGE_FULL$BODY": "El vostre progrés més recent només es conserva en aquesta pestanya i es perd si la recarregueu o la tanqueu. Allibereu espai per desar-lo.",
+  "STORAGE_FULL$STILL_FULL": "Encara no s'ha desat: l'emmagatzematge continua ple. Mantingueu aquesta pestanya oberta mentre acabeu la feina actual.",
+  "STORAGE_FULL$FREE_UP": "Allibera espai",
+  "STORAGE_FULL$RETRY": "Torna-ho a provar"
 }

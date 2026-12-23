@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * Which sections the sidebar shows, and in which order. The user's choice,
@@ -92,7 +93,7 @@ export const useSidebarLayoutStore = create<
     }),
     {
       name: SIDEBAR_LAYOUT_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: ({ order, hidden }): SidebarLayoutState => ({
         order,
         hidden,
