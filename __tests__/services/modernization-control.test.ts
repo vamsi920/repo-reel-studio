@@ -622,8 +622,9 @@ describe("parity proven by Neo ME's own replay", () => {
       approval_id: REA_BROWSER_APPROVAL_ID,
     });
     const card = () =>
-      Object.values(useModernizationStudioStore.getState().projects)[0]
-        .approvals.find((a) => a.id === REA_BROWSER_APPROVAL_ID);
+      Object.values(
+        useModernizationStudioStore.getState().projects,
+      )[0].approvals.find((a) => a.id === REA_BROWSER_APPROVAL_ID);
     expect(card()).toMatchObject({
       status: "pending",
       whatKey: "NEOME$REA_BLOCKED_WHAT",

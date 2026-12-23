@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Issue management",
   "NEOME$CONTINUE": "Continue",
   "NEOME$STOPPED_NOTICE": "The agent stopped before the migration was finished. Continue picks it up where it left off.",
-  "NEOME$STOPPED_ERROR_NOTICE": "The agent stopped with an error before the migration was finished (a model call or the agent server failed). Continue tries again from where it left off."
+  "NEOME$STOPPED_ERROR_NOTICE": "The agent stopped with an error before the migration was finished (a model call or the agent server failed). Continue tries again from where it left off.",
+  "STUDIO$STOPPED_NOTICE": "The agent stopped before the work was finished. Continue picks it up where it left off.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "The agent stopped with an error before the work was finished (a model call or the agent server failed). Continue tries again from where it left off.",
+  "TESTING$STOP_RUN": "Stop run",
+  "TESTING$RUN_ENDED_EARLY": "The last test run ended before every suite had finished, for example because the server restarted. Run it again."
 }

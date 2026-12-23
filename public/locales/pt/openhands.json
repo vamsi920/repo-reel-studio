@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestão de issues",
   "NEOME$CONTINUE": "Continuar",
   "NEOME$STOPPED_NOTICE": "O agente parou antes de terminar a migração. Continuar retoma de onde parou.",
-  "NEOME$STOPPED_ERROR_NOTICE": "O agente parou com um erro antes de terminar a migração (uma chamada ao modelo ou o servidor do agente falhou). Continuar tenta de novo de onde parou."
+  "NEOME$STOPPED_ERROR_NOTICE": "O agente parou com um erro antes de terminar a migração (uma chamada ao modelo ou o servidor do agente falhou). Continuar tenta de novo de onde parou.",
+  "STUDIO$STOPPED_NOTICE": "O agente parou antes de terminar o trabalho. Continuar retoma de onde parou.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "O agente parou com um erro antes de terminar o trabalho (uma chamada ao modelo ou o servidor do agente falhou). Continuar tenta de novo de onde parou.",
+  "TESTING$STOP_RUN": "Parar execução",
+  "TESTING$RUN_ENDED_EARLY": "A última execução de testes terminou antes de todas as suítes acabarem, por exemplo porque o servidor reiniciou. Execute de novo."
 }

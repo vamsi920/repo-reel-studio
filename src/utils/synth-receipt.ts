@@ -4,6 +4,10 @@ import {
   MID_PLAN_CONTINUE_MESSAGE,
 } from "#/services/synth-control";
 import { LLM_RECOVERY_MESSAGE } from "#/lib/llm-recovery";
+import {
+  STUDIO_CONTINUE_AFTER_STOP_MESSAGE,
+  STUDIO_STUCK_MESSAGE,
+} from "#/lib/studio/run-stopped";
 import { isMessageEvent } from "#/types/agent-server/type-guards";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
 import { parseMessageFromEvent } from "#/components/conversation-events/chat/event-content-helpers/parse-message-from-event";
@@ -21,6 +25,8 @@ export function isSynthReceiptEvent(event: OpenHandsEvent): boolean {
   if (
     text === AUTO_CONTINUE_MESSAGE ||
     text === MID_PLAN_CONTINUE_MESSAGE ||
+    text === STUDIO_CONTINUE_AFTER_STOP_MESSAGE ||
+    text === STUDIO_STUCK_MESSAGE ||
     text === LLM_RECOVERY_MESSAGE
   ) {
     return true;

@@ -68,6 +68,8 @@ import {
 } from "#/stores/modernization-studio-store";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
+import { agentHasStopped } from "#/lib/studio/run-stopped";
+import { claimStudioCall } from "#/services/studio-call-claim";
 import { resolveTechLogoId } from "#/components/features/modernization/tech-logos";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
@@ -442,15 +444,6 @@ export function shouldContinueMidPlan({
 export const CONTINUE_AFTER_STOP_MESSAGE =
   "You stopped before the migration was complete. Call describe first. The studio may not have recorded steps you finished while it was not listening: report each step that is really done again with update_progress (and checkpoint), then continue with the next step until a card needs me or the migration is complete.";
 
-/** Conversation states in which the agent does nothing until it is told to. */
-const STOPPED_EXECUTION_STATUSES = new Set([
-  "idle",
-  "finished",
-  "error",
-  "stuck",
-  "paused",
-]);
-
 /**
  * Whether the run has stopped before the migration was complete, with
  * nothing waiting on the user, so the studio must say so and offer Continue. The automatic nudges
@@ -469,8 +462,7 @@ export function runStoppedMidPlan({
     "status" | "questions" | "approvals" | "plan"
   >;
 }): boolean {
-  if (!executionStatus || !STOPPED_EXECUTION_STATUSES.has(executionStatus))
-    return false;
+  if (!agentHasStopped(executionStatus)) return false;
   if (
     project.status !== "migrating" &&
     project.status !== "verifying" &&
@@ -939,7 +931,9 @@ export function handleModernizationControlAction(
     }),
   ]).finally(() => clearTimeout(timer));
   const next = waited.then(() =>
-    handleModernizationControlActionNow(action, context),
+    claimStudioCall(context.actionId, () =>
+      handleModernizationControlActionNow(action, context),
+    ),
   );
   queues.set(key, next);
   const settled = () => {

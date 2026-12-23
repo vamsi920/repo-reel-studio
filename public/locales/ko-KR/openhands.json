@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "이슈 관리",
   "NEOME$CONTINUE": "계속",
   "NEOME$STOPPED_NOTICE": "마이그레이션이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 이어집니다.",
-  "NEOME$STOPPED_ERROR_NOTICE": "마이그레이션이 끝나기 전에 오류로 에이전트가 멈췄습니다(모델 호출 또는 에이전트 서버 오류). 계속을 누르면 멈춘 곳에서 다시 시도합니다."
+  "NEOME$STOPPED_ERROR_NOTICE": "마이그레이션이 끝나기 전에 오류로 에이전트가 멈췄습니다(모델 호출 또는 에이전트 서버 오류). 계속을 누르면 멈춘 곳에서 다시 시도합니다.",
+  "STUDIO$STOPPED_NOTICE": "작업이 끝나기 전에 에이전트가 멈췄습니다. 계속을 누르면 멈춘 곳에서 이어집니다.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "작업이 끝나기 전에 오류로 에이전트가 멈췄습니다(모델 호출 또는 에이전트 서버 오류). 계속을 누르면 멈춘 곳에서 다시 시도합니다.",
+  "TESTING$STOP_RUN": "실행 중지",
+  "TESTING$RUN_ENDED_EARLY": "마지막 테스트 실행이 서버 재시작 등으로 모든 스위트가 끝나기 전에 종료되었습니다. 다시 실행하세요."
 }

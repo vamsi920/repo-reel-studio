@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "问题管理",
   "NEOME$CONTINUE": "继续运行",
   "NEOME$STOPPED_NOTICE": "迁移尚未完成，代理已停止。点击“继续运行”从中断处接着进行。",
-  "NEOME$STOPPED_ERROR_NOTICE": "代理在迁移完成前因错误停止（模型调用或代理服务器出错）。点击“继续运行”从中断处重试。"
+  "NEOME$STOPPED_ERROR_NOTICE": "代理在迁移完成前因错误停止（模型调用或代理服务器出错）。点击“继续运行”从中断处重试。",
+  "STUDIO$STOPPED_NOTICE": "工作尚未完成，代理已停止。点击“继续运行”从中断处接着进行。",
+  "STUDIO$STOPPED_ERROR_NOTICE": "代理在工作完成前因错误停止（模型调用或代理服务器出错）。点击“继续运行”从中断处重试。",
+  "TESTING$STOP_RUN": "停止运行",
+  "TESTING$RUN_ENDED_EARLY": "上次测试运行在所有套件完成之前就结束了，例如因为服务器重启。请重新运行。"
 }

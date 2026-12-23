@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Saksbehandling",
   "NEOME$CONTINUE": "Fortsett",
   "NEOME$STOPPED_NOTICE": "Agenten stoppet før migreringen var ferdig. Fortsett tar opp arbeidet der det slapp.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før migreringen var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp."
+  "NEOME$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før migreringen var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
+  "STUDIO$STOPPED_NOTICE": "Agenten stoppet før arbeidet var ferdig. Fortsett tar det opp der det slapp.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før arbeidet var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
+  "TESTING$STOP_RUN": "Stopp kjøringen",
+  "TESTING$RUN_ENDED_EARLY": "Den siste testkjøringen sluttet før alle suitene var ferdige, for eksempel fordi serveren startet på nytt. Kjør den igjen."
 }

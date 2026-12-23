@@ -34,6 +34,7 @@ import {
 } from "#/services/modernization-control";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { useHeldTrue } from "#/hooks/use-held-true";
 import { TechLogo, techLabel } from "../tech-logos";
 
 export const PHASE_LABEL_KEY: Record<MigrationPhase, I18nKey> = {
@@ -441,20 +442,6 @@ function StepIcon({ status }: { status: PlanStep["status"] }) {
 
 /** A stop shorter than this is the gap between two turns or a nudge. */
 export const STOPPED_NOTICE_DELAY_MS = 15_000;
-
-/** True once `value` has stayed true for `delayMs`. */
-function useHeldTrue(value: boolean, delayMs: number): boolean {
-  const [held, setHeld] = React.useState(false);
-  React.useEffect(() => {
-    if (!value) {
-      setHeld(false);
-      return undefined;
-    }
-    const timer = setTimeout(() => setHeld(true), delayMs);
-    return () => clearTimeout(timer);
-  }, [value, delayMs]);
-  return value && held;
-}
 
 export function PlanCard({
   project,

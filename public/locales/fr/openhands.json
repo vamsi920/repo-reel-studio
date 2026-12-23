@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestion des tickets",
   "NEOME$CONTINUE": "Continuer",
   "NEOME$STOPPED_NOTICE": "L’agent s’est arrêté avant la fin de la migration. Continuer le relance là où il s’était arrêté.",
-  "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant la fin de la migration (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté."
+  "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant la fin de la migration (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
+  "STUDIO$STOPPED_NOTICE": "L’agent s’est arrêté avant d’avoir terminé. Continuer le relance là où il s’était arrêté.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant d’avoir terminé (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
+  "TESTING$STOP_RUN": "Arrêter l’exécution",
+  "TESTING$RUN_ENDED_EARLY": "La dernière exécution des tests s’est arrêtée avant la fin de toutes les suites, par exemple à cause d’un redémarrage du serveur. Relancez-la."
 }

@@ -48,6 +48,7 @@ import {
   type BotRecord,
 } from "#/stores/bots-store";
 import { persistedStudioCard } from "#/stores/studio-persisted-card";
+import { claimStudioCall } from "#/services/studio-call-claim";
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
@@ -1153,7 +1154,17 @@ function refused(
   note(bot.id, context, { kind: "refused", text: textLine });
 }
 
-export async function handleBotControlAction(
+/** Answers one call of the bot, in one tab only. */
+export function handleBotControlAction(
+  action: BotControlAction,
+  context: BotDispatchContext,
+): Promise<void> {
+  return claimStudioCall(context.actionId, () =>
+    answerBotControlAction(action, context),
+  );
+}
+
+async function answerBotControlAction(
   action: BotControlAction,
   context: BotDispatchContext,
 ): Promise<void> {

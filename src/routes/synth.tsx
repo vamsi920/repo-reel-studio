@@ -51,6 +51,8 @@ import {
 } from "#/services/synth-control";
 import { useEventStore } from "#/stores/use-event-store";
 import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
+import { nudgeOnce } from "#/services/studio-call-claim";
+import { STUDIO_STUCK_MESSAGE } from "#/lib/studio/run-stopped";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
@@ -143,7 +145,11 @@ function useStudioAutoContinue(
 
   // Idle periods: each transition into idle gets its own id (the time), so
   // the mid-plan nudge fires at most once per stop.
+  // STUCK (the runtime's repetition detector) also ends the run until a
+  // message arrives, so it counts as a stop that needs a nudge.
+  const stuck = executionStatus === ExecutionStatus.STUCK;
   const agentIdle =
+    stuck ||
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
   const [idleAt, setIdleAt] = React.useState<number | null>(null);
@@ -182,7 +188,9 @@ function useStudioAutoContinue(
       nudgedForRef.current = lastReceiptAt;
       midPlanRef.current.nudgedForIdleAt = idleAt;
       const timer = setTimeout(() => {
-        void sendUserMessage(AUTO_CONTINUE_MESSAGE).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(AUTO_CONTINUE_MESSAGE),
+        );
       }, 2500);
       return () => clearTimeout(timer);
     }
@@ -201,12 +209,16 @@ function useStudioAutoContinue(
       const timer = setTimeout(() => {
         midPlan.nudgedForIdleAt = idleAt;
         midPlan.nudges += 1;
-        void sendUserMessage(MID_PLAN_CONTINUE_MESSAGE).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(
+            stuck ? STUDIO_STUCK_MESSAGE : MID_PLAN_CONTINUE_MESSAGE,
+          ),
+        );
       }, 4000);
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [agentIdle, idleAt, lastAgentText, project, sendUserMessage]);
+  }, [agentIdle, idleAt, lastAgentText, project, sendUserMessage, stuck]);
 }
 
 /**

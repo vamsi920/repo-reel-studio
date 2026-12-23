@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestione delle issue",
   "NEOME$CONTINUE": "Continua",
   "NEOME$STOPPED_NOTICE": "L’agente si è fermato prima della fine della migrazione. Continua lo riprende da dove si era interrotto.",
-  "NEOME$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima della fine della migrazione (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto."
+  "NEOME$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima della fine della migrazione (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
+  "STUDIO$STOPPED_NOTICE": "L’agente si è fermato prima di finire il lavoro. Continua lo riprende da dove si era interrotto.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima di finire il lavoro (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
+  "TESTING$STOP_RUN": "Interrompi l’esecuzione",
+  "TESTING$RUN_ENDED_EARLY": "L’ultima esecuzione dei test è terminata prima che tutte le suite finissero, per esempio per un riavvio del server. Eseguila di nuovo."
 }

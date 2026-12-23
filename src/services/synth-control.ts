@@ -85,6 +85,7 @@ import {
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
+import { claimStudioCall } from "#/services/studio-call-claim";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
   NO_PROJECT_REPLY_MAX_AGE_MS,
@@ -1024,6 +1025,15 @@ export function shouldContinueMidPlan({
   return true;
 }
 
+/** Work is left that no card waits for: a stopped agent needs a push. */
+export function workIsLeft(project: SynthProject): boolean {
+  return (
+    project.status !== "done" &&
+    project.status !== "failed" &&
+    !project.questions.some((q) => q.status === "open")
+  );
+}
+
 /**
  * Catch-up for commands the studio never saw: a synth_control ActionEvent
  * in the loaded history whose id is not in the project's handled list was
@@ -1221,7 +1231,17 @@ function describeProject(project: SynthProject, schemaFiles: string[]) {
 
 /* ── Dispatcher ────────────────────────────────────────────────────────── */
 
-export async function handleSynthControlAction(
+/** Answers one call of the agent, in one tab only. */
+export function handleSynthControlAction(
+  action: SynthControlAction,
+  context: DispatchContext,
+): Promise<void> {
+  return claimStudioCall(context.actionId, () =>
+    answerSynthControlAction(action, context),
+  );
+}
+
+async function answerSynthControlAction(
   action: SynthControlAction,
   context: DispatchContext,
 ): Promise<void> {

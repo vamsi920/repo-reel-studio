@@ -1,0 +1,82 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  STUDIO_STOPPED_DELAY_MS,
+  StudioStoppedNotice,
+} from "#/components/features/studio/studio-stopped-notice";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import { STUDIO_CONTINUE_AFTER_STOP_MESSAGE } from "#/lib/studio/run-stopped";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { isSynthReceiptEvent } from "#/utils/synth-receipt";
+import { isTestReceiptEvent } from "#/utils/test-receipt";
+import type { OpenHandsEvent } from "#/types/agent-server/core";
+
+vi.mock(
+  "#/api/conversation-service/agent-server-conversation-service.api",
+  () => ({
+    default: { resumeConversation: vi.fn(), sendMessage: vi.fn() },
+  }),
+);
+
+const api = vi.mocked(AgentServerConversationService);
+const setStatus = (execution_status: ExecutionStatus) =>
+  act(() => useConversationStateStore.setState({ execution_status }));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+describe("StudioStoppedNotice", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.clearAllMocks();
+    api.resumeConversation.mockResolvedValue(true);
+    api.sendMessage.mockResolvedValue(undefined as never);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([ExecutionStatus.ERROR, ExecutionStatus.STUCK, ExecutionStatus.IDLE])(
+    "offers a way on when the agent ended as %s with work left",
+    async (status) => {
+      setStatus(status);
+      render(<StudioStoppedNotice conversationId="c1" unfinished />);
+      expect(screen.queryByTestId("studio-continue")).toBeNull();
+      await wait(STUDIO_STOPPED_DELAY_MS + 10);
+
+      const button = screen.getByTestId("studio-continue");
+      fireEvent.click(button);
+      fireEvent.click(button);
+      await wait(0);
+      expect(api.sendMessage).toHaveBeenCalledTimes(1);
+      expect(api.sendMessage).toHaveBeenCalledWith("c1", {
+        role: "user",
+        content: [{ type: "text", text: STUDIO_CONTINUE_AFTER_STOP_MESSAGE }],
+      });
+    },
+  );
+
+  it("stays away while the agent works, and when nothing is left to do", async () => {
+    setStatus(ExecutionStatus.RUNNING);
+    const { rerender } = render(
+      <StudioStoppedNotice conversationId="c1" unfinished />,
+    );
+    await wait(STUDIO_STOPPED_DELAY_MS * 2);
+    expect(screen.queryByTestId("studio-stopped-notice")).toBeNull();
+    setStatus(ExecutionStatus.ERROR);
+    rerender(<StudioStoppedNotice conversationId="c1" unfinished={false} />);
+    await wait(STUDIO_STOPPED_DELAY_MS * 2);
+    expect(screen.queryByTestId("studio-stopped-notice")).toBeNull();
+  });
+
+  it("its message is plumbing: no studio shows it in the chat", () => {
+    const event = {
+      id: "e",
+      timestamp: "2026-10-30T10:00:00Z",
+      source: "user",
+      llm_message: {
+        role: "user",
+        content: [{ type: "text", text: STUDIO_CONTINUE_AFTER_STOP_MESSAGE }],
+      },
+    } as unknown as OpenHandsEvent;
+    expect(isTestReceiptEvent(event)).toBe(true);
+    expect(isSynthReceiptEvent(event)).toBe(true);
+  });
+});

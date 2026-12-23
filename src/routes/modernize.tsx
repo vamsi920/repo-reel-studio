@@ -48,6 +48,7 @@ import {
 import { useEventStore } from "#/stores/use-event-store";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
 import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
+import { nudgeOnce } from "#/services/studio-call-claim";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
@@ -177,7 +178,9 @@ function useStudioAutoContinue(
       midPlanRef.current.nudgedForIdleAt = idleAt;
       // Give the receipt a moment to be delivered before nudging.
       const t = setTimeout(() => {
-        void sendUserMessage(AUTO_CONTINUE_MESSAGE).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(AUTO_CONTINUE_MESSAGE),
+        );
       }, 2500);
       return () => clearTimeout(t);
     }
@@ -196,9 +199,11 @@ function useStudioAutoContinue(
       const t = setTimeout(() => {
         midPlan.nudgedForIdleAt = idleAt;
         midPlan.nudges += 1;
-        void sendUserMessage(
-          stuck ? STUCK_CONTINUE_MESSAGE : MID_PLAN_CONTINUE_MESSAGE,
-        ).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(
+            stuck ? STUCK_CONTINUE_MESSAGE : MID_PLAN_CONTINUE_MESSAGE,
+          ),
+        );
       }, 4000);
       return () => clearTimeout(t);
     }

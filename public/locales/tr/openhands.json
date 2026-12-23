@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Sorun yönetimi",
   "NEOME$CONTINUE": "Sürdür",
   "NEOME$STOPPED_NOTICE": "Ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
-  "NEOME$STOPPED_ERROR_NOTICE": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener."
+  "NEOME$STOPPED_ERROR_NOTICE": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
+  "STUDIO$STOPPED_NOTICE": "Ajan iş bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "Ajan, iş bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
+  "TESTING$STOP_RUN": "Çalıştırmayı durdur",
+  "TESTING$RUN_ENDED_EARLY": "Son test çalıştırması tüm paketler bitmeden sona erdi; örneğin sunucu yeniden başlamış olabilir. Yeniden çalıştırın."
 }

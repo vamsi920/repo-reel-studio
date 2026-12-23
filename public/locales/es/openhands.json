@@ -5176,5 +5176,9 @@
   "AUTOMATIONS$CATEGORY_ISSUE_MANAGEMENT": "Gestión de incidencias",
   "NEOME$CONTINUE": "Continuar",
   "NEOME$STOPPED_NOTICE": "El agente se detuvo antes de terminar la migración. Continuar lo retoma donde lo dejó.",
-  "NEOME$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar la migración (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó."
+  "NEOME$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar la migración (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó.",
+  "STUDIO$STOPPED_NOTICE": "El agente se detuvo antes de terminar el trabajo. Continuar lo retoma donde lo dejó.",
+  "STUDIO$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar el trabajo (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó.",
+  "TESTING$STOP_RUN": "Detener ejecución",
+  "TESTING$RUN_ENDED_EARLY": "La última ejecución de pruebas terminó antes de que acabaran todas las suites, por ejemplo porque el servidor se reinició. Vuelve a ejecutarla."
 }

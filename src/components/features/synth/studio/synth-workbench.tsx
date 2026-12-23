@@ -8,7 +8,12 @@ import {
   useSynthStudioStore,
   type SynthProject,
 } from "#/stores/synth-studio-store";
-import type { GenerateRequest, PostResultFn } from "#/services/synth-control";
+import {
+  workIsLeft,
+  type GenerateRequest,
+  type PostResultFn,
+} from "#/services/synth-control";
+import { StudioStoppedNotice } from "#/components/features/studio/studio-stopped-notice";
 import { ChoiceCard, LiveCard, PrivacyCard, ReportCard } from "./cards";
 import { ModelCard, RulesCard } from "./model-card";
 import { GenerateCard } from "./generate-card";
@@ -251,6 +256,10 @@ export function SynthWorkbench({
         )}
       >
         <AnimatePresence initial={false}>
+          <StudioStoppedNotice
+            conversationId={project.conversationId}
+            unfinished={workIsLeft(project)}
+          />
           {cards.map((card) => (
             <motion.div
               key={card.key}
