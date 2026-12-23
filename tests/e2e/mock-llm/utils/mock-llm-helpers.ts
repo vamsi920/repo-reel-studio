@@ -903,6 +903,20 @@ export async function resetMockLLM(request: APIRequestContext) {
 }
 
 /**
+ * Make every chat completion wait `seconds` before answering, to script a
+ * model provider that hangs. `0` (or /admin/reset) turns it off.
+ */
+export async function setMockLLMDelay(
+  request: APIRequestContext,
+  seconds: number,
+) {
+  const resp = await request.post(`${MOCK_LLM_BASE_URL}/admin/delay`, {
+    data: { seconds },
+  });
+  expect(resp.ok(), `Set mock LLM delay: ${resp.status()}`).toBe(true);
+}
+
+/**
  * Fetch all chat-completion request bodies captured by the mock LLM server
  * since the last /admin/reset.
  *

@@ -15,7 +15,7 @@ import os
 import sys
 import threading
 import time
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ["OPENHANDS_SUPPRESS_BANNER"] = "1"
 
@@ -93,6 +93,9 @@ class MockLLMHandler(BaseHTTPRequestHandler):
     # Stored as a list so assertions survive even when the agent-server makes
     # multiple LLM calls (e.g., internal condenser calls after the main turn).
     _completion_requests: list = []
+    # Seconds every completion waits before answering (POST /admin/delay),
+    # to script a provider that hangs. Cleared by /admin/reset.
+    _delay_seconds: float = 0.0
     _lock = threading.Lock()
 
     def do_GET(self):
@@ -115,11 +118,23 @@ class MockLLMHandler(BaseHTTPRequestHandler):
                 MockLLMHandler.test_llm = TestLLM.from_messages(build_trajectory())
                 MockLLMHandler._named_trajectories.clear()
                 MockLLMHandler._completion_requests.clear()
+                MockLLMHandler._delay_seconds = 0.0
                 remaining = MockLLMHandler.test_llm.remaining_responses
             self._send_json(200, {
                 "status": "reset",
                 "remaining": remaining,
             })
+            return
+
+        # ── Admin API: make every completion wait (a hanging provider) ──
+        if path == "/admin/delay":
+            body = self._read_body()
+            if body is None:
+                return  # error response already sent
+            seconds = float(body.get("seconds", 0) or 0)
+            with self._lock:
+                MockLLMHandler._delay_seconds = max(0.0, seconds)
+            self._send_json(200, {"status": "delay", "seconds": seconds})
             return
 
         # ── Admin API: register a named trajectory ──
@@ -178,8 +193,15 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         with self._lock:
             MockLLMHandler._completion_requests.append(body)
 
+        delay = MockLLMHandler._delay_seconds
+        if delay:
+            time.sleep(delay)
+
         try:
-            response = self.test_llm.completion([])
+            # Threads serve requests (so /admin stays reachable while a
+            # delayed call waits); scripted turns still go out one at a time.
+            with self._lock:
+                response = self.test_llm.completion([])
         except TestLLMExhaustedError:
             self._send_error(
                 500,
@@ -406,7 +428,7 @@ def serve(port: int = 9999):
     test_llm = TestLLM.from_messages(build_trajectory())
     MockLLMHandler.test_llm = test_llm
 
-    server = HTTPServer(("127.0.0.1", port), MockLLMHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), MockLLMHandler)
     print(f"Mock LLM server ready on http://127.0.0.1:{port}", flush=True)
     print(f"Trajectory: {test_llm.remaining_responses} scripted turns", flush=True)
 
