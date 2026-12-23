@@ -1,3 +1,4 @@
+import { I18nKey } from "#/i18n/declaration";
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import type { ModernizationControlAction } from "#/types/agent-server/core";
@@ -223,12 +224,66 @@ const BUILD_PHASES: readonly MigrationPhase[] = ["scaffold", "migrate", "data"];
 /** The Start migration button records this approval on the user's behalf. */
 export const START_MIGRATION_APPROVAL_ID = "start-migration";
 
+/**
+ * Raised by the studio when the harness reports that no browser can be
+ * driven on this machine: the user decides whether to go on without the
+ * REA lane. It approves that, never the start of building.
+ */
+export const REA_BROWSER_APPROVAL_ID = "rea-browser-blocked";
+
+function browserWaived(projectId: string): boolean {
+  return Boolean(
+    useModernizationStudioStore
+      .getState()
+      .projects[
+        projectId
+      ]?.approvals.some((a) => a.id === REA_BROWSER_APPROVAL_ID && a.status === "approved"),
+  );
+}
+
+/**
+ * The browser lane cannot run here. Instead of sending the agent back to
+ * retry (it looped on sleeps for 10+ minutes, BF-402), the studio asks the
+ * user once; the agent waits for the answer.
+ */
+function askAboutBlockedBrowser(
+  context: DispatchContext,
+  projectId: string,
+  blocked: unknown,
+) {
+  const store = useModernizationStudioStore.getState();
+  const existing = store.projects[projectId]?.approvals.find(
+    (a) => a.id === REA_BROWSER_APPROVAL_ID,
+  );
+  if (existing?.status !== "pending") {
+    store.requestApproval(projectId, {
+      id: REA_BROWSER_APPROVAL_ID,
+      what: "Finish without the browser check?",
+      whatKey: I18nKey.NEOME$REA_BLOCKED_WHAT,
+      whyKey: I18nKey.NEOME$REA_BLOCKED_WHY,
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+  }
+  postReceipt(context, {
+    status: "pending_user",
+    reason: "rea_browser_blocked",
+    approval_id: REA_BROWSER_APPROVAL_ID,
+    blocked,
+    guidance:
+      "The browser cannot be driven on this machine; the harness checked it with a page of its own. Do not debug it, install browsers or retry. Tell the user in one sentence that the browser check cannot run here and that a card asks whether to finish without it, then stop until the approval receipt arrives. If approved, mark this step done again (HTTP parity and store parity still decide). If the user asks for changes, follow the comment.",
+  });
+}
+
 function hasApproval(projectId: string): boolean {
   const project = useModernizationStudioStore.getState().projects[projectId];
   // A spend checkpoint approves money, not the start of building.
   return Boolean(
     project?.approvals.some(
-      (a) => a.status === "approved" && !a.id.startsWith(SPEND_APPROVAL_PREFIX),
+      (a) =>
+        a.status === "approved" &&
+        !a.id.startsWith(SPEND_APPROVAL_PREFIX) &&
+        a.id !== REA_BROWSER_APPROVAL_ID,
     ),
   );
 }
@@ -1210,8 +1265,13 @@ async function handleModernizationControlActionNow(
               kind: "rea-characterize",
               ...reaApplicability(await readReplayApps(context.runInWorkspace)),
               maxAgeMs: CHARACTERIZE_REPORT_MAX_AGE_MS,
+              browserWaived: browserWaived(projectId),
             },
           );
+          if (!rea.ok && rea.blocked) {
+            askAboutBlockedBrowser(context, projectId, rea.blocked);
+            return;
+          }
           if (!rea.ok) {
             postReceipt(context, {
               status: "rejected",
@@ -1267,8 +1327,13 @@ async function handleModernizationControlActionNow(
                   await readReplayApps(context.runInWorkspace),
                 ),
                 maxAgeMs: REPLAY_REPORT_MAX_AGE_MS,
+                browserWaived: browserWaived(projectId),
               },
             );
+            if (!rea.ok && rea.blocked) {
+              askAboutBlockedBrowser(context, projectId, rea.blocked);
+              return;
+            }
             if (!rea.ok) {
               postReceipt(context, {
                 status: "rejected",

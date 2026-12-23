@@ -94,6 +94,9 @@ export interface ApprovalRequest {
   id: string;
   what: string;
   why?: string;
+  /** Studio-authored cards: translation keys shown instead of what/why. */
+  whatKey?: string;
+  whyKey?: string;
   status: "pending" | "approved" | "changes";
   comment?: string;
   at: string;

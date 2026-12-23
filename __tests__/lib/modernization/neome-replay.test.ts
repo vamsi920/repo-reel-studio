@@ -16,6 +16,7 @@ import {
   characterize,
   compareStores,
   reaLane,
+  BROWSER_CHECK_PATH,
   replay,
   replayManaged,
   snapshotSqlite,
@@ -365,6 +366,86 @@ createServer((req, res) => {
     });
   });
 
+  it("stops at once with a blocked verdict when the browser cannot open its own page (BF-402)", async () => {
+    const root = mkdtempSync(join(tmpdir(), "neome-rea-blocked-"));
+    mkdirSync(join(root, "parity/browser"), { recursive: true });
+    // REA that never answers when it is asked to open a page: a browser
+    // that never finishes starting on a small server.
+    writeFileSync(
+      join(root, "hung-rea.mjs"),
+      `import { appendFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+appendFileSync(process.env.REA_LOG, process.argv[2] + "\\n");
+// A "browser" child of its own, like Chromium under npx.
+const browser = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+appendFileSync(process.env.REA_PIDS, browser.pid + "\\n");
+setTimeout(() => {}, 60000);`,
+    );
+    writeFileSync(
+      join(root, "parity/browser/home.json"),
+      JSON.stringify({
+        name: "home",
+        start_url: { url: "{{BASE}}/" },
+        actions: [
+          {
+            step_id: "home",
+            action: "goto",
+            destination: { url: "{{BASE}}/" },
+            wait_until: "load",
+          },
+        ],
+      }),
+    );
+    const log = join(root, "rea.log");
+    const pids = join(root, "rea.pids");
+    process.env.REA_LOG = log;
+    process.env.REA_PIDS = pids;
+    process.env.NEOME_BROWSER_CHECK_TIMEOUT_S = "2";
+    try {
+      const began = Date.now();
+      const report = await reaLane({
+        root,
+        apps: {
+          rea: {
+            executable_path: "/bin/sh",
+            command: `node ${join(root, "hung-rea.mjs")}`,
+          },
+          legacy: { start: "node -e 0", url: "http://127.0.0.1:5971" },
+          target: { start: "node -e 0", url: "http://127.0.0.1:5972" },
+        },
+        files: [
+          join(root, "parity/browser/home.json"),
+          join(root, "parity/browser/home.json"),
+        ],
+      });
+      expect(Date.now() - began).toBeLessThan(15000);
+      expect(report.blocked).toMatchObject({ reason: "browser_timeout" });
+      expect(report.results.map((r: { status: string }) => r.status)).toEqual(
+        ["not_run", "not_run"],
+      );
+      // Only the browser check ran: no scenario waited on the browser.
+      expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
+      // The timed-out call took its whole process tree with it.
+      await new Promise((done) => {
+        setTimeout(done, 3000);
+      });
+      const alive = readFileSync(pids, "utf8")
+        .trim()
+        .split("\n")
+        .filter((pid) => {
+          try {
+            process.kill(Number(pid), 0);
+            return true;
+          } catch {
+            return false;
+          }
+        });
+      expect(alive).toEqual([]);
+    } finally {
+      delete process.env.NEOME_BROWSER_CHECK_TIMEOUT_S;
+    }
+  }, 30000);
+
   it("drives REA against both apps on the same port and keeps its verdict", async () => {
     const root = mkdtempSync(join(tmpdir(), "neome-rea-"));
     mkdirSync(join(root, "parity/browser"), { recursive: true });
@@ -443,7 +524,10 @@ createServer((req, res) => {
     });
     expect(same.results[0].evidence.compare).toBe("ev_cmp");
     // Both captures hit the legacy port: REA refuses to compare origins.
-    const lines = readFileSync(log, "utf8").trim().split("\n");
+    const lines = readFileSync(log, "utf8")
+      .trim()
+      .split("\n")
+      .filter((l) => !l.includes(BROWSER_CHECK_PATH));
     expect(lines).toHaveLength(2);
     expect(
       lines.every((l) => l.startsWith("http://127.0.0.1:5961/ /usr/bin/true")),

@@ -216,6 +216,13 @@ export interface ReaReport {
   unchanged: number;
   freshData: boolean;
   synthApplied?: boolean;
+  /** Set by the harness when the browser cannot be driven on this machine. */
+  blocked?: {
+    reason: string;
+    error: string;
+    executable_path?: string;
+    seconds: number;
+  } | null;
   harnessNormalization: string[];
   results: {
     scenario: string;
@@ -294,6 +301,7 @@ export type ReaVerdict =
       ok: false;
       reason: string;
       changed?: ReaReport["results"][number]["changed"];
+      blocked?: NonNullable<ReaReport["blocked"]>;
     };
 
 /**
@@ -310,12 +318,15 @@ export function judgeReaReport(
     notApplicable,
     ignoredNotApplicable = false,
     maxAgeMs,
+    browserWaived = false,
   }: {
     now: number;
     kind: "rea" | "rea-characterize";
     notApplicable: string | null;
     ignoredNotApplicable?: boolean;
     maxAgeMs: number;
+    /** The user chose to go on without the browser lane on this machine. */
+    browserWaived?: boolean;
   },
 ): ReaVerdict {
   if (notApplicable) {
@@ -332,6 +343,19 @@ export function judgeReaReport(
   const age = now - Date.parse(report.generatedAt);
   if (!Number.isFinite(age) || age > maxAgeMs) {
     return { ok: false, reason: "rea_report_stale" };
+  }
+  if (report.blocked) {
+    // The harness's own page did not open: the machine cannot drive a
+    // browser. Waiting or retrying never helps (BF-402: a run looped on
+    // sleeps for 10+ minutes); only the user can choose to go on without.
+    return browserWaived
+      ? {
+          ok: true,
+          scenarios: 0,
+          unchanged: 0,
+          skipped: `browser check could not run on this machine (${report.blocked.reason}); the user chose to go on without it`,
+        }
+      : { ok: false, reason: "rea_browser_blocked", blocked: report.blocked };
   }
   if (report.scenarios <= 0) return { ok: false, reason: "rea_no_scenarios" };
   if (report.freshData !== true) {

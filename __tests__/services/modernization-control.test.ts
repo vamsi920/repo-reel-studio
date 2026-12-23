@@ -6,6 +6,7 @@ import {
   RECEIPT_NEXT_STEP,
   COMMAND_SHAPES,
   statusWhenConversationFound,
+  REA_BROWSER_APPROVAL_ID,
 } from "#/services/modernization-control";
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
@@ -583,6 +584,77 @@ describe("parity proven by Neo ME's own replay", () => {
     expect(noSynth).toMatchObject({
       detail: "characterization_without_synth_data",
     });
+  });
+
+  it("asks the user, instead of looping, when no browser can be driven on the machine (BF-402)", async () => {
+    // Seen live 2026-12-22: on the hosted server the REA lane never
+    // finished and the agent slept and retried for 10+ minutes in specify.
+    // The harness now reports "blocked"; the studio asks the user once.
+    const claimed = { tests_total: 5, tests_passing: 5 };
+    report = replayReport();
+    reaReport = reaOk({
+      scenarios: 2,
+      unchanged: 0,
+      blocked: {
+        reason: "browser_timeout",
+        error: "rea capture-browser-scenario: no answer within 240 s",
+        seconds: 240,
+      },
+    });
+    await run("record_discovery", {
+      components: [{ name: "API", kind: "backend", evidence: ["app.py"] }],
+    });
+    await run("set_plan", {
+      steps: [
+        { id: "build", phase: "migrate", title: "Migrate" },
+        { id: "check", phase: "verify", title: "Replay parity" },
+      ],
+    });
+    await run("update_progress", { step_id: "check", status: "active" });
+    const [blocked] = await run("update_progress", {
+      step_id: "check",
+      status: "done",
+      stats: claimed,
+    });
+    expect(blocked).toMatchObject({
+      status: "pending_user",
+      reason: "rea_browser_blocked",
+      approval_id: REA_BROWSER_APPROVAL_ID,
+    });
+    const card = () =>
+      Object.values(useModernizationStudioStore.getState().projects)[0]
+        .approvals.find((a) => a.id === REA_BROWSER_APPROVAL_ID);
+    expect(card()).toMatchObject({
+      status: "pending",
+      whatKey: "NEOME$REA_BLOCKED_WHAT",
+    });
+
+    // Approving the browser card does not approve building.
+    useModernizationStudioStore
+      .getState()
+      .resolveApproval(
+        Object.keys(useModernizationStudioStore.getState().projects)[0],
+        REA_BROWSER_APPROVAL_ID,
+        "approved",
+      );
+    const [build] = await run("update_progress", {
+      step_id: "build",
+      status: "active",
+    });
+    expect(build.status).toBe("rejected");
+
+    const [done] = await run("update_progress", {
+      step_id: "check",
+      status: "done",
+      stats: claimed,
+    });
+    expect(done.status).toBe("ok");
+    const project = Object.values(
+      useModernizationStudioStore.getState().projects,
+    )[0];
+    expect(project.stats.extra?.["REA browser scenarios"]).toMatch(
+      /^n\/a \(browser check could not run/,
+    );
   });
 
   it("handles the agent's calls in the order it made them, even when one is slow", async () => {

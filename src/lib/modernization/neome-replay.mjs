@@ -56,7 +56,12 @@
 // users never see them); everything else is REA's verdict. Report:
 // .neome/rea-report.json (--characterize: legacy vs itself,
 // .neome/rea-characterize-report.json). Captures and evidence ids are kept
-// under .neome/rea/.
+// under .neome/rea/. Before the first scenario the harness opens a tiny page
+// of its own with the browser apps.json names (NEOME_BROWSER_CHECK_TIMEOUT_S,
+// default 240 s). When the browser cannot open it, the report says
+// "blocked" and the harness exits 3 at once instead of waiting on every
+// scenario: that is the machine, not the app. Each REA call is bounded by
+// NEOME_CAPTURE_TIMEOUT_S (default 300 s).
 //
 // First, before any migration code exists, characterize the legacy app:
 //   node .neome/replay.mjs --characterize --apps parity/apps.json parity/scenarios
@@ -1186,14 +1191,64 @@ export function resolveReaCommand(rea) {
   return "npx -y rea-agents@6.7.0";
 }
 
-function runRea(command, args, { cwd, timeoutMs = 10 * 60 * 1000 }) {
-  const r = spawnSync(`${command} ${args.map((a) => `"${a}"`).join(" ")}`, {
-    cwd,
-    shell: true,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    timeout: timeoutMs,
-  });
+/** Seconds from the environment, as milliseconds. */
+function limitMs(name, fallbackSeconds) {
+  const value = Number(process.env[name]);
+  return (Number.isFinite(value) && value > 0 ? value : fallbackSeconds) * 1000;
+}
+
+/** Exit code the supervisor uses when the REA call ran out of time. */
+const REA_TIMEOUT_EXIT = 124;
+
+/**
+ * Runs argv[1] through a shell in its own process group and kills the whole
+ * group after argv[2] ms (exit 124). POSIX only uses the group; on Windows it
+ * kills the shell like before.
+ */
+const REA_SUPERVISOR = `
+const { spawn } = require("node:child_process");
+const [line, ms] = process.argv.slice(1);
+const posix = process.platform !== "win32";
+const child = spawn(line, { shell: true, detached: posix, stdio: ["ignore", "inherit", "inherit"] });
+const kill = (sig) => { try { posix ? process.kill(-child.pid, sig) : child.kill(sig); } catch {} };
+let timedOut = false;
+const timer = setTimeout(() => { timedOut = true; kill("SIGTERM"); setTimeout(() => kill("SIGKILL"), 2000).unref(); }, Number(ms));
+for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => { kill("SIGKILL"); process.exit(1); });
+child.on("exit", (code) => { clearTimeout(timer); if (timedOut) { kill("SIGKILL"); process.exit(124); } kill("SIGKILL"); process.exit(code ?? 1); });
+`;
+
+/** A REA call that ran out of time (the browser never finished, usually). */
+export class ReaTimeout extends Error {}
+
+function runRea(
+  command,
+  args,
+  { cwd, timeoutMs = limitMs("NEOME_CAPTURE_TIMEOUT_S", 300) },
+) {
+  // The command runs in a process group of its own under a tiny node
+  // supervisor, so a timeout kills the whole tree (npx, node, Chromium and
+  // its helpers), not just the shell: on a 2 GB server a left-over browser
+  // starves everything after it.
+  const line = `${command} ${args.map((a) => `"${a}"`).join(" ")}`;
+  const r = spawnSync(
+    process.execPath,
+    ["-e", REA_SUPERVISOR, line, String(timeoutMs)],
+    {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+      timeout: timeoutMs + 15000,
+    },
+  );
+  if (
+    r.status === REA_TIMEOUT_EXIT ||
+    r.error?.code === "ETIMEDOUT" ||
+    (r.signal && r.status === null)
+  ) {
+    throw new ReaTimeout(
+      `rea ${args[0]}: no answer within ${Math.round(timeoutMs / 1000)} s`,
+    );
+  }
   const text = (r.stdout ?? "").trim();
   let parsed = null;
   try {
@@ -1360,6 +1415,74 @@ async function captureSide(
   }
 }
 
+/** Path the browser check page is served at (tests tell it apart by it). */
+export const BROWSER_CHECK_PATH = "/__neome_browser_check";
+
+/**
+ * Opens a page of the harness's own with the browser apps.json names. Null
+ * when it works, else what went wrong: a small hosted server once spent 25
+ * minutes starting a browser, and every scenario waited on it in turn.
+ */
+export async function checkBrowser(rea, root) {
+  // runRea blocks this process, so the page is served by a child that lives
+  // only for the check.
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      `const s=require("node:http").createServer((q,r)=>{r.setHeader("content-type","text/html");r.end("<!doctype html><title>check</title><h1>browser check</h1>")});s.listen(0,"127.0.0.1",()=>process.stdout.write(String(s.address().port)))`,
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
+  const input = join(tmpdir(), `neome-rea-${process.pid}-browser-check.json`);
+  const began = Date.now();
+  try {
+    const port = await new Promise((done, fail) => {
+      child.stdout.once("data", (d) => done(String(d).trim()));
+      child.once("exit", () => fail(new Error("check page did not start")));
+      setTimeout(() => fail(new Error("check page did not start")), 10000);
+    });
+    const url = `http://127.0.0.1:${port}${BROWSER_CHECK_PATH}`;
+    writeFileSync(
+      input,
+      JSON.stringify({
+        start_url: { url },
+        actions: [
+          {
+            step_id: "open",
+            action: "goto",
+            destination: { url },
+            wait_until: "load",
+          },
+        ],
+        browser: {
+          mode: "launch",
+          executable_path: rea.executable_path,
+          headless: true,
+        },
+        capture: { at_end: ["dom", "url"], events: ["console"] },
+      }),
+    );
+    runRea(
+      rea.command,
+      ["capture-browser-scenario", input, "--format", "json"],
+      { cwd: root, timeoutMs: limitMs("NEOME_BROWSER_CHECK_TIMEOUT_S", 240) },
+    );
+    return null;
+  } catch (error) {
+    return {
+      reason:
+        error instanceof ReaTimeout ? "browser_timeout" : "browser_failed",
+      error: String(error?.message ?? error).slice(0, 600),
+      executable_path: rea.executable_path,
+      seconds: Math.round((Date.now() - began) / 1000),
+    };
+  } finally {
+    child.kill("SIGKILL");
+    rmSync(input, { force: true });
+  }
+}
+
 /**
  * Captures every parity/browser scenario with REA against the legacy app and
  * the target (or the legacy app again, for characterization) on the same
@@ -1378,13 +1501,18 @@ export async function reaLane({
       'apps.json: the REA lane needs "rea": { "executable_path": "<Chrome/Chromium>" }',
     );
   }
+  if (!existsSync(apps.rea.executable_path)) {
+    throw new Error(
+      `apps.json: "rea.executable_path" ${apps.rea.executable_path} does not exist on this machine`,
+    );
+  }
   const rea = { ...apps.rea, command: resolveReaCommand(apps.rea) };
   const scenarios = loadBrowserScenarios(files);
   const shared = { root, fixture: apps.fixture, synthSql: apps.synth?.sql };
   const outDir = resolve(root, ".neome/rea");
   mkdirSync(outDir, { recursive: true });
   const port = new URL(apps.legacy.url).port || "80";
-  /** @type {{ version: number, kind: string, generatedAt: string, tool: string, legacy: string, target: string | null, scenarios: number, unchanged: number, freshData: boolean, synthApplied: boolean, harnessNormalization: string[], results: { scenario: string, status: string, error?: string, alignment?: unknown, evidence: Record<string, string>, changed: { step: string | null, artifact: string, status: string, reason?: string | null }[] }[] }} */
+  /** @type {{ version: number, kind: string, generatedAt: string, tool: string, legacy: string, target: string | null, scenarios: number, unchanged: number, freshData: boolean, synthApplied: boolean, blocked: { reason: string, error: string, executable_path?: string, seconds: number } | null, harnessNormalization: string[], results: { scenario: string, status: string, error?: string, alignment?: unknown, evidence: Record<string, string>, changed: { step: string | null, artifact: string, status: string, reason?: string | null }[] }[] }} */
   const report = {
     version: VERSION,
     kind: selfCheck ? "rea-characterize" : "rea",
@@ -1401,6 +1529,8 @@ export async function reaLane({
     freshData:
       Boolean(apps.fixture) || (!apps.legacy.store && !apps.target?.store),
     synthApplied: Boolean(apps.synth?.sql && apps.fixture),
+    /** Set when the browser itself cannot be driven on this machine. */
+    blocked: await checkBrowser(rea, root),
     harnessNormalization: ["drop_response_header_names"],
     results: [],
   };
@@ -1408,6 +1538,16 @@ export async function reaLane({
     const scenario = scenarios[index];
     const name = (scenario.name ?? file).replace(/[^\w.-]+/g, "_");
     report.scenarios += 1;
+    if (report.blocked) {
+      report.results.push({
+        scenario: scenario.name ?? file,
+        status: "not_run",
+        error: "the browser cannot be driven on this machine",
+        changed: [],
+        evidence: {},
+      });
+      continue;
+    }
     /** @type {(typeof report.results)[number]} */
     const entry = {
       scenario: scenario.name ?? file,
@@ -1473,6 +1613,14 @@ export async function reaLane({
       if (entry.status === "unchanged") report.unchanged += 1;
     } catch (error) {
       entry.error = String(error?.message ?? error);
+      if (error instanceof ReaTimeout) {
+        // The machine or the scenario? The harness's own page tells.
+        report.blocked = await checkBrowser(rea, root);
+        if (!report.blocked) {
+          entry.error +=
+            ". The browser itself works, so this scenario waits for something that never comes: check its locators and waits.";
+        }
+      }
     }
     report.results.push(entry);
   }
@@ -1490,6 +1638,12 @@ function finishRea(report, reportPath) {
         `  ${c.step ?? "-"} [${c.artifact}] ${c.status}${c.reason ? `: ${c.reason}` : ""}`,
       );
     }
+  }
+  if (report.blocked) {
+    console.log(
+      `\nBROWSER CHECK BLOCKED (${report.blocked.reason}, ${report.blocked.seconds} s): ${report.blocked.error}\nThe browser cannot open even a page of the harness's own on this machine. This is the machine, not the app or your scenarios: do not debug it, install browsers or wait and retry. Report the step as done now; the studio reads ${reportPath} and asks the user how to go on.`,
+    );
+    process.exit(3);
   }
   console.log(
     `\n${report.unchanged}/${report.scenarios} browser scenario(s) unchanged under REA. Report: ${reportPath}`,

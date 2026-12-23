@@ -341,10 +341,12 @@ export function ApprovalCard({
         <ShieldAlert size={12} aria-hidden /> {t(I18nKey.NEOME$APPROVAL_TITLE)}
       </span>
       <p className="text-sm font-medium text-[var(--text-primary)]">
-        {approval.what}
+        {approval.whatKey ? t(approval.whatKey as I18nKey) : approval.what}
       </p>
-      {approval.why ? (
-        <p className="text-sm text-[var(--text-secondary)]">{approval.why}</p>
+      {approval.whyKey || approval.why ? (
+        <p className="text-sm text-[var(--text-secondary)]">
+          {approval.whyKey ? t(approval.whyKey as I18nKey) : approval.why}
+        </p>
       ) : null}
       {pending ? (
         <>

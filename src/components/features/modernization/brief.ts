@@ -123,6 +123,10 @@ modernization_control tool; the user watches that panel.
    texts count: users' bookmarks and browsers see them. Only a tool with no
    browser-facing surface (CLI, library) may set "rea": {"not_applicable":
    "<reason>"}.
+   The harness first opens a page of its own with that browser. If it
+   prints BROWSER CHECK BLOCKED (exit 3), the machine cannot drive a browser:
+   do not debug it, install browsers or sleep and retry. Mark the step done;
+   the studio asks the user whether to finish without the browser check.
    Before any migration code exists, run
      node .neome/replay.mjs --characterize --apps parity/apps.json parity/scenarios
      node .neome/replay.mjs --rea --characterize --apps parity/apps.json parity/browser
