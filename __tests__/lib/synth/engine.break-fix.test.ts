@@ -476,3 +476,71 @@ describe("break-fix: values with a declared format", () => {
     expect(failures(patients(narrow), 60)).toEqual([]);
   });
 });
+
+// @spec BF-515 — a text key ignored its format and length, so every run failed its checks
+describe("break-fix: synth natural keys", () => {
+  const generate = (key: Partial<Field>, count = 200) => {
+    const model: DataModel = {
+      entities: [
+        {
+          id: "book",
+          name: "Book",
+          evidence: [],
+          fields: [{ name: "isbn", type: "string", primaryKey: true, ...key }],
+        },
+        {
+          id: "loan",
+          name: "Loan",
+          evidence: [],
+          fields: [
+            { name: "id", type: "uuid", primaryKey: true },
+            {
+              name: "book_key",
+              type: key.type ?? "string",
+              references: { entity: "book", field: key.name ?? "isbn" },
+            },
+          ],
+        },
+      ],
+      rules: [],
+      flows: [],
+    };
+    const dataset = generateDataset(
+      model,
+      scenario({ book: count, loan: count }),
+      { seed: 42, now: NOW },
+    );
+    const keys = dataset.tables.book.map((row) => row[key.name ?? "isbn"]);
+    return { keys, failed: failedChecks(model, dataset) };
+  };
+  const failedChecks = (
+    model: DataModel,
+    dataset: ReturnType<typeof generateDataset>,
+  ) =>
+    validateDataset(model, dataset)
+      .checks.filter((check) => !check.passed)
+      .map((check) => check.id);
+
+  it.each<[string, Partial<Field>, RegExp]>([
+    ["a pattern", { pattern: "^[0-9]{13}$", maxLength: 13 }, /^\d{13}$/],
+    ["a short column", { name: "code", maxLength: 3 }, /^[0-9a-z]{3}$/],
+    ["an e-mail", { name: "email" }, /^[^@\s]+@[^@\s]+\.[a-z]+$/],
+    ["a text column", { name: "key", type: "text" }, /^c[0-9a-z]+$/],
+  ])("keys with %s are valid, unique and referenced", (_, key, format) => {
+    const { keys, failed } = generate(key);
+
+    expect(failed).toEqual([]);
+    expect(new Set(keys).size).toBe(200);
+    for (const value of keys) expect(value).toMatch(format);
+  });
+
+  it("a numeric key starts at its declared minimum", () => {
+    const { keys, failed } = generate(
+      { name: "no", type: "integer", min: 1000 },
+      3,
+    );
+
+    expect(failed).toEqual([]);
+    expect(keys).toEqual([1000, 1001, 1002]);
+  });
+});

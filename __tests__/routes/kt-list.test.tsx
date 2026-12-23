@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -84,12 +84,14 @@ describe("KtList", () => {
   });
 
   afterEach(() => {
+    // First, so a page that is still open does not pick the mark up again.
+    cleanup();
+    sessionStorage.clear();
     useKnowledgeStore.setState({
       byRepositoryId: {},
       provisioningByRepositoryId: {},
     });
     vi.clearAllMocks();
-    sessionStorage.clear();
   });
 
   // @spec BF-510 — a reload forgot the job, and its result was never saved

@@ -189,18 +189,43 @@ export function conformToType(field: Field, value: unknown, rng: Rng): unknown {
   }
 }
 
-function generatePrimaryKey(field: Field, index: number, rng: Rng): unknown {
+/** Meanings a text key keeps: a table keyed by e-mail holds e-mails. */
+const NATURAL_KEYS = new Set(["email", "username", "slug", "sku"]);
+
+function generatePrimaryKey(
+  field: Field,
+  index: number,
+  ctx: RowContext,
+): unknown {
+  const rng = ctx.rng.fork("pk");
   // Keys drawn from a declared list keep its values (rows are capped to
   // the list's length in clampScenario).
   if (field.enumValues?.length) {
     return field.enumValues[index % field.enumValues.length];
   }
-  if (field.type === "integer") return index + 1;
-  if (field.type === "uuid" || semanticOf(field) === "uuid")
-    return uuidFrom(rng);
-  if (field.type === "string") {
+  if (field.type === "integer")
+    return index + Math.max(1, Math.ceil(field.min ?? 1));
+  const semantic = semanticOf(field);
+  if (field.type === "string" || field.type === "text") {
+    // A declared format (a 13-digit ISBN) is the contract, for a key too.
+    const formatted = field.pattern
+      ? valueFromPattern(field.pattern, rng)
+      : null;
+    if (formatted !== null) return formatted;
+    if (NATURAL_KEYS.has(semantic)) {
+      const natural = String(valueFor(field, semantic, ctx));
+      if (natural.length <= (field.maxLength ?? Infinity)) return natural;
+    }
+  }
+  if (field.type === "uuid" || semantic === "uuid") return uuidFrom(rng);
+  if (field.type === "string" || field.type === "text") {
     // cuid-ish: sortable, readable, unique within the run.
-    return `c${rng.seed.toString(36).slice(0, 4)}${index.toString(36).padStart(6, "0")}${uuidFrom(rng).slice(0, 8)}`;
+    const count = index.toString(36);
+    const id = `c${rng.seed.toString(36).slice(0, 4)}${count.padStart(6, "0")}${uuidFrom(rng).slice(0, 8)}`;
+    // In a column too short for it, the count alone.
+    return field.maxLength && id.length > field.maxLength
+      ? count.padStart(Math.min(6, field.maxLength), "0")
+      : id;
   }
   return index + 1;
 }
@@ -259,7 +284,7 @@ function generateEntityRows(
         value = null;
         fkSlots.push({ entity: entity.id, rowIndex: index, field });
       } else if (field === pk || field.primaryKey) {
-        value = generatePrimaryKey(field, index, rowRng.fork("pk"));
+        value = generatePrimaryKey(field, index, ctx);
       } else if (isEdge) {
         value = conformToType(
           field,
