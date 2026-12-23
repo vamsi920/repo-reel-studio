@@ -1462,6 +1462,24 @@ describe("agent_settings runtime services suffix", () => {
     );
   });
 
+  // @spec BF-511 — asked who it was, Neo said "I'm the OpenHands agent"
+  it("tells the agent that it is Neo, before anything that may rename it", () => {
+    const payload = buildStartConversationRequest({
+      settings: DEFAULT_SETTINGS,
+      query: "hello",
+      extraSystemSuffix: "You are Forge, a release bot.",
+    }) as {
+      agent_settings: { agent_context: Record<string, unknown> };
+    };
+    const prompt = payload.agent_settings.agent_context
+      .system_message_suffix as string;
+
+    expect(prompt).toContain("Your name is Neo");
+    expect(prompt.indexOf("Your name is Neo")).toBeLessThan(
+      prompt.indexOf("You are Forge"),
+    );
+  });
+
   // Benchmarked against Devin's chat agent (case-studies/chat): without
   // these, code questions were answered from memory and tests did not fail
   // when the behaviour they claimed to check broke.

@@ -48,7 +48,7 @@ import {
   LAYMAN_OUTPUT_STYLE,
 } from "#/lib/layman/token-saver";
 import { lookupModelCapabilities } from "#/lib/model-routing/catalog";
-import { AGENT_WORKING_RULES } from "#/lib/agent/working-rules";
+import { AGENT_IDENTITY, AGENT_WORKING_RULES } from "#/lib/agent/working-rules";
 import { withoutNeoRea } from "#/lib/modernization/rea-server";
 import {
   LLM_AUTH_TYPE_SUBSCRIPTION,
@@ -945,6 +945,7 @@ function buildAgentContext(
   // gets diluted out of context over a long conversation.
   const systemMessageSuffix =
     [
+      AGENT_IDENTITY,
       AGENT_WORKING_RULES,
       // Measured in case-studies/chat: terse narration saves output tokens
       // on frontier models without losing accuracy, but cost task success on

@@ -330,7 +330,14 @@ function RepoCard({ candidate }: { candidate: RepoCandidate }) {
             >
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
               {state?.progress?.status
-                ? `${t(labelKeyForStatus(state.progress.status))}…`
+                ? `${t(labelKeyForStatus(state.progress.status))}${
+                    state.progress.pages_total
+                      ? ` ${t(I18nKey.KT$PROVISIONING_PAGE_COUNT, {
+                          done: state.progress.pages_done ?? 0,
+                          total: state.progress.pages_total,
+                        })}`
+                      : ""
+                  }…`
                 : t(I18nKey.KT$STARTING)}
             </span>
           ) : (
