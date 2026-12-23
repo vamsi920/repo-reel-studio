@@ -268,11 +268,12 @@ node /opt/agent-canvas/install-harness.mjs /opt/agent-canvas/harness \
 # ── 1. Start Agent Server ────────────────────────────────────────────────────
 log "Starting agent-server on port $AGENT_SERVER_PORT..."
 
-# One chat that would not close froze the whole server (2026-12-21).
+# One chat that would not close froze the whole server (2026-12-21), and no
+# chat could be opened while a command ran in one of them (2026-12-23).
 AGENT_SERVER_ARGS=(
   --port "$AGENT_SERVER_PORT"
   --extra-python-path /opt/agent-canvas/tools
-  --import-modules neodevex_bounded_close
+  --import-modules neodevex_bounded_close,neodevex_busy_reads
 )
 
 if command -v openhands-agent-server >/dev/null 2>&1; then
