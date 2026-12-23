@@ -308,8 +308,10 @@ ACCESS POINTS:
 export const AUTOMATION_SCHEDULE_POLL_SECONDS = 5;
 
 /** What it corrects, and why, is in the file itself. */
-const AUTOMATION_SCHEDULE_FIXES = fileURLToPath(
-  new URL("./automation-schedule-fixes.py", import.meta.url),
+const AUTOMATION_SCHEDULE_FIXES = join(
+  projectRoot,
+  "scripts",
+  "automation-schedule-fixes.py",
 );
 const AUTOMATION_SERVER_BOOT = [
   "import os, sys, uvicorn",
