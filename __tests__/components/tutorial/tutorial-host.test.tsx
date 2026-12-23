@@ -493,6 +493,27 @@ describe("TutorialHost", () => {
     chatInput.remove();
   });
 
+  it("lets go of an element that left with its page", () => {
+    // Sending the first message during the "ask" step opens the new chat. The
+    // ring stayed at the home composer's old place, on top of the chat.
+    const chatInput = document.createElement("div");
+    chatInput.dataset.testid = "chat-input";
+    chatInput.getBoundingClientRect = () =>
+      ({ top: 100, left: 10, width: 200, height: 32 }) as DOMRect;
+    document.body.append(chatInput);
+    const askIndex = getTutorialSteps().findIndex((s) => s.id === "ask");
+    act(() => {
+      useTutorialStore.setState({ isOpen: true, stepIndex: askIndex });
+    });
+    const { setPath } = renderHost("/conversations");
+    expect(screen.getByTestId("tutorial-spotlight")).toBeInTheDocument();
+
+    chatInput.remove();
+    setPath("/conversations/abc");
+
+    expect(screen.queryByTestId("tutorial-spotlight")).not.toBeInTheDocument();
+  });
+
   it("centers the tip over a dimmed page when the step has nothing to point at", () => {
     act(() => {
       useTutorialStore.setState({ isOpen: true, stepIndex: 0 });

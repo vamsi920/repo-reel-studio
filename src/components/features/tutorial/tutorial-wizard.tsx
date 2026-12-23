@@ -205,8 +205,9 @@ export function TutorialWizard() {
     // independent of the tour (see the comment on `remeasureKey` in
     // tutorial-spotlight.tsx); bumping this on every open/closed flip makes
     // the spotlight re-search instead of staying stuck on the anchor that
-    // just disappeared.
-    remeasureKey: isMobileNavOpen,
+    // just disappeared. The page counts too: sending a first message during
+    // the "ask" step opens the chat, and the home composer is gone.
+    remeasureKey: `${isMobileNavOpen}|${currentPath}`,
   });
   const titleId = "tutorial-wizard-title";
   const subtitleId = "tutorial-wizard-subtitle";
