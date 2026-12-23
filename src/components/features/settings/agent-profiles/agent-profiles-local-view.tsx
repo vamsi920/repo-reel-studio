@@ -246,6 +246,9 @@ export function AgentProfilesLocalView() {
   useEffect(() => {
     if (route.mode === "list") {
       pushedFormEntryRef.current = false;
+      // Drops a load as well: after a save, the refreshed list can arrive
+      // before the step back does, and would reopen the form just saved.
+      editRequestRef.current = null;
       if (viewMode !== "list") resetToList();
     } else if (route.mode === "create" && viewMode !== "create") {
       openCreateForm();

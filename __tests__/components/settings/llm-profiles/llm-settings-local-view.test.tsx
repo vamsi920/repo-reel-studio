@@ -203,9 +203,21 @@ const SETTINGS_PATH = "/settings";
  * history stack, so tests can press the browser's Back button.
  */
 function renderWithHistory(initialSearch = "") {
-  const history = { entries: [`${SETTINGS_PATH}${initialSearch}`], index: 0 };
+  const history = {
+    entries: [`${SETTINGS_PATH}${initialSearch}`],
+    index: 0,
+    /** Like a real browser: the step back lands later, with `land()`. */
+    holdBack: false,
+    land: () => {},
+    rerender: () => {},
+  };
   function Harness() {
     const [, rerender] = React.useReducer((count: number) => count + 1, 0);
+    const stepBack = () => {
+      history.index -= 1;
+      rerender();
+    };
+    history.rerender = rerender;
     const [path, query] = history.entries[history.index].split("?");
     const navigate = (to: string, options?: { replace?: boolean }) => {
       if (options?.replace) {
@@ -226,8 +238,8 @@ function renderWithHistory(initialSearch = "") {
           isNavigating: false,
           navigate,
           goBack: () => {
-            history.index -= 1;
-            rerender();
+            if (history.holdBack) history.land = stepBack;
+            else stepBack();
           },
         }}
       >
@@ -462,6 +474,42 @@ describe("LlmSettingsLocalView", () => {
       expect(history.index).toBe(0);
       expect(history.entries).toEqual([SETTINGS_PATH]);
     });
+  });
+
+  // @spec BF-520: "Save" sometimes left the saved form open, as if it had
+  // done nothing.
+  it("stays on the list when the refreshed profiles arrive before the step back", async () => {
+    const user = userEvent.setup();
+    const detail = {
+      name: "gpt-4-profile",
+      api_key_set: true,
+      config: { model: "openai/gpt-4" },
+    };
+    vi.mocked(ProfilesService.getProfile).mockResolvedValue(detail);
+    const history = renderWithHistory();
+    await user.click(screen.getAllByTestId("profile-menu-trigger")[0]);
+    await user.click(screen.getByTestId("profile-edit"));
+    await screen.findByTestId("profile-name-input");
+
+    let answer = (_: typeof detail) => {};
+    vi.mocked(ProfilesService.getProfile).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    history.holdBack = true;
+    await user.click(screen.getByTestId("cancel-profile-btn"));
+    vi.mocked(useLlmProfilesHook.useLlmProfiles).mockReturnValue(
+      createMockLlmProfilesReturn({
+        data: { profiles: [...mockProfiles], active_profile: null },
+      }),
+    );
+    act(() => history.rerender());
+    act(() => history.land());
+    await act(async () => answer(detail));
+
+    expect(screen.getByTestId("add-llm-profile")).toBeInTheDocument();
+    expect(screen.queryByTestId("profile-name-input")).not.toBeInTheDocument();
   });
 
   describe("create mode form initialization", () => {

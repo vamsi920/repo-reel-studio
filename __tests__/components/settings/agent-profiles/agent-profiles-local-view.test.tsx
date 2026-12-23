@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useReducer } from "react";
@@ -81,7 +81,10 @@ vi.mock("#/hooks/mutation/use-rename-agent-profile", () => ({
   useRenameAgentProfile: () => ({ mutateAsync: renameMutate }),
 }));
 
-const agentProfilesData = { profiles: [], active_agent_profile_id: null };
+let agentProfilesData: {
+  profiles: { name: string }[];
+  active_agent_profile_id: null;
+} = { profiles: [], active_agent_profile_id: null };
 vi.mock("#/hooks/query/use-agent-profiles", () => ({
   useAgentProfiles: () => ({ data: agentProfilesData }),
 }));
@@ -539,12 +542,24 @@ describe("AgentProfilesLocalView browser history", () => {
   const PATH = "/settings/agents";
 
   function renderWithHistory(initialSearch = "") {
-    const history = { entries: [`${PATH}${initialSearch}`], index: 0 };
+    const history = {
+      entries: [`${PATH}${initialSearch}`],
+      index: 0,
+      /** Like a real browser: the step back lands later, with `land()`. */
+      holdBack: false,
+      land: () => {},
+      rerender: () => {},
+    };
     function Harness() {
       const [, rerender] = useReducer((count: number) => count + 1, 0);
-      const goBack = () => {
+      const stepBack = () => {
         history.index -= 1;
         rerender();
+      };
+      history.rerender = rerender;
+      const goBack = () => {
+        if (history.holdBack) history.land = stepBack;
+        else stepBack();
       };
       const [path, query] = history.entries[history.index].split("?");
       return (
@@ -609,5 +624,41 @@ describe("AgentProfilesLocalView browser history", () => {
 
     await waitFor(() => expect(history.entries).toEqual([PATH]));
     expect(screen.getByTestId("add-agent-profile")).toBeInTheDocument();
+  });
+
+  // @spec BF-520: "Save" sometimes left the saved form open, as if it had
+  // done nothing.
+  it("stays on the list when the refreshed profiles arrive before the step back", async () => {
+    const user = userEvent.setup();
+    agentProfilesData = {
+      profiles: [{ name: "default" }],
+      active_agent_profile_id: null,
+    };
+    const detail = {
+      profile: { id: "p1", name: "default", agent_kind: "acp" },
+    } as unknown as Awaited<ReturnType<typeof AgentProfilesService.getProfile>>;
+    vi.mocked(AgentProfilesService.getProfile).mockResolvedValue(detail);
+    const history = renderWithHistory();
+    await user.click(screen.getByTestId("edit-agent-profile"));
+    await screen.findByTestId("agent-profile-name-input");
+
+    let answer = (_: typeof detail) => {};
+    vi.mocked(AgentProfilesService.getProfile).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    history.holdBack = true;
+    await user.click(screen.getByTestId("back-to-agent-profiles"));
+    agentProfilesData = { ...agentProfilesData };
+    act(() => history.rerender());
+    act(() => history.land());
+    await act(async () => answer(detail));
+
+    expect(screen.getByTestId("add-agent-profile")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("agent-profile-name-input"),
+    ).not.toBeInTheDocument();
+    agentProfilesData = { profiles: [], active_agent_profile_id: null };
   });
 });
