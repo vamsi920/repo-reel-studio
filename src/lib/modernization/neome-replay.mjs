@@ -58,7 +58,7 @@
 // .neome/rea-characterize-report.json). Captures and evidence ids are kept
 // under .neome/rea/. Before the first scenario the harness opens a tiny page
 // of its own with the browser apps.json names (NEOME_BROWSER_CHECK_TIMEOUT_S,
-// default 240 s). When the browser cannot open it, the report says
+// default 90 s). When the browser cannot open it, the report says
 // "blocked" and the harness exits 3 at once instead of waiting on every
 // scenario: that is the machine, not the app. Each REA call is bounded by
 // NEOME_CAPTURE_TIMEOUT_S (default 300 s).
@@ -1423,7 +1423,22 @@ export const BROWSER_CHECK_PATH = "/__neome_browser_check";
  * when it works, else what went wrong: a small hosted server once spent 25
  * minutes starting a browser, and every scenario waited on it in turn.
  */
+/**
+ * How long the browser check may take by default. An agent's terminal gives
+ * a command about four minutes and agents chain the HTTP lane in front of
+ * this one, so a longer check was killed before it could say BLOCKED
+ * (BF-410, seen live). A browser that works opens the page in seconds.
+ */
+export const BROWSER_CHECK_DEFAULT_S = 90;
+
 export async function checkBrowser(rea, root) {
+  const limit = limitMs(
+    "NEOME_BROWSER_CHECK_TIMEOUT_S",
+    BROWSER_CHECK_DEFAULT_S,
+  );
+  process.stderr.write(
+    `Checking the browser (up to ${Math.round(limit / 1000)} s) before any scenario; a machine that cannot drive one ends with BROWSER CHECK BLOCKED.\n`,
+  );
   // runRea blocks this process, so the page is served by a child that lives
   // only for the check.
   const child = spawn(
@@ -1466,7 +1481,7 @@ export async function checkBrowser(rea, root) {
     runRea(
       rea.command,
       ["capture-browser-scenario", input, "--format", "json"],
-      { cwd: root, timeoutMs: limitMs("NEOME_BROWSER_CHECK_TIMEOUT_S", 240) },
+      { cwd: root, timeoutMs: limit },
     );
     return null;
   } catch (error) {

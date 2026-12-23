@@ -123,7 +123,9 @@ modernization_control tool; the user watches that panel.
    texts count: users' bookmarks and browsers see them. Only a tool with no
    browser-facing surface (CLI, library) may set "rea": {"not_applicable":
    "<reason>"}.
-   The harness first opens a page of its own with that browser. If it
+   The harness first opens a page of its own with that browser (at most
+   90 s). Run the --rea command on its own, in the foreground, and never
+   inside a shorter "timeout". If it
    prints BROWSER CHECK BLOCKED (exit 3), the machine cannot drive a browser:
    do not debug it, install browsers or sleep and retry. Mark the step done;
    the studio asks the user whether to finish without the browser check.

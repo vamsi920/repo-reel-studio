@@ -21,6 +21,7 @@ import {
   replayManaged,
   snapshotSqlite,
   stripResponseHeaderNames,
+  BROWSER_CHECK_DEFAULT_S,
 } from "#/lib/modernization/neome-replay.mjs";
 import { execFileSync } from "node:child_process";
 
@@ -401,6 +402,12 @@ setTimeout(() => {}, 60000);`,
     process.env.REA_LOG = log;
     process.env.REA_PIDS = pids;
     process.env.NEOME_BROWSER_CHECK_TIMEOUT_S = "2";
+    const said: string[] = [];
+    const write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string | Uint8Array) => {
+      said.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
     try {
       const began = Date.now();
       const report = await reaLane({
@@ -420,9 +427,12 @@ setTimeout(() => {}, 60000);`,
       });
       expect(Date.now() - began).toBeLessThan(15000);
       expect(report.blocked).toMatchObject({ reason: "browser_timeout" });
-      expect(report.results.map((r: { status: string }) => r.status)).toEqual(
-        ["not_run", "not_run"],
-      );
+      // BF-410: an agent tailing the log sees the check start and its bound.
+      expect(said.join("")).toMatch(/Checking the browser \(up to 2 s\)/);
+      expect(report.results.map((r: { status: string }) => r.status)).toEqual([
+        "not_run",
+        "not_run",
+      ]);
       // Only the browser check ran: no scenario waited on the browser.
       expect(readFileSync(log, "utf8").trim().split("\n")).toHaveLength(1);
       // The timed-out call took its whole process tree with it.
@@ -442,9 +452,18 @@ setTimeout(() => {}, 60000);`,
         });
       expect(alive).toEqual([]);
     } finally {
+      process.stderr.write = write;
       delete process.env.NEOME_BROWSER_CHECK_TIMEOUT_S;
     }
   }, 30000);
+
+  // BF-410, seen live 12-23: the agent's terminal gives a command about four
+  // minutes, and the agent chained the HTTP lane before the REA lane or
+  // wrapped it in `timeout 200`, so a 240 s check was killed before it could
+  // say BLOCKED and the agent slept and retried.
+  it("bounds the browser check well inside an agent's command wait", () => {
+    expect(BROWSER_CHECK_DEFAULT_S).toBeLessThanOrEqual(120);
+  });
 
   it("drives REA against both apps on the same port and keeps its verdict", async () => {
     const root = mkdtempSync(join(tmpdir(), "neome-rea-"));
