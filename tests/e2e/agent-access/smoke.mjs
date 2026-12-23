@@ -263,6 +263,18 @@ if (isolation) {
       assert.equal(gone.status, 409, gone.text);
     },
   );
+  // What tools/neodevex_terminal_commands.py relies on: tmux takes a last ";"
+  // for the end of its own command, and one backslash saves it.
+  await check("a command's last semicolon gets through tmux", async () => {
+    const { output } = await shell(
+      "ana",
+      String.raw`tmux -L semi new-session -d -x 200 "bash --norc"; sleep 1
+tmux -L semi send-keys -l 'find /dev/null -exec echo got {} \\;'
+tmux -L semi send-keys Enter; sleep 1
+tmux -L semi capture-pane -p; tmux -L semi kill-server`,
+    );
+    assert.match(output, /^got \/dev\/null$/m);
+  });
   await check(
     "a command that eats all memory stops, not the server",
     async () => {
