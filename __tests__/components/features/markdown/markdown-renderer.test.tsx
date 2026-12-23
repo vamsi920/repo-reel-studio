@@ -239,6 +239,36 @@ describe("MarkdownRenderer", () => {
     });
   });
 
+  // @spec BF-518 — a pasted command lost its backslashes on screen
+  describe("keepBackslashes", () => {
+    it.each([
+      String.raw`echo x \| y`,
+      String.raw`find . -name '*.html' -exec wc -c {} \; | sort`,
+      String.raw`cd C:\_build\#1 && grep "a\.b\*" log.txt`,
+    ])("shows %s as it was typed", (typed) => {
+      const { container } = render(
+        <MarkdownRenderer keepBackslashes enableMath={false}>
+          {typed}
+        </MarkdownRenderer>,
+      );
+      expect(container.textContent).toBe(typed);
+    });
+
+    it("still draws Markdown, and authored text keeps its escapes", () => {
+      const typed = render(
+        <MarkdownRenderer keepBackslashes>
+          {"**bold** and `co\\|de`"}
+        </MarkdownRenderer>,
+      ).container;
+      expect(typed.querySelector("strong")?.textContent).toBe("bold");
+      expect(typed.querySelector("code")?.textContent).toBe("co\\|de");
+      const authored = render(
+        <MarkdownRenderer>{"not \\*emphasis\\*"}</MarkdownRenderer>,
+      ).container;
+      expect(authored.textContent).toBe("not *emphasis*");
+    });
+  });
+
   describe("GitHub-style alert blockquotes", () => {
     const ALERT_CASES: Array<{ marker: string; label: string }> = [
       { marker: "NOTE", label: "Note" },

@@ -146,6 +146,7 @@ export function ChatMessage({
         includeHeadings
         allowHtml={type !== "user"}
         enableMath={type !== "user"}
+        keepBackslashes={type === "user"}
         components={
           type === "user"
             ? chatBubbleMarkdownComponents

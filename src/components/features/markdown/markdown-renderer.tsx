@@ -7,7 +7,7 @@ import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 import type { Schema } from "hast-util-sanitize";
-import type { PluggableList } from "unified";
+import type { PluggableList, Processor } from "unified";
 import { code } from "./code";
 import { ul, ol, li } from "./list";
 import { paragraph } from "./paragraph";
@@ -223,6 +223,20 @@ interface MarkdownRendererProps {
    * it as garbled math glyphs instead of the text the user actually typed.
    */
   enableMath?: boolean;
+  /**
+   * Whether a backslash stays on screen, as people typed it. Markdown takes
+   * the one in `echo x \| y`, `find … \;` or `C:\_build` for an escape and
+   * drops it, so a pasted command read back wrong. Set it for text a person
+   * wrote; authored Markdown keeps its escapes.
+   */
+  keepBackslashes?: boolean;
+}
+
+/** Turns Markdown's backslash escapes off, in the parser itself. */
+function remarkKeepBackslashes(this: Processor) {
+  const data = this.data() as { micromarkExtensions?: unknown[] };
+  data.micromarkExtensions ??= [];
+  data.micromarkExtensions.push({ disable: { null: ["characterEscape"] } });
 }
 
 /**
@@ -247,6 +261,7 @@ export function MarkdownRenderer({
   includeHeadings = false,
   allowHtml = true,
   enableMath = true,
+  keepBackslashes = false,
 }: MarkdownRendererProps) {
   // Build the components object with defaults and optional additions
   const components: Components = {
@@ -301,6 +316,7 @@ export function MarkdownRenderer({
     remarkGfm,
     remarkBreaks,
     ...(enableMath ? [remarkMath] : []),
+    ...(keepBackslashes ? [remarkKeepBackslashes] : []),
   ];
 
   return (

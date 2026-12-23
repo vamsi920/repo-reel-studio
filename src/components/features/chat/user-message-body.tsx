@@ -83,6 +83,7 @@ export function UserMessageBody({
           includeHeadings
           allowHtml={false}
           enableMath={false}
+          keepBackslashes
           components={chatBubbleMarkdownComponents}
         >
           {message}
