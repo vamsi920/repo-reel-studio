@@ -104,7 +104,7 @@ export function TeamInvitationsPanel({ team }: TeamInvitationsPanelProps) {
       </div>
 
       {isError ? (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--error-500)]">
           {t(I18nKey.TEAM$LOAD_FAILED)}
         </p>
       ) : null}

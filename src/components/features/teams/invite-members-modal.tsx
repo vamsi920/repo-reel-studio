@@ -149,7 +149,7 @@ export function InviteMembersModal({
               <p
                 role="alert"
                 data-testid="invite-invalid"
-                className="text-sm text-red-500"
+                className="text-sm text-[var(--error-500)]"
               >
                 {t(I18nKey.TEAM$INVITE_INVALID_EMAILS, {
                   emails: parsed.invalid.join(", "),
@@ -157,7 +157,7 @@ export function InviteMembersModal({
               </p>
             ) : null}
             {tooMany ? (
-              <p role="alert" className="text-sm text-red-500">
+              <p role="alert" className="text-sm text-[var(--error-500)]">
                 {t(I18nKey.TEAM$ERROR_TOO_MANY_EMAILS)}
               </p>
             ) : null}

@@ -98,7 +98,7 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
       </label>
 
       {isError ? (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--error-500)]">
           {t(I18nKey.TEAM$LOAD_FAILED)}
         </p>
       ) : null}
@@ -126,7 +126,7 @@ export function TeamWorkspacesPanel({ team }: TeamWorkspacesPanelProps) {
               data-testid="team-workspace-row"
               className={`${teamCardClassName} flex flex-wrap items-center justify-between gap-3 p-4`}
             >
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-1 basis-64 flex-col gap-0.5">
                 <span className="truncate text-sm font-medium text-[var(--text-primary)]">
                   {teamWorkspaceLabel(workspace, t)}
                 </span>

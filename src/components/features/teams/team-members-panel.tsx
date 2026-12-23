@@ -148,14 +148,16 @@ export function TeamMembersPanel({
       </div>
 
       {isError ? (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--error-500)]">
           {t(I18nKey.TEAM$LOAD_FAILED)}
         </p>
       ) : null}
 
       <div className={`${teamCardClassName} overflow-x-auto`}>
-        <table className="w-full min-w-[560px] text-left text-sm">
-          <thead className="text-xs uppercase text-[var(--text-secondary)]">
+        {/* Below lg each member is a small card: as a table, the role
+            choice was cut off and "Remove" was out of sight. */}
+        <table className="w-full text-left text-sm max-lg:block lg:min-w-[560px]">
+          <thead className="max-lg:hidden text-xs uppercase text-[var(--text-secondary)]">
             <tr className="border-b border-[var(--oh-border)]">
               <th className="px-4 py-3 font-medium">
                 {t(I18nKey.TEAM$COLUMN_MEMBER)}
@@ -169,7 +171,7 @@ export function TeamMembersPanel({
               <th className="px-4 py-3" />
             </tr>
           </thead>
-          <tbody>
+          <tbody className="max-lg:block">
             {isPending ? (
               <tr>
                 <td
@@ -194,9 +196,9 @@ export function TeamMembersPanel({
                 <tr
                   key={member.userId}
                   data-testid="team-member-row"
-                  className="border-b border-[var(--oh-border)] last:border-b-0"
+                  className="border-b border-[var(--oh-border)] last:border-b-0 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-x-3 max-lg:gap-y-2 max-lg:px-4 max-lg:py-3"
                 >
-                  <td className="px-4 py-3 text-[var(--text-primary)]">
+                  <td className="px-4 py-3 text-[var(--text-primary)] max-lg:basis-full max-lg:p-0">
                     <span className="break-all">{label}</span>
                     {isSelf ? (
                       <span className={cn("ml-2", teamBadgeClassName)}>
@@ -204,7 +206,7 @@ export function TeamMembersPanel({
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 max-lg:p-0">
                     {roles.length > 0 ? (
                       <RoleSelect
                         testId="member-role-select"
@@ -223,12 +225,12 @@ export function TeamMembersPanel({
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-[var(--text-secondary)]">
+                  <td className="px-4 py-3 text-[var(--text-secondary)] max-lg:p-0">
                     {member.joinedAt
                       ? formatDate(member.joinedAt, i18n.language)
                       : null}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right max-lg:ml-auto max-lg:p-0">
                     {!team.isPersonal && canRemoveMember(context) ? (
                       <BrandButton
                         testId="remove-member-button"

@@ -189,7 +189,7 @@ export function TeamSettingsPanel({
       <div
         className={`${teamCardClassName} flex flex-col gap-4 border-red-500/40 p-5`}
       >
-        <h2 className="text-sm font-medium text-red-500">
+        <h2 className="text-sm font-medium text-[var(--error-500)]">
           {t(I18nKey.TEAM$DANGER_ZONE)}
         </h2>
         <div className="flex flex-wrap items-center justify-between gap-3">

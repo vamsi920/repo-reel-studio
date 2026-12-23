@@ -73,7 +73,7 @@ export function CreateTeamModal({ onClose }: CreateTeamModalProps) {
           />
         </label>
         {errorKey ? (
-          <p role="alert" className="text-sm text-red-500">
+          <p role="alert" className="text-sm text-[var(--error-500)]">
             {t(errorKey)}
           </p>
         ) : null}

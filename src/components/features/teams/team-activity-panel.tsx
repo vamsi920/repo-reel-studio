@@ -53,7 +53,7 @@ export function TeamActivityPanel({ team }: TeamActivityPanelProps) {
     <section data-testid="team-activity-panel" className="flex flex-col gap-4">
       <p className={teamMutedTextClassName}>{t(I18nKey.TEAM$ACTIVITY_HINT)}</p>
       {isError ? (
-        <p role="alert" className="text-sm text-red-500">
+        <p role="alert" className="text-sm text-[var(--error-500)]">
           {t(I18nKey.TEAM$LOAD_FAILED)}
         </p>
       ) : null}

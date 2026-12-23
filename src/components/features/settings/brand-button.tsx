@@ -60,7 +60,7 @@ export const BrandButton = forwardRef<
           // Literal white: `text-white` is dark ink in the light theme.
           "bg-red-600 text-[#ffffff] hover:bg-red-700",
         variant === "ghost-danger" &&
-          "h-auto min-h-0 bg-transparent px-0 text-red-600 underline hover:text-red-700 hover:no-underline font-normal",
+          "h-auto min-h-0 bg-transparent px-0 text-[var(--error-500)] underline hover:no-underline font-normal",
         startContent && "flex items-center justify-center gap-2",
         className,
       )}
