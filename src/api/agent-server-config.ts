@@ -255,6 +255,19 @@ export function buildRepoWorkingDir(
   return [...prefix, ...safePathSegments(repoFullName)].join("/");
 }
 
+/**
+ * The folder that holds everything of one studio project
+ * (`<base>/projects/<key>`), or null when it cannot be named safely: no
+ * usable key, or a relative base whose meaning depends on the server's own
+ * current directory. Used to remove a deleted project's checkout (BF-412).
+ */
+export function buildProjectWorkspaceRoot(projectKey: string): string | null {
+  const base = getAgentServerWorkingDir().replace(/\/+$/, "");
+  const key = safePathSegments(projectKey).join("-");
+  if (!key || !base.startsWith("/")) return null;
+  return [base, PROJECT_WORKSPACES_SUBDIR, key].join("/");
+}
+
 /** Matches the `<32-hex>` folder name `buildConversationWorkingDir` creates. */
 const CONVERSATION_DIR_NAME_PATTERN = /^[0-9a-f]{32}$/i;
 
