@@ -14,8 +14,10 @@ import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import { stopWhenOverBudget } from "./bot-budget";
 import {
   BOT_CONTINUE_MESSAGE,
+  LIVE_COMMAND_MS,
   createBotResultPoster,
   handleBotControlAction,
   refreshTeammates,
@@ -34,8 +36,6 @@ import {
  * @spec NB-016 — Background work
  */
 
-/** A command older than this missed its moment; the replay rules decide. */
-export const LIVE_COMMAND_MS = 120_000;
 const EVENT_PAGE = 50;
 
 /** One tab at a time drives a bot: its page, else one background runner. */
@@ -120,6 +120,8 @@ export async function tendBot(
   const { status, costUsd, version } = await readBotLive(botId, conversationId);
   if (bot.teammates.some((m) => ["starting", "working"].includes(m.status)))
     await refreshTeammates(botId, createBotResultPoster(conversationId));
+
+  await stopWhenOverBudget(botId, conversationId, status, costUsd);
 
   if (status !== ExecutionStatus.RUNNING && lastSeen.get(botId) === version)
     return;

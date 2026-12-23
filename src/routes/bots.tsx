@@ -44,6 +44,7 @@ import {
 } from "#/stores/bots-store";
 import { presenceOf, useBotsLiveStore } from "#/stores/bots-live-store";
 import { readBotLive } from "#/services/bot-background";
+import { stopWhenOverBudget } from "#/services/bot-budget";
 import { modelChoice } from "#/services/bot-model";
 import { useBotModelSync } from "#/hooks/use-bot-model-sync";
 import { useHoldBotLock } from "#/hooks/use-bot-background";
@@ -513,6 +514,9 @@ function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
       .getState()
       .setLive(bot.id, { status: executionStatus, costUsd });
   }, [bot.id, executionStatus, costUsd]);
+  React.useEffect(() => {
+    void stopWhenOverBudget(bot.id, conversationId, executionStatus, costUsd);
+  }, [bot.id, conversationId, executionStatus, costUsd]);
   const speaking = useBotSpeech(bot.voice, bot.saying);
 
   // What the avatar shows: a failed run first, then a waiting card, live

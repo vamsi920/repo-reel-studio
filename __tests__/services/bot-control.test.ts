@@ -12,6 +12,7 @@ import {
   replayMissedBotCommands,
   unansweredReceiptId,
   type BotDispatchContext,
+  refreshTeammates,
 } from "#/services/bot-control";
 import { RECEIPT_RETRY_DELAYS_MS } from "#/services/client-tool-receipts";
 import { botWorkspaceId } from "#/services/bot-modules";
@@ -823,6 +824,42 @@ describe("bot_control dispatcher", () => {
     expect(botOf(id).stats.delegations).toBe(1);
   });
 
+  it("tells the lead which folder a teammate works in, at the start and in its report", async () => {
+    const id = seedBot({
+      autonomy: "balanced",
+      home: { kind: "folder", name: "/work/shop" },
+    });
+    conversationApi.resolveConversationWorkingDir.mockImplementation(
+      async (conversation: string) =>
+        conversation === "c2" ? "/worktrees/c2/shop" : "/work/shop",
+    );
+
+    const [result] = await dispatch("delegate", { task: "Write the tests" });
+
+    expect(result).toMatchObject({
+      isolation: "worktree",
+      teammate: { folder: "/worktrees/c2/shop" },
+    });
+    // Work left uncommitted in a copy nobody else looks at is lost.
+    expect(
+      conversationApi.createConversation.mock.calls[0][0].extraSystemSuffix,
+    ).toContain("Commit your work there");
+
+    conversationApi.getRuntimeConversation.mockResolvedValue({
+      status: "finished",
+    });
+    const reports: string[] = [];
+    await refreshTeammates(id, (message) => reports.push(message));
+    expect(reports.join()).toContain('"folder":"/worktrees/c2/shop"');
+
+    // In the lead's own folder the branch is the user's.
+    conversationApi.createConversation.mockClear();
+    await dispatch("delegate", { task: "Look around", isolation: "shared" });
+    expect(
+      conversationApi.createConversation.mock.calls[0][0].extraSystemSuffix,
+    ).not.toContain("Commit your work");
+  });
+
   it("delegate is refused while the team is full, and reports a failed launch", async () => {
     const id = seedBot({ autonomy: "balanced" });
     conversationApi.createConversation.mockRejectedValueOnce(
@@ -901,6 +938,29 @@ describe("bot_control dispatcher", () => {
     expect(botOf(id).schedules).toEqual([]);
   });
 
+  it("replay runs a change that is seconds old: the page of a new chat listens a little late", async () => {
+    const id = seedBot({ autonomy: "balanced" });
+    const call = (eventId: string, secondsAgo: number) =>
+      ({
+        id: eventId,
+        kind: "ActionEvent",
+        source: "agent",
+        timestamp: new Date(Date.now() - secondsAgo * 1000).toISOString(),
+        tool_name: BOT_CONTROL_TOOL_NAME,
+        tool_call_id: eventId,
+        action: action("delegate", { task: `Job of ${eventId}` }),
+      }) as never;
+
+    await replayMissedBotCommands([call("late", 300), call("fresh", 3)], {
+      postResult: vi.fn(),
+      conversationId: CONVERSATION,
+    });
+
+    expect(botOf(id).teammates.map((mate) => mate.task)).toEqual([
+      "Job of fresh",
+    ]);
+  });
+
   it("an action event is dispatched once; replay runs missed reads and answers missed changes with studio_was_away", async () => {
     const id = seedBot({ autonomy: "autonomous" });
     const postResult = vi.fn();
@@ -914,7 +974,8 @@ describe("bot_control dispatcher", () => {
         id: eventId,
         kind: "ActionEvent",
         source: "agent",
-        timestamp: "2026-12-01T10:00:00Z",
+        // Three minutes ago: missed, not merely early.
+        timestamp: "2026-12-01T09:57:00Z",
         tool_name: BOT_CONTROL_TOOL_NAME,
         tool_call_id: eventId,
         action: action(command, payload),

@@ -53,6 +53,7 @@ import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
 import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
+import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import type {
   BotControlAction,
   OpenHandsEvent,
@@ -284,12 +285,20 @@ function distinctIds(entries: readonly unknown[], prefix: string): string[] {
 export function teammateBrief(
   bot: Pick<BotRecord, "name">,
   role: string,
+  ownCopy = false,
 ): string {
   return [
     "<NEO_BOT_TEAMMATE>",
     `You are a teammate working for ${bot.name}, a Neo Bot that leads this job. Your role: ${role}.`,
     "Do exactly the task in the first message, in this workspace, and stay inside the files your task names.",
     "When you finish, end with a short report: what you changed (paths), how you verified it (the command and its result), and anything the lead must decide.",
+    // A worktree the lead merges from. In the lead's own folder the branch is
+    // the user's, and committing there is not the teammate's to decide.
+    ...(ownCopy
+      ? [
+          "You work in your own copy of the project, on a branch of your own. Commit your work there (never push it) and give the branch name in the report: the lead brings it into the project.",
+        ]
+      : []),
     "If you are blocked, stop and say exactly what you need.",
     "</NEO_BOT_TEAMMATE>",
   ].join("\n");
@@ -361,7 +370,7 @@ export async function refreshTeammates(
           still_working: teammates.filter((m) => BUSY_TEAMMATE.has(m.status))
             .length,
           guidance:
-            "Check what they changed in the repository before you call it done. If others are still working and you have nothing else to do, end your turn: you are told when they stop.",
+            "Each worked in the folder given here, which may be a copy of yours on its own branch: look there (git -C <folder> log, diff), and merge or copy what is good into your own folder, or it is lost. Only then call it done. If others are still working and you have nothing else to do, end your turn: you are told when they stop.",
         }),
     );
   }
@@ -375,6 +384,7 @@ function teammateReadout(mate: BotTeammate) {
     title: mate.title,
     status: mate.status,
     ...(mate.model ? { model: mate.model } : {}),
+    ...(mate.folder ? { folder: mate.folder } : {}),
     conversation_id: mate.conversationId,
     latest_report: mate.lastMessage,
   };
@@ -432,6 +442,7 @@ async function runDelegate(
         isolation = "worktree";
         started = await AgentServerConversationService.createConversation({
           ...base,
+          extraSystemSuffix: teammateBrief(bot, role, true),
           workingDirOverride: folder,
           workspaceMode: "new_worktree",
         });
@@ -458,6 +469,10 @@ async function runDelegate(
     conversationId,
     title,
   ).catch(() => undefined);
+  const worksIn = await botWorkingDir({
+    bot: { ...bot, home: { kind: "none" } },
+    conversationId,
+  });
   const at = iso(context);
   const teammate: BotTeammate = {
     id: newBotId("mate"),
@@ -467,6 +482,7 @@ async function runDelegate(
     task: clip(task, 600),
     conversationId,
     model,
+    ...(worksIn ? { folder: worksIn } : {}),
     status: "starting",
     lastMessage: "",
     startedAt: at,
@@ -1630,6 +1646,9 @@ export function unansweredReceiptId(
 
 /* ── Replay ────────────────────────────────────────────────────────────── */
 
+/** A command older than this missed its moment; the replay rules decide. */
+export const LIVE_COMMAND_MS = 120_000;
+
 const HELD_COMMANDS: ReadonlySet<string> = new Set([
   "act",
   "delegate",
@@ -1640,7 +1659,9 @@ const HELD_COMMANDS: ReadonlySet<string> = new Set([
  * Catch-up for commands that arrived while the bot's page was closed. Reads
  * and bookkeeping are handled now; anything that would change something is
  * answered `studio_was_away` (running it unasked, minutes or days late,
- * would surprise the user).
+ * would surprise the user). Two minutes is not late: the first calls of a new
+ * chat come before its page listens, and a bot whose page had just opened was
+ * told that nobody was there.
  */
 export async function replayMissedBotCommands(
   events: readonly OpenHandsEvent[],
@@ -1685,7 +1706,9 @@ export async function replayMissedBotCommands(
     const { module, action } = payloadOf(event.action);
     const effect =
       command === "act" ? actionFor(module, text(action))?.effect : undefined;
-    if (HELD_COMMANDS.has(command) && effect !== "read") {
+    const age = now - agentServerTimestampMs(event.timestamp ?? "");
+    const late = !(age <= LIVE_COMMAND_MS);
+    if (late && HELD_COMMANDS.has(command) && effect !== "read") {
       if (store.markActionHandled(bot.id, id)) {
         context.postResult(
           receipt({

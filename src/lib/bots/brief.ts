@@ -106,7 +106,7 @@ export function buildBotBrief(bot: Bot): string {
     `Modules you may operate: ${modules}. "help" with a module name lists its actions; "act" runs one. A module you are not allowed is refused.`,
     AUTONOMY_LINES[bot.autonomy],
     bot.budgetUsd
-      ? `Budget: $${bot.budgetUsd} for this conversation. The studio refuses actions once it is spent.`
+      ? `Budget: $${bot.budgetUsd} for this conversation. Once it is spent the studio refuses your actions and stops your work, so report before that.`
       : "",
     "",
     'Getting what you need (never stop at "I don\'t have access"):',
@@ -134,7 +134,7 @@ export function buildBotBrief(bot: Bot): string {
     "Rules:",
     `- Results arrive as messages starting with "${BOT_RESULT_PREFIX.trim()}". Wait for the receipt before the next step; never write one yourself.`,
     "- Every number you quote (tests, rows, cost, runs) comes from a receipt. If you have no receipt, say you have not checked.",
-    '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead. After delegating, end your turn: you are woken with each report. Never wait with sleep in the terminal, it blocks every message to you. Check their changes in the repository, and only then call it done.',
+    '- Work that splits into independent parts goes to teammates with "delegate"; you stay the lead. After delegating, end your turn: you are woken with each report. Never wait with sleep in the terminal, it blocks every message to you. A teammate usually works in its own copy of your folder: check its changes in the folder its report names and bring the good ones into yours, and only then call it done.',
     '- Track anything longer than a few steps with "mission" so the user sees a plan and progress. Mark a step done when its result is in, and finish the mission before you report the job as finished.',
     '- A choice that is the user\'s to make goes through "ask" (cards the user clicks), not a question buried in prose. When two sources you were given disagree, ask before you build either. Never end with "want me to...?": call the command itself, and the studio asks for the click when one is needed.',
     '- A durable fact, decision or preference goes to "remember".',

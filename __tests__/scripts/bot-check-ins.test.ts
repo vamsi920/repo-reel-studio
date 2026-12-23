@@ -71,6 +71,56 @@ describe("decideCheckIn", () => {
 });
 
 describe("createBotCheckIns", () => {
+  it("stops a bot it woke once the budget is spent, with no tab open to do it", async () => {
+    let clock = T0;
+    let conversation: Record<string, unknown> = {};
+    const spent = (status: string, cost: number) => {
+      conversation = {
+        execution_status: status,
+        updated_at: "2026-12-15T08:00:00",
+        stats: { usage_to_metrics: { a: { accumulated_cost: cost } } },
+      };
+    };
+    const interrupts: string[] = [];
+    const fetchImpl = async (url: string, init: RequestInit = {}) => {
+      const path = url.replace("http://agent", "");
+      if (path.endsWith("/interrupt")) interrupts.push(path);
+      let body: unknown = {};
+      if (path === "/api/settings" && !init.method)
+        body = {
+          misc_settings: {
+            bot_check_ins: {
+              b1: { conversation_id: "c1", every_minutes: 60, budget_usd: 1 },
+            },
+          },
+        };
+      else if (path === "/api/conversations/c1") body = conversation;
+      else if (path.includes("/events/search")) body = { items: [] };
+      return new Response(JSON.stringify(body));
+    };
+    const checkIns = createBotCheckIns({
+      agentUrl: "http://agent",
+      key: "k",
+      state: {},
+      save: () => {},
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      log: { log: () => {}, error: () => {} },
+      now: () => clock,
+    });
+    spent("finished", 0.2);
+    await checkIns.tick();
+    clock += 61 * 60_000;
+    await checkIns.tick(); // wakes it
+
+    spent("running", 0.9);
+    await checkIns.tick();
+    expect(interrupts).toEqual([]);
+    spent("running", 1.1);
+    await checkIns.tick();
+    await checkIns.tick();
+    expect(interrupts).toEqual(["/api/conversations/c1/interrupt"]);
+  });
+
   it("wakes a bot once per interval and reports it", async () => {
     let clock = T0;
     let policies: Record<string, unknown> = {

@@ -66,6 +66,17 @@ export function lastUserMessageAt(events) {
   return latest;
 }
 
+/** Same as in src/services/bot-budget.ts. */
+const OVER_BUDGET_REPLY_SHARE = 0.1;
+
+/** What a chat has cost, over every model it used; null when unreported. */
+function costOf(conversation) {
+  const usage = Object.values(conversation.stats?.usage_to_metrics ?? {});
+  return usage.length
+    ? usage.reduce((sum, m) => sum + (m?.accumulated_cost ?? 0), 0)
+    : (conversation.metrics?.accumulated_cost ?? null);
+}
+
 /**
  * What to do for one bot now. Pure, so every rule is testable.
  * @returns {"wait" | "send" | "over_budget" | "paused_no_reply"}
@@ -154,6 +165,32 @@ export function createBotCheckIns({
     });
   }
 
+  /**
+   * The app stops a bot that has spent its budget (src/services/bot-budget.ts,
+   * same rule), but a check-in works while no tab is open to do it.
+   */
+  async function stopOverBudget(botId, policy, entry) {
+    const budget = policy.budget_usd;
+    if (typeof budget !== "number" || !entry.lastAt) return;
+    const id = encodeURIComponent(policy.conversation_id);
+    const conversation = await request(`/api/conversations/${id}`).catch(
+      () => null,
+    );
+    const costUsd = conversation ? costOf(conversation) : null;
+    const before = entry.stoppedAtUsd ?? 0;
+    if (
+      conversation?.execution_status !== "running" ||
+      costUsd === null ||
+      costUsd < budget ||
+      (before > 0 && costUsd < before + budget * OVER_BUDGET_REPLY_SHARE)
+    )
+      return;
+    await request(`/api/conversations/${id}/interrupt`, { method: "POST" });
+    entry.stoppedAtUsd = costUsd;
+    log.log(`[bot-check-ins] stopped ${botId}: its budget is spent`);
+    await note(botId, "over_budget");
+  }
+
   async function checkBot(botId, policy) {
     const fresh =
       !memory[botId] ||
@@ -172,6 +209,7 @@ export function createBotCheckIns({
       return;
     }
     const entry = memory[botId];
+    await stopOverBudget(botId, policy, entry);
     const everyMs =
       Math.max(MIN_MINUTES, Number(policy.every_minutes)) * 60_000;
     if (now() - (entry.lastAt ?? entry.since) < everyMs) return;
@@ -189,14 +227,11 @@ export function createBotCheckIns({
       `/api/conversations/${id}/events/search?limit=100&sort_order=TIMESTAMP_DESC`,
     );
     const lastUserAt = lastUserMessageAt(page?.items ?? []);
-    const usage = Object.values(conversation.stats?.usage_to_metrics ?? {});
     const decision = decideCheckIn({
       policy,
       memory: entry,
       status: conversation.execution_status,
-      costUsd: usage.length
-        ? usage.reduce((sum, m) => sum + (m?.accumulated_cost ?? 0), 0)
-        : (conversation.metrics?.accumulated_cost ?? null),
+      costUsd: costOf(conversation),
       lastUserAt,
       updatedAt: ms(conversation.updated_at),
       now: now(),

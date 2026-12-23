@@ -49,7 +49,10 @@ result. Declining executes nothing.
 ## NB-006 Budget
 
 With a budget set, once the bot's conversation has spent it, non-read
-actions are refused. Reads still work. Spend is the runtime's reported cost,
+actions are refused and a bot that is still working is stopped, in its page,
+in the background and during a check-in; its terminal never asks the studio.
+Woken again it may spend another tenth of the budget, enough to answer. Reads
+still work. Spend is the runtime's reported cost,
 never an estimate; when the runtime reports none, the budget cannot trip and
 the deck says the spend is not reported.
 

@@ -343,6 +343,8 @@ export interface BotTeammate {
   conversationId: string;
   /** What it runs on: a profile name, or `AUTO_MODEL`. */
   model?: string;
+  /** Where it works: its own copy of the bot's folder, or that folder. */
+  folder?: string;
   status: TeammateStatus;
   /** The teammate's latest agent message, trimmed. */
   lastMessage: string;

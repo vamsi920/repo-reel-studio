@@ -9,6 +9,10 @@ const conversationApi = vi.hoisted(() => ({
   getRuntimeConversation: vi.fn(),
 }));
 const eventApi = vi.hoisted(() => ({ searchEvents: vi.fn() }));
+const pauseConversation = vi.hoisted(() => vi.fn());
+vi.mock("#/hooks/mutation/conversation-mutation-utils", () => ({
+  pauseConversation,
+}));
 const checkInApi = vi.hoisted(() => ({ save: vi.fn() }));
 vi.mock(
   "#/api/conversation-service/agent-server-conversation-service.api",
@@ -149,6 +153,33 @@ describe("tendBot", () => {
     expect(
       conversationApi.sendMessage.mock.calls[0][1].content[0].text,
     ).toContain("budget_exhausted");
+  });
+
+  // Its terminal never asks the studio, so refusing actions stops nothing.
+  it("stops a working bot whose budget is spent, once, and lets it answer afterwards", async () => {
+    pauseConversation.mockResolvedValue({ success: true });
+    eventApi.searchEvents.mockResolvedValue({ items: [] });
+    const id = startedBot({ autonomy: "autonomous", budgetUsd: 1 });
+    runtime("running", 0.5);
+    await tendBot(id, NOW);
+    expect(pauseConversation).not.toHaveBeenCalled();
+
+    runtime("running", 1);
+    await tendBot(id, NOW);
+    await tendBot(id, NOW);
+    expect(pauseConversation).toHaveBeenCalledTimes(1);
+    expect(pauseConversation).toHaveBeenCalledWith(`c-${id}`);
+    expect(
+      useBotsStore.getState().bots[id].activity.map((entry) => entry.text),
+    ).toEqual(["Budget of $1 is spent; stopped working"]);
+
+    // Woken by a message: an answer passes, going on with the job does not.
+    runtime("running", 1.05);
+    await tendBot(id, NOW);
+    expect(pauseConversation).toHaveBeenCalledTimes(1);
+    runtime("running", 1.3);
+    await tendBot(id, NOW);
+    expect(pauseConversation).toHaveBeenCalledTimes(2);
   });
 });
 
