@@ -201,7 +201,7 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             # Threads serve requests (so /admin stays reachable while a
             # delayed call waits); scripted turns still go out one at a time.
             with self._lock:
-                response = self.test_llm.completion([])
+                response = self._next_response(offers_tools=bool(body.get("tools")))
         except TestLLMExhaustedError:
             self._send_error(
                 500,
@@ -223,6 +223,21 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             )
         else:
             self._send_json(200, raw)
+
+    def _next_response(self, offers_tools: bool):
+        """Take the next scripted turn (call with the lock held).
+
+        A call that offers no tools (naming the chat, for one) runs at the same
+        time as the agent's own call and cannot use a tool command. It used to
+        take one when it came second, so the agent silently skipped a scripted
+        step. It now gets an empty reply and the turn stays for the agent.
+        """
+        scripted = MockLLMHandler.test_llm._scripted_responses
+        upcoming = scripted[0] if scripted else None
+        if not offers_tools and getattr(upcoming, "tool_calls", None):
+            empty = Message(role="assistant", content=[TextContent(text="")])
+            return TestLLM.from_messages([empty]).completion([])
+        return MockLLMHandler.test_llm.completion([])
 
     def _send_streaming(self, raw: dict, include_usage: bool = False):
         """SSE streaming: emit content chunk + finish chunk + [DONE]."""
