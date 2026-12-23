@@ -26,7 +26,13 @@ export function classifyLlmError(
   if (byCode && byCode !== "bad_request") return byCode;
   const text = detail ?? "";
   if (!text) return null;
-  if (/RESOURCE_EXHAUSTED|RateLimitError|rate.?limit|quota|\b429\b/i.test(text))
+  if (
+    /RESOURCE_EXHAUSTED|RateLimitError|rate.?limit|quota|\b429\b/i.test(text) ||
+    // An empty account stops one provider, not the others: same way out.
+    /\b402\b|insufficient_funds|credit balance is too low|credits? (?:are|is|have been) (?:depleted|exhausted)/i.test(
+      text,
+    )
+  )
     return "rate_limit";
   if (/context.?window|maximum context length|too many tokens/i.test(text))
     return "context_window";

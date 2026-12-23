@@ -2,8 +2,8 @@ import { create } from "zustand";
 
 /**
  * "connection" errors auto-clear once connectivity recovers; "conversation"
- * errors (e.g. a wrong API key) are sticky and clear only on an explicit user
- * action (dismiss, retry, new message).
+ * errors (e.g. a wrong API key) are sticky and clear on dismiss, retry, or once
+ * the agent runs again: a banner over a working agent says it is stopped.
  */
 export type ErrorMessageType = "connection" | "conversation";
 

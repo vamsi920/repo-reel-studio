@@ -8,6 +8,7 @@ import React, {
   useMemo,
   useRef,
 } from "react";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { ConversationClient } from "@openhands/typescript-client/clients";
 
 import { useQueryClient } from "@tanstack/react-query";
@@ -845,6 +846,8 @@ export function ConversationWebSocketProvider({
             }
             if (isAgentStatusConversationStateUpdateEvent(event)) {
               setExecutionStatus(event.value);
+              // The agent works again: "it stopped" is no longer true.
+              if (event.value === ExecutionStatus.RUNNING) removeErrorMessage();
             }
             if (isStatsConversationStateUpdateEvent(event)) {
               updateMetricsFromStats(event);
@@ -1143,6 +1146,8 @@ export function ConversationWebSocketProvider({
             }
             if (isAgentStatusConversationStateUpdateEvent(event)) {
               setExecutionStatus(event.value);
+              // The agent works again: "it stopped" is no longer true.
+              if (event.value === ExecutionStatus.RUNNING) removeErrorMessage();
             }
             if (isStatsConversationStateUpdateEvent(event)) {
               updateMetricsFromStats(event);
@@ -1210,6 +1215,7 @@ export function ConversationWebSocketProvider({
       isLoadingHistoryPlanning,
       expectedEventCountPlanning,
       setErrorMessage,
+      removeErrorMessage,
       consumeMatchingPendingMessage,
       queryClient,
       subConversations,

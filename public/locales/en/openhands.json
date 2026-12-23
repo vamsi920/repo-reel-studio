@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "The last test run ended before every suite had finished, for example because the server restarted. Run it again.",
   "NEOME$PAUSING_NOTICE": "Pausing… the agent stops once its current command or model call ends. Resume appears then.",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "No new activity for {{minutes}} min: the agent is still waiting for the AI model to answer. If the model does not reply within 5 minutes, the agent server tries again; after several failed tries the run stops with an error. Pause takes effect only once the current call ends.",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "No new activity for {{minutes}} min: a command the agent started is still running (installs and test suites can take this long). The run carries on by itself when it ends."
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "No new activity for {{minutes}} min: a command the agent started is still running (installs and test suites can take this long). The run carries on by itself when it ends.",
+  "ERROR$LLM_RATE_LIMITED_HINT": "The model provider is limiting requests right now. Your message is kept: wait a minute and continue, or switch to another model.",
+  "ERROR$LLM_UNAVAILABLE_HINT": "The model provider did not answer properly. Your message and the work so far are kept: continue in a moment, or switch to another model.",
+  "ERROR$LLM_BILLING_TITLE": "The model provider's credits are used up"
 }

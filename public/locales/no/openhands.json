@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "Den siste testkjøringen sluttet før alle suitene var ferdige, for eksempel fordi serveren startet på nytt. Kjør den igjen.",
   "NEOME$PAUSING_NOTICE": "Setter på pause … agenten stopper når den pågående kommandoen eller modellkallet er ferdig. Gjenoppta vises da.",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Ingen ny aktivitet på {{minutes}} min: agenten venter fortsatt på svar fra AI-modellen. Svarer ikke modellen innen 5 minutter, prøver agentserveren igjen; etter flere mislykkede forsøk stopper kjøringen med en feil. Pause virker først når det pågående kallet er ferdig.",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Ingen ny aktivitet på {{minutes}} min: en kommando agenten startet kjører fortsatt (installasjoner og testsamlinger kan ta så lang tid). Kjøringen fortsetter av seg selv når den er ferdig."
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Ingen ny aktivitet på {{minutes}} min: en kommando agenten startet kjører fortsatt (installasjoner og testsamlinger kan ta så lang tid). Kjøringen fortsetter av seg selv når den er ferdig.",
+  "ERROR$LLM_RATE_LIMITED_HINT": "Modelleverandøren begrenser forespørsler akkurat nå. Meldingen din er bevart: vent et minutt og fortsett, eller bytt til en annen modell.",
+  "ERROR$LLM_UNAVAILABLE_HINT": "Modelleverandøren svarte ikke som den skulle. Meldingen din og arbeidet så langt er bevart: fortsett om et øyeblikk, eller bytt til en annen modell.",
+  "ERROR$LLM_BILLING_TITLE": "Kredittene hos modelleverandøren er brukt opp"
 }

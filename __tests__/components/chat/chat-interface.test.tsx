@@ -1587,6 +1587,25 @@ describe("ChatInterface - a run that stopped halfway", () => {
     expect(screen.getByText("CHAT_INTERFACE$RUN_STOPPED")).toBeInTheDocument();
   });
 
+  it("offers to continue after a provider error, but not after a lost connection", async () => {
+    mockSend.mockClear();
+    show();
+    act(() => {
+      useErrorMessageStore
+        .getState()
+        .setErrorMessage("litellm.APIError: Overloaded", "conversation");
+    });
+    fireEvent.click(screen.getByTestId("error-message-banner-continue"));
+    await waitFor(() => expect(mockSend).toHaveBeenCalledTimes(1));
+
+    act(() => {
+      useErrorMessageStore.getState().setErrorMessage("offline", "connection");
+    });
+    expect(
+      screen.queryByTestId("error-message-banner-continue"),
+    ).not.toBeInTheDocument();
+  });
+
   it("adds nothing when the run reported its own error", () => {
     show({
       id: "error-2",

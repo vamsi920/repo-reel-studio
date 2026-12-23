@@ -4,12 +4,10 @@ import { Check, CircleX, Copy, X } from "lucide-react";
 import { OH_STATUS_ERROR_COLOR } from "#/constants/status-colors";
 import { I18nKey } from "#/i18n/declaration";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
-import {
-  getAcpErrorHeaderKey,
-  isLlmAuthErrorCode,
-} from "#/utils/acp-error-codes";
+import { isLlmAuthErrorCode } from "#/utils/acp-error-codes";
 import {
   cleanRawErrorDetail,
+  getErrorTitleKey,
   getLlmErrorHintKey,
 } from "#/utils/llm-error-detail";
 import { cn } from "#/utils/utils";
@@ -37,7 +35,7 @@ export function ErrorMessageBanner({
   onReauth,
 }: ErrorMessageBannerProps) {
   const { t, i18n } = useTranslation("openhands");
-  const headerKey = getAcpErrorHeaderKey(code);
+  const headerKey = getErrorTitleKey(message, code);
   const [isExpanded, setIsExpanded] = React.useState(false);
   const [isMultiLine, setIsMultiLine] = React.useState(false);
   const [isCopied, setIsCopied] = React.useState(false);
@@ -50,7 +48,7 @@ export function ErrorMessageBanner({
   const isKeyRefused = isLlmAuthErrorCode(code);
   const hintKey = isI18nKey
     ? null
-    : (getLlmErrorHintKey(message) ??
+    : (getLlmErrorHintKey(message, code) ??
       (isKeyRefused ? I18nKey.ERROR$LLM_KEY_REFUSED_HINT : null));
   const rawDetail = isI18nKey ? message : cleanRawErrorDetail(message);
   const shouldShowToggle =

@@ -694,6 +694,25 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       ]);
     });
 
+    it("takes the error banner down once the agent runs again, and keeps it for any other event", async () => {
+      await renderCaptured();
+      const status = (id: string, value: string) => ({
+        id,
+        timestamp: new Date().toISOString(),
+        source: "environment",
+        kind: "ConversationStateUpdateEvent",
+        key: "execution_status",
+        value,
+      });
+
+      deliver(makeConversationError("conv-error-9", "Overloaded"));
+      deliver(status("status-1", "error"));
+      expect(useErrorMessageStore.getState().errorMessage).toBe("Overloaded");
+
+      deliver(status("status-2", "running"));
+      expect(useErrorMessageStore.getState().errorMessage).toBeNull();
+    });
+
     it("does not re-raise a dismissed error banner when the error event is replayed", async () => {
       await renderCaptured();
 

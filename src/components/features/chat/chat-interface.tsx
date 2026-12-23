@@ -79,8 +79,13 @@ export function ChatInterface() {
     addImages,
     addFiles,
   } = useConversationStore();
-  const { errorMessage, errorCode, removeErrorMessage, setErrorMessage } =
-    useErrorMessageStore();
+  const {
+    errorMessage,
+    errorCode,
+    errorType,
+    removeErrorMessage,
+    setErrorMessage,
+  } = useErrorMessageStore();
   const authRecoveryPath = getAuthRecoveryPath(errorCode);
   const navigate = useNavigate();
   const { isTask, taskStatus, taskDetail } = useTaskPolling();
@@ -565,6 +570,13 @@ export function ChatInterface() {
     onChatBodyScroll,
   };
 
+  // The provider failed and the run ended with it. Without a button the only
+  // way on was to guess that another message would do.
+  const stoppedOnError =
+    curAgentState === AgentState.ERROR &&
+    errorType === "conversation" &&
+    pendingMessages.length === 0;
+
   const interruptedMessage =
     curAgentState === AgentState.ERROR &&
     !errorMessage &&
@@ -734,6 +746,16 @@ export function ChatInterface() {
                 message={errorMessage}
                 code={errorCode}
                 onDismiss={removeErrorMessage}
+                onContinue={
+                  stoppedOnError
+                    ? () =>
+                        handleSendMessage(
+                          t(I18nKey.CHAT_INTERFACE$INPUT_CONTINUE_MESSAGE),
+                          [],
+                          [],
+                        )
+                    : undefined
+                }
                 onRetry={
                   errorMessage === SERVER_CONNECTION_ERROR_MESSAGE
                     ? () => conversationWebSocket?.reconnect()

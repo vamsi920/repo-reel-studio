@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "La última ejecución de pruebas terminó antes de que acabaran todas las suites, por ejemplo porque el servidor se reinició. Vuelve a ejecutarla.",
   "NEOME$PAUSING_NOTICE": "Pausando… el agente se detiene cuando termina el comando o la llamada al modelo en curso. Entonces aparece Reanudar.",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Sin actividad nueva desde hace {{minutes}} min: el agente sigue esperando la respuesta del modelo de IA. Si el modelo no responde en 5 minutos, el servidor del agente lo vuelve a intentar; tras varios intentos fallidos, la ejecución se detiene con un error. La pausa solo surte efecto cuando termina la llamada en curso.",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Sin actividad nueva desde hace {{minutes}} min: un comando que inició el agente sigue en ejecución (las instalaciones y los tests pueden tardar esto). La ejecución sigue sola cuando termina."
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Sin actividad nueva desde hace {{minutes}} min: un comando que inició el agente sigue en ejecución (las instalaciones y los tests pueden tardar esto). La ejecución sigue sola cuando termina.",
+  "ERROR$LLM_RATE_LIMITED_HINT": "El proveedor del modelo está limitando las solicitudes. Tu mensaje se conserva: espera un minuto y continúa, o cambia a otro modelo.",
+  "ERROR$LLM_UNAVAILABLE_HINT": "El proveedor del modelo no respondió correctamente. Tu mensaje y el trabajo hecho se conservan: continúa en un momento, o cambia a otro modelo.",
+  "ERROR$LLM_BILLING_TITLE": "Se agotaron los créditos del proveedor del modelo"
 }

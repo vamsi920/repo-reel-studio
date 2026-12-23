@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "La dernière exécution des tests s’est arrêtée avant la fin de toutes les suites, par exemple à cause d’un redémarrage du serveur. Relancez-la.",
   "NEOME$PAUSING_NOTICE": "Mise en pause… l'agent s'arrête dès que la commande ou l'appel au modèle en cours se termine. Reprendre apparaîtra alors.",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : l'agent attend toujours la réponse du modèle d'IA. Si le modèle ne répond pas dans les 5 minutes, le serveur d'agent réessaie ; après plusieurs échecs, l'exécution s'arrête sur une erreur. La pause ne prend effet qu'à la fin de l'appel en cours.",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : une commande lancée par l'agent est toujours en cours (installations et suites de tests peuvent prendre ce temps). L'exécution reprend d'elle-même à sa fin."
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : une commande lancée par l'agent est toujours en cours (installations et suites de tests peuvent prendre ce temps). L'exécution reprend d'elle-même à sa fin.",
+  "ERROR$LLM_RATE_LIMITED_HINT": "Le fournisseur du modèle limite les requêtes en ce moment. Votre message est conservé : attendez une minute et continuez, ou changez de modèle.",
+  "ERROR$LLM_UNAVAILABLE_HINT": "Le fournisseur du modèle n'a pas répondu correctement. Votre message et le travail déjà fait sont conservés : continuez dans un instant, ou changez de modèle.",
+  "ERROR$LLM_BILLING_TITLE": "Les crédits du fournisseur du modèle sont épuisés"
 }

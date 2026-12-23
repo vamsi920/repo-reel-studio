@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "Der letzte Testlauf endete, bevor alle Suiten fertig waren, zum Beispiel wegen eines Serverneustarts. Bitte erneut starten.",
   "NEOME$PAUSING_NOTICE": "Wird pausiert … der Agent hält an, sobald der laufende Befehl oder Modellaufruf endet. Dann erscheint Fortsetzen.",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "Seit {{minutes}} Min. keine neue Aktivität: Der Agent wartet noch auf die Antwort des KI-Modells. Antwortet das Modell nicht innerhalb von 5 Minuten, versucht der Agent-Server es erneut; nach mehreren Fehlversuchen stoppt der Lauf mit einem Fehler. Pausieren greift erst, wenn der laufende Aufruf endet.",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Seit {{minutes}} Min. keine neue Aktivität: Ein vom Agenten gestarteter Befehl läuft noch (Installationen und Testläufe können so lange dauern). Der Lauf geht von selbst weiter, sobald er endet."
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Seit {{minutes}} Min. keine neue Aktivität: Ein vom Agenten gestarteter Befehl läuft noch (Installationen und Testläufe können so lange dauern). Der Lauf geht von selbst weiter, sobald er endet.",
+  "ERROR$LLM_RATE_LIMITED_HINT": "Der Modellanbieter begrenzt gerade die Anfragen. Ihre Nachricht bleibt erhalten: Warten Sie eine Minute und fahren Sie fort, oder wechseln Sie das Modell.",
+  "ERROR$LLM_UNAVAILABLE_HINT": "Der Modellanbieter hat nicht richtig geantwortet. Ihre Nachricht und die bisherige Arbeit bleiben erhalten: Fahren Sie gleich fort, oder wechseln Sie das Modell.",
+  "ERROR$LLM_BILLING_TITLE": "Das Guthaben beim Modellanbieter ist aufgebraucht"
 }

@@ -5184,5 +5184,8 @@
   "TESTING$RUN_ENDED_EARLY": "上次测试运行在所有套件完成之前就结束了，例如因为服务器重启。请重新运行。",
   "NEOME$PAUSING_NOTICE": "正在暂停……当前命令或模型调用结束后代理会停止，届时会出现“恢复”。",
   "STUDIO_PROJECT$QUIET_MODEL_NOTICE": "已有 {{minutes}} 分钟没有新动态：代理仍在等待 AI 模型回复。如果模型 5 分钟内没有回复，代理服务器会重试；多次失败后运行会因错误而停止。暂停要等当前调用结束后才生效。",
-  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "已有 {{minutes}} 分钟没有新动态：代理启动的命令仍在运行（安装和测试可能需要这么久）。命令结束后运行会自动继续。"
+  "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "已有 {{minutes}} 分钟没有新动态：代理启动的命令仍在运行（安装和测试可能需要这么久）。命令结束后运行会自动继续。",
+  "ERROR$LLM_RATE_LIMITED_HINT": "模型提供商目前正在限制请求。你的消息已保留：请稍等一分钟再继续，或切换到其他模型。",
+  "ERROR$LLM_UNAVAILABLE_HINT": "模型提供商没有正常响应。你的消息和已完成的工作均已保留：请稍后继续，或切换到其他模型。",
+  "ERROR$LLM_BILLING_TITLE": "模型提供商的额度已用完"
 }
