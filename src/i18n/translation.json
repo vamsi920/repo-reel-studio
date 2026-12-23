@@ -88025,6 +88025,23 @@
     "tr": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
     "uk": "Агент зупинився через помилку, не завершивши міграцію (збій виклику моделі або сервера агента). «Продовжити роботу» спробує знову з місця зупинки."
   },
+  "STUDIO$ASKED_IN_CHAT": {
+    "en": "Neo asked you something in the chat and is waiting for your answer.",
+    "ja": "Neoがチャットで質問し、回答を待っています。",
+    "zh-CN": "Neo 在聊天中向你提问，正在等待你的回答。",
+    "zh-TW": "Neo 在聊天中向你提問，正在等待你的回答。",
+    "ko-KR": "Neo가 채팅에서 질문했고 답변을 기다리고 있습니다.",
+    "no": "Neo har spurt deg om noe i chatten og venter på svar.",
+    "ar": "طرح عليك Neo سؤالاً في المحادثة وينتظر إجابتك.",
+    "de": "Neo hat dir im Chat eine Frage gestellt und wartet auf deine Antwort.",
+    "fr": "Neo vous a posé une question dans la discussion et attend votre réponse.",
+    "it": "Neo ti ha fatto una domanda nella chat e aspetta la tua risposta.",
+    "pt": "O Neo fez uma pergunta no chat e aguarda a sua resposta.",
+    "es": "Neo te ha preguntado algo en el chat y espera tu respuesta.",
+    "ca": "Neo t’ha preguntat una cosa al xat i espera la teva resposta.",
+    "tr": "Neo sohbette sana bir soru sordu ve yanıtını bekliyor.",
+    "uk": "Neo поставив вам запитання в чаті й чекає на відповідь."
+  },
   "STUDIO$STOPPED_NOTICE": {
     "en": "The agent stopped before the work was finished. Continue picks it up where it left off.",
     "ja": "作業が終わる前にエージェントが停止しました。「続行」を押すと中断したところから再開します。",

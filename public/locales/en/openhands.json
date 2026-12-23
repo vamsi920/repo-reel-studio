@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Continue",
   "NEOME$STOPPED_NOTICE": "The agent stopped before the migration was finished. Continue picks it up where it left off.",
   "NEOME$STOPPED_ERROR_NOTICE": "The agent stopped with an error before the migration was finished (a model call or the agent server failed). Continue tries again from where it left off.",
+  "STUDIO$ASKED_IN_CHAT": "Neo asked you something in the chat and is waiting for your answer.",
   "STUDIO$STOPPED_NOTICE": "The agent stopped before the work was finished. Continue picks it up where it left off.",
   "STUDIO$STOPPED_ERROR_NOTICE": "The agent stopped with an error before the work was finished (a model call or the agent server failed). Continue tries again from where it left off.",
   "TESTING$STOP_RUN": "Stop run",

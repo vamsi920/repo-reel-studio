@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Weiter",
   "NEOME$STOPPED_NOTICE": "Der Agent hat angehalten, bevor die Migration fertig war. Mit Weiter macht er dort weiter, wo er aufgehört hat.",
   "NEOME$STOPPED_ERROR_NOTICE": "Der Agent wurde vor Ende der Migration durch einen Fehler angehalten (ein Modellaufruf oder der Agent-Server ist ausgefallen). Weiter versucht es dort erneut, wo er aufgehört hat.",
+  "STUDIO$ASKED_IN_CHAT": "Neo hat dir im Chat eine Frage gestellt und wartet auf deine Antwort.",
   "STUDIO$STOPPED_NOTICE": "Der Agent hat angehalten, bevor die Arbeit fertig war. Mit Weiter macht er dort weiter, wo er aufgehört hat.",
   "STUDIO$STOPPED_ERROR_NOTICE": "Der Agent wurde vor Ende der Arbeit durch einen Fehler angehalten (ein Modellaufruf oder der Agent-Server ist ausgefallen). Weiter versucht es dort erneut, wo er aufgehört hat.",
   "TESTING$STOP_RUN": "Lauf stoppen",

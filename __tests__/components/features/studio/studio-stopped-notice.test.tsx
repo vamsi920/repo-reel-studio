@@ -1,12 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  STUDIO_ASKED_DELAY_MS,
   STUDIO_STOPPED_DELAY_MS,
   StudioStoppedNotice,
 } from "#/components/features/studio/studio-stopped-notice";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { STUDIO_CONTINUE_AFTER_STOP_MESSAGE } from "#/lib/studio/run-stopped";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { useEventStore } from "#/stores/use-event-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { isSynthReceiptEvent } from "#/utils/synth-receipt";
 import { isTestReceiptEvent } from "#/utils/test-receipt";
@@ -64,6 +66,40 @@ describe("StudioStoppedNotice", () => {
     rerender(<StudioStoppedNotice conversationId="c1" unfinished={false} />);
     await wait(STUDIO_STOPPED_DELAY_MS * 2);
     expect(screen.queryByTestId("studio-stopped-notice")).toBeNull();
+  });
+
+  // @spec BF-517 — Neo asked in the chat, and the full-width studio hid it
+  it("points to a question in a chat that is out of sight", async () => {
+    useEventStore.setState({
+      events: [
+        {
+          id: "q",
+          timestamp: "2026-12-23T15:22:00Z",
+          source: "agent",
+          llm_message: {
+            role: "assistant",
+            content: [{ type: "text", text: "Which do you want?" }],
+          },
+        } as unknown as OpenHandsEvent,
+      ],
+    });
+    setStatus(ExecutionStatus.FINISHED);
+    const onShowChat = vi.fn();
+    const { rerender } = render(
+      <StudioStoppedNotice
+        conversationId="c1"
+        unfinished
+        onShowChat={onShowChat}
+      />,
+    );
+    await wait(STUDIO_ASKED_DELAY_MS + 10);
+    fireEvent.click(screen.getByTestId("studio-show-chat"));
+    expect(onShowChat).toHaveBeenCalledTimes(1);
+
+    rerender(<StudioStoppedNotice conversationId="c1" unfinished />);
+    await wait(STUDIO_STOPPED_DELAY_MS * 2);
+    expect(screen.queryByRole("status")).toBeNull();
+    useEventStore.setState({ events: [] });
   });
 
   it("its message is plumbing: no studio shows it in the chat", () => {

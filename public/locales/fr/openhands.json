@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Continuer",
   "NEOME$STOPPED_NOTICE": "L’agent s’est arrêté avant la fin de la migration. Continuer le relance là où il s’était arrêté.",
   "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant la fin de la migration (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
+  "STUDIO$ASKED_IN_CHAT": "Neo vous a posé une question dans la discussion et attend votre réponse.",
   "STUDIO$STOPPED_NOTICE": "L’agent s’est arrêté avant d’avoir terminé. Continuer le relance là où il s’était arrêté.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agent s’est arrêté sur une erreur avant d’avoir terminé (un appel au modèle ou le serveur de l’agent a échoué). Continuer réessaie là où il s’était arrêté.",
   "TESTING$STOP_RUN": "Arrêter l’exécution",

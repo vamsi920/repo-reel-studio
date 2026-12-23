@@ -259,6 +259,7 @@ export function SynthWorkbench({
           <StudioStoppedNotice
             conversationId={project.conversationId}
             unfinished={workIsLeft(project)}
+            onShowChat={expanded ? onToggleExpand : undefined}
           />
           {cards.map((card) => (
             <motion.div

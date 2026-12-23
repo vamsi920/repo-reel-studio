@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Sürdür",
   "NEOME$STOPPED_NOTICE": "Ajan taşıma bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
   "NEOME$STOPPED_ERROR_NOTICE": "Ajan, taşıma bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
+  "STUDIO$ASKED_IN_CHAT": "Neo sohbette sana bir soru sordu ve yanıtını bekliyor.",
   "STUDIO$STOPPED_NOTICE": "Ajan iş bitmeden durdu. Sürdür, kaldığı yerden devam ettirir.",
   "STUDIO$STOPPED_ERROR_NOTICE": "Ajan, iş bitmeden bir hata yüzünden durdu (bir model çağrısı ya da ajan sunucusu başarısız oldu). Sürdür, kaldığı yerden yeniden dener.",
   "TESTING$STOP_RUN": "Çalıştırmayı durdur",

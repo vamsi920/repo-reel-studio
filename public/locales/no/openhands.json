@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Fortsett",
   "NEOME$STOPPED_NOTICE": "Agenten stoppet før migreringen var ferdig. Fortsett tar opp arbeidet der det slapp.",
   "NEOME$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før migreringen var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
+  "STUDIO$ASKED_IN_CHAT": "Neo har spurt deg om noe i chatten og venter på svar.",
   "STUDIO$STOPPED_NOTICE": "Agenten stoppet før arbeidet var ferdig. Fortsett tar det opp der det slapp.",
   "STUDIO$STOPPED_ERROR_NOTICE": "Agenten stoppet med en feil før arbeidet var ferdig (et modellkall eller agentserveren feilet). Fortsett prøver igjen der det slapp.",
   "TESTING$STOP_RUN": "Stopp kjøringen",

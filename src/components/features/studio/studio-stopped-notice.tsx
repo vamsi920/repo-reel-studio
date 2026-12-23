@@ -15,19 +15,25 @@ import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
 /** A stop shorter than this is the gap between two turns or a nudge. */
 export const STUDIO_STOPPED_DELAY_MS = 15_000;
+/** Long enough to skip the moment between two events. */
+export const STUDIO_ASKED_DELAY_MS = 1_500;
 
 /**
  * The agent of a studio stopped with work left and nothing waiting on the
  * user (a model error, a run that ended while the page was closed, nudges
- * given up on): says so and offers the way on.
+ * given up on): says so and offers the way on. When it stopped to ask
+ * something in the chat while the studio hides the chat, it says that.
  */
 export function StudioStoppedNotice({
   conversationId,
   unfinished,
+  onShowChat,
 }: {
   conversationId: string | null;
   /** Work is left and no card, run or proof is what everybody waits for. */
   unfinished: boolean;
+  /** Given only while the chat is hidden behind the studio. */
+  onShowChat?: () => void;
 }) {
   const { t } = useTranslation("openhands");
   const executionStatus = useConversationStateStore((s) => s.execution_status);
@@ -36,9 +42,34 @@ export function StudioStoppedNotice({
     unfinished && agentHasStopped(executionStatus) && !asking,
     STUDIO_STOPPED_DELAY_MS,
   );
+  const askedOutOfSight = useHeldTrue(
+    unfinished && asking && Boolean(onShowChat),
+    STUDIO_ASKED_DELAY_MS,
+  );
   const [busy, setBusy] = React.useState(false);
   // A double click lands before `busy` re-renders the button disabled.
   const continuing = React.useRef(false);
+  if (askedOutOfSight && onShowChat) {
+    return (
+      <div
+        role="status"
+        data-testid="studio-asked-notice"
+        className="flex flex-wrap items-center justify-between gap-2"
+      >
+        <p className="min-w-0 flex-1 text-sm text-[var(--text-primary)]">
+          {t(I18nKey.STUDIO$ASKED_IN_CHAT)}
+        </p>
+        <button
+          type="button"
+          data-testid="studio-show-chat"
+          onClick={onShowChat}
+          className="ame-btn-primary ame-btn-sm"
+        >
+          {t(I18nKey.SYNTH$SHOW_CHAT)}
+        </button>
+      </div>
+    );
+  }
   if (!stopped || !conversationId) return null;
 
   const onContinue = async () => {

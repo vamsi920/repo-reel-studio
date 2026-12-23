@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Continua",
   "NEOME$STOPPED_NOTICE": "L’agente si è fermato prima della fine della migrazione. Continua lo riprende da dove si era interrotto.",
   "NEOME$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima della fine della migrazione (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
+  "STUDIO$ASKED_IN_CHAT": "Neo ti ha fatto una domanda nella chat e aspetta la tua risposta.",
   "STUDIO$STOPPED_NOTICE": "L’agente si è fermato prima di finire il lavoro. Continua lo riprende da dove si era interrotto.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agente si è fermato per un errore prima di finire il lavoro (una chiamata al modello o il server dell’agente non ha funzionato). Continua riprova da dove si era interrotto.",
   "TESTING$STOP_RUN": "Interrompi l’esecuzione",

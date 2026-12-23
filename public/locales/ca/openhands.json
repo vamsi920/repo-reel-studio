@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Continua",
   "NEOME$STOPPED_NOTICE": "L’agent s’ha aturat abans d’acabar la migració. Continua el reprèn on s’havia quedat.",
   "NEOME$STOPPED_ERROR_NOTICE": "L’agent s’ha aturat per un error abans d’acabar la migració (ha fallat una crida al model o el servidor de l’agent). Continua ho torna a provar on s’havia quedat.",
+  "STUDIO$ASKED_IN_CHAT": "Neo t’ha preguntat una cosa al xat i espera la teva resposta.",
   "STUDIO$STOPPED_NOTICE": "L’agent s’ha aturat abans d’acabar la feina. Continua el reprèn on s’havia quedat.",
   "STUDIO$STOPPED_ERROR_NOTICE": "L’agent s’ha aturat per un error abans d’acabar la feina (ha fallat una crida al model o el servidor de l’agent). Continua ho torna a provar on s’havia quedat.",
   "TESTING$STOP_RUN": "Atura l’execució",

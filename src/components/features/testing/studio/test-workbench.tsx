@@ -234,6 +234,7 @@ export function TestWorkbench({
         <StudioStoppedNotice
           conversationId={project.conversationId}
           unfinished={workIsLeft(project)}
+          onShowChat={expanded ? onToggleExpand : undefined}
         />
         {cards.map((card) => (
           <div key={card.key} data-card-key={card.key}>

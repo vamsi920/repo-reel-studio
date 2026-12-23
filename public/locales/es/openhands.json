@@ -5177,6 +5177,7 @@
   "NEOME$CONTINUE": "Continuar",
   "NEOME$STOPPED_NOTICE": "El agente se detuvo antes de terminar la migración. Continuar lo retoma donde lo dejó.",
   "NEOME$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar la migración (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó.",
+  "STUDIO$ASKED_IN_CHAT": "Neo te ha preguntado algo en el chat y espera tu respuesta.",
   "STUDIO$STOPPED_NOTICE": "El agente se detuvo antes de terminar el trabajo. Continuar lo retoma donde lo dejó.",
   "STUDIO$STOPPED_ERROR_NOTICE": "El agente se detuvo por un error antes de terminar el trabajo (falló una llamada al modelo o el servidor del agente). Continuar lo reintenta donde lo dejó.",
   "TESTING$STOP_RUN": "Detener ejecución",
