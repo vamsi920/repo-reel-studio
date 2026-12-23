@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
-import { useLocalStorage } from "@uidotdev/usehooks";
+import { useSafeLocalStorage } from "#/hooks/use-safe-local-storage";
 import { FaTriangleExclamation } from "react-icons/fa6";
 import CloseIcon from "#/icons/close.svg?react";
 import { useNavigation } from "#/context/navigation-context";
@@ -22,7 +22,7 @@ export function AlertBanner({
   updatedAt,
 }: AlertBannerProps) {
   const { t } = useTranslation("openhands");
-  const [dismissedAt, setDismissedAt] = useLocalStorage<string | null>(
+  const [dismissedAt, setDismissedAt] = useSafeLocalStorage<string | null>(
     "alert_banner_dismissed_at",
     null,
   );

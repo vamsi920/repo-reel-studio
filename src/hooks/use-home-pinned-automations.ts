@@ -1,4 +1,4 @@
-import { useLocalStorage } from "@uidotdev/usehooks";
+import { useSafeLocalStorage } from "#/hooks/use-safe-local-storage";
 import { useCallback, useMemo, useState } from "react";
 import { useActiveBackend } from "#/contexts/active-backend-context";
 import {
@@ -84,7 +84,7 @@ export function movePinnedId(
 export function useHomePinnedAutomations() {
   const demo = isHomeAutomationsDemoEnabled();
   const active = useActiveBackend();
-  const [rawPinnedIds, setRawPinnedIds] = useLocalStorage<string[]>(
+  const [rawPinnedIds, setRawPinnedIds] = useSafeLocalStorage<string[]>(
     getHomePinnedAutomationsKey(active.backend.id, active.orgId),
     [],
   );
