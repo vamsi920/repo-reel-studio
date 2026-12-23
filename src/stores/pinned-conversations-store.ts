@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 interface PinnedConversationsState {
   pinsByBackendId: Record<string, string[]>;
@@ -87,7 +88,7 @@ export const usePinnedConversationsStore = create<PinnedConversationsStore>()(
     }),
     {
       name: "pinned-conversations",
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state): PinnedConversationsState => ({
         pinsByBackendId: state.pinsByBackendId,
       }),

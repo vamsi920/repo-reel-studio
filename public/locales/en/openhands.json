@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "No new activity for {{minutes}} min: a command the agent started is still running (installs and test suites can take this long). The run carries on by itself when it ends.",
   "ERROR$LLM_RATE_LIMITED_HINT": "The model provider is limiting requests right now. Your message is kept: wait a minute and continue, or switch to another model.",
   "ERROR$LLM_UNAVAILABLE_HINT": "The model provider did not answer properly. Your message and the work so far are kept: continue in a moment, or switch to another model.",
-  "ERROR$LLM_BILLING_TITLE": "The model provider's credits are used up"
+  "ERROR$LLM_BILLING_TITLE": "The model provider's credits are used up",
+  "STORAGE_FULL$TITLE": "Neo can't save in this browser: its storage is full",
+  "STORAGE_FULL$BODY": "Your latest progress is kept in this tab only and is lost if you reload or close it. Free up space to save it.",
+  "STORAGE_FULL$STILL_FULL": "Still not saved: the storage is still full. Keep this tab open while you finish your current work.",
+  "STORAGE_FULL$FREE_UP": "Free up space",
+  "STORAGE_FULL$RETRY": "Try again"
 }

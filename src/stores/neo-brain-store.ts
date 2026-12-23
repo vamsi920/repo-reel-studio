@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { BrainLearning, BrainSighting } from "#/lib/neo-brain/types";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 const STORAGE_KEY = "neodevex-neo-brain";
 const MAX_PENDING_PER_WORKSPACE = 50;
@@ -175,7 +176,7 @@ export const useNeoBrainStore = create<NeoBrainStore>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       version: 1,
     },
   ),

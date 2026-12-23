@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Seit {{minutes}} Min. keine neue Aktivität: Ein vom Agenten gestarteter Befehl läuft noch (Installationen und Testläufe können so lange dauern). Der Lauf geht von selbst weiter, sobald er endet.",
   "ERROR$LLM_RATE_LIMITED_HINT": "Der Modellanbieter begrenzt gerade die Anfragen. Ihre Nachricht bleibt erhalten: Warten Sie eine Minute und fahren Sie fort, oder wechseln Sie das Modell.",
   "ERROR$LLM_UNAVAILABLE_HINT": "Der Modellanbieter hat nicht richtig geantwortet. Ihre Nachricht und die bisherige Arbeit bleiben erhalten: Fahren Sie gleich fort, oder wechseln Sie das Modell.",
-  "ERROR$LLM_BILLING_TITLE": "Das Guthaben beim Modellanbieter ist aufgebraucht"
+  "ERROR$LLM_BILLING_TITLE": "Das Guthaben beim Modellanbieter ist aufgebraucht",
+  "STORAGE_FULL$TITLE": "Neo kann in diesem Browser nicht speichern: der Speicher ist voll",
+  "STORAGE_FULL$BODY": "Ihr neuester Fortschritt bleibt nur in diesem Tab und geht verloren, wenn Sie ihn neu laden oder schließen. Geben Sie Speicher frei, um ihn zu sichern.",
+  "STORAGE_FULL$STILL_FULL": "Noch nicht gespeichert: der Speicher ist weiterhin voll. Lassen Sie diesen Tab geöffnet, bis Ihre aktuelle Arbeit fertig ist.",
+  "STORAGE_FULL$FREE_UP": "Speicher freigeben",
+  "STORAGE_FULL$RETRY": "Erneut versuchen"
 }

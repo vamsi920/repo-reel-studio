@@ -1241,3 +1241,24 @@ describe("mount-time replay of an old conversation (BF-279)", () => {
     );
   });
 });
+
+describe("synth_control with the browser's storage full", () => {
+  it("still answers record_model when saving to localStorage fails", async () => {
+    // Arrange
+    seedProject();
+    const setItem = vi.spyOn(localStorage, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+
+    // Act
+    let receipts: Record<string, unknown>[] = [];
+    try {
+      receipts = await dispatch("record_model", { entities: [USERS_ENTITY] });
+    } finally {
+      setItem.mockRestore();
+    }
+
+    // Assert
+    expect(receipts[0]?.status).toBe("ok");
+  });
+});

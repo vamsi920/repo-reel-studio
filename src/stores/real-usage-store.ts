@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { RealUsageEvent } from "#/lib/real-usage/types";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 const STORAGE_KEY = "neo-real-usage-telemetry";
 
@@ -190,7 +191,7 @@ export const useRealUsageStore = create<RealUsageStore>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state): RealUsageState => ({
         eventsByWorkspace: state.eventsByWorkspace,
       }),

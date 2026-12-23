@@ -8,6 +8,7 @@ import type {
   DiscoverySection,
 } from "#/constants/onboarding-control";
 import { registerCloudSyncedStore } from "#/lib/data-platform/cloud-state-sync";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 /**
  * The setup studio's right-hand workbench.
@@ -250,7 +251,7 @@ export const useOnboardingStudioStore = create<OnboardingStudioStore>()(
     }),
     {
       name: STUDIO_STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       version: 1,
       partialize: (state) => ({
         conversationId: state.conversationId,

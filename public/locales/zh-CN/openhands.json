@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "已有 {{minutes}} 分钟没有新动态：代理启动的命令仍在运行（安装和测试可能需要这么久）。命令结束后运行会自动继续。",
   "ERROR$LLM_RATE_LIMITED_HINT": "模型提供商目前正在限制请求。你的消息已保留：请稍等一分钟再继续，或切换到其他模型。",
   "ERROR$LLM_UNAVAILABLE_HINT": "模型提供商没有正常响应。你的消息和已完成的工作均已保留：请稍后继续，或切换到其他模型。",
-  "ERROR$LLM_BILLING_TITLE": "模型提供商的额度已用完"
+  "ERROR$LLM_BILLING_TITLE": "模型提供商的额度已用完",
+  "STORAGE_FULL$TITLE": "浏览器存储空间已满，Neo 无法保存",
+  "STORAGE_FULL$BODY": "最新进度只保留在此标签页中，刷新或关闭后会丢失。请释放空间以保存。",
+  "STORAGE_FULL$STILL_FULL": "仍未保存：存储空间仍然已满。请在完成当前工作前保持此标签页打开。",
+  "STORAGE_FULL$FREE_UP": "释放空间",
+  "STORAGE_FULL$RETRY": "重试"
 }

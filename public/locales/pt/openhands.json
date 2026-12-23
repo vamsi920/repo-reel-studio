@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Nenhuma atividade nova há {{minutes}} min: um comando iniciado pelo agente ainda está em execução (instalações e testes podem levar esse tempo). A execução continua sozinha quando ele terminar.",
   "ERROR$LLM_RATE_LIMITED_HINT": "O provedor do modelo está limitando as solicitações no momento. Sua mensagem foi mantida: aguarde um minuto e continue, ou mude para outro modelo.",
   "ERROR$LLM_UNAVAILABLE_HINT": "O provedor do modelo não respondeu corretamente. Sua mensagem e o trabalho feito até agora foram mantidos: continue em instantes, ou mude para outro modelo.",
-  "ERROR$LLM_BILLING_TITLE": "Os créditos do provedor do modelo acabaram"
+  "ERROR$LLM_BILLING_TITLE": "Os créditos do provedor do modelo acabaram",
+  "STORAGE_FULL$TITLE": "O Neo não consegue salvar neste navegador: o armazenamento está cheio",
+  "STORAGE_FULL$BODY": "Seu progresso mais recente fica só nesta aba e será perdido se você recarregar ou fechar. Libere espaço para salvá-lo.",
+  "STORAGE_FULL$STILL_FULL": "Ainda não foi salvo: o armazenamento continua cheio. Mantenha esta aba aberta enquanto termina o trabalho atual.",
+  "STORAGE_FULL$FREE_UP": "Liberar espaço",
+  "STORAGE_FULL$RETRY": "Tentar novamente"
 }

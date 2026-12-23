@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { safeLocalStorage } from "#/utils/safe-local-storage";
 
 interface SidebarState {
   collapsed: boolean;
@@ -27,7 +28,7 @@ export const useSidebarStore = create<SidebarStore>()(
     }),
     {
       name: STORAGE_KEY,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => safeLocalStorage),
       partialize: (state): SidebarState => ({ collapsed: state.collapsed }),
     },
   ),

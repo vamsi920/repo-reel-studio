@@ -5187,5 +5187,10 @@
   "STUDIO_PROJECT$QUIET_COMMAND_NOTICE": "Aucune nouvelle activité depuis {{minutes}} min : une commande lancée par l'agent est toujours en cours (installations et suites de tests peuvent prendre ce temps). L'exécution reprend d'elle-même à sa fin.",
   "ERROR$LLM_RATE_LIMITED_HINT": "Le fournisseur du modèle limite les requêtes en ce moment. Votre message est conservé : attendez une minute et continuez, ou changez de modèle.",
   "ERROR$LLM_UNAVAILABLE_HINT": "Le fournisseur du modèle n'a pas répondu correctement. Votre message et le travail déjà fait sont conservés : continuez dans un instant, ou changez de modèle.",
-  "ERROR$LLM_BILLING_TITLE": "Les crédits du fournisseur du modèle sont épuisés"
+  "ERROR$LLM_BILLING_TITLE": "Les crédits du fournisseur du modèle sont épuisés",
+  "STORAGE_FULL$TITLE": "Neo ne peut pas enregistrer dans ce navigateur : son stockage est plein",
+  "STORAGE_FULL$BODY": "Votre dernière progression n'est conservée que dans cet onglet et sera perdue si vous le rechargez ou le fermez. Libérez de l'espace pour l'enregistrer.",
+  "STORAGE_FULL$STILL_FULL": "Toujours pas enregistré : le stockage est toujours plein. Gardez cet onglet ouvert pendant que vous terminez votre travail en cours.",
+  "STORAGE_FULL$FREE_UP": "Libérer de l'espace",
+  "STORAGE_FULL$RETRY": "Réessayer"
 }
