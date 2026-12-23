@@ -113,10 +113,10 @@ async function waitUntilReady(name) {
   );
 }
 
-async function shell(name, command) {
+async function shell(name, command, timeout = 20) {
   const answer = await call(name, "POST", "/api/bash/execute_bash_command", {
     command,
-    timeout: 20,
+    timeout,
   });
   assert.equal(answer.status, 200, answer.text);
   const result = JSON.parse(answer.text);
@@ -269,6 +269,8 @@ if (isolation) {
       const { code, output } = await shell(
         "ana",
         `python3 -c 'list(iter(lambda: b"x" * 50_000_000, None))'`,
+        // The test machine has far more memory to fill than the live one.
+        150,
       );
       assert.equal(code, 137, output);
       for (const name of ["ana", "ben"]) {
