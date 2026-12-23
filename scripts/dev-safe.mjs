@@ -858,11 +858,12 @@ export { buildRuntimeServicesInfo };
 /**
  * Loads tools/neodevex_bounded_close.py (found through OH_EXTRA_PYTHON_PATH):
  * one chat that will not close must not freeze the whole server. And
- * tools/neodevex_busy_reads.py: chats can be opened while a command runs.
+ * tools/neodevex_busy_reads.py: chats can be opened while a command runs. And
+ * tools/neodevex_terminal_commands.py: a command may have several lines.
  */
 export const AGENT_SERVER_PRELOAD_ARGS = [
   "--import-modules",
-  "neodevex_bounded_close,neodevex_busy_reads",
+  "neodevex_bounded_close,neodevex_busy_reads,neodevex_terminal_commands",
 ];
 
 export function buildNpmScriptCommand(

@@ -273,7 +273,7 @@ log "Starting agent-server on port $AGENT_SERVER_PORT..."
 AGENT_SERVER_ARGS=(
   --port "$AGENT_SERVER_PORT"
   --extra-python-path /opt/agent-canvas/tools
-  --import-modules neodevex_bounded_close,neodevex_busy_reads
+  --import-modules neodevex_bounded_close,neodevex_busy_reads,neodevex_terminal_commands
 )
 
 if command -v openhands-agent-server >/dev/null 2>&1; then
