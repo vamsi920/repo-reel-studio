@@ -43,15 +43,23 @@ import {
   MID_PLAN_CONTINUE_MESSAGE,
   createTestResultPoster,
   executeRun,
-  receipt,
   replayMissedTestCommands,
+  resumeTestJobs,
   shouldAutoContinue,
   shouldContinueMidPlan,
+  stopActiveRun,
   syncProjectKt,
+  userRunReceipt,
+  type PostResultFn,
 } from "#/services/test-control";
 import { useEventStore } from "#/stores/use-event-store";
 import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
-import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
+import { nudgeOnce } from "#/services/studio-call-claim";
+import { STUDIO_STUCK_MESSAGE } from "#/lib/studio/run-stopped";
+import {
+  createWorkspaceRunner,
+  type RunInWorkspace,
+} from "#/lib/modernization/replay-harness";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
@@ -140,7 +148,11 @@ function useStudioAutoContinue(
     seenRef.current = answeredCount;
   }, [answeredCount]);
 
+  // STUCK (the runtime's repetition detector) also ends the run until a
+  // message arrives, so it counts as a stop that needs a nudge.
+  const stuck = executionStatus === ExecutionStatus.STUCK;
   const agentIdle =
+    stuck ||
     executionStatus === ExecutionStatus.FINISHED ||
     executionStatus === ExecutionStatus.IDLE;
   const [idleAt, setIdleAt] = React.useState<number | null>(null);
@@ -178,7 +190,9 @@ function useStudioAutoContinue(
       nudgedForRef.current = lastReceiptAt;
       midPlanRef.current.nudgedForIdleAt = idleAt;
       const timer = setTimeout(() => {
-        void sendUserMessage(AUTO_CONTINUE_MESSAGE).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(AUTO_CONTINUE_MESSAGE),
+        );
       }, 2500);
       return () => clearTimeout(timer);
     }
@@ -196,12 +210,16 @@ function useStudioAutoContinue(
       const timer = setTimeout(() => {
         midPlan.nudgedForIdleAt = idleAt;
         midPlan.nudges += 1;
-        void sendUserMessage(MID_PLAN_CONTINUE_MESSAGE).catch(() => {});
+        void nudgeOnce(useEventStore.getState().events.at(-1)?.id, () =>
+          sendUserMessage(
+            stuck ? STUDIO_STUCK_MESSAGE : MID_PLAN_CONTINUE_MESSAGE,
+          ),
+        );
       }, 4000);
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [agentIdle, idleAt, lastAgentText, project, sendUserMessage]);
+  }, [agentIdle, idleAt, lastAgentText, project, sendUserMessage, stuck]);
 }
 
 /** Dispatches test_control commands that arrived while this tab was away. */
@@ -234,28 +252,24 @@ function useReplayMissedCommands(
   }, [eventCount, conversationId, conversationUrl, sessionApiKey, project.id]);
 }
 
-/**
- * A run that was in progress when the tab closed can never finish here
- * (the poller died with the tab); mark it so the Run buttons come back.
- */
-function useReconcileStaleRuns(project: TestProject) {
-  const updateRun = useTestStudioStore((s) => s.updateRun);
-  const setStatus = useTestStudioStore((s) => s.setStatus);
-  const done = React.useRef(false);
+/** Follows the run and the proof another page load started (see service). */
+function useResumeTestJobs(
+  project: TestProject,
+  conversationUrl: string | null,
+  runInWorkspace: RunInWorkspace,
+  postResult: PostResultFn,
+) {
+  const conversationId = project.conversationId!;
+  const resumed = React.useRef(false);
   React.useEffect(() => {
-    if (done.current) return;
-    done.current = true;
-    for (const run of project.runs) {
-      if (run.status === "running") {
-        updateRun(project.id, run.id, {
-          status: "failed",
-          error: "interrupted",
-          finishedAt: new Date().toISOString(),
-        });
-      }
-    }
-    if (project.status === "running") setStatus(project.id, "ready");
-  }, [project.id, project.runs, project.status, updateRun, setStatus]);
+    if (resumed.current || !conversationUrl) return;
+    resumed.current = true;
+    void resumeTestJobs(project.id, {
+      conversationId,
+      runInWorkspace,
+      postResult,
+    });
+  }, [project.id, conversationId, conversationUrl, runInWorkspace, postResult]);
 }
 
 /**
@@ -308,7 +322,6 @@ function StudioPanes({ project }: { project: TestProject }) {
   const conversationId = project.conversationId!;
   const { data: conversation } = useUserConversation(conversationId);
   useTrackRealUsage();
-  useReconcileStaleRuns(project);
 
   const { leftWidth, rightWidth, isDragging, containerRef, handleMouseDown } =
     useResizablePanels({
@@ -350,6 +363,7 @@ function StudioPanes({ project }: { project: TestProject }) {
     [conversationUrl, sessionApiKey, workingDir, backend.id],
   );
   useTestKtSync(project, runtime);
+  useResumeTestJobs(project, conversationUrl, runInWorkspace, postResult);
   useReplayMissedCommands(
     project,
     conversationId,
@@ -366,24 +380,18 @@ function StudioPanes({ project }: { project: TestProject }) {
           runInWorkspace,
         });
         if (!outcome.ok) {
+          if (outcome.reason === "stopped_by_user") return;
           displayErrorToast(
             outcome.reason === "already_running"
               ? t(I18nKey.TESTING$RUN_ALREADY_RUNNING)
-              : t(I18nKey.TESTING$RUN_ERROR),
+              : outcome.reason === "harness_stopped"
+                ? t(I18nKey.TESTING$RUN_ENDED_EARLY)
+                : t(I18nKey.TESTING$RUN_ERROR),
           );
           return;
         }
         // Tell the agent so it can act on what the user ran.
-        postResult(
-          receipt({
-            status: "run_by_user",
-            run_id: outcome.report.runId,
-            verdict: outcome.report.gates.verdict,
-            headline: reportHeadline(outcome.report),
-            guidance:
-              "The user ran suites from the studio. Call describe to read the report, fix failures or record findings, then continue.",
-          }),
-        );
+        postResult(userRunReceipt(outcome.report));
       } finally {
         setBusy(false);
       }
@@ -396,6 +404,7 @@ function StudioPanes({ project }: { project: TestProject }) {
       projectId={project.id}
       postResult={postResult}
       onRun={(ids) => void onRun(ids)}
+      onStopRun={() => stopActiveRun(project.id, runInWorkspace)}
       busy={busy}
       canRun={Boolean(conversationUrl) || Boolean(conversation)}
       expanded={!isMobile && expanded}

@@ -14,7 +14,7 @@ import type {
   TestKind,
   TestReport,
 } from "./model";
-import { GATE_METRICS, passRate, round, worstPerf } from "./model";
+import { GATE_METRICS, hasResult, passRate, round, worstPerf } from "./model";
 
 export const DEFAULT_GATES: GateRule[] = [
   {
@@ -245,6 +245,12 @@ export function evaluateGates(
     results.every((r) => r.verdict === "not_measured")
   )
     verdict = "not_measured";
+  // Good numbers from part of the suites are not a pass: the run was stopped,
+  // its process died, or a suite ran out of time.
+  else if (
+    report.suites.some((s) => !hasResult(s.status) || s.status === "timeout")
+  )
+    verdict = "warned";
   return { verdict, results };
 }
 

@@ -26,9 +26,16 @@
 //
 // The mutation mode is a cheap proof that a suite detects bugs: it applies
 // small operator mutants to ONE source file (one at a time, the original is
-// always restored, even on crash), runs the suite after each, and records in
-// .neotest/runs/<run id>/mutation.json which mutants the suite killed
-// (non-zero exit code). Dependency-free: node: builtins only.
+// always restored: on a normal end, on a stop signal, and by the next start or
+// `--restore` after a kill -9 or a server restart), runs the suite after each,
+// and records in .neotest/runs/<run id>/mutation.json which mutants the suite
+// killed (non-zero exit code). Dependency-free: node: builtins only.
+//
+// Only one run or proof works in a checkout at a time (.neotest/lock): a suite
+// that runs while a proof has a mutant in place fails for no reason, and two
+// proofs that overlap save each other's mutant as "the original". A second one
+// waits. Every run writes a heartbeat file, which tells the studio, and the
+// next run, whether it is still alive.
 
 import { execFileSync, spawn } from "node:child_process";
 import {
@@ -38,6 +45,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   statSync,
   unlinkSync,
   writeFileSync,
@@ -59,6 +67,7 @@ export function parseArgs(argv) {
     maxMutants: 6,
     root: process.cwd(),
     retries: 0,
+    restore: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
@@ -74,6 +83,7 @@ export function parseArgs(argv) {
     else if (a === "--suite") args.suite = next();
     else if (a === "--max-mutants") args.maxMutants = Number(next()) || 6;
     else if (a === "--root") args.root = resolve(next());
+    else if (a === "--restore") args.restore = true;
     else if (a === "--retries") args.retries = Number(next()) || 0;
   }
   if (!args.run)
@@ -136,6 +146,171 @@ function gitInfo(root) {
   };
 }
 
+/* ── Alive, alone, and stoppable ──────────────────────────────────────── */
+
+export const HEARTBEAT_MS = 5000;
+/** A run whose heartbeat is older than this is gone. */
+export const HEARTBEAT_STALE_MS = 45000;
+
+const heartbeatPath = (root, runId) =>
+  join(root, ".neotest", "runs", runId, "heartbeat");
+const lockPath = (root) => join(root, ".neotest", "lock");
+const mutantPath = (root) => join(root, ".neotest", "mutant.json");
+
+/** Writes "<epoch seconds> <pid>" now and every few seconds until stopped. */
+export function startHeartbeat(root, runId) {
+  const path = heartbeatPath(root, runId);
+  mkdirSync(dirname(path), { recursive: true });
+  const beat = () => {
+    try {
+      writeFileSync(path, `${Math.floor(Date.now() / 1000)} ${process.pid}\n`);
+    } catch {
+      // a full disk must not end the run
+    }
+  };
+  beat();
+  const timer = setInterval(beat, HEARTBEAT_MS);
+  timer.unref();
+  return () => clearInterval(timer);
+}
+
+function processExists(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error?.code === "EPERM";
+  }
+}
+
+/** Beating and there: a fresh heartbeat alone can be that of a killed run. */
+function isAlive(root, runId) {
+  try {
+    const path = heartbeatPath(root, runId);
+    const pid = Number(readFileSync(path, "utf8").split(" ")[1]);
+    const age = Date.now() - statSync(path).mtimeMs;
+    return age < HEARTBEAT_STALE_MS && processExists(pid);
+  } catch {
+    return false;
+  }
+}
+
+function lockOwner(root) {
+  try {
+    return readFileSync(lockPath(root), "utf8").trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function lockAge(root) {
+  try {
+    return Date.now() - statSync(lockPath(root)).mtimeMs;
+  } catch {
+    return 0;
+  }
+}
+
+/** Waits for the checkout's turn. A lock whose owner stopped beating is void. */
+export async function acquireLock(root, runId, { pollMs = 1000, log } = {}) {
+  const path = lockPath(root);
+  mkdirSync(dirname(path), { recursive: true });
+  let told = false;
+  for (;;) {
+    try {
+      writeFileSync(path, `${runId}\n`, { flag: "wx" });
+      return;
+    } catch (error) {
+      if (error?.code !== "EEXIST") throw error;
+    }
+    const owner = lockOwner(root);
+    if (owner === runId) return;
+    // No name in it: its owner is about to write it, or died just then.
+    if (owner ? !isAlive(root, owner) : lockAge(root) > HEARTBEAT_MS) {
+      // Renamed first, so of two waiting runs only one removes this lock.
+      const taken = `${path}.${process.pid}`;
+      try {
+        renameSync(path, taken);
+        if ((readFileSync(taken, "utf8").trim() || null) === owner)
+          unlinkSync(taken);
+        // Somebody else took the void lock in between: it is theirs.
+        else renameSync(taken, path);
+      } catch {
+        // the other one was faster
+      }
+      continue;
+    }
+    if (!told && owner) {
+      log?.(`… waiting for ${owner} to finish`);
+      told = true;
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
+  }
+}
+
+export function releaseLock(root, runId) {
+  if (lockOwner(root) !== runId) return;
+  try {
+    unlinkSync(lockPath(root));
+  } catch {
+    // already gone
+  }
+}
+
+/**
+ * Puts back a source file that a killed proof left mutated. Only when the
+ * file still is that mutant: an edit made since then is never overwritten.
+ */
+export function restoreLeftoverMutant(root) {
+  let left;
+  try {
+    left = JSON.parse(readFileSync(mutantPath(root), "utf8"));
+  } catch {
+    return null;
+  }
+  let restored = null;
+  const target = resolve(root, String(left?.file ?? ""));
+  if (
+    typeof left?.original === "string" &&
+    existsSync(target) &&
+    readFileSync(target, "utf8") === left.mutant
+  ) {
+    writeFileSync(target, left.original);
+    restored = left.file;
+  }
+  try {
+    unlinkSync(mutantPath(root));
+  } catch {
+    // already gone
+  }
+  return restored;
+}
+
+/** Process groups to end when the harness itself is told to stop. */
+const liveGroups = new Set();
+/** Marks the record being written as stopped, so a studio sees it at once. */
+let closeRecord = () => {};
+
+function killGroup(pid, signal) {
+  try {
+    process.kill(process.platform === "win32" ? pid : -pid, signal);
+  } catch {
+    // already gone
+  }
+}
+
+/** On a stop signal: end the suites, tidy up, then exit. */
+function stopOnSignals(cleanUp) {
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) {
+    process.once(signal, () => {
+      for (const pid of liveGroups) killGroup(pid, "SIGKILL");
+      closeRecord();
+      cleanUp();
+      process.exit(143);
+    });
+  }
+}
+
 /**
  * Runs one shell command in its own process group; kills the whole group on
  * timeout. Resolves (never rejects) with exit code, duration and output tails.
@@ -153,6 +328,8 @@ export function runCommand(command, { cwd, env, timeoutSec, onOutput } = {}) {
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
     });
+    if (child.pid) liveGroups.add(child.pid);
+    child.once("close", () => liveGroups.delete(child.pid));
     const timer = setTimeout(
       () => {
         timedOut = true;
@@ -220,6 +397,8 @@ export function startSetup(command, { cwd, env, timeoutSec, onOutput } = {}) {
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
     });
+    if (child.pid) liveGroups.add(child.pid);
+    child.once("close", () => liveGroups.delete(child.pid));
     const capture = (d) => {
       output = tail(output + d.toString());
       onOutput?.(d.toString());
@@ -389,6 +568,8 @@ export async function runPlan({
   };
   const statusPath = join(runDir, "status.json");
   writeJson(statusPath, status);
+  closeRecord = () =>
+    writeJson(statusPath, { ...status, stopped: true, finishedAt: nowIso() });
   for (const suite of selected) {
     const entry = status.suites.find((s) => s.id === suite.id);
     entry.status = "running";
@@ -475,6 +656,7 @@ export async function runPlan({
   }
   status.finishedAt = nowIso();
   writeJson(statusPath, status);
+  closeRecord = () => {};
   return status;
 }
 
@@ -563,11 +745,23 @@ export async function mutateAndRun({
     mutants: [],
   };
   writeJson(outPath, record);
+  closeRecord = () =>
+    writeJson(outPath, { ...record, stopped: true, finishedAt: nowIso() });
   const cwd = resolve(root, suite.cwd ?? ".");
-  const restore = () => writeFileSync(target, original);
+  const restore = () => {
+    writeFileSync(target, original);
+    try {
+      unlinkSync(mutantPath(root));
+    } catch {
+      // no mutant in place
+    }
+  };
   process.on("exit", restore);
   try {
     for (const m of mutants) {
+      // Written before the mutant: whoever kills this process, the next
+      // start still knows what the file was (restoreLeftoverMutant).
+      writeJson(mutantPath(root), { file, original, mutant: m.source, runId });
       writeFileSync(target, m.source);
       log(`✂ ${file}:${m.line} ${m.from} → ${m.to}`);
       const result = await runCommand(suite.command, {
@@ -596,13 +790,33 @@ export async function mutateAndRun({
   }
   record.finishedAt = nowIso();
   writeJson(outPath, record);
+  closeRecord = () => {};
   return record;
 }
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const plan = readPlan(args.root, args.plan);
   const log = (line) => console.log(line);
+  if (args.restore) {
+    // A proof that is still working puts its own file back.
+    const owner = lockOwner(args.root);
+    const restored =
+      owner && isAlive(args.root, owner)
+        ? null
+        : restoreLeftoverMutant(args.root);
+    log(restored ? `restored ${restored}` : "nothing to restore");
+    return;
+  }
+  const plan = readPlan(args.root, args.plan);
+  startHeartbeat(args.root, args.run);
+  stopOnSignals(() => {
+    if (lockOwner(args.root) === args.run) restoreLeftoverMutant(args.root);
+    releaseLock(args.root, args.run);
+  });
+  await acquireLock(args.root, args.run, { log });
+  process.on("exit", () => releaseLock(args.root, args.run));
+  const restored = restoreLeftoverMutant(args.root);
+  if (restored) log(`↩ ${restored}: undid the change a stopped proof left`);
   if (args.mutate) {
     if (!args.suite) throw new Error("--mutate needs --suite <id>");
     const record = await mutateAndRun({

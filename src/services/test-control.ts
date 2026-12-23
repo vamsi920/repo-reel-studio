@@ -79,8 +79,11 @@ import {
   listSynthRunsInWorkspace,
   mutationCommand,
   readArtifact,
+  readHarnessLog,
+  restoreAfterProof,
   startMutation,
   startRun,
+  stopHarness,
   waitForMutation,
   waitForStatus,
   writePlan,
@@ -99,6 +102,7 @@ import {
 import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
+import { claimStudioCall } from "#/services/studio-call-claim";
 import { isRunnableSuite } from "#/lib/testing/command";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
@@ -513,9 +517,42 @@ export type RunOutcome =
         | "unknown_suites"
         | "install_failed"
         | "start_failed"
-        | "already_running";
+        | "already_running"
+        | "harness_stopped"
+        | "stopped_by_user"
+        | "timeout";
       detail?: string;
     };
+
+/**
+ * Jobs (runs and proofs) this page is following. The harness is a process in
+ * the workspace: it goes on when the page reloads, so a job belongs to
+ * whichever open page follows it, one at a time (see `followJob`).
+ */
+const followedJobs = new Set<string>();
+
+/**
+ * Follows a job as its only follower across the tabs of this browser. A
+ * second tab waits for the first; when that one closes, the second takes the
+ * job over, so a run is only ever lost when no page comes back at all.
+ */
+async function followJob<T>(jobId: string, work: () => Promise<T>): Promise<T> {
+  followedJobs.add(jobId);
+  try {
+    const locks =
+      typeof navigator === "undefined" ? undefined : navigator.locks;
+    if (!locks) return await work();
+    return (await locks.request(`neo-test-job-${jobId}`, work)) as T;
+  } finally {
+    followedJobs.delete(jobId);
+  }
+}
+
+interface FollowOptions {
+  runInWorkspace: RunInWorkspace;
+  now?: () => number;
+  poll?: DispatchContext["poll"];
+}
 
 /**
  * Executes suites with the harness and records the run. Shared by the
@@ -528,6 +565,8 @@ export async function executeRun(
     retries?: number;
     triggeredBy: TestReport["trigger"];
     runInWorkspace?: RunInWorkspace;
+    /** The agent call this run answers. */
+    actionId?: string;
     now?: () => number;
     poll?: DispatchContext["poll"];
   },
@@ -551,50 +590,83 @@ export async function executeRun(
   const nowMs = options.now ?? Date.now;
   const startedAt = new Date(nowMs()).toISOString();
   const runId = `run-${startedAt.replace(/[:.]/g, "-").slice(0, 19)}-${newTestId("x").slice(2, 6)}`;
-
-  if (!(await installHarness(run)))
-    return { ok: false, reason: "install_failed" };
-  if (!(await writePlan(run, project.plan)))
-    return { ok: false, reason: "install_failed", detail: "plan" };
-
-  const testRun: TestRun = {
+  // Recorded before the first await: two quick calls would both pass the
+  // check above and start two harnesses over the same files.
+  store.addRun(projectId, {
     id: runId,
     startedAt,
     status: "running",
     suiteIds: wanted,
     triggeredBy: options.triggeredBy,
+    actionId: options.actionId,
     progress: Object.fromEntries(wanted.map((id) => [id, "pending"])),
-  };
-  store.addRun(projectId, testRun);
-  store.setStatus(projectId, "running");
-  store.appendLog(projectId, {
-    id: newTestId("log"),
-    level: "info",
-    text: `Run ${runId}: ${wanted.length} ${wanted.length === 1 ? "suite" : "suites"} — ${harnessCommand(runId, options.suiteIds)}`,
-    at: startedAt,
   });
+  store.setStatus(projectId, "running");
 
-  const started = await startRun(
-    run,
-    runId,
-    options.suiteIds?.length ? wanted : undefined,
-  );
-  if (!started.ok) {
-    store.updateRun(projectId, runId, {
-      status: "failed",
-      error: started.error,
-      finishedAt: new Date(nowMs()).toISOString(),
+  return followJob(runId, async () => {
+    const notStarted = (
+      reason: "install_failed" | "start_failed",
+      detail?: string,
+    ): RunOutcome => {
+      store.updateRun(projectId, runId, {
+        status: "failed",
+        error: detail ?? reason,
+        finishedAt: new Date(nowMs()).toISOString(),
+      });
+      store.setStatus(projectId, "ready");
+      return { ok: false, reason, detail };
+    };
+    if (!(await installHarness(run))) return notStarted("install_failed");
+    if (!(await writePlan(run, project.plan)))
+      return notStarted("install_failed", "plan");
+    const only = options.suiteIds?.length ? wanted : undefined;
+    store.appendLog(projectId, {
+      id: newTestId("log"),
+      level: "info",
+      text: `Run ${runId}: ${wanted.length} ${wanted.length === 1 ? "suite" : "suites"} — ${harnessCommand(runId, only, options.retries)}`,
+      at: startedAt,
     });
-    store.setStatus(projectId, "ready");
-    return { ok: false, reason: "start_failed", detail: started.error };
-  }
+    const started = await startRun(run, runId, only, options.retries).catch(
+      (error: unknown) => ({
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      }),
+    );
+    if (!started.ok) return notStarted("start_failed", started.error);
+    return followRun(projectId, runId, {
+      runInWorkspace: run,
+      now: options.now,
+      poll: options.poll,
+    });
+  });
+}
 
-  const logged = new Set<string>();
-  const { status, timedOut } = await waitForStatus(run, runId, {
-    timeoutMs: options.poll?.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
+/** Watches a started run to its end and records what it measured. */
+async function followRun(
+  projectId: string,
+  runId: string,
+  options: FollowOptions,
+): Promise<RunOutcome> {
+  const { runInWorkspace: run } = options;
+  const nowMs = options.now ?? Date.now;
+  const project = useTestStudioStore.getState().projects[projectId];
+  const testRun = project?.runs.find((r) => r.id === runId);
+  if (!project || !testRun) return { ok: false, reason: "no_plan" };
+  const { startedAt, suiteIds: wanted } = testRun;
+  const timeoutMs = options.poll?.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS;
+
+  // A follower that takes over does not repeat the lines already logged.
+  const logged = new Set(
+    Object.entries(testRun.progress)
+      .filter(([, status]) => hasResult(status))
+      .map(([id]) => id),
+  );
+  const { status, timedOut, gone } = await waitForStatus(run, runId, {
+    timeoutMs,
     intervalMs: options.poll?.intervalMs,
     sleep: options.poll?.sleep,
     now: nowMs,
+    since: Date.parse(startedAt),
     onProgress: (s) => {
       useTestStudioStore.getState().updateRun(projectId, runId, {
         progress: Object.fromEntries(s.suites.map((x) => [x.id, x.status])),
@@ -613,6 +685,50 @@ export async function executeRun(
       }
     },
   });
+  // Nobody waits for it any more: left alone it would go on beside the next
+  // run, over the same files and ports.
+  if (timedOut) await stopHarness(run, runId);
+  const endedEarly = gone
+    ? "harness_stopped"
+    : status?.stopped
+      ? "stopped"
+      : undefined;
+  const minutes = Math.round(timeoutMs / 60000);
+  const earlyEnd = timedOut
+    ? `harness did not finish within ${minutes} minutes; partial results`
+    : endedEarly === "stopped"
+      ? "stopped before every suite had run; partial results"
+      : endedEarly
+        ? "the test process ended before every suite had run (was the server restarted?); partial results"
+        : null;
+
+  // Nothing finished, so there is nothing to report on.
+  if (earlyEnd && !status?.suites.some((s) => hasResult(s.status))) {
+    const detail = gone ? await readHarnessLog(run, runId) : undefined;
+    const at = new Date(nowMs()).toISOString();
+    const current = useTestStudioStore.getState();
+    current.updateRun(projectId, runId, {
+      status: timedOut ? "timeout" : "failed",
+      error: endedEarly,
+      finishedAt: at,
+    });
+    current.setStatus(projectId, "ready");
+    current.appendLog(projectId, {
+      id: newTestId("log"),
+      level: endedEarly === "stopped" ? "warn" : "error",
+      text: `Run ${runId}: ${earlyEnd.replace("; partial results", "; no results")}${detail ? ` — ${detail}` : ""}`,
+      at,
+    });
+    return {
+      ok: false,
+      reason: timedOut
+        ? "timeout"
+        : endedEarly === "stopped"
+          ? "stopped_by_user"
+          : "harness_stopped",
+      detail,
+    };
+  }
 
   // Parse what the harness collected (even on timeout, for finished suites).
   const artifactsBySuite: Record<string, ParsedArtifact[]> = {};
@@ -633,7 +749,10 @@ export async function executeRun(
     }
     artifactsBySuite[suite.id] = parsed;
   }
-  const finishedAt = new Date(nowMs()).toISOString();
+  const finishedAt =
+    status?.finishedAt && !timedOut
+      ? status.finishedAt
+      : new Date(nowMs()).toISOString();
   const fresh = useTestStudioStore.getState().projects[projectId] ?? project;
   const earlier = fresh.runs
     .filter((r) => r.id !== runId)
@@ -648,14 +767,11 @@ export async function executeRun(
     gates: fresh.gates,
     previous: earlier.at(-1),
     earlier,
-    trigger: options.triggeredBy,
+    trigger: testRun.triggeredBy,
     startedAt,
     finishedAt,
   });
-  if (timedOut)
-    report.warnings.unshift(
-      `harness did not finish within ${Math.round((options.poll?.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS) / 60000)} minutes; partial results`,
-    );
+  if (earlyEnd) report.warnings.unshift(earlyEnd);
   const written = await writeReportFiles(
     run,
     report,
@@ -665,7 +781,8 @@ export async function executeRun(
   if (written.length === 0)
     report.warnings.push("report files could not be written to the workspace");
   const updated = useTestStudioStore.getState().updateRun(projectId, runId, {
-    status: timedOut ? "timeout" : "done",
+    status: timedOut ? "timeout" : endedEarly ? "failed" : "done",
+    error: endedEarly,
     finishedAt,
     report,
     progress: Object.fromEntries(
@@ -679,10 +796,10 @@ export async function executeRun(
     level:
       report.gates.verdict === "failed"
         ? "error"
-        : report.gates.verdict === "warned"
+        : report.gates.verdict === "warned" || earlyEnd
           ? "warn"
           : "success",
-    text: reportHeadline(report),
+    text: `${reportHeadline(report)}${earlyEnd ? ` (${earlyEnd})` : ""}`,
     at: finishedAt,
   });
   return {
@@ -690,6 +807,68 @@ export async function executeRun(
     run: updated ?? { ...testRun, status: "done", report },
     report,
   };
+}
+
+const RUN_REFUSAL_GUIDANCE: Record<
+  Extract<RunOutcome, { ok: false }>["reason"],
+  string
+> = {
+  no_runtime:
+    "The studio cannot reach the workspace right now; try again in a few seconds.",
+  no_plan: "set_plan first (with at least one applicable suite).",
+  unknown_suites: "suite_ids must be ids from the plan (see describe).",
+  install_failed:
+    "The harness could not be written to the workspace; is the working directory writable and a git checkout?",
+  start_failed:
+    "The harness could not start. Is `node` available in the runtime?",
+  already_running: "A run is already in progress; wait for its receipt.",
+  harness_stopped:
+    "The test process ended before any suite finished: `node` is missing in the runtime, or the server restarted. Read detail, then run again.",
+  stopped_by_user:
+    "The user stopped this run. Do not start it again unasked: ask what to change (ask_choice), or continue with the suites they want.",
+  timeout:
+    "No suite finished in time. Give each suite a timeout_sec, make the slow one smaller, then run again.",
+};
+
+/** What the agent is told about a run it asked for. */
+function runReceiptPayload(outcome: RunOutcome): Record<string, unknown> {
+  if (!outcome.ok) {
+    return {
+      status: "rejected",
+      reason: outcome.reason,
+      detail: outcome.detail,
+      guidance: RUN_REFUSAL_GUIDANCE[outcome.reason],
+    };
+  }
+  return {
+    status: outcome.run.status === "done" ? "ok" : "partial",
+    ...summarizeReport(outcome.report),
+    report_md: REPORT_MD_PATH,
+    report_json: `${NEOTEST_DIR}/runs/${outcome.report.runId}/report.json`,
+    warnings: outcome.report.warnings.length
+      ? outcome.report.warnings.slice(0, 12)
+      : undefined,
+    guidance:
+      outcome.run.error === "stopped"
+        ? RUN_REFUSAL_GUIDANCE.stopped_by_user
+        : outcome.report.gates.verdict === "failed"
+          ? "Gates failed. Read the failures (and the suite stdout tails in status.json), fix tests or record_finding for real bugs, then run again."
+          : outcome.report.suites.some((s) => s.exitCodeOnly)
+            ? "Some suites produced no parseable results; add a JUnit/JSON reporter to their command so tests are counted."
+            : "Prove new tests with prove on the files they cover, record findings for bugs they exposed, then complete.",
+  };
+}
+
+/** What the agent is told about a run the user started from the workbench. */
+export function userRunReceipt(report: TestReport): string {
+  return receipt({
+    status: "run_by_user",
+    run_id: report.runId,
+    verdict: report.gates.verdict,
+    headline: reportHeadline(report),
+    guidance:
+      "The user ran suites from the studio. Call describe to read the report, fix failures or record findings, then continue.",
+  });
 }
 
 /** Ids of the triage card's options; the brief documents their meaning. */
@@ -846,6 +1025,8 @@ export type ProofOutcome =
         | "bad_file"
         | "start_failed"
         | "timeout"
+        | "harness_stopped"
+        | "already_proving"
         | "install_failed";
       detail?: string;
     };
@@ -857,6 +1038,8 @@ export async function executeProof(
     suiteId: string;
     maxMutants?: number;
     runInWorkspace?: RunInWorkspace;
+    /** The agent call this proof answers. */
+    actionId?: string;
     now?: () => number;
     poll?: DispatchContext["poll"];
   },
@@ -871,33 +1054,84 @@ export async function executeProof(
   if (!suite) return { ok: false, reason: "unknown_suite" };
   if (!SAFE_PATH.test(options.file) || options.file.includes(".."))
     return { ok: false, reason: "bad_file" };
-  if (!(await installHarness(run)) || !(await writePlan(run, project.plan)))
-    return { ok: false, reason: "install_failed" };
+  if (project.proof) return { ok: false, reason: "already_proving" };
   const nowMs = options.now ?? Date.now;
-  const runId = `prove-${new Date(nowMs()).toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${newTestId("x").slice(2, 6)}`;
-  store.appendLog(projectId, {
-    id: newTestId("log"),
-    level: "info",
-    text: `Proof ${runId}: ${mutationCommand(runId, options.file, options.suiteId, options.maxMutants)}`,
-    at: new Date(nowMs()).toISOString(),
+  const startedAt = new Date(nowMs()).toISOString();
+  const runId = `prove-${startedAt.replace(/[:.]/g, "-").slice(0, 19)}-${newTestId("x").slice(2, 6)}`;
+  store.setProof(projectId, {
+    id: runId,
+    file: options.file,
+    suiteId: options.suiteId,
+    startedAt,
+    actionId: options.actionId,
   });
-  const started = await startMutation(
-    run,
-    runId,
-    options.file,
-    options.suiteId,
-    options.maxMutants,
-  );
-  if (!started.ok)
-    return { ok: false, reason: "start_failed", detail: started.error };
-  const { record, timedOut } = await waitForMutation(run, runId, {
+  return followJob(runId, async () => {
+    try {
+      if (!(await installHarness(run)) || !(await writePlan(run, project.plan)))
+        return { ok: false, reason: "install_failed" };
+      store.appendLog(projectId, {
+        id: newTestId("log"),
+        level: "info",
+        text: `Proof ${runId}: ${mutationCommand(runId, options.file, options.suiteId, options.maxMutants)}`,
+        at: startedAt,
+      });
+      const started = await startMutation(
+        run,
+        runId,
+        options.file,
+        options.suiteId,
+        options.maxMutants,
+      ).catch((error: unknown) => ({
+        ok: false,
+        error: error instanceof Error ? error.message : String(error),
+      }));
+      if (!started.ok)
+        return { ok: false, reason: "start_failed", detail: started.error };
+      return await followProof(projectId, runId, {
+        runInWorkspace: run,
+        now: options.now,
+        poll: options.poll,
+      });
+    } finally {
+      useTestStudioStore.getState().setProof(projectId, null);
+    }
+  });
+}
+
+/** Watches a started proof to its end and adds it to the latest report. */
+async function followProof(
+  projectId: string,
+  runId: string,
+  options: FollowOptions,
+): Promise<ProofOutcome> {
+  const { runInWorkspace: run } = options;
+  const nowMs = options.now ?? Date.now;
+  const project = useTestStudioStore.getState().projects[projectId];
+  const proving = project?.proof;
+  if (!project || proving?.id !== runId)
+    return { ok: false, reason: "start_failed" };
+  const { file, suiteId } = proving;
+  const { record, timedOut, gone } = await waitForMutation(run, runId, {
     timeoutMs: options.poll?.timeoutMs,
     intervalMs: options.poll?.intervalMs,
     sleep: options.poll?.sleep,
     now: nowMs,
+    since: Date.parse(proving.startedAt),
   });
-  if (!record)
-    return { ok: false, reason: timedOut ? "timeout" : "start_failed" };
+  if (timedOut) await stopHarness(run, runId);
+  if (timedOut || gone || !record || record.stopped) {
+    // A mutant must never stay behind in the user's code.
+    await restoreAfterProof(run);
+    const detail = gone ? await readHarnessLog(run, runId) : undefined;
+    const reason = timedOut ? "timeout" : "harness_stopped";
+    useTestStudioStore.getState().appendLog(projectId, {
+      id: newTestId("log"),
+      level: "error",
+      text: `Proof ${runId}: ${timedOut ? "did not finish in time" : "ended before every mutant was tried"}${detail ? ` — ${detail}` : ""}`,
+      at: new Date(nowMs()).toISOString(),
+    });
+    return { ok: false, reason, detail };
+  }
   const summary = parseNeotestMutation(record);
   // Attach to the latest report so the gate and the trend see it.
   const fresh = useTestStudioStore.getState().projects[projectId];
@@ -906,8 +1140,8 @@ export async function executeProof(
     : undefined;
   if (fresh && last?.report) {
     const proof: MutationProof = {
-      file: options.file.replace(/^(?:\.\/)+/, ""),
-      suiteId: options.suiteId,
+      file: file.replace(/^(?:\.\/)+/, ""),
+      suiteId,
       runId,
       summary,
     };
@@ -925,10 +1159,11 @@ export async function executeProof(
       JSON.stringify(toCtrf(report, fresh.name), null, 2),
     );
   }
+  const suite = project.plan.find((s) => s.id === suiteId);
   useTestStudioStore.getState().appendLog(projectId, {
     id: newTestId("log"),
     level: summary.survived === 0 ? "success" : "warn",
-    text: `${options.file}: ${summary.killed}/${summary.total} mutants killed by ${suite.name}`,
+    text: `${file}: ${summary.killed}/${summary.total} mutants killed by ${suite?.name ?? suiteId}`,
     at: new Date(nowMs()).toISOString(),
   });
   return {
@@ -941,6 +1176,122 @@ export async function executeProof(
     })),
     runId,
   };
+}
+
+const PROOF_REFUSAL_GUIDANCE: Partial<
+  Record<Extract<ProofOutcome, { ok: false }>["reason"], string>
+> = {
+  already_proving:
+    "Another prove is still working; wait for its receipt, then prove the next file.",
+  harness_stopped:
+    "The proof ended before it was done (the server restarted, or node is missing). The file was put back. Call prove again.",
+  timeout:
+    "The proof took too long. Name a faster suite or a lower max_mutants and call prove again.",
+};
+
+/** What the agent is told about a proof it asked for. */
+function proofReceiptPayload(
+  outcome: ProofOutcome,
+  { file, suiteId }: { file: string; suiteId: string },
+): Record<string, unknown> {
+  if (!outcome.ok) {
+    return {
+      status: "rejected",
+      reason: outcome.reason,
+      detail: outcome.detail,
+      guidance: PROOF_REFUSAL_GUIDANCE[outcome.reason],
+      shape: COMMAND_SHAPES.prove,
+    };
+  }
+  return {
+    status: "ok",
+    file,
+    suite_id: suiteId,
+    killed: outcome.killed,
+    total: outcome.total,
+    survivors: outcome.survivors,
+    guidance:
+      outcome.total === 0
+        ? "No mutable operators found in that file; pick a file with conditions or arithmetic."
+        : outcome.survivors.length
+          ? "Survivors are behaviour the suite does not check. Add assertions for those lines, run, and prove again."
+          : "Every mutant was killed: the suite detects changes in this file.",
+  };
+}
+
+/* ── Picking a job up again ────────────────────────────────────────────── */
+
+/**
+ * Follows the run and the proof that were working when the page went away
+ * (reload, closed tab, another tab closed). The harness does not notice a
+ * reload, so its results are read as if the page had been there, and the
+ * agent gets the receipt it still waits for. A run used to be written off as
+ * "interrupted" here: its results were lost and the agent waited for good.
+ *
+ * @spec NT-003 — Harness
+ */
+export async function resumeTestJobs(
+  projectId: string,
+  context: Omit<DispatchContext, "actionId" | "actionAt">,
+): Promise<void> {
+  const { runInWorkspace, postResult } = context;
+  if (!runInWorkspace) return;
+  const nowMs = context.now ?? Date.now;
+  const options = { runInWorkspace, now: context.now, poll: context.poll };
+  const current = () => useTestStudioStore.getState().projects[projectId];
+  const project = current();
+  if (!project) return;
+  /** Late news about an old job must not wake a long-idle agent (BF-279). */
+  const isNews = (finishedAt: string | undefined) =>
+    isFreshAction(finishedAt, nowMs(), NO_PROJECT_REPLY_MAX_AGE_MS);
+
+  const jobs: Promise<unknown>[] = [];
+  for (const { id } of project.runs.filter((r) => r.status === "running")) {
+    if (followedJobs.has(id)) continue;
+    jobs.push(
+      followJob(id, async () => {
+        // The tab that had it may have finished it while this one waited.
+        await useTestStudioStore.persist?.rehydrate();
+        const run = current()?.runs.find((r) => r.id === id);
+        if (run?.status !== "running") return;
+        const outcome = await followRun(projectId, id, options);
+        const ended = current()?.runs.find((r) => r.id === id);
+        if (!isNews(ended?.finishedAt)) return;
+        if (run.triggeredBy === "agent") {
+          postResult(
+            receipt(withActionId(runReceiptPayload(outcome), run.actionId)),
+          );
+        } else if (outcome.ok) postResult(userRunReceipt(outcome.report));
+      }),
+    );
+  }
+  const { proof } = project;
+  if (proof && !followedJobs.has(proof.id)) {
+    jobs.push(
+      followJob(proof.id, async () => {
+        await useTestStudioStore.persist?.rehydrate();
+        if (current()?.proof?.id !== proof.id) return;
+        const outcome = await followProof(projectId, proof.id, options).finally(
+          () => useTestStudioStore.getState().setProof(projectId, null),
+        );
+        const waited = isFreshAction(
+          proof.startedAt,
+          nowMs(),
+          DEFAULT_RUN_TIMEOUT_MS + NO_PROJECT_REPLY_MAX_AGE_MS,
+        );
+        if (waited)
+          postResult(
+            receipt(
+              withActionId(proofReceiptPayload(outcome, proof), proof.actionId),
+            ),
+          );
+      }),
+    );
+  }
+  // Left behind by a version that did not record which run it was.
+  if (jobs.length === 0 && project.status === "running" && !followedJobs.size)
+    useTestStudioStore.getState().setStatus(projectId, "ready");
+  await Promise.all(jobs);
 }
 
 /**
@@ -996,6 +1347,7 @@ export function completionBlockers(project: TestProject): string[] {
   }
   if (project.runs.some((r) => r.status === "running"))
     missing.push("run_in_progress");
+  if (project.proof) missing.push("prove_in_progress");
   if (project.questions.some((q) => q.status === "open"))
     missing.push("open_questions");
   return missing;
@@ -1053,12 +1405,40 @@ export function shouldContinueMidPlan({
   if (!agentIdle || idleAt === null || nudgedForIdleAt === idleAt) return false;
   if (nudgesWithoutProgress >= MID_PLAN_MAX_NUDGES) return false;
   if (project.status === "done" || project.status === "failed") return false;
-  if (project.runs.some((r) => r.status === "running")) return false;
+  if (project.runs.some((r) => r.status === "running") || project.proof)
+    return false;
+  // The user stopped the last run: going on is theirs to decide.
+  if (project.runs.at(-1)?.error === "stopped") return false;
   // Nothing blocks complete and the summary is filed: the agent is done.
   if (completionBlockers(project).length === 0 && project.report) return false;
   if (project.questions.some((q) => q.status === "open")) return false;
   if (handsTurnToUser(lastAgentText)) return false;
   return true;
+}
+
+/**
+ * Whether the project still has work in it that nothing is doing or waiting
+ * for: the case in which a stopped agent needs a push from the user.
+ */
+export function workIsLeft(project: TestProject): boolean {
+  return (
+    project.status !== "done" &&
+    project.status !== "failed" &&
+    !project.proof &&
+    !project.runs.some((r) => r.status === "running") &&
+    !project.questions.some((q) => q.status === "open")
+  );
+}
+
+/** Stops the run that is working now; its follower records what it has. */
+export async function stopActiveRun(
+  projectId: string,
+  runInWorkspace: RunInWorkspace,
+): Promise<boolean> {
+  const active = useTestStudioStore
+    .getState()
+    .projects[projectId]?.runs.find((r) => r.status === "running");
+  return active ? stopHarness(runInWorkspace, active.id) : false;
 }
 
 /* ── Replay ────────────────────────────────────────────────────────────── */
@@ -1532,7 +1912,28 @@ async function resolveRuntime(
 
 /* ── Dispatcher ────────────────────────────────────────────────────────── */
 
-export async function handleTestControlAction(
+/**
+ * Answers one call of the agent: in one tab only, and always with a receipt.
+ * Without one the agent waits for good.
+ */
+export function handleTestControlAction(
+  action: TestControlAction,
+  context: DispatchContext,
+): Promise<void> {
+  return claimStudioCall(context.actionId, () =>
+    answerTestControlAction(action, context).catch((error: unknown) => {
+      if (action.command === "log") return;
+      postReceipt(context, {
+        status: "rejected",
+        reason: "studio_error",
+        detail: error instanceof Error ? error.message : String(error),
+        guidance: `The studio could not finish this ${action.command} call. Call it once more; if it fails again, tell the user what the detail says.`,
+      });
+    }),
+  );
+}
+
+async function answerTestControlAction(
   action: TestControlAction,
   context: DispatchContext,
 ): Promise<void> {
@@ -1812,46 +2213,12 @@ export async function handleTestControlAction(
         suiteIds: suiteIds.length ? suiteIds : undefined,
         retries: Math.min(2, Math.max(0, num(payload.retries) ?? 0)),
         triggeredBy: "agent",
+        actionId: context.actionId,
         runInWorkspace: context.runInWorkspace,
         now: context.now,
         poll: context.poll,
       });
-      if (!outcome.ok) {
-        const guidance: Record<typeof outcome.reason, string> = {
-          no_runtime:
-            "The studio cannot reach the workspace right now; try again in a few seconds.",
-          no_plan: "set_plan first (with at least one applicable suite).",
-          unknown_suites: "suite_ids must be ids from the plan (see describe).",
-          install_failed:
-            "The harness could not be written to the workspace; is the working directory writable and a git checkout?",
-          start_failed:
-            "The harness could not start. Is `node` available in the runtime?",
-          already_running:
-            "A run is already in progress; wait for its receipt.",
-        };
-        postReceipt(context, {
-          status: "rejected",
-          reason: outcome.reason,
-          detail: outcome.detail,
-          guidance: guidance[outcome.reason],
-        });
-        return;
-      }
-      postReceipt(context, {
-        status: outcome.run.status === "timeout" ? "partial" : "ok",
-        ...summarizeReport(outcome.report),
-        report_md: REPORT_MD_PATH,
-        report_json: `${NEOTEST_DIR}/runs/${outcome.report.runId}/report.json`,
-        warnings: outcome.report.warnings.length
-          ? outcome.report.warnings.slice(0, 12)
-          : undefined,
-        guidance:
-          outcome.report.gates.verdict === "failed"
-            ? "Gates failed. Read the failures (and the suite stdout tails in status.json), fix tests or record_finding for real bugs, then run again."
-            : outcome.report.suites.some((s) => s.exitCodeOnly)
-              ? "Some suites produced no parseable results; add a JUnit/JSON reporter to their command so tests are counted."
-              : "Prove new tests with prove on the files they cover, record findings for bugs they exposed, then complete.",
-      });
+      postReceipt(context, runReceiptPayload(outcome));
       return;
     }
 
@@ -1870,33 +2237,12 @@ export async function handleTestControlAction(
         file,
         suiteId,
         maxMutants: Math.min(12, Math.max(1, num(payload.max_mutants) ?? 6)),
+        actionId: context.actionId,
         runInWorkspace: context.runInWorkspace,
         now: context.now,
         poll: context.poll,
       });
-      if (!outcome.ok) {
-        postReceipt(context, {
-          status: "rejected",
-          reason: outcome.reason,
-          detail: outcome.detail,
-          shape: COMMAND_SHAPES.prove,
-        });
-        return;
-      }
-      postReceipt(context, {
-        status: "ok",
-        file,
-        suite_id: suiteId,
-        killed: outcome.killed,
-        total: outcome.total,
-        survivors: outcome.survivors,
-        guidance:
-          outcome.total === 0
-            ? "No mutable operators found in that file; pick a file with conditions or arithmetic."
-            : outcome.survivors.length
-              ? "Survivors are behaviour the suite does not check. Add assertions for those lines, run, and prove again."
-              : "Every mutant was killed: the suite detects changes in this file.",
-      });
+      postReceipt(context, proofReceiptPayload(outcome, { file, suiteId }));
       return;
     }
 

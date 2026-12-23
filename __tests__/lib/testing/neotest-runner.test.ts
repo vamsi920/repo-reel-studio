@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 // The harness Neo Test installs into project workspaces.
 import {
@@ -247,4 +248,110 @@ createServer((_, res) => res.end("ok")).listen(Number(process.env.PORT));
     ]);
     expect(expandResultPath(root, "reports/none-*.xml")).toEqual([]);
   });
+});
+
+/* Two studio tabs, a reload or a server restart leave more than one harness
+ * process, or a dead one, in the same checkout. These run it as the studio
+ * does: as a process of its own. */
+describe("harness processes sharing one checkout", () => {
+  const HARNESS = resolve("src/lib/testing/neotest-runner.mjs");
+
+  function start(root: string, args: string[]) {
+    const child = spawn("node", [HARNESS, "--root", root, ...args], {
+      stdio: "ignore",
+    });
+    const ended = new Promise<number | null>((done) => {
+      child.on("exit", (code) => done(code));
+    });
+    return { child, ended };
+  }
+
+  const prove = (root: string, runId: string) =>
+    start(root, [
+      ...["--plan", ".neotest/plan.json", "--run", runId],
+      ...["--mutate", "src/math.mjs", "--suite", "unit"],
+    ]);
+
+  /** The sample project, with a suite slow enough to be caught in the act. */
+  function slowProject() {
+    const { root, plan } = project();
+    plan.suites[0].command = "sleep 0.4; node test.mjs";
+    writeFileSync(join(root, ".neotest/plan.json"), JSON.stringify(plan));
+    const source = join(root, "src/math.mjs");
+    return { root, source, original: readFileSync(source, "utf8") };
+  }
+
+  async function until(check: () => boolean) {
+    for (let i = 0; i < 400; i += 1) {
+      if (check()) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error("never happened");
+  }
+
+  const mutationOf = (root: string, runId: string) =>
+    JSON.parse(
+      readFileSync(join(root, `.neotest/runs/${runId}/mutation.json`), "utf8"),
+    ) as HarnessMutation;
+
+  it("two proofs started together wait for each other: right scores, source untouched", async () => {
+    const { root, source, original } = slowProject();
+    const proofs = [prove(root, "p1"), prove(root, "p2")];
+    await Promise.all(proofs.map((p) => p.ended));
+
+    expect(readFileSync(source, "utf8")).toBe(original);
+    for (const id of ["p1", "p2"]) {
+      const { mutants } = mutationOf(root, id);
+      expect(mutants.length).toBeGreaterThan(0);
+      expect(mutants.every((m) => m.from !== m.to)).toBe(true);
+    }
+    expect(mutationOf(root, "p1").mutants.map((m) => m.killed)).toEqual(
+      mutationOf(root, "p2").mutants.map((m) => m.killed),
+    );
+  }, 60_000);
+
+  it("a run started during a proof does not test the mutated code", async () => {
+    const { root, source, original } = slowProject();
+    const proof = prove(root, "p1");
+    await until(() => readFileSync(source, "utf8") !== original);
+    const run = start(root, [
+      ...["--plan", ".neotest/plan.json", "--run", "r1", "--suites", "unit"],
+    ]);
+    expect(await run.ended).toBe(0);
+    await proof.ended;
+  }, 60_000);
+
+  it("told to stop during a proof, it puts the source back and says it stopped", async () => {
+    const { root, source, original } = slowProject();
+    const proof = prove(root, "p1");
+    await until(() => readFileSync(source, "utf8") !== original);
+    proof.child.kill("SIGTERM");
+    await proof.ended;
+
+    expect(readFileSync(source, "utf8")).toBe(original);
+    expect(mutationOf(root, "p1")).toMatchObject({
+      stopped: true,
+      finishedAt: expect.any(String),
+    });
+  }, 60_000);
+
+  it("killed outright during a proof, --restore puts the source back; an edit made since is left alone", async () => {
+    const { root, source, original } = slowProject();
+    const killMidProof = async (runId: string) => {
+      const proof = prove(root, runId);
+      await until(() => readFileSync(source, "utf8") !== original);
+      proof.child.kill("SIGKILL");
+      await proof.ended;
+      expect(readFileSync(source, "utf8")).not.toBe(original);
+    };
+
+    await killMidProof("p1");
+    await start(root, ["--restore"]).ended;
+    expect(readFileSync(source, "utf8")).toBe(original);
+
+    await killMidProof("p2");
+    writeFileSync(source, "export const edited = true;\n");
+    await start(root, ["--restore"]).ended;
+    expect(readFileSync(source, "utf8")).toBe("export const edited = true;\n");
+  }, 60_000);
 });

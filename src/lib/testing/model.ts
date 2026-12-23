@@ -246,6 +246,8 @@ export interface HarnessSuite {
   startedAt?: string;
   finishedAt?: string;
   durationMs?: number;
+  /** Extra attempts it took; the last one decided the status. */
+  retries?: number;
   stdoutTail?: string;
   stderrTail?: string;
   artifacts: {
@@ -267,6 +269,8 @@ export interface HarnessStatus {
   /** Hash of the working tree the run saw (tracked + untracked). */
   treeHash?: string;
   node?: string;
+  /** Told to stop before every suite had run. */
+  stopped?: boolean;
   suites: HarnessSuite[];
 }
 
@@ -298,6 +302,8 @@ export interface HarnessMutation {
   file: string;
   startedAt: string;
   finishedAt?: string;
+  /** Told to stop before every mutant was tried. */
+  stopped?: boolean;
   mutants: HarnessMutant[];
 }
 

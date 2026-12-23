@@ -9,7 +9,8 @@ import {
   useTestStudioStore,
   type TestProject,
 } from "#/stores/test-studio-store";
-import type { PostResultFn } from "#/services/test-control";
+import { workIsLeft, type PostResultFn } from "#/services/test-control";
+import { StudioStoppedNotice } from "#/components/features/studio/studio-stopped-notice";
 import { ChoiceCard, FindingsCard, LiveCard, ReportCard } from "./cards";
 import { PlanCard, StackCard } from "./plan-card";
 import { ResultsCard } from "./results-card";
@@ -54,6 +55,7 @@ export function TestWorkbench({
   projectId,
   postResult,
   onRun,
+  onStopRun,
   busy,
   canRun,
   expanded = false,
@@ -64,6 +66,8 @@ export function TestWorkbench({
   projectId: string;
   postResult: PostResultFn;
   onRun: (suiteIds?: string[]) => void;
+  /** Ends the run that is working; its finished suites are kept. */
+  onStopRun?: () => Promise<boolean>;
   busy: boolean;
   canRun: boolean;
   expanded?: boolean;
@@ -142,7 +146,13 @@ export function TestWorkbench({
     {
       key: "plan",
       node: (
-        <PlanCard project={project} busy={busy} canRun={canRun} onRun={onRun} />
+        <PlanCard
+          project={project}
+          busy={busy}
+          canRun={canRun}
+          onRun={onRun}
+          onStopRun={onStopRun}
+        />
       ),
     },
     { key: "gates", node: <GatesCard project={project} report={report} /> },
@@ -221,6 +231,10 @@ export function TestWorkbench({
           expanded && "mx-auto w-full max-w-5xl",
         )}
       >
+        <StudioStoppedNotice
+          conversationId={project.conversationId}
+          unfinished={workIsLeft(project)}
+        />
         {cards.map((card) => (
           <div key={card.key} data-card-key={card.key}>
             {card.node}

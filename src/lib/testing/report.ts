@@ -297,13 +297,41 @@ export function ownResults(report: TestReport): TestReport {
       suites.some((s) => s.id === p.suiteId),
     ),
     flaky: report.flaky.filter((f) =>
-      suites.some((s) => s.cases.some((c) => c.id === f.id)),
+      suites.some(
+        (s) =>
+          f.id === retriedCaseId(s.id) || s.cases.some((c) => c.id === f.id),
+      ),
     ),
     ...combineSuites(suites),
   };
   own.counts.flaky = own.flaky.length;
   own.mutation = mutationOf(own);
   return own;
+}
+
+/** Stands for a whole suite in the flaky list: the retry reruns all of it. */
+const retriedCaseId = (suiteId: string) => `retried:${suiteId}`;
+
+/** Suites that failed and then passed without any change to the code. */
+function flakyFromRetries(
+  plan: SuitePlan[],
+  suites: SuiteResult[],
+  status: HarnessStatus | null,
+): TestCase[] {
+  return suites.flatMap((suite) => {
+    const retries = status?.suites.find((s) => s.id === suite.id)?.retries ?? 0;
+    if (suite.carriedFrom || retries === 0 || suite.status !== "passed")
+      return [];
+    return [
+      {
+        id: retriedCaseId(suite.id),
+        name: plan.find((p) => p.id === suite.id)?.name ?? suite.id,
+        status: "flaky" as const,
+        retries,
+        message: `failed, then passed on attempt ${retries + 1} with no change to the code`,
+      },
+    ];
+  });
 }
 
 /** What the suites of a report add up to. */
@@ -342,8 +370,10 @@ function carry(
           stdoutTail: undefined,
           stderrTail: undefined,
         },
-        flaky: report.flaky.filter((f) =>
-          found.cases.some((c) => c.id === f.id),
+        flaky: report.flaky.filter(
+          (f) =>
+            f.id === retriedCaseId(found.id) ||
+            found.cases.some((c) => c.id === f.id),
         ),
       };
     }
@@ -463,7 +493,10 @@ export function buildReport(input: BuildReportInput): TestReport {
   // newest one already includes the others.
   report.mutation =
     mutationOf(report) ?? sameCode.flatMap((r) => r.mutation ?? []).at(-1);
-  report.flaky = flakyAcrossRuns(report, input.previous);
+  report.flaky = [
+    ...flakyAcrossRuns(report, input.previous),
+    ...flakyFromRetries(input.plan, suites, input.status),
+  ];
   report.flaky.push(
     ...carriedFlaky.filter((c) => !report.flaky.some((f) => f.id === c.id)),
   );
@@ -652,7 +685,7 @@ export function reportMarkdown(
 /** One-line verdict for lists and receipts. */
 export function reportHeadline(report: TestReport): string {
   const kinds = TEST_KINDS.filter((k) =>
-    report.suites.some((s) => s.kind === k),
+    report.suites.some((s) => s.kind === k && hasResult(s.status)),
   ).map((k) => KIND_LABELS[k]);
   return `${verdictWord[report.gates.verdict]} · ${report.counts.passed}/${report.counts.total - report.counts.skipped} tests passed${report.coverage?.lines.pct !== undefined ? ` · ${pct(report.coverage.lines.pct)} lines` : ""}${kinds.length ? ` · ${kinds.join(", ")}` : ""}`;
 }

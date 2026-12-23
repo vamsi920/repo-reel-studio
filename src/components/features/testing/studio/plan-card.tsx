@@ -7,6 +7,7 @@ import {
   Loader2,
   Play,
   Server,
+  Square,
 } from "lucide-react";
 import { I18nKey } from "#/i18n/declaration";
 import { cn } from "#/utils/utils";
@@ -217,15 +218,28 @@ export function PlanCard({
   busy,
   canRun,
   onRun,
+  onStopRun,
 }: {
   project: TestProject;
   busy: boolean;
   /** False without a runtime: the buttons are hidden, not disabled. */
   canRun: boolean;
   onRun: (suiteIds?: string[]) => void;
+  /** Ends the run that is working; its finished suites are kept. */
+  onStopRun?: () => Promise<boolean>;
 }) {
   const { t } = useTranslation("openhands");
+  const [stopping, setStopping] = React.useState(false);
   const running = project.runs.find((r) => r.status === "running");
+  const endedEarly = project.runs.at(-1)?.error === "harness_stopped";
+  const stop = async () => {
+    setStopping(true);
+    try {
+      await onStopRun?.();
+    } finally {
+      setStopping(false);
+    }
+  };
   const byKind = TEST_KINDS.map((kind) => ({
     kind,
     suites: project.plan.filter((s) => s.kind === kind),
@@ -243,6 +257,17 @@ export function PlanCard({
         <span className="ame-eyebrow flex items-center gap-1">
           <Boxes size={12} aria-hidden /> {t(I18nKey.TESTING$PLAN_TITLE)}
         </span>
+        {canRun && running && onStopRun ? (
+          <button
+            type="button"
+            data-testid="testing-stop-run"
+            disabled={stopping}
+            onClick={() => void stop()}
+            className="ame-btn-secondary ame-btn-xs ml-auto"
+          >
+            <Square size={12} aria-hidden /> {t(I18nKey.TESTING$STOP_RUN)}
+          </button>
+        ) : null}
         {canRun && applicable.length ? (
           <button
             type="button"
@@ -260,6 +285,15 @@ export function PlanCard({
           </button>
         ) : null}
       </div>
+      {endedEarly ? (
+        <p
+          role="status"
+          data-testid="testing-run-ended-early"
+          className="text-sm text-[var(--warning-600,#b45309)]"
+        >
+          {t(I18nKey.TESTING$RUN_ENDED_EARLY)}
+        </p>
+      ) : null}
       {project.plan.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">
           {t(I18nKey.TESTING$PLAN_EMPTY)}

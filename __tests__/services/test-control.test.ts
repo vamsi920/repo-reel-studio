@@ -9,9 +9,12 @@ import {
   openFailureTriage,
   syncProjectKt,
   replayMissedTestCommands,
+  resumeTestJobs,
   shouldAutoContinue,
   shouldContinueMidPlan,
+  stopActiveRun,
   withNextStep,
+  workIsLeft,
 } from "#/services/test-control";
 import { TEST_RESULT_PREFIX } from "#/constants/test-control";
 import { isTestReceiptEvent } from "#/utils/test-receipt";
@@ -63,6 +66,7 @@ function parseReceipt(message: string): Record<string, unknown> {
   return JSON.parse(message.slice(TEST_RESULT_PREFIX.length));
 }
 
+const GREEN = `<testsuites><testsuite name="s"><testcase name="ok" classname="s"/></testsuite></testsuites>`;
 const JUNIT = `<testsuites><testsuite name="s"><testcase name="a" classname="s"/><testcase name="b" classname="s"><failure message="nope">nope</failure></testcase></testsuite></testsuites>`;
 
 /**
@@ -77,6 +81,8 @@ interface FakeOptions {
   treeHash?: string;
   /** Suites the harness never got to: the run then never finishes. */
   unfinished?: Record<string, "pending" | "running">;
+  /** Seconds since the harness last gave a sign of life (default: just now). */
+  silentFor?: number;
   /** Killed or not, per mutant of the next proof. */
   mutants?: boolean[];
 }
@@ -194,6 +200,10 @@ function fakeWorkspace(options: FakeOptions = {}) {
       };
       return { exit_code: 0, stdout: "started" };
     }
+    if (command.includes("/heartbeat") && command.includes("date +%s"))
+      return { exit_code: 0, stdout: `${options.silentFor ?? 0}\n` };
+    if (command.includes("kill -TERM"))
+      return { exit_code: 0, stdout: "stopped\n" };
     const write = command.match(/base64 -d >>? '?([^' ]+)'?$/);
     if (write) {
       if (!written.includes(write[1])) written.push(write[1]);
@@ -979,7 +989,6 @@ describe("live log of a run", () => {
 });
 
 describe("a run of some suites reports on the whole project", () => {
-  const GREEN = `<testsuites><testsuite name="s"><testcase name="ok" classname="s"/></testsuite></testsuites>`;
   const CLEAN_AUDIT = JSON.stringify({ vulnerabilities: {}, metadata: {} });
   const CRITICAL_AUDIT = JSON.stringify({
     vulnerabilities: { lodash: { severity: "critical", via: [] } },
@@ -1555,5 +1564,266 @@ describe("mount-time replay of an old conversation (BF-279)", () => {
     expect(parseReceipt(postResult.mock.calls[0][0] as string).status).toBe(
       "ok",
     );
+  });
+});
+
+/* The harness is a process in the workspace: it does not notice that the page
+ * was reloaded. The studio used to write such a run off as "interrupted": its
+ * results were lost and the agent waited for its receipt for good. */
+describe("picking up a run or proof after a reload", () => {
+  let projectId = "";
+  const stored = () => useTestStudioStore.getState().projects[projectId];
+  const NOW = Date.parse("2026-10-30T10:01:05Z");
+
+  beforeEach(async () => {
+    projectId = seedProject();
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+  });
+
+  /** The page that started the job is gone; only the store and disk remain. */
+  async function startAndLeave(
+    fake: ReturnType<typeof fakeWorkspace>,
+    kind: "run" | "prove",
+    actionId = "call-1",
+  ) {
+    const id = kind === "run" ? "run-left" : "prove-left";
+    await fake.run(
+      `(nohup node .neotest/run.mjs --run ${id}${kind === "prove" ? " --mutate src/a.ts" : ""} &)`,
+    );
+    const store = useTestStudioStore.getState();
+    const startedAt = "2026-10-30T10:00:00Z";
+    if (kind === "prove")
+      store.setProof(projectId, {
+        id,
+        file: "src/a.ts",
+        suiteId: "unit",
+        startedAt,
+        actionId,
+      });
+    else {
+      store.addRun(projectId, {
+        id,
+        startedAt,
+        status: "running",
+        suiteIds: ["unit", "api"],
+        triggeredBy: "agent",
+        actionId,
+        progress: {},
+      });
+      store.setStatus(projectId, "running");
+    }
+  }
+
+  async function reopen(run: RunInWorkspace, now = () => NOW) {
+    const postResult = vi.fn();
+    await resumeTestJobs(projectId, {
+      postResult,
+      conversationId: CONVERSATION,
+      runInWorkspace: run,
+      now,
+      poll: POLL,
+    });
+    return postResult.mock.calls.map((c) => parseReceipt(c[0] as string));
+  }
+
+  it("records the results of a run that went on without the page, and answers the agent's call", async () => {
+    const fake = fakeWorkspace({ junit: GREEN });
+    await startAndLeave(fake, "run");
+
+    const receipts = await reopen(fake.run);
+
+    expect(stored().runs[0]).toMatchObject({ status: "done" });
+    expect(stored().runs[0].report?.counts.passed).toBeGreaterThan(0);
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0]).toMatchObject({ status: "ok", action_id: "call-1" });
+  });
+
+  it("follows a job once, however often the page asks", async () => {
+    const fake = fakeWorkspace({ junit: GREEN });
+    await startAndLeave(fake, "run");
+    const receipts = await Promise.all([reopen(fake.run), reopen(fake.run)]);
+    expect(receipts.flat()).toHaveLength(1);
+  });
+
+  it("keeps the results of an old run but does not wake the agent for it (BF-279)", async () => {
+    const fake = fakeWorkspace({ junit: GREEN });
+    await startAndLeave(fake, "run");
+    const receipts = await reopen(fake.run, () => NOW + 24 * 3600_000);
+    expect(stored().runs[0].status).toBe("done");
+    expect(receipts).toEqual([]);
+  });
+
+  it("finishes a proof the page left, and frees the studio for the next one", async () => {
+    const fake = fakeWorkspace({ junit: GREEN, mutants: [true, true] });
+    await startAndLeave(fake, "prove");
+    const receipts = await reopen(fake.run);
+    expect(stored().proof).toBeNull();
+    expect(receipts).toEqual([
+      expect.objectContaining({
+        status: "ok",
+        killed: 2,
+        total: 2,
+        action_id: "call-1",
+      }),
+    ]);
+  });
+
+  /** A clock that moves with every look, as the real one does. */
+  function ticking() {
+    let now = NOW;
+    return () => {
+      now += 1000;
+      return now;
+    };
+  }
+
+  it("a harness that died ends the run within a minute or two, with the finished suites kept", async () => {
+    const fake = fakeWorkspace({
+      junit: GREEN,
+      unfinished: { api: "running" },
+      silentFor: 300,
+    });
+    await startAndLeave(fake, "run");
+    const postResult = vi.fn();
+    await resumeTestJobs(projectId, {
+      postResult,
+      conversationId: CONVERSATION,
+      runInWorkspace: fake.run,
+      now: ticking(),
+      poll: { ...POLL, timeoutMs: 45 * 60_000 },
+    });
+    const [ended] = stored().runs;
+    expect(ended).toMatchObject({ status: "failed", error: "harness_stopped" });
+    expect(ended.report?.suites[0]).toMatchObject({
+      id: "unit",
+      status: "passed",
+    });
+    expect(ended.report?.kindsNotRun).toContain("api");
+    expect(stored().status).not.toBe("running");
+    expect(parseReceipt(postResult.mock.calls[0][0])).toMatchObject({
+      status: "partial",
+      action_id: "call-1",
+    });
+  });
+
+  it("a dead proof puts the user's file back", async () => {
+    const fake = fakeWorkspace({ silentFor: 300 });
+    await startAndLeave(fake, "prove");
+    const run: RunInWorkspace = async (command) =>
+      command.includes("mutation.json")
+        ? { exit_code: 0, stdout: "" }
+        : fake.run(command);
+    const postResult = vi.fn();
+    await resumeTestJobs(projectId, {
+      postResult,
+      conversationId: CONVERSATION,
+      runInWorkspace: run,
+      now: ticking(),
+      poll: { ...POLL, timeoutMs: 45 * 60_000 },
+    });
+    expect(fake.commands).toContain("node .neotest/run.mjs --restore");
+    expect(parseReceipt(postResult.mock.calls[0][0])).toMatchObject({
+      status: "rejected",
+      reason: "harness_stopped",
+    });
+    expect(stored().proof).toBeNull();
+  });
+
+  it("a run that takes too long is ended in the workspace too", async () => {
+    const fake = fakeWorkspace({ unfinished: { unit: "running" } });
+    let now = NOW;
+    await executeRun(projectId, {
+      triggeredBy: "user",
+      runInWorkspace: fake.run,
+      now: () => {
+        now += 1000;
+        return now;
+      },
+      poll: POLL,
+    });
+    expect(stored().runs.at(-1)?.status).toBe("timeout");
+    expect(fake.commands.some((c) => c.includes("kill -TERM"))).toBe(true);
+  });
+
+  it("stops the active run on request, and only when there is one", async () => {
+    const fake = fakeWorkspace();
+    expect(await stopActiveRun(projectId, fake.run)).toBe(false);
+    await startAndLeave(fake, "run");
+    expect(await stopActiveRun(projectId, fake.run)).toBe(true);
+    expect(fake.commands.at(-1)).toContain("run-left");
+  });
+
+  it("a run the user stopped is no pass, and does not get the agent nudged on", async () => {
+    const fake = fakeWorkspace({
+      junit: GREEN,
+      unfinished: { api: "running" },
+    });
+    await startAndLeave(fake, "run");
+    const run: RunInWorkspace = async (command) => {
+      const result = await fake.run(command);
+      if (!/test -f '[^']*status\.json'/.test(command)) return result;
+      const status = JSON.parse(
+        Buffer.from(result.stdout ?? "", "base64").toString("utf8"),
+      );
+      Object.assign(status, {
+        stopped: true,
+        finishedAt: "2026-10-30T10:01:00Z",
+      });
+      return {
+        ...result,
+        stdout: Buffer.from(JSON.stringify(status)).toString("base64"),
+      };
+    };
+    const [answer] = await reopen(run);
+    expect(answer.status).toBe("partial");
+    expect(answer.guidance).toContain("The user stopped this run");
+    expect(stored().runs[0].report?.gates.verdict).not.toBe("passed");
+    expect(answer.headline).not.toContain("API");
+    expect(
+      shouldContinueMidPlan({
+        agentIdle: true,
+        idleAt: 1,
+        nudgedForIdleAt: null,
+        nudgesWithoutProgress: 0,
+        lastAgentText: "Working on it.",
+        project: stored(),
+      }),
+    ).toBe(false);
+    expect(workIsLeft(stored())).toBe(true);
+  });
+
+  it("only an unfinished project that nothing works on or waits for needs a push", async () => {
+    expect(workIsLeft(stored())).toBe(true);
+    await startAndLeave(fakeWorkspace(), "run");
+    expect(workIsLeft(stored())).toBe(false);
+  });
+});
+
+describe("retries asked for by the agent", () => {
+  it("reach the harness, and a suite that passed only on a retry counts as flaky", async () => {
+    const id = seedProject();
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+    const fake = fakeWorkspace({ junit: GREEN });
+    const run: RunInWorkspace = async (command) => {
+      const result = await fake.run(command);
+      if (!/test -f '[^']*status\.json'/.test(command)) return result;
+      const status = JSON.parse(
+        Buffer.from(result.stdout ?? "", "base64").toString("utf8"),
+      );
+      status.suites[0].retries = 1;
+      return {
+        ...result,
+        stdout: Buffer.from(JSON.stringify(status)).toString("base64"),
+      };
+    };
+    await dispatch("run", { suite_ids: ["unit"], retries: 1 }, run);
+    expect(fake.commands.find((c) => c.includes("nohup"))).toContain(
+      "--retries 1",
+    );
+    const { report } = useTestStudioStore.getState().projects[id].runs[0];
+    expect(report?.counts.flaky).toBe(1);
+    expect(report?.flaky[0].name).toBe("Vitest");
   });
 });

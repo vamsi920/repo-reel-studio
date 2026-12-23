@@ -124,9 +124,14 @@ export async function writePlan(
 }
 
 /** The command the harness is started with; exported for the brief/tests. */
-export function harnessCommand(runId: string, suiteIds?: string[]): string {
+export function harnessCommand(
+  runId: string,
+  suiteIds?: string[],
+  retries = 0,
+): string {
   const suites = suiteIds?.length ? ` --suites ${suiteIds.join(",")}` : "";
-  return `node ${HARNESS_PATH} --plan ${PLAN_PATH} --run ${runId}${suites}`;
+  const again = retries > 0 ? ` --retries ${Math.floor(retries)}` : "";
+  return `node ${HARNESS_PATH} --plan ${PLAN_PATH} --run ${runId}${suites}${again}`;
 }
 
 export function mutationCommand(
@@ -146,11 +151,12 @@ export async function startRun(
   run: RunInWorkspace,
   runId: string,
   suiteIds?: string[],
+  retries = 0,
 ): Promise<{ ok: boolean; error?: string }> {
   if (!SAFE_ID.test(runId)) return { ok: false, error: "bad run id" };
   const log = harnessLogPath(runId);
   const result = await run(
-    `mkdir -p '${runDir(runId)}' && (nohup ${harnessCommand(runId, suiteIds)} > '${log}' 2>&1 < /dev/null &) ; echo started`,
+    `mkdir -p '${runDir(runId)}' && (nohup ${harnessCommand(runId, suiteIds, retries)} > '${log}' 2>&1 < /dev/null &) ; echo started`,
   );
   if (result.exit_code !== 0) {
     return { ok: false, error: result.stderr || "could not start the harness" };
@@ -207,66 +213,187 @@ export function readLatestReport(run: RunInWorkspace) {
   return readJson<TestReport>(run, LATEST_JSON_PATH);
 }
 
+/* ── Is the harness still there? ───────────────────────────────────────── */
+
+/** The harness beats every 5 s; this long without one means it is gone. */
+export const HARNESS_GONE_AFTER_SEC = 60;
+/**
+ * Two readings this far apart have to agree: right after a laptop wakes up,
+ * the last beat is old although the harness is about to write the next one.
+ */
+const HEARTBEAT_CHECK_MS = 15_000;
+
+/**
+ * Seconds since the harness last gave a sign of life (its heartbeat, or the
+ * start of the run when it never wrote one); null when the workspace did not
+ * answer, which says nothing about the harness.
+ */
+async function secondsSilent(
+  run: RunInWorkspace,
+  runId: string,
+): Promise<number | null> {
+  if (!SAFE_ID.test(runId)) return null;
+  const dir = runDir(runId);
+  try {
+    const result = await run(
+      `beat=$(cut -d' ' -f1 '${dir}/heartbeat' 2>/dev/null); [ -n "$beat" ] || beat=$(stat -c %Y '${dir}/.' 2>/dev/null || stat -f %m '${dir}/.' 2>/dev/null); [ -n "$beat" ] && echo $(( $(date +%s) - beat )) || echo gone`,
+    );
+    const text = (result.stdout ?? "").trim();
+    if (text === "gone") return Number.POSITIVE_INFINITY;
+    return /^-?\d+$/.test(text) ? Number(text) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Says once the harness process of `runId` has ended without finishing. */
+function createGoneDetector(run: RunInWorkspace, runId: string) {
+  let nextCheckAt: number | null = null;
+  let silentBefore = false;
+  return async (now: number): Promise<boolean> => {
+    if (nextCheckAt === null) nextCheckAt = now + HEARTBEAT_CHECK_MS;
+    if (now < nextCheckAt) return false;
+    nextCheckAt = now + HEARTBEAT_CHECK_MS;
+    const silent = await secondsSilent(run, runId);
+    if (silent === null) return false;
+    const gone = silent > HARNESS_GONE_AFTER_SEC;
+    const confirmed = gone && silentBefore;
+    silentBefore = gone;
+    return confirmed;
+  };
+}
+
+/**
+ * Ends a run or proof the studio no longer waits for. The harness kills its
+ * suites and puts a mutated file back when it is told to stop.
+ */
+export async function stopHarness(
+  run: RunInWorkspace,
+  runId: string,
+): Promise<boolean> {
+  if (!SAFE_ID.test(runId)) return false;
+  try {
+    // The pid is only trusted while its command line names this very run.
+    const result = await run(
+      `pid=$(cut -d' ' -f2 '${runDir(runId)}/heartbeat' 2>/dev/null); [ -n "$pid" ] && ps -o args= -p "$pid" 2>/dev/null | grep -q -- '${runId}' && kill -TERM "$pid" && echo stopped || true`,
+    );
+    return (result.stdout ?? "").includes("stopped");
+  } catch {
+    return false;
+  }
+}
+
+/** Puts back a source file that a killed proof left mutated. */
+export async function restoreAfterProof(run: RunInWorkspace): Promise<void> {
+  await run(`node ${HARNESS_PATH} --restore`).catch(() => undefined);
+}
+
+/** Last lines of what the harness itself printed: why it did not start. */
+export async function readHarnessLog(
+  run: RunInWorkspace,
+  runId: string,
+): Promise<string | undefined> {
+  const text = await readWorkspaceFile(run, harnessLogPath(runId), 20_000);
+  return text?.trim().slice(-400) || undefined;
+}
+
+export interface WaitOptions {
+  timeoutMs?: number;
+  intervalMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  /** When the job began, for a job another page load started. */
+  since?: number;
+}
+
+export interface Waited<T> {
+  value: T | null;
+  timedOut: boolean;
+  /** The harness ended without finishing (killed, server restarted). */
+  gone: boolean;
+}
+
+/**
+ * Polls a file the harness keeps until it is marked finished, the harness is
+ * gone, or time runs out. Always looks at least once: a job that ended while
+ * no page was open is picked up however long ago that was.
+ */
+async function waitForFinish<T extends { finishedAt?: string }>(
+  run: RunInWorkspace,
+  runId: string,
+  read: () => Promise<T | null>,
+  options: WaitOptions,
+  onRead?: (value: T) => void,
+): Promise<Waited<T>> {
+  const sleep =
+    options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const now = options.now ?? Date.now;
+  const deadline =
+    (options.since ?? now()) + (options.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS);
+  const isGone = createGoneDetector(run, runId);
+  let last: T | null = null;
+  let gone = false;
+  for (;;) {
+    const value = await read();
+    if (value) {
+      last = value;
+      onRead?.(value);
+      if (value.finishedAt) return { value, timedOut: false, gone: false };
+    }
+    if (gone) return { value: last, timedOut: false, gone: true };
+    if (now() >= deadline) return { value: last, timedOut: true, gone: false };
+    // Gone: read once more, it may have finished between the two looks.
+    gone = await isGone(now());
+    if (!gone) await sleep(options.intervalMs ?? POLL_INTERVAL_MS);
+  }
+}
+
 /** Polls a status file until the harness marks it finished or time runs out. */
 export async function waitForStatus(
   run: RunInWorkspace,
   runId: string,
-  options: {
-    timeoutMs?: number;
-    intervalMs?: number;
+  options: WaitOptions & {
     onProgress?: (status: HarnessStatus) => void;
-    sleep?: (ms: number) => Promise<void>;
-    now?: () => number;
   } = {},
-): Promise<{ status: HarnessStatus | null; timedOut: boolean }> {
-  const sleep =
-    options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const now = options.now ?? Date.now;
-  const deadline = now() + (options.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS);
-  let last: HarnessStatus | null = null;
+): Promise<{
+  status: HarnessStatus | null;
+  timedOut: boolean;
+  gone: boolean;
+}> {
   let lastSignature = "";
-  while (now() < deadline) {
-    const status = await readStatus(run, runId);
-    if (status) {
-      last = status;
+  const { value, timedOut, gone } = await waitForFinish(
+    run,
+    runId,
+    () => readStatus(run, runId),
+    options,
+    (status) => {
       const signature = status.suites
         .map((s) => `${s.id}:${s.status}`)
         .join(",");
-      if (signature !== lastSignature) {
-        lastSignature = signature;
-        options.onProgress?.(status);
-      }
-      if (status.finishedAt) return { status, timedOut: false };
-    }
-    await sleep(options.intervalMs ?? POLL_INTERVAL_MS);
-  }
-  return { status: last, timedOut: true };
+      if (signature === lastSignature) return;
+      lastSignature = signature;
+      options.onProgress?.(status);
+    },
+  );
+  return { status: value, timedOut, gone };
 }
 
 export async function waitForMutation(
   run: RunInWorkspace,
   runId: string,
-  options: {
-    timeoutMs?: number;
-    intervalMs?: number;
-    sleep?: (ms: number) => Promise<void>;
-    now?: () => number;
-  } = {},
-): Promise<{ record: HarnessMutation | null; timedOut: boolean }> {
-  const sleep =
-    options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
-  const now = options.now ?? Date.now;
-  const deadline = now() + (options.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS);
-  let last: HarnessMutation | null = null;
-  while (now() < deadline) {
-    const record = await readMutation(run, runId);
-    if (record) {
-      last = record;
-      if (record.finishedAt) return { record, timedOut: false };
-    }
-    await sleep(options.intervalMs ?? POLL_INTERVAL_MS);
-  }
-  return { record: last, timedOut: true };
+  options: WaitOptions = {},
+): Promise<{
+  record: HarnessMutation | null;
+  timedOut: boolean;
+  gone: boolean;
+}> {
+  const { value, timedOut, gone } = await waitForFinish(
+    run,
+    runId,
+    () => readMutation(run, runId),
+    options,
+  );
+  return { record: value, timedOut, gone };
 }
 
 const ARTIFACT_READ_DELAYS_MS = [1_000, 3_000, 10_000];

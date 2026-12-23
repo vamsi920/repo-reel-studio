@@ -113,9 +113,24 @@ export interface TestRun {
   suiteIds: string[];
   triggeredBy: TestReport["trigger"];
   report?: TestReport;
+  /**
+   * Why the run ended early: `stopped` (by the user), `harness_stopped` (the
+   * process died, e.g. a server restart), else a start error.
+   */
   error?: string;
+  /** The agent's `run` call this answers; its receipt names it. */
+  actionId?: string;
   /** Live progress while running: suite id -> harness status. */
   progress: Record<string, string>;
+}
+
+/** A `prove` that is working right now; kept so a reload can pick it up. */
+export interface ActiveProof {
+  id: string;
+  file: string;
+  suiteId: string;
+  startedAt: string;
+  actionId?: string;
 }
 
 export interface TestSummary {
@@ -164,6 +179,7 @@ export interface TestProject {
   gates: GateRule[];
   questions: ChoiceQuestion[];
   runs: TestRun[];
+  proof?: ActiveProof | null;
   findings: Finding[];
   log: LogEntry[];
   report: TestSummary | null;
@@ -217,6 +233,7 @@ interface TestStudioActions {
     runId: string,
     patch: Partial<TestRun>,
   ) => TestRun | null;
+  setProof: (projectId: string, proof: ActiveProof | null) => void;
   upsertFindings: (projectId: string, findings: Finding[]) => void;
   setFindingStatus: (
     projectId: string,
@@ -425,6 +442,9 @@ export const useTestStudioStore = create<TestStudioStore>()(
           }));
           return updated;
         },
+
+        setProof: (projectId, proof) =>
+          patchProject(projectId, (p) => ({ ...p, proof })),
 
         upsertFindings: (projectId, findings) =>
           patchProject(projectId, (p) => {
