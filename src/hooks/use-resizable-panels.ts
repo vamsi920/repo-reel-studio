@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useLayoutEffect } from "react";
-import { useLocalStorage } from "@uidotdev/usehooks";
+import { useSafeLocalStorage } from "#/hooks/use-safe-local-storage";
 
 /** Full-screen layer above iframes so parent `document` keeps receiving drag events. */
 const PANEL_DRAG_SHIELD_Z_INDEX = 200;
@@ -17,7 +17,7 @@ export function useResizablePanels({
   maxLeftWidth = 80,
   storageKey = "desktop-layout-panel-width",
 }: UseResizablePanelsOptions = {}) {
-  const [persistedWidth, setPersistedWidth] = useLocalStorage<number>(
+  const [persistedWidth, setPersistedWidth] = useSafeLocalStorage<number>(
     storageKey,
     defaultLeftWidth,
   );

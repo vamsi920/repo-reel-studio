@@ -1,4 +1,4 @@
-import { useLocalStorage } from "@uidotdev/usehooks";
+import { useSafeLocalStorage } from "#/hooks/use-safe-local-storage";
 import { useCallback, useMemo } from "react";
 
 export const DISMISSED_PROACTIVATION_RUNS_KEY =
@@ -30,7 +30,7 @@ function sanitizeDismissedRunIds(value: unknown): string[] {
  * `useState` only suppresses them for the current mounted row instance.
  */
 export function useDismissedProactivationRuns() {
-  const [rawDismissedIds, setRawDismissedIds] = useLocalStorage<string[]>(
+  const [rawDismissedIds, setRawDismissedIds] = useSafeLocalStorage<string[]>(
     DISMISSED_PROACTIVATION_RUNS_KEY,
     [],
   );
