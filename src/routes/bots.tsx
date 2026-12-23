@@ -436,17 +436,18 @@ function useReplayMissedCommands(conversationId: string) {
 function useTeammateReports(
   bot: BotRecord,
   report: ReturnType<typeof createBotResultPoster>,
+  drivesBot: boolean,
 ) {
   const busy = bot.teammates.filter(
     (mate) => mate.status === "starting" || mate.status === "working",
   ).length;
   React.useEffect(() => {
-    if (busy === 0) return undefined;
+    if (busy === 0 || !drivesBot) return undefined;
     const look = () => void refreshTeammates(bot.id, report).catch(() => {});
     look();
     const timer = setInterval(look, TEAM_POLL_MS);
     return () => clearInterval(timer);
-  }, [bot.id, busy, report]);
+  }, [bot.id, busy, report, drivesBot]);
 }
 
 function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
@@ -458,7 +459,7 @@ function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
   const setConversationId = useBotsStore((s) => s.setConversationId);
   const { builder, edit } = useEditBot(bot);
   useTrackRealUsage();
-  useHoldBotLock(bot.id);
+  const drivesBot = useHoldBotLock(bot.id);
   useBotModelSync(bot, conversationId);
 
   const { leftWidth, rightWidth, isDragging, containerRef, handleMouseDown } =
@@ -474,7 +475,7 @@ function BotPanes({ bot, deckOpen }: { bot: BotRecord; deckOpen: boolean }) {
     [conversationId],
   );
   useReplayMissedCommands(conversationId);
-  useTeammateReports(bot, postResult);
+  useTeammateReports(bot, postResult, drivesBot);
 
   // `open {go: true}` from the bot navigates through the real router.
   React.useEffect(() => {

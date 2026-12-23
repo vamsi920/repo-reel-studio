@@ -1,5 +1,6 @@
 import React from "react";
 
+import { nudgeOnce } from "#/services/studio-call-claim";
 import { deliverReceipt } from "#/services/client-tool-receipts";
 import { useEventStore } from "#/stores/use-event-store";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
@@ -40,7 +41,8 @@ export function useContinueAfterReceipt({
       // Marked only when sent: if the receipt itself starts a run, or another
       // event arrives first, the cleanup cancels this and it is judged again.
       nudgedReceiptRef.current = receiptId;
-      void deliverReceipt(conversationId, message);
+      // Every open tab of this chat sees the same receipt lie there: one asks.
+      void nudgeOnce(receiptId, () => deliverReceipt(conversationId, message));
     }, CONTINUE_DELAY_MS);
     return () => clearTimeout(timer);
   }, [agentIdle, conversationId, eventCount, findReceiptId, message]);

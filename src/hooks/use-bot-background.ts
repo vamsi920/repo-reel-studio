@@ -80,10 +80,18 @@ export function useBotBackground(): void {
   }, [isLocal, backend.id]);
 }
 
-/** Held by a bot's own page, so no background runner answers alongside it. */
-export function useHoldBotLock(botId: string): void {
+/**
+ * Held by a bot's own page, so no background runner answers alongside it.
+ * Returns whether this tab has it: a second tab on the same bot shows the
+ * page, but must not send the bot the same reports again.
+ */
+export function useHoldBotLock(botId: string): boolean {
+  const [heldFor, setHeldFor] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (!navigator.locks) return undefined;
+    if (!navigator.locks) {
+      setHeldFor(botId);
+      return undefined;
+    }
     const controller = new AbortController();
     // Made before the request: the lock can be granted after this page is
     // already gone, when aborting no longer helps, and it must still let go.
@@ -92,11 +100,15 @@ export function useHoldBotLock(botId: string): void {
       release = resolve;
     });
     void navigator.locks
-      .request(botLockName(botId), { signal: controller.signal }, () => left)
+      .request(botLockName(botId), { signal: controller.signal }, () => {
+        if (!controller.signal.aborted) setHeldFor(botId);
+        return left;
+      })
       .catch(() => undefined);
     return () => {
       controller.abort();
       release();
     };
   }, [botId]);
+  return heldFor === botId;
 }

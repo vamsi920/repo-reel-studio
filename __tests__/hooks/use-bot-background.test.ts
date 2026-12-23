@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useHoldBotLock } from "#/hooks/use-bot-background";
 
@@ -24,5 +24,19 @@ describe("useHoldBotLock", () => {
     ]);
 
     expect(outcome).toBe("released");
+  });
+
+  it("tells a second tab that it does not drive the bot until the first one is gone", async () => {
+    let grant: () => unknown = () => undefined;
+    const request = vi.fn((_name, _options, callback) => {
+      grant = callback;
+      return new Promise(() => {});
+    });
+    vi.stubGlobal("navigator", { locks: { request } });
+    const { result } = renderHook(() => useHoldBotLock("bot-1"));
+
+    expect(result.current).toBe(false);
+    act(() => void grant());
+    expect(result.current).toBe(true);
   });
 });

@@ -49,6 +49,34 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("useContinueAfterReceipt in the setup studio", () => {
+  it("asks once when the same chat is open in two tabs", async () => {
+    const held = new Set<string>();
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: async (
+          name: string,
+          _options: unknown,
+          work: (lock: object | null) => Promise<unknown>,
+        ) => {
+          if (held.has(name)) return work(null);
+          held.add(name);
+          return work({}).finally(() => held.delete(name));
+        },
+      },
+    });
+    useEventStore
+      .getState()
+      .addEvents([
+        message("r9", "user", '[onboarding result] {"status":"ok"}'),
+      ]);
+    open();
+    open();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    vi.unstubAllGlobals();
+
+    expect(conversationApi.sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("wakes an agent that promised a question and went idle, once", async () => {
     useEventStore
       .getState()
