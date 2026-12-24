@@ -277,6 +277,99 @@ function askAboutBlockedBrowser(
   });
 }
 
+/**
+ * A proof that keeps failing (break/fix 2026-12-24). The studio refuses a
+ * verify / characterize step or `complete` until Neo ME's own checks pass,
+ * and sends the agent back with guidance. When the checks cannot pass (a
+ * legacy app that never answers the same twice, a test the agent cannot fix)
+ * that refusal repeated forever: the run spent money and nothing reached the
+ * screen. After PROOF_REJECTION_LIMIT refusals in a row for the same reason
+ * the studio stops the agent and asks the user with a card. Approving lets
+ * it try again (the count starts over); "Request changes" carries the
+ * user's instruction. Counted per tab; a reload starts the count again.
+ */
+export const PROOF_REJECTION_LIMIT = 3;
+export const PROOF_STUCK_APPROVAL_PREFIX = "proof-stuck-";
+const PROOF_REJECTION_REASONS = new Set([
+  "characterization_not_proven",
+  "rea_characterization_not_proven",
+  "verification_not_green",
+  "parity_not_proven",
+  "rea_parity_not_proven",
+  "verification_required",
+]);
+const proofRejections = new Map<string, { reason: string; count: number }>();
+
+function withProofLoopGuard(
+  context: DispatchContext,
+  projectId: string,
+  command: string,
+): DispatchContext {
+  if (command !== "update_progress" && command !== "complete") return context;
+  return {
+    ...context,
+    postResult: (message: string) => {
+      let parsed: Record<string, unknown> | null = null;
+      try {
+        parsed = JSON.parse(message.slice(MODERNIZATION_RESULT_PREFIX.length));
+      } catch {
+        parsed = null;
+      }
+      const reason = typeof parsed?.reason === "string" ? parsed.reason : "";
+      if (
+        parsed?.status !== "rejected" ||
+        !PROOF_REJECTION_REASONS.has(reason)
+      ) {
+        if (parsed?.status === "ok") proofRejections.delete(projectId);
+        context.postResult(message);
+        return;
+      }
+      const previous = proofRejections.get(projectId);
+      const count = previous?.reason === reason ? previous.count + 1 : 1;
+      if (count < PROOF_REJECTION_LIMIT) {
+        proofRejections.set(projectId, { reason, count });
+        context.postResult(message);
+        return;
+      }
+      proofRejections.delete(projectId);
+      const store = useModernizationStudioStore.getState();
+      const approvalId = `${PROOF_STUCK_APPROVAL_PREFIX}${reason}`;
+      const at = new Date().toISOString();
+      const existing = store.projects[projectId]?.approvals.find(
+        (a) => a.id === approvalId,
+      );
+      if (existing?.status !== "pending") {
+        store.requestApproval(projectId, {
+          id: approvalId,
+          what: "Neo ME could not prove this step after several tries",
+          whatKey: I18nKey.NEOME$PROOF_STUCK_WHAT,
+          whyKey: I18nKey.NEOME$PROOF_STUCK_WHY,
+          status: "pending",
+          at,
+        });
+      }
+      const detail = typeof parsed?.detail === "string" ? parsed.detail : "";
+      store.appendLog(projectId, {
+        id: newModernizationId("log"),
+        level: "warn",
+        text: `Stopped after ${count} failed proofs in a row: ${reason}${detail ? ` (${detail})` : ""}`,
+        at,
+      });
+      context.postResult(
+        receipt({
+          ...(parsed as Record<string, unknown>),
+          status: "pending_user",
+          reason: "proof_keeps_failing",
+          rejected_reason: reason,
+          attempts: count,
+          approval_id: approvalId,
+          guidance: `The same check refused this step ${count} times in a row, so a card now asks the user what to do. Stop: tell the user in two plain sentences what keeps failing and what you think the cause is, then wait for the approval receipt. Approved means try again with a different approach (not the same one). Changes means follow the user's comment.`,
+        }),
+      );
+    },
+  };
+}
+
 function hasApproval(projectId: string): boolean {
   const project = useModernizationStudioStore.getState().projects[projectId];
   // A spend checkpoint approves money, not the start of building.
@@ -285,6 +378,7 @@ function hasApproval(projectId: string): boolean {
       (a) =>
         a.status === "approved" &&
         !a.id.startsWith(SPEND_APPROVAL_PREFIX) &&
+        !a.id.startsWith(PROOF_STUCK_APPROVAL_PREFIX) &&
         a.id !== REA_BROWSER_APPROVAL_ID,
     ),
   );
@@ -945,8 +1039,9 @@ export function handleModernizationControlAction(
 
 async function handleModernizationControlActionNow(
   action: ModernizationControlAction,
-  context: DispatchContext,
+  dispatchContext: DispatchContext,
 ): Promise<void> {
+  let context = dispatchContext;
   const store = useModernizationStudioStore.getState();
   const payload = payloadOf(action);
 
@@ -994,6 +1089,7 @@ async function handleModernizationControlActionNow(
   // same event in this tab must not run the command twice.
   if (!markActionSeen(context.conversationId, context.actionId)) return;
   const projectId = project.id;
+  context = withProofLoopGuard(context, projectId, action.command);
   const now = new Date().toISOString();
 
   switch (action.command) {

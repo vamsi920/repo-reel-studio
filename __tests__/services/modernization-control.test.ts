@@ -7,6 +7,7 @@ import {
   COMMAND_SHAPES,
   statusWhenConversationFound,
   REA_BROWSER_APPROVAL_ID,
+  PROOF_STUCK_APPROVAL_PREFIX,
 } from "#/services/modernization-control";
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
@@ -963,6 +964,66 @@ describe("parity proven by Neo ME's own replay", () => {
       stats: claimed,
     });
     expect(cli.status).toBe("ok");
+  });
+
+  // Break/fix 2026-12-24: a step whose proof keeps failing was sent back to
+  // the agent forever (same "rejected" receipt, run after run, money spent,
+  // nothing on screen). After PROOF_REJECTION_LIMIT refusals in a row the
+  // studio stops the agent and asks the user with a card.
+  it("asks the user after the same proof is refused three times in a row", async () => {
+    await run("record_discovery", {
+      components: [{ name: "API", kind: "backend", evidence: ["app.py"] }],
+    });
+    await run("set_plan", {
+      steps: [
+        { id: "build", phase: "migrate", title: "Migrate" },
+        { id: "check", phase: "verify", title: "Replay parity" },
+      ],
+    });
+    await run("update_progress", { step_id: "check", status: "active" });
+    const tryDone = async () =>
+      (
+        await run("update_progress", {
+          step_id: "check",
+          status: "done",
+          stats: { tests_total: 5, tests_passing: 5 },
+        })
+      )[0];
+    const project = () =>
+      Object.values(useModernizationStudioStore.getState().projects)[0];
+
+    expect((await tryDone()).status).toBe("rejected");
+    expect((await tryDone()).status).toBe("rejected");
+    expect(project().approvals.filter((a) => a.status === "pending")).toEqual(
+      [],
+    );
+
+    const third = await tryDone();
+    expect(third).toMatchObject({
+      status: "pending_user",
+      reason: "proof_keeps_failing",
+      rejected_reason: "parity_not_proven",
+      approval_id: `${PROOF_STUCK_APPROVAL_PREFIX}parity_not_proven`,
+    });
+    const card = project().approvals.find((a) => a.id === third.approval_id);
+    expect(card).toMatchObject({
+      status: "pending",
+      whatKey: "NEOME$PROOF_STUCK_WHAT",
+    });
+    expect(project().log.at(-1)).toMatchObject({ level: "warn" });
+
+    // "Keep trying" does not count as approval to start building.
+    useModernizationStudioStore
+      .getState()
+      .resolveApproval(project().id, third.approval_id as string, "approved");
+    const [build] = await run("update_progress", {
+      step_id: "build",
+      status: "active",
+    });
+    expect(build.reason).toBe("approval_required");
+
+    // After the answer the count starts again.
+    expect((await tryDone()).status).toBe("rejected");
   });
 });
 

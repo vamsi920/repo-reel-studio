@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "本次執行已花費 ${{spent}}，在您的上限處自動暫停。核准以允許最多 ${{next}}，或要求修改以在此停止。",
   "NEOME$REA_BLOCKED_WHAT": "不進行瀏覽器檢查就完成嗎？",
   "NEOME$REA_BLOCKED_WHY": "此執行所用的機器無法啟動瀏覽器，因此無法在真實瀏覽器中逐頁比較新舊應用程式。其他檢查仍然有效：每個請求和儲存的資料都必須一致。核准則不進行瀏覽器檢查繼續，或要求修改以停止並在另一台機器上執行。",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME 已嘗試此步驟 3 次，仍無法證明它完成",
+  "NEOME$PROOF_STUCK_WHY": "此步驟必須通過的檢查（測試，或新舊應用程式給出相同的結果）每次都失敗了，因此代理已停止，不再繼續花費。日誌中顯示了失敗的內容。核准則讓它換一種方法再試，或要求修改並說明應該怎麼做。",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "正在讀取原始檔並排列圖表…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "正在規劃章節…",
   "KT$TUTORIAL_PROGRESS_WRITING": "正在撰寫腳本（第 {{completed}}/{{total}} 章）…",

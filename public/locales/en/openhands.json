@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "This run has spent ${{spent}} and paused itself at your limit. Approve to allow up to ${{next}}, or request changes to stop here.",
   "NEOME$REA_BLOCKED_WHAT": "Finish without the browser check?",
   "NEOME$REA_BLOCKED_WHY": "A browser cannot be started on the machine this run uses, so the check that compares the old and new app page by page in a real browser cannot run here. The other checks still apply: every request and the stored data must match. Approve to go on without the browser check, or request changes to stop and run it on another machine.",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME tried this step 3 times and could not prove it",
+  "NEOME$PROOF_STUCK_WHY": "The checks this step must pass (tests, or the old and new app giving the same answers) failed every time, so the agent has stopped instead of spending more. The log shows what failed. Approve to let it try again with a different approach, or request changes and say what to do instead.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Reading source files and laying out diagrams…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planning the chapters…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Writing the script (chapter {{completed}} of {{total}})…",

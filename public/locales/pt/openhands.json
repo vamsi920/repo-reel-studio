@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "Esta execução gastou ${{spent}} e pausou no seu limite. Aprove para permitir até ${{next}} ou peça alterações para parar aqui.",
   "NEOME$REA_BLOCKED_WHAT": "Concluir sem a verificação no navegador?",
   "NEOME$REA_BLOCKED_WHY": "Não é possível iniciar um navegador na máquina que esta execução usa, por isso a verificação que compara a app antiga e a nova página a página num navegador real não pode ser feita aqui. As outras verificações continuam: cada pedido e os dados guardados têm de coincidir. Aprove para continuar sem a verificação no navegador, ou peça alterações para parar e executá-la noutra máquina.",
+  "NEOME$PROOF_STUCK_WHAT": "O Neo ME tentou este passo 3 vezes e não conseguiu prová-lo",
+  "NEOME$PROOF_STUCK_WHY": "As verificações que este passo tem de passar (os testes, ou a app antiga e a nova darem as mesmas respostas) falharam todas as vezes, por isso o agente parou em vez de gastar mais. O registo mostra o que falhou. Aprove para o deixar tentar de novo de outra forma, ou peça alterações e diga o que fazer em vez disso.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Lendo arquivos-fonte e organizando diagramas…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planejando os capítulos…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Escrevendo o roteiro (capítulo {{completed}} de {{total}})…",

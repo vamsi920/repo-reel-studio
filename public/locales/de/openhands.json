@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "Dieser Lauf hat ${{spent}} ausgegeben und an Ihrem Limit pausiert. Genehmigen Sie bis zu ${{next}} oder fordern Sie Änderungen an, um hier aufzuhören.",
   "NEOME$REA_BLOCKED_WHAT": "Ohne die Browserprüfung abschließen?",
   "NEOME$REA_BLOCKED_WHY": "Auf dem Rechner dieses Laufs lässt sich kein Browser starten, daher kann die Prüfung, die alte und neue App Seite für Seite in einem echten Browser vergleicht, hier nicht laufen. Die übrigen Prüfungen gelten weiter: Jede Anfrage und alle gespeicherten Daten müssen übereinstimmen. Genehmigen Sie, um ohne Browserprüfung weiterzumachen, oder fordern Sie Änderungen an, um anzuhalten und sie auf einem anderen Rechner auszuführen.",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME hat diesen Schritt dreimal versucht und konnte ihn nicht nachweisen",
+  "NEOME$PROOF_STUCK_WHY": "Die Prüfungen, die dieser Schritt bestehen muss (Tests oder gleiche Antworten von alter und neuer App), sind jedes Mal fehlgeschlagen, deshalb hat der Agent angehalten, statt weiter Geld auszugeben. Im Protokoll steht, was fehlgeschlagen ist. Genehmigen Sie, damit er es auf andere Weise erneut versucht, oder fordern Sie Änderungen an und sagen Sie, was er stattdessen tun soll.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Quelldateien werden gelesen und Diagramme angeordnet…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Kapitel werden geplant…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Skript wird geschrieben (Kapitel {{completed}} von {{total}})…",

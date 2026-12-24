@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "Aquesta execució ha gastat ${{spent}} i s'ha aturat al teu límit. Aprova per permetre fins a ${{next}} o demana canvis per aturar-te aquí.",
   "NEOME$REA_BLOCKED_WHAT": "Acabar sense la comprovació al navegador?",
   "NEOME$REA_BLOCKED_WHY": "No es pot iniciar cap navegador a la màquina que fa servir aquesta execució, així que la comprovació que compara l'aplicació antiga i la nova pàgina a pàgina en un navegador real no es pot fer aquí. Les altres comprovacions continuen: cada sol·licitud i les dades desades han de coincidir. Aprova per continuar sense la comprovació al navegador, o demana canvis per aturar-te i executar-la en una altra màquina.",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME ha provat aquest pas 3 vegades i no l'ha pogut demostrar",
+  "NEOME$PROOF_STUCK_WHY": "Les comprovacions que aquest pas ha de superar (les proves, o que l'aplicació antiga i la nova donin les mateixes respostes) han fallat cada vegada, així que l'agent s'ha aturat en lloc de gastar més. El registre mostra què ha fallat. Aprova perquè ho torni a provar d'una altra manera, o demana canvis i digues què ha de fer en lloc d'això.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Llegint fitxers font i organitzant diagrames…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planificant els capítols…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Escrivint el guió (capítol {{completed}} de {{total}})…",

@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "Esta ejecución ha gastado ${{spent}} y se pausó en tu límite. Aprueba para permitir hasta ${{next}} o pide cambios para detenerte aquí.",
   "NEOME$REA_BLOCKED_WHAT": "¿Terminar sin la comprobación en el navegador?",
   "NEOME$REA_BLOCKED_WHY": "No se puede iniciar un navegador en la máquina que usa esta ejecución, así que la comprobación que compara la app antigua y la nueva página a página en un navegador real no puede hacerse aquí. Las demás comprobaciones siguen aplicándose: cada solicitud y los datos guardados deben coincidir. Aprueba para seguir sin la comprobación en el navegador, o pide cambios para detenerte y ejecutarla en otra máquina.",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME intentó este paso 3 veces y no pudo demostrarlo",
+  "NEOME$PROOF_STUCK_WHY": "Las comprobaciones que este paso debe superar (las pruebas, o que la app antigua y la nueva den las mismas respuestas) fallaron todas las veces, así que el agente se ha detenido en lugar de gastar más. El registro muestra qué falló. Aprueba para que lo intente de nuevo de otra forma, o pide cambios y di qué hacer en su lugar.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Leyendo archivos fuente y organizando diagramas…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planificando los capítulos…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Escribiendo el guion (capítulo {{completed}} de {{total}})…",

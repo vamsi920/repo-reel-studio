@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "本次运行已花费 ${{spent}}，在您的上限处自动暂停。批准以允许最多 ${{next}}，或请求修改以在此停止。",
   "NEOME$REA_BLOCKED_WHAT": "不进行浏览器检查就完成吗？",
   "NEOME$REA_BLOCKED_WHY": "此运行所用的机器无法启动浏览器，因此无法在真实浏览器中逐页比较新旧应用。其他检查仍然有效：每个请求和存储的数据都必须一致。批准则不进行浏览器检查继续，或请求修改以停止并在另一台机器上运行。",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME 已尝试此步骤 3 次，仍无法证明它完成",
+  "NEOME$PROOF_STUCK_WHY": "此步骤必须通过的检查（测试，或新旧应用给出相同的结果）每次都失败了，因此代理已停止，不再继续花费。日志中显示了失败的内容。批准则让它换一种方法再试，或请求修改并说明应该怎么做。",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "正在读取源文件并排布图表…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "正在规划章节…",
   "KT$TUTORIAL_PROGRESS_WRITING": "正在撰写脚本（第 {{completed}}/{{total}} 章）…",

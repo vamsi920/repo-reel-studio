@@ -4178,6 +4178,8 @@
   "NEOME$SPEND_WHY": "Cette exécution a dépensé ${{spent}} et s'est mise en pause à votre limite. Approuvez pour autoriser jusqu'à ${{next}}, ou demandez des modifications pour s'arrêter ici.",
   "NEOME$REA_BLOCKED_WHAT": "Terminer sans la vérification dans le navigateur ?",
   "NEOME$REA_BLOCKED_WHY": "Aucun navigateur ne peut démarrer sur la machine utilisée par cette exécution : la vérification qui compare l'ancienne et la nouvelle application page par page dans un vrai navigateur ne peut donc pas s'exécuter ici. Les autres vérifications s'appliquent toujours : chaque requête et les données enregistrées doivent correspondre. Approuvez pour continuer sans la vérification dans le navigateur, ou demandez des modifications pour arrêter et l'exécuter sur une autre machine.",
+  "NEOME$PROOF_STUCK_WHAT": "Neo ME a essayé cette étape 3 fois sans pouvoir la prouver",
+  "NEOME$PROOF_STUCK_WHY": "Les vérifications que cette étape doit réussir (les tests, ou l'ancienne et la nouvelle application donnant les mêmes réponses) ont échoué à chaque fois : l'agent s'est donc arrêté au lieu de dépenser davantage. Le journal indique ce qui a échoué. Approuvez pour qu'il réessaie autrement, ou demandez des modifications et dites-lui quoi faire à la place.",
   "KT$TUTORIAL_PROGRESS_DIAGRAMS": "Lecture des fichiers source et mise en page des diagrammes…",
   "KT$TUTORIAL_PROGRESS_PLANNING": "Planification des chapitres…",
   "KT$TUTORIAL_PROGRESS_WRITING": "Rédaction du script (chapitre {{completed}} sur {{total}})…",
