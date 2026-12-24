@@ -49,7 +49,7 @@ import {
 import { useEventStore } from "#/stores/use-event-store";
 import { useLiveConversationMetrics } from "#/hooks/use-live-conversation-metrics";
 import { agentClosingText, handedBackSince } from "#/lib/studio/turn-handoff";
-import { nudgeOnce } from "#/services/studio-call-claim";
+import { forgetGoPress, goOnce, nudgeOnce } from "#/services/studio-call-claim";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import {
@@ -359,7 +359,9 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
         status: "approved",
         at: new Date().toISOString(),
       });
-      await sendUserMessage(t(I18nKey.NEOME$START_MIGRATION_MESSAGE));
+      await goOnce(conversationId, async () => {
+        await sendUserMessage(t(I18nKey.NEOME$START_MIGRATION_MESSAGE));
+      });
       setStatus(project.id, "migrating");
     } catch {
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
@@ -372,6 +374,7 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
     setBusy(true);
     try {
       await pauseConversation(conversationId);
+      forgetGoPress(conversationId);
       setStatus(project.id, "paused");
       postResult(receipt({ status: "paused_by_user" }));
     } catch {
@@ -384,8 +387,10 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
   const onResume = React.useCallback(async () => {
     setBusy(true);
     try {
-      await AgentServerConversationService.resumeConversation(conversationId);
-      await sendUserMessage(t(I18nKey.NEOME$RESUME_PROMPT));
+      await goOnce(conversationId, async () => {
+        await AgentServerConversationService.resumeConversation(conversationId);
+        await sendUserMessage(t(I18nKey.NEOME$RESUME_PROMPT));
+      });
       setStatus(project.id, "migrating");
     } catch {
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
@@ -403,8 +408,10 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
     continuingRef.current = true;
     setBusy(true);
     try {
-      await AgentServerConversationService.resumeConversation(conversationId);
-      await sendUserMessage(CONTINUE_AFTER_STOP_MESSAGE);
+      await goOnce(conversationId, async () => {
+        await AgentServerConversationService.resumeConversation(conversationId);
+        await sendUserMessage(CONTINUE_AFTER_STOP_MESSAGE);
+      });
     } catch {
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
     } finally {

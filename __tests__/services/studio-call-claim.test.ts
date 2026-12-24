@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { claimStudioCall, nudgeOnce } from "#/services/studio-call-claim";
+import {
+  claimStudioCall,
+  forgetGoPress,
+  GO_SAME_PRESS_MS,
+  goOnce,
+  nudgeOnce,
+} from "#/services/studio-call-claim";
 
 /** Web Locks as two tabs of one browser share them (jsdom has none). */
 function sharedLocks() {
@@ -76,5 +82,73 @@ describe("claimStudioCall", () => {
     expect(send).toHaveBeenCalledTimes(1);
     await nudgeOnce("event-2", send);
     expect(send).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** Exclusive Web Locks shared by two tabs: a second request waits its turn. */
+function queuedLocks() {
+  const tails = new Map<string, Promise<unknown>>();
+  return {
+    request: (name: string, work: () => Promise<unknown>) => {
+      const run = (tails.get(name) ?? Promise.resolve()).then(() => work());
+      tails.set(
+        name,
+        run.catch(() => {}),
+      );
+      return run;
+    },
+  };
+}
+
+// BF-521: Start / Resume / Continue pressed in two tabs sent the message twice.
+describe("goOnce", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: queuedLocks(),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
+  it("a press made in two tabs at once acts in one tab only", async () => {
+    const work = vi.fn().mockResolvedValue(undefined);
+    const acted = await Promise.all([
+      goOnce("c1", work, "tab-a"),
+      goOnce("c1", work, "tab-b"),
+    ]);
+    expect(work).toHaveBeenCalledTimes(1);
+    expect(acted).toEqual([true, false]);
+  });
+
+  it("presses on other conversations, later presses and presses after a Pause all act", async () => {
+    const work = vi.fn().mockResolvedValue(undefined);
+    await goOnce("c1", work, "tab-a");
+    await goOnce("c2", work, "tab-b");
+    expect(work).toHaveBeenCalledTimes(2);
+
+    forgetGoPress("c1");
+    await expect(goOnce("c1", work, "tab-b")).resolves.toBe(true);
+    await vi.advanceTimersByTimeAsync(GO_SAME_PRESS_MS);
+    await expect(goOnce("c1", work, "tab-a")).resolves.toBe(true);
+    expect(work).toHaveBeenCalledTimes(4);
+  });
+
+  it("the same tab is never held back by its own press", async () => {
+    const work = vi.fn().mockResolvedValue(undefined);
+    await goOnce("c1", work, "tab-a");
+    await expect(goOnce("c1", work, "tab-a")).resolves.toBe(true);
+  });
+
+  it("a press whose work failed records nothing, and the error reaches the caller", async () => {
+    await expect(
+      goOnce("c1", () => Promise.reject(new Error("offline")), "tab-a"),
+    ).rejects.toThrow("offline");
+    const work = vi.fn().mockResolvedValue(undefined);
+    await expect(goOnce("c1", work, "tab-b")).resolves.toBe(true);
   });
 });

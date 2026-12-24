@@ -55,6 +55,40 @@ describe("StudioStoppedNotice", () => {
     },
   );
 
+  it("Continue leaves it to another tab that just pressed it (BF-521)", async () => {
+    const tails = new Map<string, Promise<unknown>>();
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: (name: string, work: () => Promise<unknown>) => {
+          const run = (tails.get(name) ?? Promise.resolve()).then(() => work());
+          tails.set(
+            name,
+            run.catch(() => {}),
+          );
+          return run;
+        },
+      },
+    });
+    setStatus(ExecutionStatus.ERROR);
+    render(<StudioStoppedNotice conversationId="c1" unfinished />);
+    await wait(STUDIO_STOPPED_DELAY_MS + 10);
+    // The other tab's press, as the shared record holds it.
+    localStorage.setItem(
+      "neodevex-studio-go-presses",
+      JSON.stringify({ c1: { tab: "other-tab", at: Date.now() } }),
+    );
+    fireEvent.click(screen.getByTestId("studio-continue"));
+    await wait(0);
+    expect(api.sendMessage).not.toHaveBeenCalled();
+
+    localStorage.clear();
+    fireEvent.click(screen.getByTestId("studio-continue"));
+    await wait(0);
+    expect(api.sendMessage).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
   it("stays away while the agent works, and when nothing is left to do", async () => {
     setStatus(ExecutionStatus.RUNNING);
     const { rerender } = render(

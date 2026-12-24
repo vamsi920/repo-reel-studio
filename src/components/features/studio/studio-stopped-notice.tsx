@@ -10,6 +10,7 @@ import {
 } from "#/lib/studio/run-stopped";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { useEventStore } from "#/stores/use-event-store";
+import { goOnce } from "#/services/studio-call-claim";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 import { displayErrorToast } from "#/utils/custom-toast-handlers";
 
@@ -77,10 +78,12 @@ export function StudioStoppedNotice({
     continuing.current = true;
     setBusy(true);
     try {
-      await AgentServerConversationService.resumeConversation(conversationId);
-      await AgentServerConversationService.sendMessage(conversationId, {
-        role: "user",
-        content: [{ type: "text", text: STUDIO_CONTINUE_AFTER_STOP_MESSAGE }],
+      await goOnce(conversationId, async () => {
+        await AgentServerConversationService.resumeConversation(conversationId);
+        await AgentServerConversationService.sendMessage(conversationId, {
+          role: "user",
+          content: [{ type: "text", text: STUDIO_CONTINUE_AFTER_STOP_MESSAGE }],
+        });
       });
     } catch {
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));

@@ -93,3 +93,75 @@ export async function nudgeOnce(
     await send();
   }).catch(() => {});
 }
+
+const GO_KEY = "neodevex-studio-go-presses";
+/**
+ * A press another tab made on the same conversation this recently is the
+ * same press. Seconds, so a person who pauses and resumes again later is
+ * never held back; Pause also clears it at once.
+ */
+export const GO_SAME_PRESS_MS = 10_000;
+/** This tab, as other tabs see it in the shared record. */
+const THIS_TAB = Math.random().toString(36).slice(2);
+
+type Press = { tab: string; at: number };
+
+function readPresses(now: number): Record<string, Press> {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(GO_KEY) ?? "{}");
+    if (!saved || typeof saved !== "object") return {};
+    return Object.fromEntries(
+      Object.entries(saved as Record<string, Press>).filter(
+        ([, p]) =>
+          p && typeof p.at === "number" && now - p.at < GO_SAME_PRESS_MS,
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function writePresses(presses: Record<string, Press>): void {
+  try {
+    localStorage.setItem(GO_KEY, JSON.stringify(presses));
+  } catch {
+    // Storage full or blocked: tabs may each act, as before.
+  }
+}
+
+/**
+ * Runs a button press that sets the agent going (Start, Resume, Continue)
+ * from one tab only (BF-521). Two tabs on the same project show the same
+ * button; pressed in both, each tab used to send its message, so the agent
+ * got "resume" twice. The second tab waits for the first to finish and then
+ * leaves it. Resolves true in the tab that acted; an error reaches the
+ * caller and records nothing, so the press can be retried.
+ */
+export async function goOnce(
+  conversationId: string | null | undefined,
+  work: () => Promise<void>,
+  tab: string = THIS_TAB,
+): Promise<boolean> {
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  if (!conversationId || !locks) {
+    await work();
+    return true;
+  }
+  return locks.request(`neo-studio-go-${conversationId}`, async () => {
+    const earlier = readPresses(Date.now())[conversationId];
+    if (earlier && earlier.tab !== tab) return false;
+    await work();
+    const now = Date.now();
+    writePresses({ ...readPresses(now), [conversationId]: { tab, at: now } });
+    return true;
+  });
+}
+
+/** A Pause makes the next Resume a new press, from whichever tab. */
+export function forgetGoPress(conversationId: string | null | undefined): void {
+  if (!conversationId) return;
+  const presses = readPresses(Date.now());
+  if (!(conversationId in presses)) return;
+  delete presses[conversationId];
+  writePresses(presses);
+}
