@@ -44,6 +44,11 @@ ERROR_MAP: dict[type, tuple[int, str]] = {
 }
 
 
+class CutOffResponse(Exception):
+    """A {"error": "cut"} turn: the provider starts answering, then the
+    connection drops half way (a cut-off body or stream)."""
+
+
 # Scripted provider failures for {"error": "<kind>"} turns.
 TURN_ERRORS: dict[str, type] = {
     "authentication": LLMAuthenticationError,
@@ -52,6 +57,7 @@ TURN_ERRORS: dict[str, type] = {
     "bad_request": LLMBadRequestError,
     "timeout": LLMTimeoutError,
     "service_unavailable": LLMServiceUnavailableError,
+    "cut": CutOffResponse,
 }
 
 
@@ -209,6 +215,9 @@ class MockLLMHandler(BaseHTTPRequestHandler):
                 f"Mock LLM exhausted after {self.test_llm.call_count} calls",
             )
             return
+        except CutOffResponse:
+            self._send_cut_off(streaming=bool(body.get("stream")))
+            return
         except tuple(ERROR_MAP.keys()) as exc:
             status, error_type = ERROR_MAP[type(exc)]
             self._send_error(status, error_type, str(exc))
@@ -356,6 +365,36 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             self.wfile.write(f"data: {json.dumps(usage_chunk)}\n\n".encode())
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
+
+    def _send_cut_off(self, streaming: bool):
+        """Start a 200 answer and drop the connection half way through it."""
+        self.send_response(200)
+        if streaming:
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            chunk = {
+                "id": "chatcmpl-cut",
+                "object": "chat.completion.chunk",
+                "created": int(time.time()),
+                "model": "mock",
+                "choices": [
+                    {"index": 0, "delta": {"role": "assistant", "content": "Half"}}
+                ],
+            }
+            self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
+        else:
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", "4096")
+            self.end_headers()
+            self.wfile.write(b'{"id": "chatcmpl-cut", "object": "chat.compl')
+        self.wfile.flush()
+        self.close_connection = True
+        try:
+            import socket
+
+            self.connection.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
 
     def _send_json(self, status: int, payload: dict):
         body = json.dumps(payload).encode()

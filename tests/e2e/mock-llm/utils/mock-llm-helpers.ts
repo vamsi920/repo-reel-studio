@@ -858,7 +858,8 @@ export async function registerTrajectory(
           | "context_window"
           | "bad_request"
           | "timeout"
-          | "service_unavailable";
+          | "service_unavailable"
+          | "cut";
       }
   >,
 ) {
