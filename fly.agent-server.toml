@@ -58,5 +58,7 @@ primary_region = "iad"
 
 [[vm]]
   cpu_kind = "shared"
-  cpus = 2
-  memory_mb = 2048
+  # Memory decides how many people can work at once (tenants.mjs): 2 GB holds
+  # 2, 8 GB about 9. Fly allows 2 GB per shared CPU, so 8 GB needs 4.
+  cpus = 4
+  memory_mb = 8192
