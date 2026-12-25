@@ -433,6 +433,62 @@ describe("AgentServerConversationService", () => {
       });
     });
 
+    it("keeps a conversation the server created when the start request lost its answer", async () => {
+      mockGetSettings.mockResolvedValue({
+        agent_settings: {},
+        conversation_settings: {},
+      });
+      mockGetSettingsForConversation.mockResolvedValue({
+        agentSettings: {},
+        conversationSettings: {},
+        secretsEncrypted: true,
+      });
+      let sentId = "";
+      mockHttpPost.mockImplementation((_url: string, payload: unknown) => {
+        sentId = (payload as { conversation_id: string }).conversation_id;
+        return Promise.reject(new Error("Request failed: Failed to fetch"));
+      });
+      const getConversation = vi.fn(async (id: string) => ({
+        id,
+        created_at: "2024-01-01",
+        updated_at: "2024-01-01",
+      }));
+      mockConversationClient.mockReturnValue({
+        ...mockConversationClient(),
+        getConversation,
+      });
+
+      const task = await AgentServerConversationService.createConversation();
+
+      expect(task.app_conversation_id).toBe(sentId);
+      expect(getConversation).toHaveBeenCalledWith(sentId);
+    });
+
+    it("does not look for a conversation the server refused", async () => {
+      mockGetSettings.mockResolvedValue({
+        agent_settings: {},
+        conversation_settings: {},
+      });
+      mockGetSettingsForConversation.mockResolvedValue({
+        agentSettings: {},
+        conversationSettings: {},
+        secretsEncrypted: true,
+      });
+      mockHttpPost.mockRejectedValue(
+        Object.assign(new Error("HTTP 422"), { status: 422 }),
+      );
+      const getConversation = vi.fn();
+      mockConversationClient.mockReturnValue({
+        ...mockConversationClient(),
+        getConversation,
+      });
+
+      await expect(
+        AgentServerConversationService.createConversation(),
+      ).rejects.toThrow("HTTP 422");
+      expect(getConversation).not.toHaveBeenCalled();
+    });
+
     // @spec NB-014 — Models
     it("starts on the model picked for this conversation, not the active one", async () => {
       mockGetSettings.mockResolvedValue({

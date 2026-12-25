@@ -419,6 +419,45 @@ function toRuntimeStatus(
   ) as RuntimeConversationInfo["status"];
 }
 
+/** How often a lost start is looked up, and how long apart. */
+const LOST_START_LOOKUPS = 3;
+const LOST_START_LOOKUP_GAP_MS = 2_000;
+
+/**
+ * After a start request failed with no HTTP answer, the conversation the
+ * server may have created under our id anyway, or null. A refusal (an HTTP
+ * status) is never looked up: the server said no.
+ */
+async function findStartedConversation(
+  payload: Record<string, unknown>,
+  error: unknown,
+): Promise<DirectConversationInfo | null> {
+  const status = (error as { status?: unknown } | null)?.status;
+  if (typeof status === "number") return null;
+  const id = payload.conversation_id;
+  if (typeof id !== "string") return null;
+  const client = new ConversationClient(getAgentServerClientOptions());
+  for (let attempt = 0; attempt < LOST_START_LOOKUPS; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, LOST_START_LOOKUP_GAP_MS);
+      });
+    }
+    try {
+      const found = (await client.getConversation(
+        id,
+      )) as DirectConversationInfo | null;
+      if (found?.id) return found;
+      return null;
+    } catch (lookupError) {
+      // 404: it was never made. Anything else: the server may be back soon.
+      const lookupStatus = (lookupError as { status?: unknown } | null)?.status;
+      if (lookupStatus === 404) return null;
+    }
+  }
+  return null;
+}
+
 function requireAppConversation(
   conversation: AppConversation | null | undefined,
   conversationId: string,
@@ -697,10 +736,18 @@ class AgentServerConversationService {
     try {
       data = await create();
     } catch (error) {
-      // @spec NB-022 — A broken tool never blocks a chat
-      const { dropBrokenTools } = await import("#/services/tool-recovery");
-      if (!(await dropBrokenTools(payload, error))) throw error;
-      data = await create();
+      // The id is ours, so a start whose answer was lost (network drop, a
+      // sleeping laptop, a timeout) can still be found. Treating it as failed
+      // left the agent running with no studio project behind it.
+      const landed = await findStartedConversation(payload, error);
+      if (landed) {
+        data = landed;
+      } else {
+        // @spec NB-022 — A broken tool never blocks a chat
+        const { dropBrokenTools } = await import("#/services/tool-recovery");
+        if (!(await dropBrokenTools(payload, error))) throw error;
+        data = await create();
+      }
     }
     const localBackend = getEffectiveLocalBackend();
     if (!localBackend) throw new NoBackendAvailableError();
