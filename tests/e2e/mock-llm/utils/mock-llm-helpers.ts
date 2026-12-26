@@ -342,10 +342,16 @@ export async function deleteConversation(
   request: APIRequestContext,
   conversationId: string,
 ) {
-  const resp = await request.delete(
-    `${BACKEND_URL}/api/conversations/${encodeURIComponent(conversationId)}`,
-    { headers: { "X-Session-API-Key": SESSION_API_KEY } },
-  );
+  const url = `${BACKEND_URL}/api/conversations/${encodeURIComponent(conversationId)}`;
+  const headers = { "X-Session-API-Key": SESSION_API_KEY };
+  // Stop the run first, like the app does: a delete alone can leave the
+  // agent retrying the mock model, and its calls then eat the next spec's
+  // scripted turns (the two-tabs spec went red that way after the
+  // proof-stuck spec, which ends by waking its agent, was added).
+  await request
+    .post(`${url}/interrupt`, { headers, data: {}, timeout: 10_000 })
+    .catch(() => undefined);
+  const resp = await request.delete(url, { headers });
   if (!resp.ok() && resp.status() !== 404) {
     throw new Error(
       `Failed to delete conversation ${conversationId}: ${resp.status()}`,

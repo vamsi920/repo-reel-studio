@@ -17,6 +17,7 @@ import { mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+import { waitForAgentIdle } from "./neome-e2e-helpers";
 import {
   activateTrajectory,
   deleteConversation,
@@ -173,6 +174,14 @@ test.describe("Neo ME: a proof that keeps failing", () => {
       timeout: 60_000,
     });
 
+    // Approving wakes the agent: script its replies so it ends cleanly
+    // instead of retrying an empty mock model into the next spec.
+    await registerTrajectory(request, "proof-after", [
+      { text: "Understood, I will try another way." },
+      { text: "Understood, I will try another way." },
+      { text: "Understood, I will try another way." },
+    ]);
+    await activateTrajectory(request, "proof-after");
     await page
       .getByTestId("neome-approval-approve-proof-stuck-parity_not_proven")
       .click();
@@ -181,6 +190,7 @@ test.describe("Neo ME: a proof that keeps failing", () => {
     await expect(
       page.getByTestId("neome-plan").getByText("Replay parity"),
     ).toBeVisible();
+    await waitForAgentIdle(request, () => conversationId);
     expect(errors).toEqual([]);
   });
 
