@@ -8,7 +8,10 @@ import {
   statusWhenConversationFound,
   REA_BROWSER_APPROVAL_ID,
   PROOF_STUCK_APPROVAL_PREFIX,
+  createModernizationResultPoster,
+  receipt,
 } from "#/services/modernization-control";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationReceiptEvent } from "#/utils/modernization-receipt";
 import { useModernizationStudioStore } from "#/stores/modernization-studio-store";
@@ -1198,6 +1201,50 @@ describe("spend checkpoint", () => {
       status: "active",
     });
     expect(refused).toMatchObject({ reason: "approval_required" });
+  });
+});
+
+// Break/fix 2026-12-26 (seen live): the studio's Pause interrupted the run
+// and then posted a receipt as an ordinary user message, which started the
+// agent again; it finished the whole migration under "Paused".
+describe("receipts while the user has paused the run", () => {
+  const sendMessage = vi.mocked(AgentServerConversationService.sendMessage);
+
+  async function lastRunFlag() {
+    await vi.waitFor(() => expect(sendMessage).toHaveBeenCalled());
+    const [, , , options] = sendMessage.mock.calls.at(-1)!;
+    return (options as { run?: boolean } | undefined)?.run ?? true;
+  }
+
+  beforeEach(() => {
+    sendMessage.mockClear();
+  });
+
+  it("records a receipt without starting the agent while the project is paused, and runs again once resumed", async () => {
+    const projectId = seedProject();
+    const store = useModernizationStudioStore.getState();
+    const post = createModernizationResultPoster(CONVERSATION);
+
+    store.setStatus(projectId, "paused");
+    post(receipt({ status: "paused_by_user" }));
+    expect(await lastRunFlag()).toBe(false);
+
+    sendMessage.mockClear();
+    store.setStatus(projectId, "migrating");
+    post(receipt({ status: "ok" }));
+    expect(await lastRunFlag()).toBe(true);
+  });
+
+  it("holds receipts while a spend checkpoint card waits on the user", async () => {
+    const projectId = seedProject();
+    useModernizationStudioStore.getState().requestApproval(projectId, {
+      id: "spend-10",
+      what: "Keep going past $10?",
+      status: "pending",
+      at: "2026-12-26T00:00:00Z",
+    });
+    createModernizationResultPoster(CONVERSATION)(receipt({ status: "ok" }));
+    expect(await lastRunFlag()).toBe(false);
   });
 });
 

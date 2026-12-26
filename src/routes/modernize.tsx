@@ -40,6 +40,7 @@ import {
   shouldPauseForSpend,
   spendApprovalId,
   createModernizationResultPoster,
+  PAUSED_RECEIPT_NEXT,
   receipt,
   shouldAutoContinue,
   shouldContinueMidPlan,
@@ -372,17 +373,26 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
 
   const onPause = React.useCallback(async () => {
     setBusy(true);
+    const before = project.status;
+    // Paused first: from here every receipt is recorded without starting
+    // the agent (isModernizationRunHeld). The paused receipt used to be an
+    // ordinary message that started the run again right after /interrupt,
+    // so the agent finished the migration under "Paused" (break/fix
+    // 2026-12-26, seen live).
+    setStatus(project.id, "paused");
     try {
       await pauseConversation(conversationId);
       forgetGoPress(conversationId);
-      setStatus(project.id, "paused");
-      postResult(receipt({ status: "paused_by_user" }));
+      postResult(
+        receipt({ status: "paused_by_user", next: PAUSED_RECEIPT_NEXT }),
+      );
     } catch {
+      setStatus(project.id, before);
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
     } finally {
       setBusy(false);
     }
-  }, [conversationId, postResult, setStatus, project.id, t]);
+  }, [conversationId, postResult, setStatus, project.id, project.status, t]);
 
   const onResume = React.useCallback(async () => {
     setBusy(true);

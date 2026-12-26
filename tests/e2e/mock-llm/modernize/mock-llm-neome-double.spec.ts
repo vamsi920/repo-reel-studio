@@ -20,6 +20,7 @@ import {
   resetMockLLM,
   routeSessionApiKey,
   seedLocalStorage,
+  getMockLLMRequests,
 } from "../utils/mock-llm-helpers";
 import {
   getFolderBrowserPathSegments,
@@ -208,11 +209,17 @@ test.describe("Neo ME buttons pressed twice", () => {
     await expect(tab2.getByTestId("neome-pause")).toBeVisible({
       timeout: 60_000,
     });
+    const callsBeforePause = (await getMockLLMRequests(request)).length;
     await page.getByTestId("neome-pause").click();
     const resume1 = page.getByTestId("neome-resume");
     const resume2 = tab2.getByTestId("neome-resume");
     await expect(resume1).toBeVisible({ timeout: 60_000 });
     await expect(resume2).toBeVisible({ timeout: 60_000 });
+    // Paused means stopped: the paused receipt must not start the agent
+    // again (break/fix 2026-12-26: it did, and the run finished under
+    // "Paused").
+    await page.waitForTimeout(8_000);
+    expect((await getMockLLMRequests(request)).length).toBe(callsBeforePause);
     const beforeResume = (await userTexts(request, conversationId!)).length;
     await Promise.all([
       resume1.evaluate((el: HTMLElement) => el.click()),

@@ -19,6 +19,34 @@ import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 /** Waits between tries at delivering a receipt. */
 export const RECEIPT_RETRY_DELAYS_MS = [1_000, 4_000, 10_000];
 
+/**
+ * Studios register checks that say a conversation's run is on hold by the
+ * user (Neo ME's Pause, a spend checkpoint). A receipt is an ordinary user
+ * message, and a user message starts the agent: delivered during a hold it
+ * woke a paused run (break/fix 2026-12-26). While held, receipts are
+ * recorded without starting the agent, which reads them when resumed.
+ */
+type ReceiptHold = (conversationId: string) => boolean;
+const receiptHolds = new Set<ReceiptHold>();
+
+export function registerReceiptHold(hold: ReceiptHold): () => void {
+  receiptHolds.add(hold);
+  return () => {
+    receiptHolds.delete(hold);
+  };
+}
+
+export function isReceiptHeld(conversationId: string): boolean {
+  for (const hold of receiptHolds) {
+    try {
+      if (hold(conversationId)) return true;
+    } catch {
+      // A broken check never blocks delivery.
+    }
+  }
+  return false;
+}
+
 /** Posts a receipt, trying again when the request is refused. Never throws. */
 export async function deliverReceipt(
   conversationId: string,
@@ -26,10 +54,16 @@ export async function deliverReceipt(
   attempt = 0,
 ): Promise<void> {
   try {
-    await AgentServerConversationService.sendMessage(conversationId, {
-      role: "user",
-      content: [{ type: "text", text }],
-    });
+    await AgentServerConversationService.sendMessage(
+      conversationId,
+      {
+        role: "user",
+        content: [{ type: "text", text }],
+      },
+      null,
+      // Checked on every try: a Resume between tries lets it run again.
+      { run: !isReceiptHeld(conversationId) },
+    );
   } catch {
     // After the last try the screen still shows the outcome.
     if (attempt >= RECEIPT_RETRY_DELAYS_MS.length) return;

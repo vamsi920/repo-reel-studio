@@ -1,6 +1,9 @@
 import { I18nKey } from "#/i18n/declaration";
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
-import { deliverReceipt } from "#/services/client-tool-receipts";
+import {
+  deliverReceipt,
+  registerReceiptHold,
+} from "#/services/client-tool-receipts";
 import type { ModernizationControlAction } from "#/types/agent-server/core";
 import {
   CHARACTERIZE_REPORT_MAX_AGE_MS,
@@ -115,6 +118,10 @@ export interface DispatchContext {
 
 export const RECEIPT_NEXT_STEP =
   "Act on this now: call the next modernization_control command, or write to the user. Do not reply empty.";
+
+/** Sent with the paused receipt instead of RECEIPT_NEXT_STEP. */
+export const PAUSED_RECEIPT_NEXT =
+  "The user paused the run. Stop and wait: do nothing until they resume it.";
 
 export function withNextStep(message: string): string {
   if (!message.startsWith(MODERNIZATION_RESULT_PREFIX)) return message;
@@ -611,6 +618,24 @@ export const SPEND_APPROVAL_PREFIX = "spend-";
 export function spendApprovalId(limitUsd: number): string {
   return `${SPEND_APPROVAL_PREFIX}${limitUsd}`;
 }
+
+/**
+ * The run is on hold while the user paused the project or a spend
+ * checkpoint waits for them: receipts posted then must not start the agent
+ * (see registerReceiptHold). The project is looked up by conversation only,
+ * never by the active-project fallback.
+ */
+export function isModernizationRunHeld(conversationId: string): boolean {
+  const project = findProjectForConversation(conversationId, {
+    allowActiveFallback: false,
+  });
+  if (!project) return false;
+  if (project.status === "paused") return true;
+  return project.approvals.some(
+    (a) => a.status === "pending" && a.id.startsWith(SPEND_APPROVAL_PREFIX),
+  );
+}
+registerReceiptHold(isModernizationRunHeld);
 
 export function shouldPauseForSpend({
   costUsd,

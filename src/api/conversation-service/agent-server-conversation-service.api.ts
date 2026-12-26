@@ -511,6 +511,12 @@ class AgentServerConversationService {
     conversationId: string,
     message: SendMessageRequest,
     runtime?: ConversationRuntimeContext | null,
+    /**
+     * `run: false` records the message without starting the agent (it reads
+     * it on its next run). Used for studio receipts while the user has
+     * paused the run.
+     */
+    { run = true }: { run?: boolean } = {},
   ): Promise<SendMessageResponse> {
     const active = getActiveBackend().backend;
     let conversationUrl = runtime?.conversationUrl ?? null;
@@ -534,7 +540,7 @@ class AgentServerConversationService {
         method: "POST",
         hostOverride: buildHttpBaseUrl(conversationUrl),
         path: `/api/conversations/${conversationId}/events`,
-        body: { ...message, run: true },
+        body: { ...message, run },
         authMode: "session-api-key",
         sessionApiKey,
       });
@@ -545,9 +551,7 @@ class AgentServerConversationService {
     const send = () =>
       new ConversationClient(
         getAgentServerClientOptions({ conversationUrl, sessionApiKey }),
-      ).sendEvent(conversationId, message, {
-        run: true,
-      });
+      ).sendEvent(conversationId, message, { run });
     try {
       await send();
     } catch (error) {
