@@ -86,9 +86,13 @@ function searchPaginationEvents(
       ? b.timestamp.localeCompare(a.timestamp)
       : a.timestamp.localeCompare(b.timestamp),
   );
+  // Like the agent-server, `page_id` is a keyset cursor: here the offset of
+  // the next event in the sorted list.
+  const start = Number(searchParams.get("page_id") ?? "0");
+  const end = start + limit;
   return {
-    items: sorted.slice(0, limit),
-    next_page_id: sorted.length > limit ? "next-page" : null,
+    items: sorted.slice(start, end),
+    next_page_id: sorted.length > end ? String(end) : null,
   };
 }
 
@@ -273,7 +277,9 @@ async function routePaginationConversation(page: Page) {
         return;
       }
       const url = new URL(req.url());
-      const isOlderPage = url.searchParams.has("timestamp__lt");
+      const isOlderPage =
+        url.searchParams.has("timestamp__lt") ||
+        url.searchParams.has("page_id");
       const result = searchPaginationEvents(allEvents, url.searchParams);
       if (isOlderPage) {
         await new Promise((r) => setTimeout(r, 300));
@@ -461,7 +467,8 @@ test.describe("UI regressions", () => {
           )
       )
         return false;
-      return !new URL(req.url()).searchParams.has("timestamp__lt");
+      const params = new URL(req.url()).searchParams;
+      return !params.has("timestamp__lt") && !params.has("page_id");
     });
 
     await page.goto(`/conversations/${PAGINATION_CONVERSATION_ID}`, {
@@ -493,7 +500,7 @@ test.describe("UI regressions", () => {
           )
       )
         return false;
-      return new URL(req.url()).searchParams.has("timestamp__lt");
+      return new URL(req.url()).searchParams.has("page_id");
     });
 
     await triggerOlderEventLoad(page);
@@ -506,9 +513,10 @@ test.describe("UI regressions", () => {
     const olderUrl = new URL(olderRequest.url());
     expect(olderUrl.searchParams.get("limit")).toBe(String(PAGE_SIZE));
     expect(olderUrl.searchParams.get("sort_order")).toBe("TIMESTAMP_DESC");
-    expect(olderUrl.searchParams.get("timestamp__lt")).toBe(
-      timestampForEvent(51),
-    );
+    // Older pages follow the server's cursor from the tail page, not
+    // "older than the oldest timestamp shown" (BF-573).
+    expect(olderUrl.searchParams.get("page_id")).toBe(String(PAGE_SIZE));
+    expect(olderUrl.searchParams.has("timestamp__lt")).toBe(false);
 
     await expect(
       page.getByText("Pagination message 50", { exact: true }),

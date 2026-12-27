@@ -168,9 +168,13 @@ function searchPaginationEvents(
       : (a.timestamp ?? "").localeCompare(b.timestamp ?? ""),
   );
 
+  // `page_id` is a keyset cursor like the agent-server's: here the offset of
+  // the next event in the sorted list.
+  const start = Number(searchParams.get("page_id") ?? "0");
+  const end = start + limit;
   return {
-    items: sorted.slice(0, limit),
-    next_page_id: sorted.length > limit ? "next-page" : null,
+    items: sorted.slice(start, end),
+    next_page_id: sorted.length > end ? String(end) : null,
   };
 }
 
