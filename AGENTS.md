@@ -1082,6 +1082,7 @@ When adding code that needs a new string, decide up front which rule it falls un
   - The event store gained a bulk `addEvents(events)` action (used for the initial REST seed and for "scroll-up" pagination) that re-sorts by timestamp once at the end so older pages can be merged in cheaply. Per-event dedup still works via the existing `eventIds` set.
   - `ChatInterface` wires `useLoadOlderEvents` into its scroll handler (threshold 80px from the top), shows a `data-testid="loading-older-events"` spinner during pagination, and preserves the visible scroll offset by storing the previous `scrollHeight` and adding the height delta after the older page renders.
 
+  - Older pages follow the server's `next_page_id` cursor (from the tail page, then each older page); `timestampLt` is only the fallback when a server gives no cursor. Paging by "older than the oldest event shown" skipped events: the runtime stamps the state update written after a client-tool call slightly before the call, so a page ending on that update lost the call (BF-573). The away catch-up loop in `useConversationHistory` follows the cursor the same way.
   - `useLoadOlderEvents` intentionally distinguishes between "no anchor yet" (empty store before the initial REST seed, so `loadOlder()` should no-op) and "malformed oldest event" (store has an oldest event with no timestamp, so the hook throws, flips `hasMore` false, and `ChatInterface` surfaces the failure via the shared error banner instead of failing silently).
 
 - Action grouping in the chat stream:
