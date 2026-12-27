@@ -15,6 +15,30 @@ import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 export const ACTIVE_FALLBACK_MAX_AGE_MS = 60_000;
 /** Older calls with no project are history: they are not answered. */
 export const NO_PROJECT_REPLY_MAX_AGE_MS = 10 * 60_000;
+/**
+ * How far back a studio catch-up still applies a call that no receipt ever
+ * answered, once NO_PROJECT_REPLY_MAX_AGE_MS has passed (BF-560: a tab
+ * frozen in the background, a laptop shut over a weekend). Its receipt is
+ * recorded without starting the agent.
+ */
+export const LATE_REPLAY_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+
+/**
+ * "fresh" (answer normally), "late" (apply, record the receipt without
+ * starting the agent) or "history" (never touch) for a call no receipt has
+ * answered. Late needs a history whose receipts name their calls, so an
+ * unanswered call is known to be really unanswered.
+ */
+export function unansweredCallAge(
+  actionAt: string | undefined,
+  now: number,
+  receiptsNameCalls: boolean,
+): "fresh" | "late" | "history" {
+  if (isFreshAction(actionAt, now, NO_PROJECT_REPLY_MAX_AGE_MS)) return "fresh";
+  if (receiptsNameCalls && isFreshAction(actionAt, now, LATE_REPLAY_MAX_AGE_MS))
+    return "late";
+  return "history";
+}
 
 const MAX_SEEN_PER_CONVERSATION = 500;
 const seenByConversation = new Map<string, Set<string>>();

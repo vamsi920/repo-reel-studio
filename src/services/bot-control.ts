@@ -1,11 +1,13 @@
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import {
+  hasIdentifiedReceipts,
   settledStudioCallIds,
   withActionId,
 } from "#/services/studio-call-receipts";
 import {
   deliverReceipt,
   findUnansweredReceipt,
+  recordOnlyPoster,
 } from "#/services/client-tool-receipts";
 import {
   BOT_CONTROL_COMMANDS,
@@ -81,6 +83,7 @@ import {
   NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   mayAnswerWithoutProject,
+  unansweredCallAge,
 } from "./studio-action-freshness";
 
 /**
@@ -116,6 +119,12 @@ export interface BotDispatchContext {
   costUsd?: () => number | null;
   /** Clock override for tests. */
   now?: () => number;
+  /**
+   * A call older than the history window that no receipt answered, applied
+   * by the catch-up when the page is back (BF-560). Skips the age guard; its
+   * receipts are recorded without starting the agent.
+   */
+  lateReplay?: boolean;
 }
 
 /**
@@ -1198,6 +1207,7 @@ async function answerBotControlAction(
   }
   const found = findBotForConversation(context.conversationId);
   if (
+    !context.lateReplay &&
     !isFreshAction(
       context.actionAt,
       (context.now ?? Date.now)(),
@@ -1678,13 +1688,23 @@ export async function replayMissedBotCommands(
     isBotControlActionEvent,
     BOT_RESULT_PREFIX,
   );
+  // Unanswered calls older than the history window are applied late, with
+  // their receipts recorded without starting the agent (BF-560).
+  const receiptsNameCalls = hasIdentifiedReceipts(events, BOT_RESULT_PREFIX);
+  const ageOf = (event: OpenHandsEvent) =>
+    unansweredCallAge(event.timestamp, now, receiptsNameCalls);
+  const late = <T extends object>(ctx: T, event: OpenHandsEvent): T =>
+    ageOf(event) === "late"
+      ? {
+          ...ctx,
+          lateReplay: true,
+          postResult: recordOnlyPoster(context.conversationId!),
+        }
+      : ctx;
   events.forEach((event) => {
     if (!isBotControlActionEvent(event)) return;
     const id = String(event.id);
-    if (
-      settled.has(id) ||
-      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
-    )
+    if (settled.has(id) || ageOf(event) === "history")
       useBotsStore.getState().markActionHandled(bot.id, id);
   });
   const handled = new Set(
@@ -1707,10 +1727,10 @@ export async function replayMissedBotCommands(
     const effect =
       command === "act" ? actionFor(module, text(action))?.effect : undefined;
     const age = now - agentServerTimestampMs(event.timestamp ?? "");
-    const late = !(age <= LIVE_COMMAND_MS);
-    if (late && HELD_COMMANDS.has(command) && effect !== "read") {
+    const away = !(age <= LIVE_COMMAND_MS);
+    if (away && HELD_COMMANDS.has(command) && effect !== "read") {
       if (store.markActionHandled(bot.id, id)) {
-        context.postResult(
+        late(context, event).postResult(
           receipt({
             action_id: id,
             status: "rejected",
@@ -1722,11 +1742,10 @@ export async function replayMissedBotCommands(
       }
       continue;
     }
-    await handleBotControlAction(event.action, {
-      ...context,
-      actionId: id,
-      actionAt: event.timestamp,
-    });
+    await handleBotControlAction(
+      event.action,
+      late({ ...context, actionId: id, actionAt: event.timestamp }, event),
+    );
     replayed.push(id);
   }
   return replayed;

@@ -50,6 +50,17 @@ export function withActionId(
   return actionId ? { ...payload, action_id: actionId } : payload;
 }
 
+/**
+ * True when at least one receipt in the history names the call it answers,
+ * so a call without a matching receipt was really never answered (BF-560).
+ */
+export function hasIdentifiedReceipts(
+  events: readonly OpenHandsEvent[],
+  receiptPrefix: string,
+): boolean {
+  return events.some((event) => Boolean(receiptActionId(event, receiptPrefix)));
+}
+
 export function settledStudioCallIds(
   events: readonly OpenHandsEvent[],
   isCall: (event: OpenHandsEvent) => boolean,

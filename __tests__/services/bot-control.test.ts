@@ -961,6 +961,50 @@ describe("bot_control dispatcher", () => {
     ]);
   });
 
+  // @spec BF-560 — a page frozen or closed for more than ten minutes.
+  it("replay runs an unanswered read over ten minutes old and records its receipt without starting the agent", async () => {
+    seedBot({ autonomy: "autonomous" });
+    conversationApi.sendMessage.mockClear();
+    const postResult = vi.fn();
+    const replayed = await replayMissedBotCommands(
+      [
+        {
+          id: "r0",
+          kind: "MessageEvent",
+          source: "user",
+          llm_message: {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${BOT_RESULT_PREFIX}${JSON.stringify({ status: "ok", action_id: "z0" })}`,
+              },
+            ],
+          },
+        } as never,
+        {
+          id: "late1",
+          kind: "ActionEvent",
+          source: "agent",
+          timestamp: new Date(NOW - 30 * 60_000).toISOString(),
+          tool_name: BOT_CONTROL_TOOL_NAME,
+          tool_call_id: "late1",
+          action: action("act", { module: "app", action: "places" }),
+        } as never,
+      ],
+      { postResult, conversationId: CONVERSATION, now: () => NOW },
+    );
+    await vi.waitFor(() =>
+      expect(conversationApi.sendMessage).toHaveBeenCalledTimes(1),
+    );
+
+    expect(replayed).toEqual(["late1"]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(conversationApi.sendMessage.mock.calls[0][3]).toEqual({
+      run: false,
+    });
+  });
+
   it("an action event is dispatched once; replay runs missed reads and answers missed changes with studio_was_away", async () => {
     const id = seedBot({ autonomy: "autonomous" });
     const postResult = vi.fn();

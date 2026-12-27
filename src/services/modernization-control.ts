@@ -114,6 +114,12 @@ export interface DispatchContext {
   actionAt?: string;
   /** Clock override for tests. */
   now?: () => number;
+  /**
+   * A call older than the history window that no receipt ever answered,
+   * applied by the catch-up when the tab comes back (BF-560). Skips the
+   * age guard; its receipts are recorded without starting the agent.
+   */
+  lateReplay?: boolean;
 }
 
 export const RECEIPT_NEXT_STEP =
@@ -1084,6 +1090,7 @@ async function handleModernizationControlActionNow(
   // the reply would wake the agent (BF-279). Checked before the tab's
   // dedupe, which a new tab starts empty.
   if (
+    !context.lateReplay &&
     !isFreshAction(
       context.actionAt,
       (context.now ?? Date.now)(),

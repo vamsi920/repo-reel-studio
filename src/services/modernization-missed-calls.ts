@@ -1,14 +1,16 @@
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { isModernizationControlActionEvent } from "#/types/agent-server/type-guards";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import { unansweredCallAge } from "#/services/studio-action-freshness";
 import {
-  NO_PROJECT_REPLY_MAX_AGE_MS,
-  isFreshAction,
-} from "#/services/studio-action-freshness";
-import { settledStudioCallIds } from "#/services/studio-call-receipts";
+  hasIdentifiedReceipts,
+  settledStudioCallIds,
+} from "#/services/studio-call-receipts";
+import { recordOnlyPoster } from "#/services/client-tool-receipts";
 import {
   findProjectForConversation,
   handleModernizationControlAction,
+  withNextStep,
   type DispatchContext,
 } from "#/services/modernization-control";
 
@@ -20,9 +22,15 @@ import {
  * studio showed nothing, and the run stalled.
  *
  * Every recent call no receipt has answered is dispatched in history order.
- * Calls older than the dispatcher's history window are left alone (opening
- * an old project must not wake its agent); the Continue button covers those.
- * Safe to call repeatedly: the dispatcher runs each call at most once per tab.
+ * An older one (the tab was frozen in the background, the laptop slept, the
+ * page was closed for more than ten minutes: BF-560) is applied too, so the
+ * studio shows the plan, progress and questions the agent really made, but
+ * its receipt is recorded without starting the agent: opening an old project
+ * must not wake it or spend. The agent reads those receipts on its next run
+ * (a card answer, Continue). Only in conversations whose receipts name their
+ * calls; older ones keep the "history is never answered" rule.
+ * Safe to call repeatedly: the dispatcher runs each call at most once per tab,
+ * and a recorded receipt settles the call for every later visit.
  */
 export async function replayMissedModernizationCalls(
   events: readonly OpenHandsEvent[],
@@ -35,28 +43,35 @@ export async function replayMissedModernizationCalls(
     MODERNIZATION_RESULT_PREFIX,
   );
   const now = (context.now ?? Date.now)();
+  const lateAllowed = hasIdentifiedReceipts(
+    events,
+    MODERNIZATION_RESULT_PREFIX,
+  );
+  const recordOnly = recordOnlyPoster(context.conversationId!, withNextStep);
   const replayed: string[] = [];
   const runs: Promise<void>[] = [];
   for (const event of events) {
     if (
-      isModernizationControlActionEvent(event) &&
+      !isModernizationControlActionEvent(event) ||
       // `log` lines have no receipt by design.
-      event.action?.command !== "log" &&
-      !settled.has(String(event.id)) &&
-      isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
-    ) {
-      // Queued synchronously, in history order: the dispatcher runs one call
-      // at a time per conversation, so set_plan lands before the
-      // update_progress after it, and before any live call queued next.
-      runs.push(
-        handleModernizationControlAction(event.action, {
-          ...context,
-          actionId: String(event.id),
-          actionAt: event.timestamp,
-        }),
-      );
-      replayed.push(String(event.id));
-    }
+      event.action?.command === "log" ||
+      settled.has(String(event.id))
+    )
+      continue;
+    const age = unansweredCallAge(event.timestamp, now, lateAllowed);
+    if (age === "history") continue;
+    // Queued synchronously, in history order: the dispatcher runs one call
+    // at a time per conversation, so set_plan lands before the
+    // update_progress after it, and before any live call queued next.
+    runs.push(
+      handleModernizationControlAction(event.action, {
+        ...context,
+        actionId: String(event.id),
+        actionAt: event.timestamp,
+        ...(age === "late" ? { lateReplay: true, postResult: recordOnly } : {}),
+      }),
+    );
+    replayed.push(String(event.id));
   }
   await Promise.all(runs);
   return replayed;

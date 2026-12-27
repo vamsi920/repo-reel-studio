@@ -1,9 +1,13 @@
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import {
+  hasIdentifiedReceipts,
   settledStudioCallIds,
   withActionId,
 } from "#/services/studio-call-receipts";
-import { deliverReceipt } from "#/services/client-tool-receipts";
+import {
+  deliverReceipt,
+  recordOnlyPoster,
+} from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   SynthControlAction,
@@ -91,6 +95,7 @@ import {
   NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   mayAnswerWithoutProject,
+  unansweredCallAge,
 } from "#/services/studio-action-freshness";
 
 /**
@@ -127,6 +132,12 @@ export interface DispatchContext {
   actionAt?: string;
   /** Clock override for tests. */
   now?: () => number;
+  /**
+   * A call older than the history window that no receipt answered, applied
+   * by the catch-up when the page is back (BF-560). Skips the age guard; its
+   * receipts are recorded without starting the agent.
+   */
+  lateReplay?: boolean;
 }
 
 export const RECEIPT_NEXT_STEP =
@@ -1058,13 +1069,23 @@ export async function replayMissedSynthCommands(
     isSynthControlActionEvent,
     SYNTH_RESULT_PREFIX,
   );
+  // Unanswered calls older than the history window are applied late, with
+  // their receipts recorded without starting the agent (BF-560).
+  const receiptsNameCalls = hasIdentifiedReceipts(events, SYNTH_RESULT_PREFIX);
+  const ageOf = (event: OpenHandsEvent) =>
+    unansweredCallAge(event.timestamp, now, receiptsNameCalls);
+  const late = <T extends object>(ctx: T, event: OpenHandsEvent): T =>
+    ageOf(event) === "late"
+      ? {
+          ...ctx,
+          lateReplay: true,
+          postResult: recordOnlyPoster(context.conversationId!, withNextStep),
+        }
+      : ctx;
   events.forEach((event) => {
     if (!isSynthControlActionEvent(event)) return;
     const id = String(event.id);
-    if (
-      settled.has(id) ||
-      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
-    )
+    if (settled.has(id) || ageOf(event) === "history")
       store.markActionHandled(project.id, id);
   });
   const handled = new Set(
@@ -1082,26 +1103,22 @@ export async function replayMissedSynthCommands(
     }
     if (command === "generate") {
       if (store.markActionHandled(project.id, id)) {
-        postReceipt(
-          { ...context, actionId: id },
-          {
-            status: "rejected",
-            reason: "studio_was_away",
-            guidance:
-              "The studio was not open when this generate call arrived, so no dataset was produced. Call describe, then generate again.",
-          },
-        );
+        postReceipt(late({ ...context, actionId: id }, event), {
+          status: "rejected",
+          reason: "studio_was_away",
+          guidance:
+            "The studio was not open when this generate call arrived, so no dataset was produced. Call describe, then generate again.",
+        });
         replayed.push(id);
       }
       continue;
     }
     // Sequential: a replayed record_model must land before the replayed
     // report_verification that depends on it.
-    await handleSynthControlAction(event.action, {
-      ...context,
-      actionId: id,
-      actionAt: event.timestamp,
-    });
+    await handleSynthControlAction(
+      event.action,
+      late({ ...context, actionId: id, actionAt: event.timestamp }, event),
+    );
     replayed.push(id);
   }
   return replayed;
@@ -1259,6 +1276,7 @@ async function answerSynthControlAction(
   }
 
   if (
+    !context.lateReplay &&
     !isFreshAction(
       context.actionAt,
       (context.now ?? Date.now)(),

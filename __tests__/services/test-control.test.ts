@@ -17,6 +17,7 @@ import {
   workIsLeft,
 } from "#/services/test-control";
 import { TEST_RESULT_PREFIX } from "#/constants/test-control";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { isTestReceiptEvent } from "#/utils/test-receipt";
 import { useTestStudioStore } from "#/stores/test-studio-store";
 import { useSynthStudioStore } from "#/stores/synth-studio-store";
@@ -870,6 +871,50 @@ describe("receipts and nudges", () => {
         },
       }),
     ).toBe(false);
+  });
+
+  // @spec BF-560 — a page frozen or closed for more than ten minutes.
+  it("replay applies an unanswered call over ten minutes old and records its receipt without starting the agent", async () => {
+    const send = vi.mocked(AgentServerConversationService.sendMessage);
+    send.mockClear();
+    const projectId = Object.keys(useTestStudioStore.getState().projects)[0];
+    const postResult = vi.fn();
+    const replayed = await replayMissedTestCommands(
+      [
+        {
+          kind: "MessageEvent",
+          id: "r0",
+          source: "user",
+          llm_message: {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${TEST_RESULT_PREFIX}${JSON.stringify({ status: "ok", action_id: "z0" })}`,
+              },
+            ],
+          },
+        },
+        {
+          kind: "ActionEvent",
+          id: "late1",
+          timestamp: new Date(Date.now() - 30 * 60_000).toISOString(),
+          source: "agent",
+          tool_name: "test_control",
+          tool_call_id: "late1",
+          action: action("record_stack", STACK),
+        },
+      ] as never[],
+      { postResult, conversationId: CONVERSATION },
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+
+    expect(replayed).toEqual(["late1"]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(send.mock.calls.every((c) => c[3]?.run === false)).toBe(true);
+    expect(
+      useTestStudioStore.getState().projects[projectId].stack,
+    ).not.toBeNull();
   });
 
   it("replays missed commands except run/prove, which are answered with studio_was_away", async () => {

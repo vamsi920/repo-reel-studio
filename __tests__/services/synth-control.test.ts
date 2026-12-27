@@ -11,6 +11,7 @@ import {
   withNextStep,
 } from "#/services/synth-control";
 import { SYNTH_RESULT_PREFIX } from "#/constants/synth-control";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { isSynthReceiptEvent } from "#/utils/synth-receipt";
 import { getCachedRun, useSynthStudioStore } from "#/stores/synth-studio-store";
 import type { SynthControlAction } from "#/types/agent-server/core";
@@ -733,6 +734,60 @@ describe("synth_control dispatcher", () => {
         project: { ...project, questions: [{ status: "open" } as never] },
       }),
     ).toBe(false);
+  });
+
+  // @spec BF-560 — a page frozen or closed for more than ten minutes.
+  it("replay applies an unanswered call over ten minutes old and records its receipt without starting the agent", async () => {
+    const send = vi.mocked(AgentServerConversationService.sendMessage);
+    send.mockClear();
+    const postResult = vi.fn();
+    const projectId = Object.keys(useSynthStudioStore.getState().projects)[0];
+    const replayed = await replayMissedSynthCommands(
+      [
+        {
+          id: "r0",
+          kind: "MessageEvent",
+          source: "user",
+          llm_message: {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: `${SYNTH_RESULT_PREFIX}${JSON.stringify({ status: "ok", action_id: "z0" })}`,
+              },
+            ],
+          },
+        } as never,
+        {
+          id: "late1",
+          kind: "ActionEvent",
+          source: "agent",
+          timestamp: "2026-10-21T11:00:00Z",
+          tool_name: "synth_control",
+          tool_call_id: "late1",
+          action: {
+            kind: "ClientAction_synth_control",
+            command: "record_model",
+            payload: { entities: [ORDERS_ENTITY] },
+          },
+        } as never,
+      ],
+      {
+        postResult,
+        conversationId: CONVERSATION,
+        now: () => Date.parse("2026-10-21T12:01:00Z"),
+      },
+    );
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    expect(replayed).toEqual(["late1"]);
+    expect(postResult).not.toHaveBeenCalled();
+    expect(send.mock.calls[0][3]).toEqual({ run: false });
+    expect(
+      useSynthStudioStore
+        .getState()
+        .projects[projectId].model.entities.map((e) => e.name),
+    ).toContain(ORDERS_ENTITY.name);
   });
 
   it("dispatches an action id at most once and replays unhandled commands from history (generate rejected, log skipped)", async () => {

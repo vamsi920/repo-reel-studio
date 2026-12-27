@@ -7,6 +7,7 @@ import { handleModernizationControlAction } from "#/services/modernization-contr
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { useModernizationStudioStore } from "#/stores/modernization-studio-store";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 vi.mock(
   "#/api/conversation-service/agent-server-conversation-service.api",
@@ -210,5 +211,40 @@ describe("replayMissedModernizationCalls", () => {
       ["e1", "ok"],
       ["e2", "ok"],
     ]);
+  });
+
+  // @spec BF-560 — a tab frozen or closed for more than ten minutes.
+  it("applies a call that got no receipt for over ten minutes and records its receipt without starting the agent", async () => {
+    // f1 was handled live before the tab froze.
+    await handleModernizationControlAction(
+      (
+        call("f1", "record_discovery", DISCOVERY) as unknown as {
+          action: never;
+        }
+      ).action,
+      { postResult: vi.fn(), conversationId: conversation, actionId: "f1" },
+    );
+    const send = vi.mocked(AgentServerConversationService.sendMessage);
+    send.mockClear();
+    const { replayed, receipts } = await replay([
+      call("f1", "record_discovery", DISCOVERY, 40 * 60),
+      studioReceipt({ status: "ok", action_id: "f1" }),
+      // Made while the tab was frozen, 25 minutes ago: nobody answered it.
+      call("f2", "set_plan", PLAN, 25 * 60),
+      agentText("The plan is ready. Waiting for you."),
+    ]);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    expect(replayed).toEqual(["f2"]);
+    expect(plan().map((s) => s.id)).toEqual(["spec", "port"]);
+    // Not through the normal poster, which would start the agent.
+    expect(receipts).toEqual([]);
+    const [, message, , options] = send.mock.calls[0];
+    const text = (message as { content: Array<{ text: string }> }).content[0]
+      .text;
+    expect(
+      JSON.parse(text.slice(MODERNIZATION_RESULT_PREFIX.length)),
+    ).toMatchObject({ status: "ok", action_id: "f2" });
+    expect(options).toEqual({ run: false });
   });
 });

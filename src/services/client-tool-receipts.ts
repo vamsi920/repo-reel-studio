@@ -47,11 +47,33 @@ export function isReceiptHeld(conversationId: string): boolean {
   return false;
 }
 
+export interface DeliverReceiptOptions {
+  /**
+   * false records the receipt without starting the agent, whatever the
+   * holds say (late catch-up after the tab was away, BF-560).
+   */
+  run?: boolean;
+}
+
+/**
+ * A poster that records receipts without starting the agent, for calls the
+ * catch-up applies late (BF-560). `wrap` adds the studio's next-step text.
+ */
+export function recordOnlyPoster(
+  conversationId: string,
+  wrap: (message: string) => string = (m) => m,
+): (message: string) => void {
+  return (message: string) => {
+    void deliverReceipt(conversationId, wrap(message), 0, { run: false });
+  };
+}
+
 /** Posts a receipt, trying again when the request is refused. Never throws. */
 export async function deliverReceipt(
   conversationId: string,
   text: string,
   attempt = 0,
+  options: DeliverReceiptOptions = {},
 ): Promise<void> {
   try {
     await AgentServerConversationService.sendMessage(
@@ -62,7 +84,7 @@ export async function deliverReceipt(
       },
       null,
       // Checked on every try: a Resume between tries lets it run again.
-      { run: !isReceiptHeld(conversationId) },
+      { run: options.run !== false && !isReceiptHeld(conversationId) },
     );
   } catch {
     // After the last try the screen still shows the outcome.
@@ -70,7 +92,7 @@ export async function deliverReceipt(
     await new Promise<void>((resolve) => {
       setTimeout(resolve, RECEIPT_RETRY_DELAYS_MS[attempt]);
     });
-    await deliverReceipt(conversationId, text, attempt + 1);
+    await deliverReceipt(conversationId, text, attempt + 1, options);
   }
 }
 

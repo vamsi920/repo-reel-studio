@@ -1,9 +1,13 @@
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import {
+  hasIdentifiedReceipts,
   settledStudioCallIds,
   withActionId,
 } from "#/services/studio-call-receipts";
-import { deliverReceipt } from "#/services/client-tool-receipts";
+import {
+  deliverReceipt,
+  recordOnlyPoster,
+} from "#/services/client-tool-receipts";
 import type {
   OpenHandsEvent,
   TestControlAction,
@@ -110,6 +114,7 @@ import {
   NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
   mayAnswerWithoutProject,
+  unansweredCallAge,
 } from "#/services/studio-action-freshness";
 
 /**
@@ -151,6 +156,12 @@ export interface DispatchContext {
   actionAt?: string;
   /** Clock override for tests. */
   now?: () => number;
+  /**
+   * A call older than the history window that no receipt answered, applied
+   * by the catch-up when the page is back (BF-560). Skips the age guard; its
+   * receipts are recorded without starting the agent.
+   */
+  lateReplay?: boolean;
   /** Polling overrides for tests. */
   poll?: {
     intervalMs?: number;
@@ -1464,13 +1475,23 @@ export async function replayMissedTestCommands(
     isTestControlActionEvent,
     TEST_RESULT_PREFIX,
   );
+  // Unanswered calls older than the history window are applied late, with
+  // their receipts recorded without starting the agent (BF-560).
+  const receiptsNameCalls = hasIdentifiedReceipts(events, TEST_RESULT_PREFIX);
+  const ageOf = (event: OpenHandsEvent) =>
+    unansweredCallAge(event.timestamp, now, receiptsNameCalls);
+  const late = <T extends object>(ctx: T, event: OpenHandsEvent): T =>
+    ageOf(event) === "late"
+      ? {
+          ...ctx,
+          lateReplay: true,
+          postResult: recordOnlyPoster(context.conversationId!, withNextStep),
+        }
+      : ctx;
   events.forEach((event) => {
     if (!isTestControlActionEvent(event)) return;
     const id = String(event.id);
-    if (
-      settled.has(id) ||
-      !isFreshAction(event.timestamp, now, NO_PROJECT_REPLY_MAX_AGE_MS)
-    )
+    if (settled.has(id) || ageOf(event) === "history")
       store.markActionHandled(project.id, id);
   });
   const handled = new Set(
@@ -1488,23 +1509,19 @@ export async function replayMissedTestCommands(
     }
     if (command === "run" || command === "prove") {
       if (store.markActionHandled(project.id, id)) {
-        postReceipt(
-          { ...context, actionId: id },
-          {
-            status: "rejected",
-            reason: "studio_was_away",
-            guidance: `The studio was not open when this ${command} call arrived, so nothing ran. Call describe, then ${command} again.`,
-          },
-        );
+        postReceipt(late({ ...context, actionId: id }, event), {
+          status: "rejected",
+          reason: "studio_was_away",
+          guidance: `The studio was not open when this ${command} call arrived, so nothing ran. Call describe, then ${command} again.`,
+        });
         replayed.push(id);
       }
       continue;
     }
-    await handleTestControlAction(event.action, {
-      ...context,
-      actionId: id,
-      actionAt: event.timestamp,
-    });
+    await handleTestControlAction(
+      event.action,
+      late({ ...context, actionId: id, actionAt: event.timestamp }, event),
+    );
     replayed.push(id);
   }
   return replayed;
@@ -1950,6 +1967,7 @@ async function answerTestControlAction(
     return;
   }
   if (
+    !context.lateReplay &&
     !isFreshAction(
       context.actionAt,
       (context.now ?? Date.now)(),
