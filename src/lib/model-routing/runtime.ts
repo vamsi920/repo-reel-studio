@@ -1,4 +1,8 @@
-import { claimStudioCall } from "#/services/studio-call-claim";
+import {
+  claimStudioCall,
+  hasStudioCallRun,
+} from "#/services/studio-call-claim";
+import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { isLlmBillingExhausted } from "#/utils/llm-error-detail";
 import type { QueryClient } from "@tanstack/react-query";
@@ -268,6 +272,9 @@ export async function prepareChatTurn(
   }
 }
 
+/** Error events this tab has already fed to routing (live or reopened). */
+const handledErrorIds = new Set<string>();
+
 export interface FallbackOutcome {
   kind: LlmErrorKind;
   recovered: boolean;
@@ -290,6 +297,7 @@ export async function handleLlmErrorForRouting(args: {
   const { conversationId, eventId, code, detail, queryClient } = args;
   const kind = classifyLlmError(code, detail);
   if (!kind) return null;
+  if (eventId) handledErrorIds.add(eventId);
   if (isAccountRefusal(code, detail)) accountRefused.add(conversationId);
 
   const store = useModelRoutingStore.getState();
@@ -375,6 +383,56 @@ export async function handleLlmErrorForRouting(args: {
   } catch {
     return none;
   }
+}
+
+/**
+ * How old an error found in a reopened chat may be for Auto to still move the
+ * chat on by itself. Older than this, the user decides (the banner's
+ * Continue): an unattended run must not start spending hours later.
+ */
+export const REOPENED_FAILOVER_WINDOW_MS = 30 * 60_000;
+
+/**
+ * Auto mode for a chat opened while it is stopped on a provider error.
+ *
+ * The failover above runs in a tab that receives the error over the
+ * WebSocket. Someone who closed the tab, or reloaded at that moment, came
+ * back to the chat stopped on "AI model unavailable", and their Continue went
+ * to the same failing profile again: nothing had told the router it failed.
+ * This gives that chat the same way out, once per error event in this
+ * browser (a tab that already failed over for it is left alone).
+ */
+// @spec MR-008 — LLM error classification and fallback
+export async function recoverReopenedConversationError(args: {
+  conversationId: string;
+  error: {
+    id?: string | null;
+    code?: string | null;
+    detail?: string | null;
+    timestamp?: string | null;
+  };
+  queryClient?: QueryClient;
+  now?: number;
+}): Promise<FallbackOutcome | null> {
+  const { conversationId, error, queryClient } = args;
+  if (!error.id || !error.timestamp) return null;
+  if (getConversationRoutingMode(conversationId) !== "auto") return null;
+  const at = agentServerTimestampMs(error.timestamp);
+  const now = args.now ?? Date.now();
+  if (!Number.isFinite(at) || now - at > REOPENED_FAILOVER_WINDOW_MS) {
+    return null;
+  }
+  // A refetch of the open chat brings back an error this tab is already
+  // handling; a second pass would spend the turn's fallback hops.
+  if (handledErrorIds.has(error.id)) return null;
+  if (hasStudioCallRun(`failover-${error.id}`)) return null;
+  return handleLlmErrorForRouting({
+    conversationId,
+    eventId: error.id,
+    code: error.code,
+    detail: error.detail,
+    queryClient,
+  });
 }
 
 /**

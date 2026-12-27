@@ -41,6 +41,11 @@ function rememberDone(actionId: string): void {
   }
 }
 
+/** True once a tab of this browser has finished the call `actionId`. */
+export function hasStudioCallRun(actionId: string): boolean {
+  return doneCalls().includes(actionId);
+}
+
 /**
  * Runs `work` unless another tab of this browser is running, or has run, the
  * call `actionId`. Resolves when the work is done; the lock lingers a little.

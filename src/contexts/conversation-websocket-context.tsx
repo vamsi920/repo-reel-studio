@@ -89,6 +89,7 @@ import { trackError } from "#/utils/error-handler";
 import { findUnresolvedConversationError } from "#/utils/unresolved-conversation-error";
 import {
   handleLlmErrorForRouting,
+  recoverReopenedConversationError,
   noteConversationLlmSuccess,
 } from "#/lib/model-routing/runtime";
 import { maybeRecoverFromProviderRejection } from "#/lib/llm-recovery";
@@ -506,6 +507,23 @@ export function ConversationWebSocketProvider({
     if (stoppedOn && raisedErrorIdRef.current !== stoppedOn.id) {
       raisedErrorIdRef.current = stoppedOn.id ?? null;
       setErrorMessage(stoppedOn.detail, "conversation", stoppedOn.code);
+      // Auto mode: the failover the live handler does for this error never
+      // ran if no tab was open when it happened.
+      if (conversationId) {
+        void recoverReopenedConversationError({
+          conversationId,
+          error: stoppedOn,
+          queryClient,
+        }).then((outcome) => {
+          if (!outcome?.recovered || !outcome.decision?.profileName) return;
+          removeErrorMessage();
+          displaySuccessToast(
+            i18n.t(I18nKey.MODEL_ROUTING$FALLBACK_SWITCHED, {
+              name: outcome.decision.profileName,
+            }),
+          );
+        });
+      }
     }
 
     // The WebSocket subscribes with `since` after this page, so historical
@@ -565,6 +583,8 @@ export function ConversationWebSocketProvider({
     preloadedHistory,
     addEvents,
     setErrorMessage,
+    removeErrorMessage,
+    queryClient,
     appendCommands,
     conversationId,
     consumeMatchingPendingMessage,

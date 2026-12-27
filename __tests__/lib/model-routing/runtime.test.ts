@@ -24,6 +24,8 @@ import {
 import {
   handleLlmErrorForRouting,
   prepareChatTurn,
+  recoverReopenedConversationError,
+  REOPENED_FAILOVER_WINDOW_MS,
 } from "#/lib/model-routing/runtime";
 import { useModelStore } from "#/stores/model-store";
 import {
@@ -209,6 +211,123 @@ describe("handleLlmErrorForRouting", () => {
 
     expect(outcome?.recovered).toBe(false);
     expect(switchProfile).not.toHaveBeenCalled();
+  });
+});
+
+// @spec MR-008 — LLM error classification and fallback
+describe("recoverReopenedConversationError", () => {
+  const NOW = Date.parse("2026-12-27T18:00:00Z");
+  const error = (overrides: Record<string, string> = {}) => ({
+    id: "err-1",
+    code: "LLMServiceUnavailableError",
+    detail: "503 Service Unavailable",
+    timestamp: "2026-12-27T17:55:00Z",
+    ...overrides,
+  });
+
+  it("fails over a chat that stopped on a provider error while no tab was open", async () => {
+    seed("auto");
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "pro");
+
+    const outcome = await recoverReopenedConversationError({
+      conversationId: CONV,
+      error: error(),
+      now: NOW,
+    });
+
+    expect(outcome?.recovered).toBe(true);
+    expect(switchProfile).toHaveBeenCalledWith(CONV, "flash");
+    expect(resumeConversation).toHaveBeenCalledWith(CONV);
+  });
+
+  it("leaves an error alone that this browser already failed over for", async () => {
+    // jsdom has no Web Locks; the claim only remembers calls behind a lock.
+    Object.defineProperty(navigator, "locks", {
+      configurable: true,
+      value: {
+        request: (
+          _name: string,
+          _options: unknown,
+          work: (lock: object) => Promise<void>,
+        ) => work({}),
+      },
+    });
+    seed("auto");
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "pro");
+    await handleLlmErrorForRouting({
+      conversationId: CONV,
+      eventId: "err-1",
+      code: "LLMServiceUnavailableError",
+      detail: "",
+    });
+    switchProfile.mockClear();
+    resumeConversation.mockClear();
+
+    const outcome = await recoverReopenedConversationError({
+      conversationId: CONV,
+      error: error(),
+      now: NOW,
+    });
+
+    expect(outcome).toBeNull();
+    expect(resumeConversation).not.toHaveBeenCalled();
+    Reflect.deleteProperty(navigator, "locks");
+  });
+
+  it("leaves an error alone that this tab is already handling", async () => {
+    seed("auto");
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "pro");
+    let finishSwitch: () => void = () => {};
+    switchProfile.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSwitch = resolve;
+        }),
+    );
+    const live = handleLlmErrorForRouting({
+      conversationId: CONV,
+      eventId: "err-live",
+      code: "LLMServiceUnavailableError",
+      detail: "",
+    });
+
+    const outcome = await recoverReopenedConversationError({
+      conversationId: CONV,
+      error: error({ id: "err-live" }),
+      now: NOW,
+    });
+    finishSwitch();
+    await live;
+
+    expect(outcome).toBeNull();
+    expect(
+      useModelRoutingStore.getState().fallbackByConversation[CONV],
+    ).toEqual({ hops: 1, tried: ["pro"] });
+  });
+
+  it.each([
+    ["manual mode", "manual" as const, error()],
+    [
+      "an old error",
+      "auto" as const,
+      error({
+        timestamp: new Date(
+          NOW - REOPENED_FAILOVER_WINDOW_MS - 1000,
+        ).toISOString(),
+      }),
+    ],
+  ])("does not resume a chat by itself for %s", async (_label, mode, err) => {
+    seed(mode);
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "pro");
+
+    const outcome = await recoverReopenedConversationError({
+      conversationId: CONV,
+      error: err,
+      now: NOW,
+    });
+
+    expect(outcome?.recovered ?? false).toBe(false);
+    expect(resumeConversation).not.toHaveBeenCalled();
   });
 });
 
