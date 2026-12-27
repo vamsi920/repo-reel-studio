@@ -321,7 +321,9 @@ describe("useLoadOlderEvents", () => {
     expect(result.current.isLoading).toBe(true);
 
     await act(async () => {
-      resolvePage(makePage([makeEvent("evt-older", "2024-05-01T00:00:00Z")], null));
+      resolvePage(
+        makePage([makeEvent("evt-older", "2024-05-01T00:00:00Z")], null),
+      );
       await Promise.all([firstLoad, secondLoad]);
     });
 
@@ -509,5 +511,43 @@ describe("useLoadOlderEvents", () => {
     });
 
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  // @spec BF-573 — chat history pages by the server's cursor, not timestamps
+  it("follows the server's cursor so an event stamped just after the page's oldest one is not skipped", async () => {
+    // The runtime writes the state update after a client-tool call with a
+    // timestamp just BEFORE the call. The tail page ended on that update, so
+    // "older than the oldest shown" can never return the call itself.
+    const update = makeEvent("evt-state-update", "2024-06-01T00:00:00.000Z");
+    vi.mocked(useConversationHistory).mockReturnValue({
+      data: { events: [update], hasMore: true, nextPageId: "cursor-1" },
+      isFetched: true,
+    } as ReturnType<typeof useConversationHistory>);
+    act(() => {
+      useEventStore.getState().addEvent(update);
+    });
+    const call = makeEvent("evt-tool-call", "2024-06-01T00:00:00.001Z");
+    const older = makeEvent("evt-older", "2024-05-31T00:00:00Z");
+    const spy = vi
+      .spyOn(EventService, "searchEvents")
+      .mockImplementation(async (_id, _url, _key, options = {}) =>
+        options.pageId === "cursor-1"
+          ? makePage([call, older], null)
+          : makePage([older], null),
+      );
+    const { result } = renderHook(() => useLoadOlderEvents("conv-1"), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await result.current.loadOlder();
+    });
+
+    expect(spy.mock.calls[0][3]).toMatchObject({ pageId: "cursor-1" });
+    expect(useEventStore.getState().events.map((event) => event.id)).toEqual([
+      "evt-older",
+      "evt-state-update",
+      "evt-tool-call",
+    ]);
   });
 });

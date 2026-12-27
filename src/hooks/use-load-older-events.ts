@@ -54,10 +54,18 @@ export const useLoadOlderEvents = (
   const [hasMore, setHasMore] = React.useState(true);
   const isLoadingRef = React.useRef(false);
   const hasMoreRef = React.useRef(true);
+  // The server's own cursor for the next older page. Paging by "timestamp
+  // older than the oldest event shown" skips events (BF-573): the runtime
+  // stamps the state update written after a client-tool call a fraction of a
+  // millisecond BEFORE the call, so when a page ends on that update the call
+  // is in neither page. Timestamps are only the fallback for servers that
+  // give no cursor.
+  const cursorRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     isLoadingRef.current = false;
     setIsLoading(false);
+    cursorRef.current = null;
 
     if (isTaskConversation) {
       hasMoreRef.current = false;
@@ -75,6 +83,9 @@ export const useLoadOlderEvents = (
     if (isTaskConversation || !isInitialHistoryFetched || !initialHistory) {
       return;
     }
+    // A fresh tail page (first load or a refetch on return) is where older
+    // paging starts again; events already in the store are deduplicated.
+    cursorRef.current = initialHistory.nextPageId ?? null;
     if (!initialHistory.hasMore) {
       hasMoreRef.current = false;
       setHasMore(false);
@@ -82,6 +93,7 @@ export const useLoadOlderEvents = (
   }, [
     isTaskConversation,
     isInitialHistoryFetched,
+    initialHistory,
     initialHistory?.hasMore,
     realConversationId,
   ]);
@@ -121,6 +133,7 @@ export const useLoadOlderEvents = (
 
     isLoadingRef.current = true;
     setIsLoading(true);
+    const cursor = cursorRef.current;
     try {
       const page = await EventService.searchEvents(
         conversationId,
@@ -129,7 +142,7 @@ export const useLoadOlderEvents = (
         {
           limit: INITIAL_HISTORY_PAGE_SIZE,
           sortOrder: "TIMESTAMP_DESC",
-          timestampLt: oldestTimestamp,
+          ...(cursor ? { pageId: cursor } : { timestampLt: oldestTimestamp }),
         },
       );
 
@@ -148,6 +161,11 @@ export const useLoadOlderEvents = (
       // store has already moved on from and must not be merged in.
       const stillActiveConversation =
         useEventStore.getState().loadedConversationId === conversationId;
+      if (stillActiveConversation) {
+        // A cursor that points at itself would load the same page forever.
+        const next = page.next_page_id ?? null;
+        cursorRef.current = next && next !== cursor ? next : null;
+      }
 
       const older = [...page.items].reverse();
       if (older.length > 0 && stillActiveConversation) {

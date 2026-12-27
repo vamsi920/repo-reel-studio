@@ -51,7 +51,16 @@ export const useConversationHistory = (conversationId?: string) => {
         return { events: [], hasMore: false, nextPageId: null };
       }
 
-      const fetchPage = async (limit: number, timestampLt?: string) => {
+      const fetchPage = async (
+        limit: number,
+        older?: { pageId: string | null; timestampLt?: string },
+      ) => {
+        // Prefer the server's cursor: paging by timestamp skips the event a
+        // runtime stamps just after its own state update (BF-573).
+        let olderFilter = {};
+        if (older?.pageId) olderFilter = { pageId: older.pageId };
+        else if (older?.timestampLt)
+          olderFilter = { timestampLt: older.timestampLt };
         const page = await EventService.searchEvents(
           conversationId,
           conversation?.conversation_url ?? null,
@@ -59,7 +68,7 @@ export const useConversationHistory = (conversationId?: string) => {
           {
             limit,
             sortOrder: "TIMESTAMP_DESC",
-            ...(timestampLt ? { timestampLt } : {}),
+            ...olderFilter,
           },
         );
         if (!Array.isArray(page.items)) {
@@ -101,8 +110,11 @@ export const useConversationHistory = (conversationId?: string) => {
         caughtUp += 1
       ) {
         const oldestTimestamp = page.items.at(-1)?.timestamp;
-        if (!oldestTimestamp) break;
-        page = await fetchPage(CATCH_UP_PAGE_SIZE, oldestTimestamp);
+        if (!page.nextPageId && !oldestTimestamp) break;
+        page = await fetchPage(CATCH_UP_PAGE_SIZE, {
+          pageId: page.nextPageId,
+          timestampLt: oldestTimestamp,
+        });
         newestFirst.push(...page.items);
       }
 

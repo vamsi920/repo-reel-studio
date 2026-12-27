@@ -381,6 +381,51 @@ describe("useConversationHistory cache key stability", () => {
       expect(ids).toContain("evt-49");
     });
 
+    // @spec BF-573 — the away catch-up follows the server's cursor
+    it("follows next_page_id instead of the oldest timestamp while catching up", async () => {
+      vi.mocked(useUserConversation).mockReturnValue({
+        data: makeConversation("V1"),
+      } as any);
+      let total = 50;
+      const all = () =>
+        Array.from({ length: total }, (_, index) =>
+          makeEvent(
+            `evt-${index}`,
+            new Date(Date.UTC(2024, 0, 1, 0, 0, index)).toISOString(),
+          ),
+        ).reverse();
+      const search = vi
+        .spyOn(EventService, "searchEvents")
+        .mockImplementation(async (_id, _url, _key, options = {}) => {
+          const events = all();
+          const start = options.pageId ? Number(options.pageId) : 0;
+          const items = options.timestampLt
+            ? []
+            : events.slice(start, start + (options.limit ?? 50));
+          const end = start + items.length;
+          return makePage(items, end < events.length ? String(end) : null);
+        });
+      const first = renderHook(() => useConversationHistory("conv-cursor"), {
+        wrapper: localWrapper,
+      });
+      await waitFor(() => expect(first.result.current.data).toBeDefined());
+      first.unmount();
+
+      total = 230;
+      search.mockClear();
+      const { result } = renderHook(
+        () => useConversationHistory("conv-cursor"),
+        { wrapper: localWrapper },
+      );
+
+      await waitFor(() =>
+        expect(result.current.data?.events.map((event) => event.id)).toContain(
+          "evt-49",
+        ),
+      );
+      expect(search.mock.calls[1][3]).toMatchObject({ pageId: "50" });
+    });
+
     it("asks for one page when the new tail still overlaps the old one", async () => {
       const { search } = await reopenAfter("conv-overlap", 50, 70);
 
