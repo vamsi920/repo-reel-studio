@@ -144,6 +144,11 @@ test.describe("Neo ME: two tabs and a network cut", () => {
       { text: "Pick a target stack?" },
       { text: "Waiting?" },
       { text: "Waiting?" },
+      // Spare replies: the server's title request and receipts that land
+      // after the agent went idle each take a turn; when the script runs
+      // out the agent retries for minutes and never goes idle.
+      { text: "Waiting?" },
+      { text: "Waiting?" },
     ]);
     await activateTrajectory(request, "t1");
     await seedLocalStorage(page);
@@ -195,6 +200,11 @@ test.describe("Neo ME: two tabs and a network cut", () => {
       { text: "Waiting?" },
       { text: "Waiting?" },
       { text: "Waiting?" },
+      // Spare replies: the server's title request and receipts that land
+      // after the agent went idle each take a turn; when the script runs
+      // out the agent retries for minutes and never goes idle.
+      { text: "Waiting?" },
+      { text: "Waiting?" },
     ]);
     await activateTrajectory(request, "t2");
     // Both tabs show the open card. The user picks differently in each,
@@ -229,6 +239,11 @@ test.describe("Neo ME: two tabs and a network cut", () => {
     await registerTrajectory(request, "t3", [
       call("set_plan", { steps: PLAN, current_step_id: "migrate" }),
       { text: "Plan ready. Click Start migration?" },
+      { text: "Waiting?" },
+      { text: "Waiting?" },
+      // Spare replies: the server's title request and receipts that land
+      // after the agent went idle each take a turn; when the script runs
+      // out the agent retries for minutes and never goes idle.
       { text: "Waiting?" },
       { text: "Waiting?" },
     ]);

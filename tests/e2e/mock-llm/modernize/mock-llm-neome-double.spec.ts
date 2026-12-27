@@ -159,6 +159,11 @@ test.describe("Neo ME buttons pressed twice", () => {
       { text: "The plan is ready. Click Start migration and I will begin?" },
       { text: "Waiting?" },
       { text: "Waiting?" },
+      // Spare replies: the server's title request and receipts that land
+      // after the agent went idle each take a turn; when the script runs
+      // out the agent retries for minutes and never goes idle.
+      { text: "Waiting?" },
+      { text: "Waiting?" },
     ]);
     await activateTrajectory(request, "dbl-1");
     await seedLocalStorage(page);
