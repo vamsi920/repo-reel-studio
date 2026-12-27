@@ -441,6 +441,38 @@ describe("generateScript", () => {
     expect(script.chapters[script.chapters.length - 1].kind).toBe("recap");
   });
 
+  // @spec KT-STALL — one stalled call must not make every later call wait too
+  it("stops calling the model once a call timed out and finishes with the built-in chapters", async () => {
+    // Arrange
+    const ctx = contextOf();
+    const chapter = (id: string, kind: string) => ({
+      id,
+      kind,
+      title: id,
+      goal: "",
+      regions: [],
+      words: 150,
+    });
+    const stalled = Object.assign(new Error("the model stopped answering"), {
+      status: 504,
+    });
+    const chat = vi.fn(async (prompt: string) => {
+      if (prompt.includes("planning a")) {
+        return JSON.stringify({
+          chapters: [chapter("c1", "intro"), chapter("c2", "recap")],
+        });
+      }
+      throw stalled;
+    });
+
+    // Act
+    const script = await generateScript(ctx, chat);
+
+    // Assert: the plan plus one write per chapter, no retries after a stall.
+    expect(chat).toHaveBeenCalledTimes(3);
+    expect(script.chapters.every((c) => c.beats.length > 0)).toBe(true);
+  });
+
   it("keeps a chapter whose JSON has a trailing comma and curly quotes in its narration", async () => {
     const line =
       "The server answers \u201cnot found\u201d when no route matches.";

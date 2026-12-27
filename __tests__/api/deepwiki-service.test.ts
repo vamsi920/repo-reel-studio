@@ -185,3 +185,95 @@ describe("DeepWikiService.streamWikiTask", () => {
     expect(on.onError).not.toHaveBeenCalled();
   });
 });
+
+// @spec KT-STALL — a model call that stops answering must end, not hang
+describe("DeepWikiService.chatCompletion when the service stops answering", () => {
+  afterEach(() => vi.useRealTimers());
+
+  /** A response whose body sends `chunks` and then stays open forever, the
+   * way a stalled upstream model looks through a proxy. */
+  function stalledStream(
+    signal: AbortSignal | null | undefined,
+    ...chunks: string[]
+  ) {
+    const encoder = new TextEncoder();
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          chunks.forEach((chunk) => controller.enqueue(encoder.encode(chunk)));
+          signal?.addEventListener("abort", () =>
+            controller.error(new DOMException("aborted", "AbortError")),
+          );
+        },
+      }),
+    );
+  }
+
+  it("gives up with a service error when the answer goes silent", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    send.mockImplementation(async (_url, init) =>
+      stalledStream(init?.signal, "partial answer"),
+    );
+
+    // Act
+    const answer = DeepWikiService.chatCompletion(chat);
+    const settled = answer.then(
+      () => "resolved",
+      (error: { status?: number }) => error.status,
+    );
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+    // Assert
+    expect(await settled).toBe(504);
+  });
+
+  it("gives up when the service never sends headers", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    send.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+
+    // Act
+    const settled = DeepWikiService.chatCompletion(chat).then(
+      () => "resolved",
+      (error: { status?: number }) => error.status,
+    );
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+    // Assert
+    expect(await settled).toBe(504);
+  });
+
+  it("keeps a slow answer that is still arriving", async () => {
+    // Arrange
+    vi.useFakeTimers();
+    send.mockImplementation(async () => {
+      const encoder = new TextEncoder();
+      let sent = 0;
+      return new Response(
+        new ReadableStream({
+          async pull(controller) {
+            await new Promise((resolve) => setTimeout(resolve, 60_000));
+            sent += 1;
+            controller.enqueue(encoder.encode(`part${sent} `));
+            if (sent === 4) controller.close();
+          },
+        }),
+      );
+    });
+
+    // Act
+    const answer = DeepWikiService.chatCompletion(chat);
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+
+    // Assert
+    await expect(answer).resolves.toBe("part1 part2 part3 part4 ");
+  });
+});

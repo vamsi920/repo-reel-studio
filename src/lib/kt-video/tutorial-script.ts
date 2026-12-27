@@ -1171,9 +1171,25 @@ async function mapWithConcurrency<T, R>(
  */
 export async function generateScript(
   ctx: ScriptContext,
-  chat: ChatFn,
+  modelChat: ChatFn,
   onProgress?: (progress: ScriptProgress) => void,
 ): Promise<GeneratedScript> {
+  // A call that timed out (the service reports 504 when the model stopped
+  // answering) means the model is not answering now: every later retry and
+  // chapter would sit through the same wait before falling back anyway, so
+  // they go straight to the built-in chapters instead.
+  let stalled = false;
+  const chat: ChatFn = async (prompt) => {
+    if (stalled) throw new Error("The model stopped answering");
+    try {
+      return await modelChat(prompt);
+    } catch (error) {
+      if ((error as { status?: unknown } | null)?.status === 504) {
+        stalled = true;
+      }
+      throw error;
+    }
+  };
   onProgress?.({ stage: "planning", completed: 0, total: 1 });
   const planRaw = await chat(buildPlanPrompt(ctx));
   const plan = normalizePlan(parseJsonObject(planRaw), ctx);

@@ -27,6 +27,13 @@ const DEEPWIKI_SERVICE_URL =
  * an address ends up in logs.
  */
 const REPOSITORY_TOKEN_HEADER = "x-repository-token";
+
+/** No byte of a chat answer for this long means the model stopped answering.
+ * Covers the wait for the first byte too (DeepWiki may search the index
+ * before it starts writing). */
+export const CHAT_IDLE_TIMEOUT_MS = 2 * 60 * 1000;
+/** Longest any single chat answer may take, even one still trickling in. */
+export const CHAT_TOTAL_TIMEOUT_MS = 8 * 60 * 1000;
 const repositoryHeaders = (repositoryToken?: string): HeadersInit =>
   repositoryToken ? { [REPOSITORY_TOKEN_HEADER]: repositoryToken } : {};
 
@@ -92,15 +99,6 @@ async function* readServerEvents(
       yield { event: field("event"), data: field("data") };
     }
   }
-}
-
-/** `/chat/completions/stream` responds with `text/event-stream` but its body
- * is just plain concatenated text chunks (see research.py's respond_stream
- * implementations), not real SSE `data:` framing — so a plain awaited
- * `.text()` correctly collects the whole response for a one-off,
- * non-incremental call like the narrative pass or a repair retry. */
-async function requestText(path: string, init?: RequestInit): Promise<string> {
-  return (await send(path, init)).text();
 }
 
 class DeepWikiService {
@@ -204,10 +202,59 @@ class DeepWikiService {
   static async chatCompletion(
     request_: DeepWikiChatCompletionRequest,
   ): Promise<string> {
-    return requestText("/chat/completions/stream", {
-      method: "POST",
-      body: JSON.stringify(request_),
-    });
+    // A model call that stops answering (an upstream stream that stalls
+    // behind the proxy, a dropped connection the browser never notices) used
+    // to hang its caller forever: Watch KT sat on "writing chapter N" and a
+    // finished Knowledge generation never reached the page because a diagram
+    // repair was still waiting. The answer streams in as it is written, so
+    // silence -- not a slow answer -- is the signal; the total cap only
+    // bounds a stream that trickles forever.
+    const controller = new AbortController();
+    let timedOut = false;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, CHAT_IDLE_TIMEOUT_MS);
+    };
+    const totalTimer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, CHAT_TOTAL_TIMEOUT_MS);
+    armIdle();
+    try {
+      const response = await send("/chat/completions/stream", {
+        method: "POST",
+        body: JSON.stringify(request_),
+        signal: controller.signal,
+      });
+      // The body is plain concatenated text chunks (research.py's
+      // respond_stream), not SSE `data:` framing: join them as they come.
+      if (!response.body) return await response.text();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let text = "";
+      for (;;) {
+        armIdle();
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+      }
+      return text + decoder.decode();
+    } catch (error) {
+      if (timedOut) {
+        throw new DeepWikiServiceError(
+          "DeepWiki request to /chat/completions/stream timed out: the model stopped answering",
+          504,
+        );
+      }
+      throw error;
+    } finally {
+      clearTimeout(idleTimer);
+      clearTimeout(totalTimer);
+    }
   }
 }
 
