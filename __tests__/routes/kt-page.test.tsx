@@ -78,6 +78,11 @@ vi.mock("#/lib/kt-video/tutorial-cache", () => ({
   tutorialCacheKey: (...parts: string[]) => parts.join("::"),
   getCachedTutorial: () => undefined,
   setCachedTutorial: vi.fn(),
+  runTutorialBuild: (
+    _key: string,
+    start: (onProgress: (progress: unknown) => void) => Promise<unknown>,
+    onProgress: (progress: unknown) => void,
+  ) => start(onProgress),
   readPersistedScript: () => null,
   writePersistedScript: vi.fn(),
 }));

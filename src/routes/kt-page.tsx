@@ -25,7 +25,7 @@ import {
 import {
   getCachedTutorial,
   readPersistedScript,
-  setCachedTutorial,
+  runTutorialBuild,
   tutorialCacheKey,
   writePersistedScript,
 } from "#/lib/kt-video/tutorial-cache";
@@ -42,6 +42,9 @@ import { workspaceIdForSnapshot } from "#/lib/codegraph/workspace-identity";
 import { useKnowledgeRehydration } from "#/lib/knowledge/use-knowledge-rehydration";
 
 type ViewMode = "read" | "watch";
+
+/** A Watch KT build dropped before its model calls because its page moved on. */
+class AbandonedBuild extends Error {}
 
 // The player area is black in both themes, so its text cannot use theme tokens
 // (even text-white turns dark in the light theme).
@@ -150,101 +153,118 @@ function KtPage() {
     const generationId = ++activeGenerationIdRef.current;
     const isStale = () => activeGenerationIdRef.current !== generationId;
     setIsGeneratingVideo(true);
-    setProgress({ stage: "diagrams" });
     try {
-      // A live conversation reads the exact checkout; saved (Supabase)
-      // docs have no session, so the code is read from GitHub at the same
-      // commit instead of refusing to play.
-      const relevantPaths = targetPage.relevantFiles.map((f) => f.path);
-      const { contents: fileContents } =
-        targetState.conversationUrl && targetState.sessionApiKey
-          ? await readSnapshotFiles(
-              targetState.snapshot,
-              targetState.conversationUrl,
-              targetState.sessionApiKey,
-              relevantPaths,
-            )
-          : await readGithubFiles(targetState.snapshot, relevantPaths);
-      if (isStale()) return;
-      if (
-        targetPage.relevantFiles.length > 0 &&
-        Object.keys(fileContents).length === 0
-      ) {
-        // Every declared source file failed to load — the video would
-        // otherwise render as a near-empty single scene with no visible
-        // error, which is exactly the "not generating at all" failure mode
-        // this is fixing. Still render what we can (intro/diagram scenes),
-        // but say so.
-        displayErrorToast(t(I18nKey.KT$WATCH_SOURCE_FILES_UNAVAILABLE));
-      }
-      const conceptHops = codeGraphHandle
-        ? await findConceptFlow(
-            codeGraphHandle,
-            targetPage.relevantFiles.map((f) => f.path),
-          ).catch(() => [])
-        : [];
-      if (isStale()) return;
+      // The build runs once per tutorial even when the reader leaves and
+      // comes back while it is being written: the page that returns joins
+      // it (latest progress shown at once) instead of starting a second set
+      // of model calls, and a build nobody waits for still lands in the
+      // cache for the next visit.
+      const built = await runTutorialBuild<TutorialProgress>(
+        cacheKey,
+        async (reportProgress) => {
+          reportProgress({ stage: "diagrams" });
+          // A live conversation reads the exact checkout; saved (Supabase)
+          // docs have no session, so the code is read from GitHub at the same
+          // commit instead of refusing to play.
+          const relevantPaths = targetPage.relevantFiles.map((f) => f.path);
+          const { contents: fileContents } =
+            targetState.conversationUrl && targetState.sessionApiKey
+              ? await readSnapshotFiles(
+                  targetState.snapshot,
+                  targetState.conversationUrl,
+                  targetState.sessionApiKey,
+                  relevantPaths,
+                )
+              : await readGithubFiles(targetState.snapshot, relevantPaths);
+          // Switched to another page before any model call: drop this one.
+          // (Leaving the route does not make it stale; that build goes on.)
+          if (isStale()) throw new AbandonedBuild();
+          if (
+            targetPage.relevantFiles.length > 0 &&
+            Object.keys(fileContents).length === 0
+          ) {
+            // Every declared source file failed to load — the video would
+            // otherwise render as a near-empty single scene with no visible
+            // error, which is exactly the "not generating at all" failure mode
+            // this is fixing. Still render what we can (intro/diagram scenes),
+            // but say so.
+            displayErrorToast(t(I18nKey.KT$WATCH_SOURCE_FILES_UNAVAILABLE));
+          }
+          const conceptHops = codeGraphHandle
+            ? await findConceptFlow(
+                codeGraphHandle,
+                targetPage.relevantFiles.map((f) => f.path),
+              ).catch(() => [])
+            : [];
+          if (isStale()) throw new AbandonedBuild();
 
-      // The script is written by the same model route the KT docs use,
-      // through DeepWiki (which holds the provider keys). The target is
-      // resolved once; a failure here simply means no LLM, and the
-      // deterministic script takes over inside buildTutorial.
-      const target = await resolveDeepWikiRepoTarget(
-        targetState.snapshot,
-      ).catch(() => null);
-      const chat = target
-        ? (prompt: string) =>
-            withAppRoute("narration", (route) =>
-              DeepWikiService.chatCompletion({
-                repo_url: target.repo_url,
-                type: target.type,
-                token: target.token,
-                provider: route.provider,
-                model: route.model,
-                messages: [{ role: "user", content: prompt }],
-              }),
-            )
-        : null;
+          // The script is written by the same model route the KT docs use,
+          // through DeepWiki (which holds the provider keys). The target is
+          // resolved once; a failure here simply means no LLM, and the
+          // deterministic script takes over inside buildTutorial.
+          const target = await resolveDeepWikiRepoTarget(
+            targetState.snapshot,
+          ).catch(() => null);
+          const chat = target
+            ? (prompt: string) =>
+                withAppRoute("narration", (route) =>
+                  DeepWikiService.chatCompletion({
+                    repo_url: target.repo_url,
+                    type: target.type,
+                    token: target.token,
+                    provider: route.provider,
+                    model: route.model,
+                    messages: [{ role: "user", content: prompt }],
+                  }),
+                )
+            : null;
 
-      const siblingPageTitles = targetState.knowledge?.pages
-        .filter((p) => p.id !== targetPage.id)
-        .map((p) => p.title);
-      const persistedScript = readPersistedScript(cacheKey);
-      const built = await buildTutorial(
-        {
-          script: persistedScript,
-          onScript: (script) =>
-            writePersistedScript(cacheKey, {
-              chapters: script.chapters,
-              source: script.source,
-              wordCount: script.wordCount,
-            }),
-          repoName: `${targetState.snapshot.owner}/${targetState.snapshot.repo}`,
-          commitSha: targetState.snapshot.commitSha,
-          page: targetPage,
-          repoSummary: targetState.knowledge?.summary,
-          siblingPageTitles,
-          files: fileContents,
-          conceptHops: conceptHops.map((hop) => ({
-            path: hop.path,
-            startLine: hop.startLine,
-            endLine: hop.endLine,
-            symbol: hop.symbol,
-          })),
-          chat,
-          // Narration is switched off for now; the TTS pipeline in
-          // tts.ts stays in place for when a voice is chosen.
-          narrate: false,
+          const siblingPageTitles = targetState.knowledge?.pages
+            .filter((p) => p.id !== targetPage.id)
+            .map((p) => p.title);
+          const persistedScript = readPersistedScript(cacheKey);
+          return buildTutorial(
+            {
+              script: persistedScript,
+              onScript: (script) =>
+                writePersistedScript(cacheKey, {
+                  chapters: script.chapters,
+                  source: script.source,
+                  wordCount: script.wordCount,
+                }),
+              repoName: `${targetState.snapshot.owner}/${targetState.snapshot.repo}`,
+              commitSha: targetState.snapshot.commitSha,
+              page: targetPage,
+              repoSummary: targetState.knowledge?.summary,
+              siblingPageTitles,
+              files: fileContents,
+              conceptHops: conceptHops.map((hop) => ({
+                path: hop.path,
+                startLine: hop.startLine,
+                endLine: hop.endLine,
+                symbol: hop.symbol,
+              })),
+              chat,
+              // Narration is switched off for now; the TTS pipeline in
+              // tts.ts stays in place for when a voice is chosen.
+              narrate: false,
+            },
+            reportProgress,
+          );
         },
         (next) => {
           if (!isStale()) setProgress(next);
         },
       );
       if (isStale()) return;
-      setCachedTutorial(cacheKey, built);
       setTutorial(built);
     } catch (error) {
       if (isStale()) return;
+      // Joined a build that its page dropped for another page: run our own.
+      if (error instanceof AbandonedBuild) {
+        await generateWatchManifest(targetPage, targetState);
+        return;
+      }
       displayErrorToast(error instanceof Error ? error.message : String(error));
       setMode("read");
     } finally {

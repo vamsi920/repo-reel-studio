@@ -62,6 +62,69 @@ export function setCachedTutorial(key: string, tutorial: KtTutorial): void {
 
 export function clearTutorialCache(): void {
   cache.clear();
+  builds.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Builds in progress
+// ---------------------------------------------------------------------------
+
+interface Build {
+  promise: Promise<KtTutorial>;
+  /** The newest progress this build reported, for a page that joins late. */
+  latest: () => { value: unknown } | null;
+  listeners: Set<(progress: unknown) => void>;
+}
+
+const builds = new Map<string, Build>();
+
+/**
+ * Runs `start` once per key at a time. The build outlives the page that
+ * started it (leaving Watch KT mid-build does not stop it), so a page that
+ * opens the same tutorial while it is still being written joins that build,
+ * sees its latest progress at once, and gets the same result -- instead of
+ * paying for a second, parallel set of model calls. The finished tutorial
+ * goes into the cache even when nobody is watching any more.
+ */
+export function runTutorialBuild<P>(
+  key: string,
+  start: (onProgress: (progress: P) => void) => Promise<KtTutorial>,
+  onProgress: (progress: P) => void,
+): Promise<KtTutorial> {
+  const running = builds.get(key);
+  const listener = onProgress as (progress: unknown) => void;
+  if (running) {
+    running.listeners.add(listener);
+    const latest = running.latest();
+    if (latest) listener(latest.value);
+    return running.promise;
+  }
+  const listeners = new Set([listener]);
+  let latest: { value: unknown } | null = null;
+  const notify = (progress: P) => {
+    latest = { value: progress };
+    listeners.forEach((each) => each(progress));
+  };
+  let started: Promise<KtTutorial>;
+  try {
+    started = start(notify);
+  } catch (error) {
+    started = Promise.reject(error);
+  }
+  const entry: Build = {
+    latest: () => latest,
+    listeners,
+    promise: started
+      .then((tutorial) => {
+        setCachedTutorial(key, tutorial);
+        return tutorial;
+      })
+      .finally(() => {
+        if (builds.get(key) === entry) builds.delete(key);
+      }),
+  };
+  builds.set(key, entry);
+  return entry.promise;
 }
 
 // ---------------------------------------------------------------------------

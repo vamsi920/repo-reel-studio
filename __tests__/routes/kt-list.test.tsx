@@ -87,6 +87,7 @@ describe("KtList", () => {
     // First, so a page that is still open does not pick the mark up again.
     cleanup();
     sessionStorage.clear();
+    localStorage.clear();
     useKnowledgeStore.setState({
       byRepositoryId: {},
       provisioningByRepositoryId: {},
@@ -106,6 +107,21 @@ describe("KtList", () => {
     expect(vi.mocked(generateKnowledge).mock.calls[0][0].repositoryId).toBe(
       candidate.repositoryId,
     );
+  });
+
+  // @spec BF-600 — a tab closed mid-generation came back showing plain "Generate"
+  it("picks a running generation up again in a tab opened after the first was closed", async () => {
+    // Arrange
+    const candidate = { ...UNPROVISIONED, workingDir: "/workspace/api" };
+    setConnected(candidate);
+    markGenerationStarted("local", candidate.repositoryId);
+    sessionStorage.clear(); // a new tab starts with its own, empty session
+
+    // Act
+    renderWithProviders(<KtList />);
+
+    // Assert
+    await waitFor(() => expect(generateKnowledge).toHaveBeenCalledTimes(1));
   });
 
   it("starts nothing by itself for a repository nobody generated", async () => {
