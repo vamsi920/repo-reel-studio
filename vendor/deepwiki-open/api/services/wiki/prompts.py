@@ -307,8 +307,18 @@ def comprehensive_page_range(
     # (74 pages vs DeepWiki's 118) still left 7 of 75 questions without an
     # answer in the docs, all about modules that had no page of their own.
     by_files = (max(16, min(50, files // 4)), max(24, min(58, files // 4 + 8)))
+    if 0 < files < 64:
+        # Below ~64 files the floor of 16 pages outnumbered the files: a
+        # 3-file repo got ~20 pages, each a paid model call told to cite five
+        # files it did not have. About one page per two files, never fewer
+        # than 3; at 64 files this meets the 16-24 range above.
+        low = max(3, min(16, -(-files // 2)))
+        by_files = (low, max(low + 2, min(24, files + 2)))
     if subsystem_count:
         low = max(by_files[0], subsystem_count + 4)
+        if 0 < files < 64:
+            # Never more pages than files because the analyzer saw subsystems.
+            low = min(low, max(by_files[0], files))
         high = max(by_files[1], low + 4)
     else:
         low, high = by_files

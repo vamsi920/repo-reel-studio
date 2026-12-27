@@ -134,6 +134,18 @@ def test_page_range_scales_with_repo_size():
     assert comprehensive_page_range(False, None, 450) == "4-6"
 
 
+def test_page_range_stays_small_for_a_tiny_repo():
+    # A 3-file repository was asked for 16-24 pages: ~20 model-written pages
+    # (paid for one by one) about the same three files, each told to cite at
+    # least five. A tiny repo gets about one page per file instead.
+    low, high = map(int, comprehensive_page_range(True, None, 3).split("-"))
+    assert 3 <= low <= high <= 5
+    mid_low, _ = map(int, comprehensive_page_range(True, None, 20).split("-"))
+    assert mid_low == 10
+    sub_low, _ = map(int, comprehensive_page_range(True, 8, 3).split("-"))
+    assert sub_low == 3
+
+
 def test_cost_includes_thinking_tokens_and_long_context_tier():
     meter = UsageMeter()
     meter.record("gemini-2.5-pro", 100_000, 1_000, 2_000)
