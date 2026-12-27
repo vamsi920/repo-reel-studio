@@ -840,6 +840,37 @@ describe("parity proven by Neo ME's own replay", () => {
     });
     expect(stale).toMatchObject({ detail: "replay_report_stale" });
 
+    // @spec BF-571 — a verify applied hours late is judged as of its call.
+    const lateVerify = async (generatedAt: string) => {
+      report = replayReport({ generatedAt });
+      const postResult = vi.fn();
+      await handleModernizationControlAction(
+        action("update_progress", {
+          step_id: "check",
+          status: "done",
+          stats: claimed,
+        }),
+        {
+          postResult,
+          conversationId: CONVERSATION,
+          runInWorkspace,
+          now: () => NOW + 3 * 60 * 60_000,
+          actionAt: "2026-10-21T11:55:00Z",
+          actionId: `late-verify-${generatedAt}`,
+          lateReplay: true,
+        },
+      );
+      return parseReceipt(postResult.mock.calls[0][0] as string);
+    };
+    // Stale already when the agent made the call: still refused.
+    expect(await lateVerify("2026-10-21T09:00:00Z")).toMatchObject({
+      detail: "replay_report_stale",
+    });
+    // Five minutes old at the call, three hours old now: judged as proven.
+    expect((await lateVerify("2026-10-21T11:50:00Z")).detail).not.toBe(
+      "replay_report_stale",
+    );
+
     report = replayReport({ freshData: false });
     const [notFresh] = await run("update_progress", {
       step_id: "check",

@@ -1,4 +1,5 @@
 import { I18nKey } from "#/i18n/declaration";
+import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import { withoutCatchAllOptions } from "#/lib/studio/choice-options";
 import {
   deliverReceipt,
@@ -120,6 +121,19 @@ export interface DispatchContext {
    * age guard; its receipts are recorded without starting the agent.
    */
   lateReplay?: boolean;
+}
+
+/**
+ * The time a harness report's age is measured at. A call applied late
+ * (BF-560) is judged as of when the agent made it: its report was fresh
+ * then, and the hours the page was away must not turn a proven verify
+ * into a refusal the agent only hears about on its next run.
+ */
+function reportClock(context: DispatchContext): number {
+  const now = (context.now ?? Date.now)();
+  if (!context.lateReplay || !context.actionAt) return now;
+  const at = agentServerTimestampMs(context.actionAt);
+  return Number.isFinite(at) && at < now ? at : now;
 }
 
 export const RECEIPT_NEXT_STEP =
@@ -1383,7 +1397,7 @@ async function handleModernizationControlActionNow(
               REA_CHARACTERIZE_REPORT_PATH,
             ),
             {
-              now: (context.now ?? Date.now)(),
+              now: reportClock(context),
               kind: "rea-characterize",
               ...reaApplicability(await readReplayApps(context.runInWorkspace)),
               maxAgeMs: CHARACTERIZE_REPORT_MAX_AGE_MS,
@@ -1423,7 +1437,7 @@ async function handleModernizationControlActionNow(
             const verdict = judgeReplayReport(
               await readReplayReport(context.runInWorkspace),
               {
-                now: (context.now ?? Date.now)(),
+                now: reportClock(context),
                 noPersistentData: merged.noPersistentData === true,
               },
             );
@@ -1443,7 +1457,7 @@ async function handleModernizationControlActionNow(
             const rea = judgeReaReport(
               await readReaReport(context.runInWorkspace, REA_REPORT_PATH),
               {
-                now: (context.now ?? Date.now)(),
+                now: reportClock(context),
                 kind: "rea",
                 ...reaApplicability(
                   await readReplayApps(context.runInWorkspace),
