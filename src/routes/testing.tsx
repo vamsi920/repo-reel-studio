@@ -1,5 +1,10 @@
 import React from "react";
-import { TEST_CONTROL_TOOL_NAME } from "#/constants/test-control";
+import { useStudioCatchUpHistory } from "#/hooks/use-studio-catch-up-history";
+import { flushReceiptOutbox } from "#/services/client-tool-receipts";
+import {
+  TEST_CONTROL_TOOL_NAME,
+  TEST_RESULT_PREFIX,
+} from "#/constants/test-control";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import {
@@ -232,6 +237,12 @@ function useReplayMissedCommands(
 ) {
   const eventCount = useEventStore((s) => s.events.length);
   const replayedRef = React.useRef(false);
+  const withOlderHistory = useStudioCatchUpHistory(
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    TEST_RESULT_PREFIX,
+  );
   React.useEffect(() => {
     if (replayedRef.current || eventCount === 0) return undefined;
     const timer = setTimeout(() => {
@@ -239,18 +250,31 @@ function useReplayMissedCommands(
       // Events left over from the page the user came from are not ours.
       if (loadedConversationId !== conversationId) return;
       replayedRef.current = true;
-      void replayMissedTestCommands(events, {
-        postResult: createTestResultPoster(conversationId),
-        conversationId,
-        runInWorkspace: createWorkspaceRunner(
-          conversationId,
-          conversationUrl,
-          sessionApiKey,
-        ),
-      });
+      void withOlderHistory(events)
+        .then(async (history) => {
+          await replayMissedTestCommands(history, {
+            postResult: createTestResultPoster(conversationId),
+            conversationId,
+            runInWorkspace: createWorkspaceRunner(
+              conversationId,
+              conversationUrl,
+              sessionApiKey,
+            ),
+          });
+          // Receipts a closed page never delivered (BF-572).
+          await flushReceiptOutbox(conversationId, history, TEST_RESULT_PREFIX);
+        })
+        .catch(() => {});
     }, 1500);
     return () => clearTimeout(timer);
-  }, [eventCount, conversationId, conversationUrl, sessionApiKey, project.id]);
+  }, [
+    eventCount,
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    project.id,
+    withOlderHistory,
+  ]);
 }
 
 /** Follows the run and the proof another page load started (see service). */

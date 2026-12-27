@@ -19,10 +19,15 @@ import { useResizablePanels } from "#/hooks/use-resizable-panels";
 import { useBreakpoint } from "#/hooks/use-breakpoint";
 import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
 import { useUserConversation } from "#/hooks/query/use-user-conversation";
+import { useStudioCatchUpHistory } from "#/hooks/use-studio-catch-up-history";
+import { flushReceiptOutbox } from "#/services/client-tool-receipts";
 import { useConfirmedMissing } from "#/hooks/use-confirmed-missing";
 import { useTrackRealUsage } from "#/hooks/use-track-real-usage";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
-import { BOT_CONTROL_TOOL_NAME } from "#/constants/bot-control";
+import {
+  BOT_CONTROL_TOOL_NAME,
+  BOT_RESULT_PREFIX,
+} from "#/constants/bot-control";
 import { isBotReceiptEvent } from "#/utils/bot-receipt";
 import {
   BOT_CONTINUE_MESSAGE,
@@ -416,6 +421,13 @@ function BotChat({
 function useReplayMissedCommands(conversationId: string) {
   const eventCount = useEventStore((s) => s.events.length);
   const replayedRef = React.useRef(false);
+  const { data: conversation } = useUserConversation(conversationId);
+  const withOlderHistory = useStudioCatchUpHistory(
+    conversationId,
+    conversation?.conversation_url ?? null,
+    conversation?.session_api_key ?? null,
+    BOT_RESULT_PREFIX,
+  );
   React.useEffect(() => {
     if (replayedRef.current || eventCount === 0) return undefined;
     const timer = setTimeout(() => {
@@ -423,13 +435,19 @@ function useReplayMissedCommands(conversationId: string) {
       // Events left over from the page the user came from are not ours.
       if (loadedConversationId !== conversationId) return;
       replayedRef.current = true;
-      void replayMissedBotCommands(events, {
-        postResult: createBotResultPoster(conversationId),
-        conversationId,
-      });
+      void withOlderHistory(events)
+        .then(async (history) => {
+          await replayMissedBotCommands(history, {
+            postResult: createBotResultPoster(conversationId),
+            conversationId,
+          });
+          // Receipts a closed page never delivered (BF-572).
+          await flushReceiptOutbox(conversationId, history, BOT_RESULT_PREFIX);
+        })
+        .catch(() => {});
     }, REPLAY_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [eventCount, conversationId]);
+  }, [eventCount, conversationId, withOlderHistory]);
 }
 
 /** Teammates live in their own conversations: poll them while any is busy. */

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createCatchUpHistoryLoader } from "#/services/studio-catch-up-history";
 import {
   COMMAND_SHAPES,
   RECEIPT_NEXT_STEP,
@@ -788,6 +789,55 @@ describe("synth_control dispatcher", () => {
         .getState()
         .projects[projectId].model.entities.map((e) => e.name),
     ).toContain(ORDERS_ENTITY.name);
+  });
+
+  // @spec BF-570 — the receipt that proves the call unanswered is not loaded.
+  it("replay applies a late call when its last receipt lies before the loaded events", async () => {
+    const send = vi.mocked(AgentServerConversationService.sendMessage);
+    send.mockClear();
+    const receipt = {
+      id: "r9",
+      kind: "MessageEvent",
+      source: "user",
+      timestamp: "2026-10-21T10:00:00Z",
+      llm_message: {
+        role: "user",
+        content: [
+          {
+            type: "text",
+            text: `${SYNTH_RESULT_PREFIX}${JSON.stringify({ status: "ok", action_id: "z9" })}`,
+          },
+        ],
+      },
+    } as never;
+    const lateCall = {
+      id: "late2",
+      kind: "ActionEvent",
+      source: "agent",
+      timestamp: "2026-10-21T11:00:00Z",
+      tool_name: "synth_control",
+      tool_call_id: "late2",
+      action: {
+        kind: "ClientAction_synth_control",
+        command: "record_model",
+        payload: { entities: [ORDERS_ENTITY] },
+      },
+    } as never;
+    const load = createCatchUpHistoryLoader(
+      SYNTH_RESULT_PREFIX,
+      async () => ({ items: [receipt, lateCall], nextPageId: null }),
+      () => Date.parse("2026-10-21T12:01:00Z"),
+    );
+
+    const replayed = await replayMissedSynthCommands(await load([lateCall]), {
+      postResult: vi.fn(),
+      conversationId: CONVERSATION,
+      now: () => Date.parse("2026-10-21T12:01:00Z"),
+    });
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+
+    expect(replayed).toEqual(["late2"]);
+    expect(send.mock.calls[0][3]).toEqual({ run: false });
   });
 
   it("dispatches an action id at most once and replays unhandled commands from history (generate rejected, log skipped)", async () => {

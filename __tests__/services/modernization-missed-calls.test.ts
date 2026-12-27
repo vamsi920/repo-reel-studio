@@ -7,6 +7,7 @@ import { handleModernizationControlAction } from "#/services/modernization-contr
 import { MODERNIZATION_RESULT_PREFIX } from "#/constants/modernization-control";
 import { useModernizationStudioStore } from "#/stores/modernization-studio-store";
 import type { OpenHandsEvent } from "#/types/agent-server/core";
+import { createCatchUpHistoryLoader } from "#/services/studio-catch-up-history";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 
 vi.mock(
@@ -92,6 +93,18 @@ function seedProject(): string {
   });
   store.setConversationId(project.id, conversation);
   return project.id;
+}
+
+/** Pages like the agent-server: newest first by insertion, with cursors. */
+function cursorServer(history: OpenHandsEvent[], limit = 100) {
+  return vi.fn(async (pageId: string | null) => {
+    const end = pageId ? Number(pageId) : history.length;
+    const start = Math.max(0, end - limit);
+    return {
+      items: history.slice(start, end),
+      nextPageId: start > 0 ? String(start) : null,
+    };
+  });
 }
 
 async function replay(events: OpenHandsEvent[]) {
@@ -246,5 +259,92 @@ describe("replayMissedModernizationCalls", () => {
       JSON.parse(text.slice(MODERNIZATION_RESULT_PREFIX.length)),
     ).toMatchObject({ status: "ok", action_id: "f2" });
     expect(options).toEqual({ run: false });
+  });
+
+  // @spec BF-570 — away long enough that the newest 50 events hold no receipt.
+  it("applies the plan the agent made early in a long absence when the page loads only the newest 50 events", async () => {
+    await handleModernizationControlAction(
+      (
+        call("g1", "record_discovery", DISCOVERY) as unknown as {
+          action: never;
+        }
+      ).action,
+      { postResult: vi.fn(), conversationId: conversation, actionId: "g1" },
+    );
+    const terminal = (n: number, secondsAgo: number): OpenHandsEvent =>
+      ({
+        id: `t-${n}`,
+        kind: "ObservationEvent",
+        source: "environment",
+        timestamp: at(secondsAgo),
+        observation: { kind: "TerminalObservation", content: [] },
+      }) as unknown as OpenHandsEvent;
+    const history: OpenHandsEvent[] = [
+      call("g1", "record_discovery", DISCOVERY, 40 * 60),
+      {
+        ...studioReceipt({ status: "ok", action_id: "g1" }),
+        timestamp: at(39 * 60),
+      },
+      // Made after the tab closed, 30 minutes ago; then a long run of work.
+      call("g2", "set_plan", PLAN, 30 * 60),
+      ...Array.from({ length: 80 }, (_, n) => terminal(n, 29 * 60 - n * 10)),
+    ];
+    const tail = history.slice(-50);
+    const searchPage = cursorServer(history);
+    const load = createCatchUpHistoryLoader(
+      MODERNIZATION_RESULT_PREFIX,
+      searchPage,
+      () => NOW,
+    );
+
+    const { replayed } = await replay(await load(tail));
+
+    expect(replayed).toEqual(["g2"]);
+    expect(plan().map((s) => s.id)).toEqual(["spec", "port"]);
+    // A later catch-up on the same page reuses what was fetched.
+    await load(tail);
+    expect(searchPage).toHaveBeenCalledTimes(1);
+  });
+
+  // @spec BF-573 — a call the chat's timestamp paging skipped.
+  it("applies a call missing from the loaded events because the update after it carries an earlier timestamp", async () => {
+    await handleModernizationControlAction(
+      (
+        call("h1", "record_discovery", DISCOVERY) as unknown as {
+          action: never;
+        }
+      ).action,
+      { postResult: vi.fn(), conversationId: conversation, actionId: "h1" },
+    );
+    const plan2 = call("h2", "set_plan", PLAN, 60);
+    // Written after the call, stamped a fraction of a millisecond before it.
+    const stateUpdate = {
+      id: "state-h2",
+      kind: "ConversationStateUpdateEvent",
+      source: "environment",
+      timestamp: new Date(Date.parse(plan2.timestamp!) - 1).toISOString(),
+    } as unknown as OpenHandsEvent;
+    const history: OpenHandsEvent[] = [
+      call("h1", "record_discovery", DISCOVERY, 120),
+      {
+        ...studioReceipt({ status: "ok", action_id: "h1" }),
+        timestamp: at(110),
+      },
+      plan2,
+      stateUpdate,
+      agentText("The plan is ready."),
+    ];
+    // What "older than the oldest shown" paging gave the chat: no h2.
+    const loaded = history.filter((e) => e.id !== "h2");
+    const load = createCatchUpHistoryLoader(
+      MODERNIZATION_RESULT_PREFIX,
+      cursorServer(history),
+      () => NOW,
+    );
+
+    const { replayed } = await replay(await load(loaded));
+
+    expect(replayed).toEqual(["h2"]);
+    expect(plan().map((s) => s.id)).toEqual(["spec", "port"]);
   });
 });

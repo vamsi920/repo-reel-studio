@@ -68,13 +68,85 @@ export function recordOnlyPoster(
   };
 }
 
+/**
+ * Receipts on their way out, kept in this browser until the runtime has
+ * them (BF-572). The studios mark a call done for the browser as soon as it
+ * has run, so two tabs never run it twice; a receipt still in flight when the
+ * tab closed (or still refused after the last try) was then lost for good:
+ * the next page's catch-up skipped the call as done, and the agent never
+ * heard the answer. Only receipts that name their call (`action_id`) are
+ * kept, so the history can tell whether one arrived after all.
+ */
+const OUTBOX_KEY = "neodevex-receipt-outbox";
+const OUTBOX_MAX = 100;
+/** Younger entries may still be on their way from another tab. */
+export const OUTBOX_MIN_AGE_MS = 15_000;
+/** Older entries are dropped: the late catch-up stops at seven days too. */
+const OUTBOX_MAX_AGE_MS = 7 * 24 * 60 * 60_000;
+
+interface OutboxEntry {
+  key: string;
+  conversationId: string;
+  actionId: string;
+  text: string;
+  at: number;
+}
+
+function readOutbox(): OutboxEntry[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(OUTBOX_KEY) ?? "[]");
+    return Array.isArray(saved)
+      ? (saved as OutboxEntry[]).filter(
+          (entry) =>
+            entry &&
+            typeof entry.key === "string" &&
+            typeof entry.text === "string" &&
+            typeof entry.conversationId === "string",
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeOutbox(entries: OutboxEntry[]): void {
+  try {
+    localStorage.setItem(
+      OUTBOX_KEY,
+      JSON.stringify(entries.slice(-OUTBOX_MAX)),
+    );
+  } catch {
+    // Storage full or blocked: delivery still tries as before.
+  }
+}
+
+function removeFromOutbox(key: string): void {
+  const entries = readOutbox();
+  if (entries.some((entry) => entry.key === key))
+    writeOutbox(entries.filter((entry) => entry.key !== key));
+}
+
+const ACTION_ID_PATTERN = /"action_id":"([^"\\]+)"/;
+
 /** Posts a receipt, trying again when the request is refused. Never throws. */
 export async function deliverReceipt(
   conversationId: string,
   text: string,
   attempt = 0,
   options: DeliverReceiptOptions = {},
+  outboxKey?: string,
 ): Promise<void> {
+  let key = outboxKey;
+  if (attempt === 0 && key === undefined) {
+    const actionId = ACTION_ID_PATTERN.exec(text)?.[1];
+    if (actionId) {
+      key = `${conversationId}:${actionId}:${Date.now()}:${Math.random()}`;
+      writeOutbox([
+        ...readOutbox(),
+        { key, conversationId, actionId, text, at: Date.now() },
+      ]);
+    }
+  }
   try {
     await AgentServerConversationService.sendMessage(
       conversationId,
@@ -86,14 +158,57 @@ export async function deliverReceipt(
       // Checked on every try: a Resume between tries lets it run again.
       { run: options.run !== false && !isReceiptHeld(conversationId) },
     );
+    if (key) removeFromOutbox(key);
   } catch {
-    // After the last try the screen still shows the outcome.
+    // After the last try the outbox keeps it for the next page load.
     if (attempt >= RECEIPT_RETRY_DELAYS_MS.length) return;
     await new Promise<void>((resolve) => {
       setTimeout(resolve, RECEIPT_RETRY_DELAYS_MS[attempt]);
     });
-    await deliverReceipt(conversationId, text, attempt + 1, options);
+    await deliverReceipt(conversationId, text, attempt + 1, options, key);
   }
+}
+
+/**
+ * Sends the receipts a closed or offline page never delivered (BF-572),
+ * once the catch-up has the conversation's history: a receipt whose call
+ * already has one in the history is dropped, the rest are recorded without
+ * starting the agent (opening a project never spends), which reads them on
+ * its next run. Returns how many were sent.
+ */
+export async function flushReceiptOutbox(
+  conversationId: string,
+  history: readonly OpenHandsEvent[],
+  receiptPrefix: string,
+  now: number = Date.now(),
+): Promise<number> {
+  const mine = readOutbox().filter(
+    (entry) =>
+      entry.conversationId === conversationId &&
+      entry.text.startsWith(receiptPrefix.trimStart()),
+  );
+  if (mine.length === 0) return 0;
+  const delivered = new Set<string>();
+  history.forEach((event) => {
+    if (!isMessageEvent(event) || event.source !== "user") return;
+    const said = event.llm_message.content
+      .map((part) => ("text" in part ? part.text : ""))
+      .join("");
+    if (!said.startsWith(receiptPrefix.trimStart())) return;
+    const id = ACTION_ID_PATTERN.exec(said)?.[1];
+    if (id) delivered.add(id);
+  });
+  let sent = 0;
+  for (const entry of mine) {
+    const age = now - entry.at;
+    if (age < OUTBOX_MIN_AGE_MS) continue;
+    removeFromOutbox(entry.key);
+    if (delivered.has(entry.actionId) || age > OUTBOX_MAX_AGE_MS) continue;
+    delivered.add(entry.actionId);
+    sent += 1;
+    await deliverReceipt(conversationId, entry.text, 0, { run: false });
+  }
+  return sent;
 }
 
 /**

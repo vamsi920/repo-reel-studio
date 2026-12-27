@@ -1,5 +1,8 @@
 import React from "react";
-import { MODERNIZATION_CONTROL_TOOL_NAME } from "#/constants/modernization-control";
+import {
+  MODERNIZATION_CONTROL_TOOL_NAME,
+  MODERNIZATION_RESULT_PREFIX,
+} from "#/constants/modernization-control";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import { FolderOpen, GitBranch, Plus, Replace, Trash2 } from "lucide-react";
@@ -65,6 +68,8 @@ import {
 } from "#/components/features/modernization/studio/modernization-workbench";
 import { NEOME_SYSTEM_BRIEF } from "#/components/features/modernization/brief";
 import { replayMissedModernizationCalls } from "#/services/modernization-missed-calls";
+import { useStudioCatchUpHistory } from "#/hooks/use-studio-catch-up-history";
+import { flushReceiptOutbox } from "#/services/client-tool-receipts";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { launchWithRea } from "#/lib/modernization/rea-mcp";
 import {
@@ -281,6 +286,12 @@ function useReplayMissedCalls(
   const conversationUrl = conversation?.conversation_url ?? null;
   const sessionApiKey = conversation?.session_api_key ?? null;
   const loaded = conversation !== undefined && conversation !== null;
+  const withOlderHistory = useStudioCatchUpHistory(
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    MODERNIZATION_RESULT_PREFIX,
+  );
   React.useEffect(() => {
     // Without the conversation's runtime address a replayed verify could
     // not read the harness reports and would be wrongly refused.
@@ -290,15 +301,25 @@ function useReplayMissedCalls(
       // Never apply another conversation's calls left over from the page
       // the user came from.
       if (loadedConversationId !== conversationId) return;
-      void replayMissedModernizationCalls(events, {
-        postResult,
-        conversationId,
-        runInWorkspace: createWorkspaceRunner(
-          conversationId,
-          conversationUrl,
-          sessionApiKey,
-        ),
-      }).catch(() => {});
+      void withOlderHistory(events)
+        .then(async (history) => {
+          await replayMissedModernizationCalls(history, {
+            postResult,
+            conversationId,
+            runInWorkspace: createWorkspaceRunner(
+              conversationId,
+              conversationUrl,
+              sessionApiKey,
+            ),
+          });
+          // Receipts a closed page never delivered (BF-572).
+          await flushReceiptOutbox(
+            conversationId,
+            history,
+            MODERNIZATION_RESULT_PREFIX,
+          );
+        })
+        .catch(() => {});
     }, REPLAY_SETTLE_MS);
     return () => clearTimeout(timer);
   }, [
@@ -308,6 +329,7 @@ function useReplayMissedCalls(
     conversationUrl,
     sessionApiKey,
     postResult,
+    withOlderHistory,
   ]);
 }
 

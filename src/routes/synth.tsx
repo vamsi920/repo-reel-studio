@@ -1,5 +1,10 @@
 import React from "react";
-import { SYNTH_CONTROL_TOOL_NAME } from "#/constants/synth-control";
+import { useStudioCatchUpHistory } from "#/hooks/use-studio-catch-up-history";
+import { flushReceiptOutbox } from "#/services/client-tool-receipts";
+import {
+  SYNTH_CONTROL_TOOL_NAME,
+  SYNTH_RESULT_PREFIX,
+} from "#/constants/synth-control";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router";
 import {
@@ -235,6 +240,12 @@ function useReplayMissedCommands(
 ) {
   const eventCount = useEventStore((s) => s.events.length);
   const replayedRef = React.useRef(false);
+  const withOlderHistory = useStudioCatchUpHistory(
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    SYNTH_RESULT_PREFIX,
+  );
   React.useEffect(() => {
     if (replayedRef.current || eventCount === 0) return undefined;
     const timer = setTimeout(() => {
@@ -242,18 +253,35 @@ function useReplayMissedCommands(
       // Events left over from the page the user came from are not ours.
       if (loadedConversationId !== conversationId) return;
       replayedRef.current = true;
-      void replayMissedSynthCommands(events, {
-        postResult: createSynthResultPoster(conversationId),
-        conversationId,
-        runInWorkspace: createWorkspaceRunner(
-          conversationId,
-          conversationUrl,
-          sessionApiKey,
-        ),
-      });
+      void withOlderHistory(events)
+        .then(async (history) => {
+          await replayMissedSynthCommands(history, {
+            postResult: createSynthResultPoster(conversationId),
+            conversationId,
+            runInWorkspace: createWorkspaceRunner(
+              conversationId,
+              conversationUrl,
+              sessionApiKey,
+            ),
+          });
+          // Receipts a closed page never delivered (BF-572).
+          await flushReceiptOutbox(
+            conversationId,
+            history,
+            SYNTH_RESULT_PREFIX,
+          );
+        })
+        .catch(() => {});
     }, 1500);
     return () => clearTimeout(timer);
-  }, [eventCount, conversationId, conversationUrl, sessionApiKey, project.id]);
+  }, [
+    eventCount,
+    conversationId,
+    conversationUrl,
+    sessionApiKey,
+    project.id,
+    withOlderHistory,
+  ]);
 }
 
 /**
