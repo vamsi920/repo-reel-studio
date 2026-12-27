@@ -16,7 +16,13 @@
  *      done, the second question is shown, every call got exactly one
  *      receipt, the agent was not started by them, and answering reaches it
  *
- * NEOME_AWAY_MS sets how long the user stays away (default 11 min).
+ * Between the progress calls and the question the agent runs
+ * NEOME_AWAY_WORK_STEPS terminal commands (default 30, about 60 events), so
+ * the calls lie outside the newest 50 events a page load fetches and no
+ * receipt is among them (BF-570).
+ *
+ * NEOME_AWAY_MS sets how long the user stays away (default 11 min; with
+ * NEOME_AWAY_MS=60000 it checks only the 50-event window, in ~6 min).
  * Set NEOME_E2E_SLOW=1 to run it; it is skipped otherwise (CI included).
  */
 
@@ -47,6 +53,7 @@ import {
 const BASE_DIR = join(realpathSync(tmpdir()), "e2e-neome-away");
 const TEST_DIR = join(BASE_DIR, "legacy-shop");
 const AWAY_MS = Number(process.env.NEOME_AWAY_MS ?? 11 * 60_000);
+const WORK_STEPS = Number(process.env.NEOME_AWAY_WORK_STEPS ?? 30);
 const TOOL = "modernization_control";
 const RESULT_PREFIX = "[neome result]";
 
@@ -164,6 +171,10 @@ test.describe("Neo ME while the user is away", () => {
         ],
       }),
       { text: "Pick a target stack?" },
+      // Spare replies: the server's conversation-title request and each
+      // receipt take one turn.
+      { text: "Waiting?" },
+      { text: "Waiting?" },
       { text: "Waiting?" },
       { text: "Waiting?" },
     ]);
@@ -219,6 +230,14 @@ test.describe("Neo ME while the user is away", () => {
         status: "done",
         stats: { files_total: 1, files_done: 1 },
       }),
+      // A real run keeps working: far more than the 50 events a page load
+      // fetches lie between the progress calls and the question (BF-570).
+      ...Array.from({ length: WORK_STEPS }, (_, n) => ({
+        tool_call: {
+          name: "terminal",
+          arguments: { command: `echo work-${n}` },
+        },
+      })),
       call("ask_choice", {
         question_id: "style",
         title: "Keep callbacks or move to async/await?",
@@ -240,9 +259,9 @@ test.describe("Neo ME while the user is away", () => {
         /\/events$/.test(new URL(res.url()).pathname),
       { timeout: 30_000 },
     );
-    // Each model reply waits a few seconds, so every call lands after the
-    // page has gone.
-    await setMockLLMDelay(request, 3);
+    // Each model reply waits a second, so every call lands after the page
+    // has gone.
+    await setMockLLMDelay(request, 1);
     await page.getByTestId("neome-start-migration").click();
     await sent;
     const studioUrl = page.url();
@@ -273,15 +292,23 @@ test.describe("Neo ME while the user is away", () => {
     });
 
     // Every studio call got exactly one receipt (none lost, none doubled).
-    const read = async () =>
-      (
-        (await (
+    // The whole history: the work while away is far more than one page.
+    const read = async () => {
+      const all: Ev[] = [];
+      let pageId: string | null = null;
+      do {
+        const query = `limit=100${pageId ? `&page_id=${pageId}` : ""}`;
+        const page = (await (
           await request.get(
-            `${BACKEND_URL}/api/conversations/${conversationId}/events/search?limit=100`,
+            `${BACKEND_URL}/api/conversations/${conversationId}/events/search?${query}`,
             { headers: { "X-Session-API-Key": SESSION_API_KEY } },
           )
-        ).json()) as { items: Ev[] }
-      ).items;
+        ).json()) as { items: Ev[]; next_page_id?: string | null };
+        all.push(...page.items);
+        pageId = page.next_page_id ?? null;
+      } while (pageId && all.length < 2_000);
+      return all;
+    };
     // Receipts carry the call's own ids (step_id, question_id).
     const receiptsFor = (items: Ev[], marker: string) =>
       items.filter(
@@ -304,8 +331,11 @@ test.describe("Neo ME while the user is away", () => {
     expect(receiptsFor(items, '"step_id":"migrate"')).toBe(2);
     // One pending_user receipt for the question, none doubled.
     expect(receiptsFor(items, '"question_id":"style"')).toBe(1);
-    // Recording them did not start the agent: opening a project never spends.
-    expect((await getMockLLMRequests(request)).length).toBe(callsAtReturn);
+    // Calls older than ten minutes are recorded without starting the agent:
+    // opening an old project never spends. Younger ones are answered
+    // normally, as for a reload (BF-399).
+    if (AWAY_MS > 10 * 60_000)
+      expect((await getMockLLMRequests(request)).length).toBe(callsAtReturn);
 
     // Answering the card asked while away reaches the agent.
     await registerTrajectory(request, "away-4", [
