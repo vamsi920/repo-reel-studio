@@ -17,6 +17,20 @@
       "tests": ["modernize"]
     },
     {
+      "comment": "Neo Test (testing studio)",
+      "sources": [
+        "src/routes/testing*.tsx",
+        "src/components/features/testing/**",
+        "src/services/test-control.ts",
+        "src/services/studio-live-dispatch.ts",
+        "src/stores/test-studio-*.ts",
+        "src/lib/testing/**",
+        "src/utils/page-leaving.ts",
+        "src/utils/test-receipt.ts"
+      ],
+      "tests": ["testing"]
+    },
+    {
       "comment": "Settings UI, LLM profiles, agent config",
       "sources": [
         "src/components/features/settings/**",
