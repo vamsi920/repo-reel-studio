@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runBots, syncCheckIns, tendBot } from "#/services/bot-background";
 import { BOT_CONTROL_ACTION_KIND } from "#/constants/bot-control";
+import { continueTeammate } from "#/services/bot-control";
 import { useBotsStore } from "#/stores/bots-store";
 import { presenceOf, useBotsLiveStore } from "#/stores/bots-live-store";
 
@@ -128,6 +129,78 @@ describe("tendBot", () => {
     );
     expect(told).toHaveLength(1);
     expect(told[0][0]).toBe(`c-${id}`);
+  });
+
+  it("tells the bot a teammate cut off by a crash did not finish, and hears it again after Continue", async () => {
+    const id = startedBot();
+    const at = new Date(NOW).toISOString();
+    useBotsStore.getState().saveTeammate(id, {
+      id: "m1",
+      botId: id,
+      role: "Dev",
+      title: "Run the check",
+      task: "x",
+      conversationId: "c-mate",
+      status: "working",
+      lastMessage: "",
+      startedAt: at,
+      updatedAt: at,
+    });
+    eventApi.searchEvents.mockResolvedValue({ items: [] });
+    const toldBot = () =>
+      conversationApi.sendMessage.mock.calls.filter(
+        (call) =>
+          call[0] === `c-${id}` &&
+          call[1].content[0].text.includes("teammates_stopped"),
+      );
+
+    // The server restarted mid-command: the SDK marks the run ERROR.
+    runtime("error");
+    await tendBot(id, NOW);
+
+    expect(toldBot()).toHaveLength(1);
+    expect(toldBot()[0][1].content[0].text).toContain("did NOT finish");
+
+    // The user presses Continue on the teammate; it then finishes.
+    await expect(continueTeammate(id, "m1")).resolves.toBe(true);
+    expect(conversationApi.sendMessage).toHaveBeenCalledWith(
+      "c-mate",
+      expect.objectContaining({ role: "user" }),
+    );
+    runtime("finished");
+    await tendBot(id, NOW + 60_000);
+
+    expect(toldBot()).toHaveLength(2);
+    expect(toldBot()[1][1].content[0].text).not.toContain("did NOT finish");
+  });
+
+  it("still hears a crashed teammate that was started again from its own chat", async () => {
+    const id = startedBot();
+    const at = new Date(NOW).toISOString();
+    useBotsStore.getState().saveTeammate(id, {
+      id: "m1",
+      botId: id,
+      role: "Dev",
+      title: "Run the check",
+      task: "x",
+      conversationId: "c-mate",
+      status: "error",
+      lastMessage: "",
+      startedAt: at,
+      updatedAt: at,
+    });
+    eventApi.searchEvents.mockResolvedValue({ items: [] });
+    runtime("finished");
+
+    await tendBot(id, NOW + 60_000);
+
+    expect(useBotsStore.getState().bots[id].teammates[0].status).toBe(
+      "finished",
+    );
+    const told = conversationApi.sendMessage.mock.calls.filter((call) =>
+      call[1].content[0].text.includes("teammates_stopped"),
+    );
+    expect(told).toHaveLength(1);
   });
 
   it("does not run an old change late", async () => {

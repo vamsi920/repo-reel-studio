@@ -34,6 +34,7 @@ import {
   answerBotDecision,
   createBotResultPoster,
   refreshTeammates,
+  watchedTeammates,
   replayMissedBotCommands,
   setBotNavigator,
   unansweredReceiptId,
@@ -456,9 +457,8 @@ function useTeammateReports(
   report: ReturnType<typeof createBotResultPoster>,
   drivesBot: boolean,
 ) {
-  const busy = bot.teammates.filter(
-    (mate) => mate.status === "starting" || mate.status === "working",
-  ).length;
+  // Busy teammates, and ones a crash stopped that may be started again.
+  const busy = watchedTeammates(bot).length;
   React.useEffect(() => {
     if (busy === 0 || !drivesBot) return undefined;
     const look = () => void refreshTeammates(bot.id, report).catch(() => {});

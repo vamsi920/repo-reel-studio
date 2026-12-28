@@ -32,6 +32,7 @@ import {
 import {
   answerBotDecision,
   budgetSpent,
+  continueTeammate,
   createBotSchedule,
   removeBotSchedule,
   type PostResultFn,
@@ -100,6 +101,51 @@ const STEP_ICON: Record<StepStatus, React.ReactNode> = {
   done: <Check size={14} aria-hidden />,
   skipped: <SkipForward size={14} aria-hidden />,
 };
+
+/**
+ * A teammate whose run broke off (an error, a server restart) has not done
+ * its job. Continue starts it again; the bot hears its report when it stops.
+ */
+function TeammateBrokeOff({
+  botId,
+  mateId,
+}: {
+  botId: string;
+  mateId: string;
+}) {
+  const { t } = useTranslation("openhands");
+  const [busy, setBusy] = React.useState(false);
+  const onContinue = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await continueTeammate(botId, mateId);
+    } catch {
+      displayErrorToast(t(I18nKey.BOTS$TEAMMATE_CONTINUE_FAILED));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      data-testid={`bot-teammate-broke-off-${mateId}`}
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
+      <p className="text-xs text-[var(--text-secondary)]">
+        {t(I18nKey.BOTS$TEAMMATE_BROKE_OFF)}
+      </p>
+      <button
+        type="button"
+        data-testid={`bot-teammate-continue-${mateId}`}
+        disabled={busy}
+        onClick={() => void onContinue()}
+        className="ame-btn-secondary ame-btn-sm"
+      >
+        {t(I18nKey.BOTS$TEAMMATE_CONTINUE)}
+      </button>
+    </div>
+  );
+}
 
 const TEAMMATE_BADGE: Record<TeammateStatus, string> = {
   starting: "ame-badge-neutral",
@@ -488,6 +534,9 @@ export function BotDeck({
                   <p className="line-clamp-2 text-xs text-[var(--text-secondary)]">
                     {mate.lastMessage || mate.task}
                   </p>
+                  {mate.status === "error" ? (
+                    <TeammateBrokeOff botId={bot.id} mateId={mate.id} />
+                  ) : null}
                   <button
                     type="button"
                     onClick={() =>

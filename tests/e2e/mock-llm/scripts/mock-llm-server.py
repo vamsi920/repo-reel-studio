@@ -103,6 +103,11 @@ class MockLLMHandler(BaseHTTPRequestHandler):
     # Seconds every completion waits before answering (POST /admin/delay),
     # to script a provider that hangs. Cleared by /admin/reset.
     _delay_seconds: float = 0.0
+    # Side scripts: a completion whose request contains `marker` is answered
+    # from its own queue (POST /admin/trajectory/side), so a second
+    # conversation (a bot's teammate, say) runs its own steps instead of
+    # taking turns from the main script in whatever order the calls arrive.
+    _side: list = []
     _lock = threading.Lock()
 
     def do_GET(self):
@@ -126,6 +131,7 @@ class MockLLMHandler(BaseHTTPRequestHandler):
                 MockLLMHandler._named_trajectories.clear()
                 MockLLMHandler._completion_requests.clear()
                 MockLLMHandler._delay_seconds = 0.0
+                MockLLMHandler._side = []
                 remaining = MockLLMHandler.test_llm.remaining_responses
             self._send_json(200, {
                 "status": "reset",
@@ -162,6 +168,28 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             with self._lock:
                 MockLLMHandler._named_trajectories[name] = messages
             self._send_json(200, {"status": "registered", "name": name, "turns": len(messages)})
+            return
+
+        # ── Admin API: add a side script for requests containing a marker ──
+        if path == "/admin/trajectory/side":
+            body = self._read_body()
+            if body is None:
+                return  # error response already sent
+            marker = body.get("marker", "")
+            raw_turns = body.get("turns", [])
+            if not marker or not raw_turns:
+                self._send_error(400, "bad_request", "need 'marker' and 'turns'")
+                return
+            try:
+                messages = _parse_trajectory_turns(raw_turns)
+            except ValueError as exc:
+                self._send_error(400, "bad_request", str(exc))
+                return
+            with self._lock:
+                MockLLMHandler._side = [
+                    (m, llm) for (m, llm) in MockLLMHandler._side if m != marker
+                ] + [(marker, TestLLM.from_messages(messages))]
+            self._send_json(200, {"status": "side", "marker": marker, "turns": len(messages)})
             return
 
         # ── Admin API: activate a named trajectory ──
@@ -208,7 +236,10 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             # Threads serve requests (so /admin stays reachable while a
             # delayed call waits); scripted turns still go out one at a time.
             with self._lock:
-                response = self._next_response(offers_tools=bool(body.get("tools")))
+                response = self._next_response(
+                    offers_tools=bool(body.get("tools")),
+                    llm=self._side_for(body),
+                )
         except TestLLMExhaustedError:
             self._send_error(
                 500,
@@ -234,7 +265,17 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         else:
             self._send_json(200, raw)
 
-    def _next_response(self, offers_tools: bool):
+    def _side_for(self, body: dict):
+        """The side script whose marker the request carries, if any."""
+        if not MockLLMHandler._side:
+            return None
+        text = json.dumps(body.get("messages", []))
+        for marker, llm in MockLLMHandler._side:
+            if marker in text:
+                return llm
+        return None
+
+    def _next_response(self, offers_tools: bool, llm=None):
         """Take the next scripted turn (call with the lock held).
 
         A call that offers no tools (naming the chat, for one) runs at the same
@@ -242,12 +283,13 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         take one when it came second, so the agent silently skipped a scripted
         step. It now gets an empty reply and the turn stays for the agent.
         """
-        scripted = MockLLMHandler.test_llm._scripted_responses
+        source = llm or MockLLMHandler.test_llm
+        scripted = source._scripted_responses
         upcoming = scripted[0] if scripted else None
         if not offers_tools and getattr(upcoming, "tool_calls", None):
             empty = Message(role="assistant", content=[TextContent(text="")])
             return TestLLM.from_messages([empty]).completion([])
-        return MockLLMHandler.test_llm.completion([])
+        return source.completion([])
 
     def _send_streaming(self, raw: dict, include_usage: bool = False):
         """SSE streaming: emit content chunk + finish chunk + [DONE]."""

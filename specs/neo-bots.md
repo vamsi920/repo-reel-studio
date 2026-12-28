@@ -68,6 +68,12 @@ worktree when possible) and records it as a teammate; at most
 `MAX_TEAMMATES_PER_BOT` busy at once. `team` and the deck read each
 teammate's status and latest message over REST.
 
+A teammate whose run breaks off (an error, or a server restart, which the
+agent-server turns into ERROR) has not finished: the bot is told so, never
+to count it done, and the deck offers Continue on it. Such a teammate stays
+watched for `ERRORED_TEAMMATE_WATCH_MS` (6 h), so when it is started again
+(Continue, or a message in its own chat) the bot hears its report.
+
 ## NB-009 Memory goes through review
 
 `remember` refuses secret-looking text and queues everything else in the Neo

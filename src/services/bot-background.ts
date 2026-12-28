@@ -23,6 +23,7 @@ import {
   refreshTeammates,
   replayMissedBotCommands,
   unansweredReceiptId,
+  watchedTeammates,
 } from "./bot-control";
 
 /**
@@ -118,8 +119,8 @@ export async function tendBot(
   const conversationId = bot?.conversationId;
   if (!bot || !conversationId) return;
   const { status, costUsd, version } = await readBotLive(botId, conversationId);
-  if (bot.teammates.some((m) => ["starting", "working"].includes(m.status)))
-    await refreshTeammates(botId, createBotResultPoster(conversationId));
+  if (watchedTeammates(bot, now).length > 0)
+    await refreshTeammates(botId, createBotResultPoster(conversationId), now);
 
   await stopWhenOverBudget(botId, conversationId, status, costUsd);
 

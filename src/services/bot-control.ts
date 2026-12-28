@@ -333,6 +333,58 @@ function teammateStatusFrom(
 
 const BUSY_TEAMMATE: ReadonlySet<string> = new Set(["starting", "working"]);
 
+/** How long a teammate that stopped on an error is still watched. */
+export const ERRORED_TEAMMATE_WATCH_MS = 6 * 60 * 60 * 1000;
+
+/**
+ * Teammates worth reading again: busy ones, and for a while ones that
+ * stopped on an error. A release or a crash ends a teammate's run in ERROR;
+ * the user (or the Continue button) can start it again, and its report must
+ * still reach the bot.
+ */
+export function watchedTeammates(
+  bot: Pick<BotRecord, "teammates">,
+  now: number = Date.now(),
+): BotTeammate[] {
+  return bot.teammates.filter((mate) => {
+    if (BUSY_TEAMMATE.has(mate.status)) return true;
+    if (mate.status !== "error") return false;
+    const at = Date.parse(mate.updatedAt || mate.startedAt);
+    return Number.isFinite(at) && now - at < ERRORED_TEAMMATE_WATCH_MS;
+  });
+}
+
+/** The message that starts a teammate again after its run broke off. */
+export const TEAMMATE_CONTINUE_MESSAGE =
+  "Your run stopped before you finished (for example the server restarted). Check what is already done in your folder, then carry on with your task and end with the report.";
+
+/**
+ * Starts a teammate whose run stopped on an error again, from the deck. The
+ * bot hears its report like any other because errored teammates stay watched.
+ */
+export async function continueTeammate(
+  botId: string,
+  mateId: string,
+): Promise<boolean> {
+  const mate = freshBot(botId)?.teammates.find((m) => m.id === mateId);
+  if (mate?.status !== "error") return false;
+  await AgentServerConversationService.sendMessage(mate.conversationId, {
+    role: "user",
+    content: [{ type: "text", text: TEAMMATE_CONTINUE_MESSAGE }],
+  });
+  useBotsStore.getState().patchTeammate(botId, mateId, {
+    status: "working",
+    updatedAt: new Date().toISOString(),
+  });
+  return true;
+}
+
+const STOPPED_GUIDANCE =
+  "Each worked in the folder given here, which may be a copy of yours on its own branch: look there (git -C <folder> log, diff), and merge or copy what is good into your own folder, or it is lost. Only then call it done. If others are still working and you have nothing else to do, end your turn: you are told when they stop.";
+
+const BROKEN_OFF_GUIDANCE =
+  "A teammate with status error or lost did NOT finish: its run broke off (an error, or the server restarted) and its report, if any, is not a result. Never count its task as done. Look at what is in its folder, then delegate the rest again, or tell the user they can press Continue on it in the team list (you are told when it stops again).";
+
 /**
  * Reads every live teammate's status and latest report over REST. With
  * `report`, a teammate that just stopped is announced to the bot, which wakes
@@ -341,12 +393,13 @@ const BUSY_TEAMMATE: ReadonlySet<string> = new Set(["starting", "working"]);
 export async function refreshTeammates(
   botId: string,
   report?: PostResultFn,
+  now: number = Date.now(),
 ): Promise<BotTeammate[]> {
   const bot = freshBot(botId);
   if (!bot) return [];
-  const wasBusy = new Set(
-    bot.teammates.filter((m) => BUSY_TEAMMATE.has(m.status)).map((m) => m.id),
-  );
+  const before = new Map(bot.teammates.map((m) => [m.id, m.status]));
+  // Errored teammates count too: one started again reports when it stops.
+  const watched = new Set(watchedTeammates(bot, now).map((m) => m.id));
   await Promise.all(
     bot.teammates
       .filter((mate) => mate.status !== "lost")
@@ -370,9 +423,15 @@ export async function refreshTeammates(
   );
   const teammates = freshBot(botId)?.teammates ?? [];
   const stopped = teammates.filter(
-    (mate) => wasBusy.has(mate.id) && !BUSY_TEAMMATE.has(mate.status),
+    (mate) =>
+      watched.has(mate.id) &&
+      !BUSY_TEAMMATE.has(mate.status) &&
+      mate.status !== before.get(mate.id),
   );
   if (report && stopped.length > 0) {
+    const brokeOff = stopped.some(
+      (mate) => mate.status === "error" || mate.status === "lost",
+    );
     report(
       BOT_RESULT_PREFIX +
         JSON.stringify({
@@ -380,8 +439,9 @@ export async function refreshTeammates(
           teammates_stopped: stopped.map(teammateReadout),
           still_working: teammates.filter((m) => BUSY_TEAMMATE.has(m.status))
             .length,
-          guidance:
-            "Each worked in the folder given here, which may be a copy of yours on its own branch: look there (git -C <folder> log, diff), and merge or copy what is good into your own folder, or it is lost. Only then call it done. If others are still working and you have nothing else to do, end your turn: you are told when they stop.",
+          guidance: brokeOff
+            ? `${BROKEN_OFF_GUIDANCE} ${STOPPED_GUIDANCE}`
+            : STOPPED_GUIDANCE,
         }),
     );
   }
