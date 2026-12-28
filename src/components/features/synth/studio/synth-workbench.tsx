@@ -64,6 +64,7 @@ export function SynthWorkbench({
   busy,
   expanded = false,
   onToggleExpand,
+  onShowChat,
   runInWorkspace,
 }: {
   projectId: string;
@@ -76,6 +77,8 @@ export function SynthWorkbench({
   expanded?: boolean;
   /** Present when the layout can expand (desktop). */
   onToggleExpand?: () => void;
+  /** Opens the chat while it is hidden behind the studio (narrow screens). */
+  onShowChat?: () => void;
 }) {
   const { t } = useTranslation("openhands");
   const reduceMotion = useReducedMotion();
@@ -259,7 +262,7 @@ export function SynthWorkbench({
           <StudioStoppedNotice
             conversationId={project.conversationId}
             unfinished={workIsLeft(project)}
-            onShowChat={expanded ? onToggleExpand : undefined}
+            onShowChat={onShowChat ?? (expanded ? onToggleExpand : undefined)}
           />
           {cards.map((card) => (
             <motion.div

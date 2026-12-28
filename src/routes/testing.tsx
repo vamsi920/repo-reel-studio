@@ -434,6 +434,7 @@ function StudioPanes({ project }: { project: TestProject }) {
       canRun={Boolean(conversationUrl) || Boolean(conversation)}
       expanded={!isMobile && expanded}
       onToggleExpand={isMobile ? undefined : toggleExpanded}
+      onShowChat={isMobile ? () => setMobileTab("chat") : undefined}
       runtime={runtime}
       runInWorkspace={runInWorkspace}
     />

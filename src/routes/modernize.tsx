@@ -423,13 +423,21 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
         await AgentServerConversationService.resumeConversation(conversationId);
         await sendUserMessage(t(I18nKey.NEOME$RESUME_PROMPT));
       });
-      setStatus(project.id, "migrating");
+      // A run paused before Start migration (Pause is offered during
+      // characterize too) goes back to its step's status, not "migrating".
+      const started = project.approvals.some(
+        (a) => a.id === START_MIGRATION_APPROVAL_ID && a.status === "approved",
+      );
+      setStatus(
+        project.id,
+        started ? "migrating" : statusWhenConversationFound(project),
+      );
     } catch {
       displayErrorToast(t(I18nKey.NEOME$ACTION_ERROR));
     } finally {
       setBusy(false);
     }
-  }, [conversationId, sendUserMessage, setStatus, project.id, t]);
+  }, [conversationId, sendUserMessage, setStatus, project, t]);
 
   // A run that stopped with plan work left (model error, page closed while it
   // ran, nudges given up): the user's way to set it going again.
@@ -461,6 +469,7 @@ function StudioPanes({ project }: { project: ModernizationProject }) {
       onResume={onResume}
       onContinue={onContinue}
       busy={busy}
+      onShowChat={isMobile ? () => setMobileTab("chat") : undefined}
     />
   );
 

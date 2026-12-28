@@ -1496,6 +1496,44 @@ describe("a run that stopped before the migration was complete", () => {
       }),
     ).toBe(true);
   });
+
+  // break/fix 2026-12-28: specify and characterize run under "planned", and a
+  // stop there offered only "Start migration", which skips the step left.
+  it("is offered when the run stops before Start migration with a pre-build step left", async () => {
+    const { runStoppedMidPlan } =
+      await import("#/services/modernization-control");
+    const step = (
+      phase: "characterize" | "scaffold",
+      status: "pending" | "done",
+    ) => ({
+      id: phase,
+      phase,
+      title: phase,
+      status,
+    });
+    const characterizeLeft = {
+      ...project,
+      status: "planned" as const,
+      plan: [step("characterize", "pending"), step("scaffold", "pending")],
+    };
+    const onlyBuildLeft = {
+      ...characterizeLeft,
+      plan: [step("characterize", "done"), step("scaffold", "pending")],
+    };
+
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "finished",
+        project: characterizeLeft,
+      }),
+    ).toBe(true);
+    expect(
+      runStoppedMidPlan({
+        executionStatus: "finished",
+        project: onlyBuildLeft,
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("statusWhenConversationFound", () => {

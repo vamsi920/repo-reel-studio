@@ -16,6 +16,7 @@ import {
   ReportCard,
   StackCard,
 } from "./cards";
+import { StudioAskedNotice } from "#/components/features/studio/studio-stopped-notice";
 import { LiveMigrationCard } from "./live-migration-card";
 import { NeoOrb, useNeoMeThinking } from "./thinking";
 
@@ -166,6 +167,7 @@ export function ModernizationWorkbench({
   onResume,
   onContinue,
   busy,
+  onShowChat,
 }: {
   projectId: string;
   postResult: PostResultFn;
@@ -174,6 +176,8 @@ export function ModernizationWorkbench({
   onResume: () => void;
   onContinue: () => void;
   busy: boolean;
+  /** Opens the chat while it is hidden behind the studio (narrow screens). */
+  onShowChat?: () => void;
 }) {
   const { t } = useTranslation("openhands");
   const reduceMotion = useReducedMotion();
@@ -256,6 +260,14 @@ export function ModernizationWorkbench({
         data-testid="neome-workbench-scroll"
         className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
       >
+        <StudioAskedNotice
+          active={
+            project.status !== "done" &&
+            project.status !== "paused" &&
+            latestOpen === null
+          }
+          onShowChat={onShowChat}
+        />
         <AnimatePresence initial={false}>
           {cards.map((card) => (
             <motion.div

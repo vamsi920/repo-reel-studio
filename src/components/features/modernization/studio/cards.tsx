@@ -481,9 +481,17 @@ export function PlanCard({
     return [...map.entries()].filter(([, steps]) => steps.length > 0);
   }, [project.plan]);
 
-  const running =
-    project.status === "migrating" || project.status === "verifying";
   const agentWorking = executionStatus === ExecutionStatus.RUNNING;
+  // Specify and characterize run under "planned" (and discovery under
+  // "discovering"): the agent runs commands and spends there too, so Pause
+  // belongs there as well (seen live: only "Start migration" was offered).
+  const running =
+    project.status === "migrating" ||
+    project.status === "verifying" ||
+    (agentWorking &&
+      (project.status === "planned" ||
+        project.status === "interviewing" ||
+        project.status === "discovering"));
   // Pause cannot cut a model call or a command short (BF-414): until the
   // current one ends the run keeps going, and Resume would only queue.
   const pausing = project.status === "paused" && agentWorking;

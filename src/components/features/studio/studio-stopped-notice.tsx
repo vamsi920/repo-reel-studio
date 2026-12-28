@@ -25,6 +25,50 @@ export const STUDIO_ASKED_DELAY_MS = 1_500;
  * given up on): says so and offers the way on. When it stopped to ask
  * something in the chat while the studio hides the chat, it says that.
  */
+/**
+ * The agent stopped to ask something in the chat while the studio hides the
+ * chat (narrow screen tab, expanded studio): says so, with a way to it.
+ * Without this the studio only said "Waiting for the agent" while the agent
+ * was waiting for the user (break/fix 2026-12-28, seen live on Neo ME).
+ */
+export function StudioAskedNotice({
+  active,
+  onShowChat,
+}: {
+  /** Work is left and no card is waiting on the user. */
+  active: boolean;
+  /** Given only while the chat is hidden behind the studio. */
+  onShowChat?: () => void;
+}) {
+  const { t } = useTranslation("openhands");
+  const executionStatus = useConversationStateStore((s) => s.execution_status);
+  const asking = useEventStore((s) => stoppedToAsk(executionStatus, s.events));
+  const shown = useHeldTrue(
+    active && asking && Boolean(onShowChat),
+    STUDIO_ASKED_DELAY_MS,
+  );
+  if (!shown || !onShowChat) return null;
+  return (
+    <div
+      role="status"
+      data-testid="studio-asked-notice"
+      className="flex flex-wrap items-center justify-between gap-2"
+    >
+      <p className="min-w-0 flex-1 text-sm text-[var(--text-primary)]">
+        {t(I18nKey.STUDIO$ASKED_IN_CHAT)}
+      </p>
+      <button
+        type="button"
+        data-testid="studio-show-chat"
+        onClick={onShowChat}
+        className="ame-btn-primary ame-btn-sm"
+      >
+        {t(I18nKey.SYNTH$SHOW_CHAT)}
+      </button>
+    </div>
+  );
+}
+
 export function StudioStoppedNotice({
   conversationId,
   unfinished,
@@ -43,33 +87,11 @@ export function StudioStoppedNotice({
     unfinished && agentHasStopped(executionStatus) && !asking,
     STUDIO_STOPPED_DELAY_MS,
   );
-  const askedOutOfSight = useHeldTrue(
-    unfinished && asking && Boolean(onShowChat),
-    STUDIO_ASKED_DELAY_MS,
-  );
   const [busy, setBusy] = React.useState(false);
   // A double click lands before `busy` re-renders the button disabled.
   const continuing = React.useRef(false);
-  if (askedOutOfSight && onShowChat) {
-    return (
-      <div
-        role="status"
-        data-testid="studio-asked-notice"
-        className="flex flex-wrap items-center justify-between gap-2"
-      >
-        <p className="min-w-0 flex-1 text-sm text-[var(--text-primary)]">
-          {t(I18nKey.STUDIO$ASKED_IN_CHAT)}
-        </p>
-        <button
-          type="button"
-          data-testid="studio-show-chat"
-          onClick={onShowChat}
-          className="ame-btn-primary ame-btn-sm"
-        >
-          {t(I18nKey.SYNTH$SHOW_CHAT)}
-        </button>
-      </div>
-    );
+  if (asking) {
+    return <StudioAskedNotice active={unfinished} onShowChat={onShowChat} />;
   }
   if (!stopped || !conversationId) return null;
 

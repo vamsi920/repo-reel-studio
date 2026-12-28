@@ -424,6 +424,7 @@ function StudioPanes({ project }: { project: SynthProject }) {
       busy={busy}
       expanded={!isMobile && expanded}
       onToggleExpand={isMobile ? undefined : toggleExpanded}
+      onShowChat={isMobile ? () => setMobileTab("chat") : undefined}
       runInWorkspace={runInWorkspace}
     />
   );

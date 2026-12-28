@@ -250,6 +250,61 @@ describe("PlanCard when the run has stopped mid-plan", () => {
     expect(screen.queryByTestId("neome-continue")).not.toBeInTheDocument();
     expect(screen.getByTestId("neome-pause")).toBeInTheDocument();
   });
+
+  // break/fix 2026-12-28, seen live: specify and characterize run under
+  // "planned" and the agent ran commands there with no Pause on offer.
+  it("offers Pause while the agent works on a step before Start migration", () => {
+    const store = useModernizationStudioStore.getState();
+    store.setPlan(
+      projectId,
+      [{ id: "c", phase: "characterize", title: "Parity", status: "active" }],
+      "c",
+    );
+    store.setStatus(projectId, "planned");
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+
+    renderPlan();
+
+    expect(screen.getByTestId("neome-pause")).toBeInTheDocument();
+  });
+
+  // Seen live on a narrow window: the agent asked in the chat and the studio
+  // tab only said "Waiting for the agent".
+  it("says the agent asked in the chat and opens the chat on a narrow screen", () => {
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.FINISHED,
+    });
+    useEventStore.getState().addEvent({
+      id: "q",
+      timestamp: "2026-12-28T05:32:00Z",
+      source: "agent",
+      llm_message: {
+        role: "assistant",
+        content: [{ type: "text", text: "Shall I go ahead with the plan?" }],
+      },
+    } as never);
+    const onShowChat = vi.fn();
+    renderWithProviders(
+      <ModernizationWorkbench
+        projectId={projectId}
+        postResult={vi.fn()}
+        onStart={vi.fn()}
+        onPause={vi.fn()}
+        onResume={vi.fn()}
+        onContinue={vi.fn()}
+        busy={false}
+        onShowChat={onShowChat}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+
+    fireEvent.click(screen.getByTestId("studio-show-chat"));
+    expect(onShowChat).toHaveBeenCalledTimes(1);
+  });
   // BF-413: a model call that never answers keeps the run "running" for up to
   // 5 minutes per try (6 tries) with nothing on screen but the working motion.
   it("says when a running migration has shown no activity for five minutes", () => {

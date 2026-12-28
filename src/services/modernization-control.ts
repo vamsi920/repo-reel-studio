@@ -573,6 +573,17 @@ export const CONTINUE_AFTER_STOP_MESSAGE =
  * of 2026-12-21 stayed "migrating, 3 of 13" with only a Pause button), and a
  * run the nudges gave up on. `executionStatus` null means not known yet.
  */
+/** Phases the agent works through before the user's Start migration. */
+const PRE_BUILD_PHASES = new Set<MigrationPhase>([
+  "understand",
+  "interview",
+  "specify",
+  "characterize",
+]);
+
+const isSettled = (step: Pick<PlanStep, "status">) =>
+  step.status === "done" || step.status === "skipped";
+
 export function runStoppedMidPlan({
   executionStatus,
   project,
@@ -584,7 +595,15 @@ export function runStoppedMidPlan({
   >;
 }): boolean {
   if (!agentHasStopped(executionStatus)) return false;
-  if (
+  if (project.status === "planned" || project.status === "interviewing") {
+    // Specify and characterize run under "planned": a stop there with such a
+    // step left is a dead end too, and "Start migration" would skip it.
+    // Once only build steps are left, the stop waits for Start migration.
+    if (
+      !project.plan.some((s) => PRE_BUILD_PHASES.has(s.phase) && !isSettled(s))
+    )
+      return false;
+  } else if (
     project.status !== "migrating" &&
     project.status !== "verifying" &&
     project.status !== "discovering"

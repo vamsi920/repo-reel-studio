@@ -60,6 +60,7 @@ export function TestWorkbench({
   canRun,
   expanded = false,
   onToggleExpand,
+  onShowChat,
   runtime,
   runInWorkspace,
 }: {
@@ -72,6 +73,8 @@ export function TestWorkbench({
   canRun: boolean;
   expanded?: boolean;
   onToggleExpand?: () => void;
+  /** Opens the chat while it is hidden behind the studio (narrow screens). */
+  onShowChat?: () => void;
   runtime?: TestRuntime;
   runInWorkspace?: RunInWorkspace;
 }) {
@@ -234,7 +237,7 @@ export function TestWorkbench({
         <StudioStoppedNotice
           conversationId={project.conversationId}
           unfinished={workIsLeft(project)}
-          onShowChat={expanded ? onToggleExpand : undefined}
+          onShowChat={onShowChat ?? (expanded ? onToggleExpand : undefined)}
         />
         {cards.map((card) => (
           <div key={card.key} data-card-key={card.key}>

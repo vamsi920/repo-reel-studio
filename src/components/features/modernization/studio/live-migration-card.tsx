@@ -22,6 +22,7 @@ import { PHASE_LABEL_KEY } from "./cards";
 import { NeoOrb, ThinkingPhrase, useNeoMeThinking } from "./thinking";
 import { useConversationStateStore } from "#/stores/conversation-state-store";
 import { ExecutionStatus } from "#/types/agent-server/core/base/common";
+import { stoppedToAsk } from "#/lib/studio/run-stopped";
 
 /**
  * The big live box: what the agent is doing right now, how far the plan is,
@@ -234,6 +235,14 @@ export function LiveMigrationCard({
     project.status === "verifying" ||
     project.status === "discovering";
   const thinking = useNeoMeThinking();
+  // Stopped to ask in the chat: the agent waits for the user, not the other
+  // way round (seen live: "Waiting for the agent" under a question).
+  const executionStatusForAsk = useConversationStateStore(
+    (s) => s.execution_status,
+  );
+  const askedInChat = useEventStore((s) =>
+    stoppedToAsk(executionStatusForAsk, s.events),
+  );
   const stuck =
     useConversationStateStore((st) => st.execution_status) ===
     ExecutionStatus.STUCK;
@@ -292,7 +301,9 @@ export function LiveMigrationCard({
               ? t(I18nKey.NEOME$STATUS_DONE)
               : current
                 ? `${t(PHASE_LABEL_KEY[current.phase])} · ${current.title}`
-                : t(I18nKey.NEOME$LIVE_IDLE)}
+                : askedInChat
+                  ? t(I18nKey.STUDIO$ASKED_IN_CHAT)
+                  : t(I18nKey.NEOME$LIVE_IDLE)}
           </span>
           <span className="text-xs text-[var(--text-tertiary)]">
             {t(I18nKey.NEOME$STAT_STEPS)} {progress.done}/{progress.total}
