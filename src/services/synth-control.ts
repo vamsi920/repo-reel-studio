@@ -90,6 +90,9 @@ import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { claimStudioCall } from "#/services/studio-call-claim";
+import { queueStudioCall } from "#/services/studio-call-queue";
+import { isPageLeaving } from "#/utils/page-leaving";
+import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
 import { isLiveCallPending } from "#/services/studio-live-dispatch";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
@@ -791,6 +794,23 @@ export function randomSeed(): number {
   return Math.floor(Math.random() * 0xffffffff);
 }
 
+/** Projects whose dataset this tab is generating right now. */
+const generatingHere = new Set<string>();
+
+/**
+ * A project saved as "generating" that no generation in this tab is
+ * working on was left by a page that closed mid-run: nothing generates, so
+ * the studio must not say it does. Returns true when it fixed the status.
+ */
+export function clearStaleGenerating(projectId: string): boolean {
+  const store = useSynthStudioStore.getState();
+  const project = store.projects[projectId];
+  if (project?.status !== "generating") return false;
+  if (generatingHere.has(projectId)) return false;
+  store.setStatus(projectId, "ready");
+  return true;
+}
+
 export type GenerateOutcome =
   | { ok: true; run: SynthRun }
   | { ok: false; reason: string; detail?: unknown };
@@ -828,6 +848,8 @@ export async function runGeneration(
   ).filter((f) => (EXPORT_FORMATS as readonly string[]).includes(f));
   const seed = request.seed ?? randomSeed();
   const startedAt = new Date((options.now ?? Date.now)()).toISOString();
+  const statusBefore = project.status;
+  generatingHere.add(projectId);
   store.setStatus(projectId, "generating");
   store.appendLog(projectId, {
     id: newSynthId("log"),
@@ -866,6 +888,13 @@ export async function runGeneration(
           runId,
           files,
         );
+        if (!written.ok && isPageLeaving()) {
+          // The page is closing: its requests were cut off, the dataset is
+          // half written. Record nothing and tell the agent nothing; the
+          // next page answers the call (BF-622).
+          store.setStatus(projectId, statusBefore);
+          return { ok: false, reason: "page_left" };
+        }
         workspaceDir = written.dir;
         writtenFiles = written.written;
         if (!written.ok) writeError = written.error ?? "write failed";
@@ -933,6 +962,8 @@ export async function runGeneration(
     });
     store.setStatus(projectId, "ready");
     return { ok: false, reason: "generation_failed", detail: message };
+  } finally {
+    generatingHere.delete(projectId);
   }
 }
 
@@ -954,6 +985,10 @@ export function linkImportedReferences(projectId: string): string[] {
 export function runIsVerified(run: SynthRun): boolean {
   const v = run.verification;
   if (!v) return false;
+  // A failing check is never verified, however many rows loaded: the badge
+  // said "Verified" on a ledger whose entries did not balance (BF-624).
+  const testsTotal = v.testsTotal ?? 0;
+  if (testsTotal > 0 && (v.testsPassing ?? 0) < testsTotal) return false;
   if ((v.rowsLoaded ?? 0) > 0) return true;
   return (v.testsTotal ?? 0) > 0 && v.testsPassing === v.testsTotal;
 }
@@ -997,7 +1032,8 @@ export function shouldAutoContinue({
   if (!agentIdle || lastReceiptAt === null) return false;
   if (nudgedForReceiptAt === lastReceiptAt || handedBack) return false;
   if (now - lastReceiptAt > AUTO_CONTINUE_WINDOW_MS) return false;
-  if (project.status === "done") return false;
+  if (project.status === "done" || project.status === "generating")
+    return false;
   if (project.questions.some((q) => q.status === "open")) return false;
   return true;
 }
@@ -1030,7 +1066,14 @@ export function shouldContinueMidPlan({
   if (!agentIdle || idleAt === null || nudgedForIdleAt === idleAt) return false;
   if (nudgesWithoutProgress >= MID_PLAN_MAX_NUDGES) return false;
   if (project.status === "done" || project.status === "failed") return false;
-  if (completionBlockers(project).length === 0) return false;
+  // The studio itself is working (writing a dataset): the agent is waiting
+  // for that receipt, not stuck. A nudge here made it generate a second
+  // dataset and verify before any data existed (BF-625).
+  if (project.status === "generating") return false;
+  // A verified run is not the end: until "complete" is accepted (report
+  // set) the agent still has to finish. It used to be left stopped there
+  // with "I'll wait for the studio" and no nudge (BF-623, seen live).
+  if (project.report) return false;
   if (project.questions.some((q) => q.status === "open")) return false;
   // A question to the user in plain text is a legitimate stop.
   if (handsTurnToUser(lastAgentText)) return false;
@@ -1103,7 +1146,9 @@ export async function replayMissedSynthCommands(
       store.markActionHandled(project.id, id);
       continue;
     }
-    if (command === "generate") {
+    // A generate missed only seconds ago (the page was loading or
+    // reloading) is run now: the agent is waiting for it (BF-621).
+    if (command === "generate" && !isJustMissedGenerate(event.timestamp, now)) {
       if (store.markActionHandled(project.id, id)) {
         postReceipt(late({ ...context, actionId: id }, event), {
           status: "rejected",
@@ -1124,6 +1169,25 @@ export async function replayMissedSynthCommands(
     replayed.push(id);
   }
   return replayed;
+}
+
+/**
+ * A missed generate younger than this is run on catch-up; an older one is
+ * answered "studio_was_away": a dataset the agent asked for minutes ago may
+ * no longer be what it wants (it may have changed the model since).
+ */
+export const MISSED_GENERATE_MAX_AGE_MS = 2 * 60_000;
+
+function isJustMissedGenerate(
+  timestamp: string | undefined,
+  now: number,
+): boolean {
+  const at = agentServerTimestampMs(timestamp ?? "");
+  return (
+    Number.isFinite(at) &&
+    now - at >= -60_000 &&
+    now - at < MISSED_GENERATE_MAX_AGE_MS
+  );
 }
 
 /* ── describe ──────────────────────────────────────────────────────────── */
@@ -1255,8 +1319,11 @@ export function handleSynthControlAction(
   action: SynthControlAction,
   context: DispatchContext,
 ): Promise<void> {
-  return claimStudioCall(context.actionId, () =>
-    answerSynthControlAction(action, context),
+  // One call at a time: generate must see the model import_schema wrote.
+  return queueStudioCall(context.conversationId, () =>
+    claimStudioCall(context.actionId, () =>
+      answerSynthControlAction(action, context),
+    ),
   );
 }
 
@@ -1728,6 +1795,11 @@ async function answerSynthControlAction(
           now: context.now,
         },
       );
+      if (!outcome.ok && outcome.reason === "page_left") {
+        if (context.actionId)
+          store.unmarkActionHandled(projectId, context.actionId);
+        return;
+      }
       if (!outcome.ok) {
         postReceipt(context, {
           status: "rejected",

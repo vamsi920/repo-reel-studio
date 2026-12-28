@@ -135,7 +135,10 @@ Rules the studio enforces, so plan for them:
 - generate is refused while the model has problems (a reference to an
   unknown entity, an enum without values). describe lists them.
 - report_verification needs rows_loaded > 0 or tests_total with
-  tests_passing from a real run; it refuses on an invalid run.
+  tests_passing from a real run; it refuses on an invalid run. Every rule
+  check you run after loading (a SELECT per rule) counts as a test: report
+  them in tests_total / tests_passing. A run with a failing check is not
+  verified, even when its rows loaded; say which rule failed and why.
 - complete needs a valid, verified run and no open card.
 - Use log for one short line about what you are doing right now; the live
   box reads like a build log.
@@ -183,7 +186,8 @@ no application to read; do not go looking for one.
   ".read ${SYNTH_OUTPUT_DIR}/<run id>/seed.sqlite.sql" -- run a
   few SELECTs that check the rules the documents state (counts per status,
   no orphans, date order), and call report_verification with loaded_into,
-  rows_loaded and what you checked in notes.
+  rows_loaded, the rule checks as tests_total / tests_passing, and what you
+  checked in notes.
 
 ## Tone
 

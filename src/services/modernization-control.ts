@@ -74,6 +74,7 @@ import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { agentHasStopped } from "#/lib/studio/run-stopped";
 import { claimStudioCall } from "#/services/studio-call-claim";
+import { queueStudioCall } from "#/services/studio-call-queue";
 import { resolveTechLogoId } from "#/components/features/modernization/tech-logos";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
@@ -546,10 +547,9 @@ export function shouldContinueMidPlan({
   if (!agentIdle || idleAt === null || nudgedForIdleAt === idleAt) return false;
   if (nudgesWithoutProgress >= MID_PLAN_MAX_NUDGES) return false;
   if (project.status === "done" || project.status === "paused") return false;
-  if (
-    !project.plan.some((s) => s.status === "pending" || s.status === "active")
-  )
-    return false;
+  // Every step done but "complete" never accepted is work left too: the
+  // agent often stops right after verify (BF-623).
+  if (project.plan.length === 0) return false;
   if (project.questions.some((q) => q.status === "open")) return false;
   if (project.approvals.some((a) => a.status === "pending")) return false;
   // A question to the user in plain text is a legitimate stop.
@@ -1044,42 +1044,17 @@ async function synthData(
   return;
 }
 
-/**
- * The agent fires its calls without waiting for receipts, and some are slow
- * (verify reads the replay reports through the runtime). Run them one at a
- * time per conversation, in arrival order, so a quick call is never judged
- * against state a slower earlier call has not written yet: "complete" used
- * to be refused while "verify done" was still reading its reports.
- */
-const queues = new Map<string, Promise<void>>();
-/** A call never waits longer than this for the one before it. */
-export const QUEUE_WAIT_MAX_MS = 120_000;
+export { QUEUE_WAIT_MAX_MS } from "#/services/studio-call-queue";
 
 export function handleModernizationControlAction(
   action: ModernizationControlAction,
   context: DispatchContext,
 ): Promise<void> {
-  const key = context.conversationId ?? "";
-  const previous = queues.get(key) ?? Promise.resolve();
-  // A call stuck in the runtime must not hold every later call for good.
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const waited = Promise.race([
-    previous.catch(() => undefined),
-    new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, QUEUE_WAIT_MAX_MS);
-    }),
-  ]).finally(() => clearTimeout(timer));
-  const next = waited.then(() =>
+  return queueStudioCall(context.conversationId, () =>
     claimStudioCall(context.actionId, () =>
       handleModernizationControlActionNow(action, context),
     ),
   );
-  queues.set(key, next);
-  const settled = () => {
-    if (queues.get(key) === next) queues.delete(key);
-  };
-  next.then(settled, settled);
-  return next;
 }
 
 async function handleModernizationControlActionNow(

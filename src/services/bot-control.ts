@@ -51,6 +51,7 @@ import {
 } from "#/stores/bots-store";
 import { persistedStudioCard } from "#/stores/studio-persisted-card";
 import { claimStudioCall } from "#/services/studio-call-claim";
+import { queueStudioCall } from "#/services/studio-call-queue";
 import { modelChoice, teammateModel } from "./bot-model";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
@@ -1185,8 +1186,11 @@ export function handleBotControlAction(
   action: BotControlAction,
   context: BotDispatchContext,
 ): Promise<void> {
-  return claimStudioCall(context.actionId, () =>
-    answerBotControlAction(action, context),
+  // One call at a time, like the other studios (see studio-call-queue).
+  return queueStudioCall(context.conversationId, () =>
+    claimStudioCall(context.actionId, () =>
+      answerBotControlAction(action, context),
+    ),
   );
 }
 

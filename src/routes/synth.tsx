@@ -46,6 +46,7 @@ import { isSynthReceiptEvent } from "#/utils/synth-receipt";
 import {
   AUTO_CONTINUE_MESSAGE,
   MID_PLAN_CONTINUE_MESSAGE,
+  clearStaleGenerating,
   createSynthResultPoster,
   receipt,
   replayMissedSynthCommands,
@@ -253,6 +254,8 @@ function useReplayMissedCommands(
       // Events left over from the page the user came from are not ours.
       if (loadedConversationId !== conversationId) return;
       replayedRef.current = true;
+      // A page that closed mid-generation left "generating" behind.
+      clearStaleGenerating(project.id);
       void withOlderHistory(events)
         .then(async (history) => {
           await replayMissedSynthCommands(history, {
@@ -383,6 +386,7 @@ function StudioPanes({ project }: { project: SynthProject }) {
           ),
           triggeredBy: "user",
         });
+        if (!outcome.ok && outcome.reason === "page_left") return;
         if (!outcome.ok) {
           displayErrorToast(
             outcome.reason === "model_invalid"

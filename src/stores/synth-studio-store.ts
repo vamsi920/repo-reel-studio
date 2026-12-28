@@ -271,6 +271,8 @@ interface SynthStudioActions {
   setReport: (projectId: string, report: SynthReport | null) => void;
   /** Records an action as dispatched; returns false when it already was. */
   markActionHandled: (projectId: string, actionId: string) => boolean;
+  /** Hands a call back to the next page (its work was cut off). */
+  unmarkActionHandled: (projectId: string, actionId: string) => void;
   reset: () => void;
 }
 
@@ -659,6 +661,14 @@ export const useSynthStudioStore = create<SynthStudioStore>()(
           }));
           return true;
         },
+
+        unmarkActionHandled: (projectId, actionId) =>
+          patchProject(projectId, (p) => ({
+            ...p,
+            handledActionIds: (p.handledActionIds ?? []).filter(
+              (id) => id !== actionId,
+            ),
+          })),
 
         reset: () => {
           runCache.clear();

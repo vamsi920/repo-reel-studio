@@ -3,6 +3,7 @@ import { createCatchUpHistoryLoader } from "#/services/studio-catch-up-history";
 import {
   COMMAND_SHAPES,
   RECEIPT_NEXT_STEP,
+  clearStaleGenerating,
   completionBlockers,
   handleSynthControlAction,
   replayMissedSynthCommands,
@@ -26,6 +27,11 @@ vi.mock(
     default: { sendMessage: vi.fn().mockResolvedValue(undefined) },
   }),
 );
+
+const leaving = vi.hoisted(() => ({ value: false }));
+vi.mock("#/utils/page-leaving", () => ({
+  isPageLeaving: () => leaving.value,
+}));
 
 const CONVERSATION = "conv-synth";
 
@@ -131,6 +137,7 @@ const ORDERS_ENTITY = {
 describe("synth_control dispatcher", () => {
   let projectId: string;
   beforeEach(() => {
+    leaving.value = false;
     projectId = seedProject();
   });
 
@@ -198,6 +205,47 @@ describe("synth_control dispatcher", () => {
       "no_valid_run",
       "no_verified_run",
     ]);
+  });
+
+  it("answers calls sent back to back in order: generate waits for the import before it", async () => {
+    // Arrange: a slow workspace read, and the agent's calls fired without
+    // waiting for receipts (as a client tool is answered "dispatched").
+    const { run: fast } = fakeWorkspace();
+    const slow: RunInWorkspace = async (command) => {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 30);
+      });
+      return fast(command);
+    };
+    const postResult = vi.fn();
+    const context = {
+      postResult,
+      conversationId: CONVERSATION,
+      runInWorkspace: slow,
+      now: () => Date.parse("2026-10-21T12:00:00Z"),
+    };
+
+    // Act
+    await Promise.all([
+      handleSynthControlAction(
+        action("import_schema", { paths: ["prisma/schema.prisma"] }),
+        { ...context, actionId: "call-import" },
+      ),
+      handleSynthControlAction(
+        action("generate", { scenario_id: "smoke", write: false }),
+        { ...context, actionId: "call-generate" },
+      ),
+    ]);
+
+    // Assert
+    const [imported, generated] = postResult.mock.calls.map((call) =>
+      parseReceipt(call[0] as string),
+    );
+    expect(imported).toMatchObject({ status: "ok", entities_total: 6 });
+    expect(generated).toMatchObject({ status: "ok" });
+    expect(
+      useSynthStudioStore.getState().projects[projectId].runs,
+    ).toHaveLength(1);
   });
 
   it("import_schema parses workspace files into the model and needs a runtime", async () => {
@@ -729,12 +777,73 @@ describe("synth_control dispatcher", () => {
         project: { ...project, status: "done" },
       }),
     ).toBe(false);
+    // The studio is still writing a dataset the agent waits for.
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        project: { ...project, status: "generating" },
+      }),
+    ).toBe(false);
     expect(
       shouldContinueMidPlan({
         ...base,
         project: { ...project, questions: [{ status: "open" } as never] },
       }),
     ).toBe(false);
+  });
+
+  it("a run whose rule checks failed is not verified, even when its rows loaded", async () => {
+    // Arrange
+    await dispatch("record_model", { entities: [USERS_ENTITY, ORDERS_ENTITY] });
+    const [generated] = await dispatch("generate", {
+      scenario_id: "smoke",
+      write: false,
+    });
+
+    // Act
+    const [reported] = await dispatch("report_verification", {
+      run_id: generated.run_id,
+      rows_loaded: 48,
+      tests_total: 2,
+      tests_passing: 0,
+    });
+    const [completed] = await dispatch("complete", { summary: "done" });
+
+    // Assert
+    expect(reported).toMatchObject({ status: "ok", verified: false });
+    expect(completed).toMatchObject({
+      status: "rejected",
+      missing: ["no_verified_run"],
+    });
+  });
+
+  it("nudges an agent that stopped after a verified run without completing (seen live)", async () => {
+    // Arrange: a valid, verified run, "complete" not called yet.
+    await dispatch("record_model", { entities: [USERS_ENTITY, ORDERS_ENTITY] });
+    const [generated] = await dispatch("generate", {
+      scenario_id: "smoke",
+      write: false,
+    });
+    await dispatch("report_verification", {
+      run_id: generated.run_id,
+      rows_loaded: 10,
+    });
+    const project = useSynthStudioStore.getState().projects[projectId];
+    expect(completionBlockers(project)).toEqual([]);
+
+    // Act
+    const nudge = shouldContinueMidPlan({
+      agentIdle: true,
+      idleAt: 10,
+      nudgedForIdleAt: null,
+      nudgesWithoutProgress: 0,
+      lastAgentText:
+        "I've asked the studio for the current state. I'll wait for it before I file the summary.",
+      project,
+    });
+
+    // Assert
+    expect(nudge).toBe(true);
   });
 
   // @spec BF-560 — a page frozen or closed for more than ten minutes.
@@ -842,10 +951,11 @@ describe("synth_control dispatcher", () => {
 
   it("dispatches an action id at most once and replays unhandled commands from history (generate rejected, log skipped)", async () => {
     const postResult = vi.fn();
+    // Five minutes after the calls: too old to run a missed generate.
     const ctx = {
       postResult,
       conversationId: CONVERSATION,
-      now: () => Date.parse("2026-10-21T12:01:00Z"),
+      now: () => Date.parse("2026-10-21T12:05:00Z"),
     };
     await handleSynthControlAction(
       action("record_model", { entities: [USERS_ENTITY] }),
@@ -903,6 +1013,118 @@ describe("synth_control dispatcher", () => {
     expect(
       await replayMissedSynthCommands([mk("a3", "record_model", {})], ctx),
     ).toEqual([]);
+  });
+
+  it("runs a generate missed seconds ago (the page was loading) instead of rejecting it", async () => {
+    // Arrange
+    await dispatch("record_model", { entities: [USERS_ENTITY] });
+    const postResult = vi.fn();
+    const missed = {
+      id: "gen-1",
+      kind: "ActionEvent",
+      source: "agent",
+      timestamp: "2026-10-21T12:00:00Z",
+      tool_name: "synth_control",
+      tool_call_id: "gen-1",
+      action: {
+        kind: "ClientAction_synth_control",
+        command: "generate",
+        payload: { scenario_id: "smoke", write: false },
+      },
+    } as never;
+
+    // Act
+    await replayMissedSynthCommands([missed], {
+      postResult,
+      conversationId: CONVERSATION,
+      now: () => Date.parse("2026-10-21T12:00:20Z"),
+    });
+
+    // Assert
+    const [r] = postResult.mock.calls.map((c) => parseReceipt(c[0] as string));
+    expect(r).toMatchObject({ status: "ok", action_id: "gen-1" });
+    expect(
+      useSynthStudioStore.getState().projects[projectId].runs,
+    ).toHaveLength(1);
+  });
+
+  it("a missed generate replayed by two catch-ups at once makes one dataset", async () => {
+    // Arrange
+    await dispatch("record_model", { entities: [USERS_ENTITY] });
+    const postResult = vi.fn();
+    const missed = {
+      id: "gen-2",
+      kind: "ActionEvent",
+      source: "agent",
+      timestamp: "2026-10-21T12:00:00Z",
+      tool_name: "synth_control",
+      tool_call_id: "gen-2",
+      action: {
+        kind: "ClientAction_synth_control",
+        command: "generate",
+        payload: { scenario_id: "smoke", write: false },
+      },
+    } as never;
+    const ctx = {
+      postResult,
+      conversationId: CONVERSATION,
+      now: () => Date.parse("2026-10-21T12:00:20Z"),
+    };
+
+    // Act: the live path's catch-up and the page's timer, together.
+    await Promise.all([
+      replayMissedSynthCommands([missed], ctx),
+      replayMissedSynthCommands([missed], ctx),
+    ]);
+
+    // Assert
+    expect(postResult).toHaveBeenCalledTimes(1);
+    expect(
+      useSynthStudioStore.getState().projects[projectId].runs,
+    ).toHaveLength(1);
+  });
+
+  it("a generate cut off by the page closing records nothing, says nothing and is left for the next page", async () => {
+    // Arrange: the page is leaving and its workspace requests fail.
+    await dispatch("record_model", { entities: [USERS_ENTITY] });
+    leaving.value = true;
+    const cutOff: RunInWorkspace = async () => {
+      throw new Error("Failed to fetch");
+    };
+    const postResult = vi.fn();
+
+    // Act
+    await handleSynthControlAction(
+      action("generate", { scenario_id: "smoke" }),
+      {
+        postResult,
+        conversationId: CONVERSATION,
+        runInWorkspace: cutOff,
+        actionId: "gen-cut",
+        now: () => Date.parse("2026-10-21T12:00:00Z"),
+      },
+    );
+
+    // Assert
+    const project = useSynthStudioStore.getState().projects[projectId];
+    expect(postResult).not.toHaveBeenCalled();
+    expect(project.runs).toHaveLength(0);
+    expect(project.status).not.toBe("generating");
+    expect(project.handledActionIds ?? []).not.toContain("gen-cut");
+  });
+
+  it("a project left on generating by a closed page is set back when the studio opens", () => {
+    // Arrange
+    useSynthStudioStore.getState().setStatus(projectId, "generating");
+
+    // Act
+    const fixed = clearStaleGenerating(projectId);
+
+    // Assert
+    expect(fixed).toBe(true);
+    expect(useSynthStudioStore.getState().projects[projectId].status).toBe(
+      "ready",
+    );
   });
 
   it("record_model carries privacy choices and column context; describe lists pending privacy decisions; generate honours total_rows", async () => {

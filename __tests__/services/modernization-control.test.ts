@@ -1184,6 +1184,7 @@ describe("continue mid-plan when the agent stops early", () => {
         ...base,
         project: {
           ...base.project,
+          status: "done" as const,
           plan: base.project.plan.map((step) => ({
             ...step,
             status: "done" as const,
@@ -1191,6 +1192,19 @@ describe("continue mid-plan when the agent stops early", () => {
         },
       }),
     ).toBe(false);
+    // Every step done but "complete" not accepted yet: still work left.
+    expect(
+      shouldContinueMidPlan({
+        ...base,
+        project: {
+          ...base.project,
+          plan: base.project.plan.map((step) => ({
+            ...step,
+            status: "done" as const,
+          })),
+        },
+      }),
+    ).toBe(true);
     expect(shouldContinueMidPlan({ ...base, agentIdle: false })).toBe(false);
   });
 });

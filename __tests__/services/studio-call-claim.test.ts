@@ -76,6 +76,21 @@ describe("claimStudioCall", () => {
     expect(work).toHaveBeenCalledTimes(1);
   });
 
+  it("a call finished while the page was closing is left for the next page", async () => {
+    // Arrange: the page that answers the call is being reloaded.
+    window.dispatchEvent(new Event("beforeunload"));
+    await claimStudioCall("call-1", vi.fn().mockResolvedValue(undefined));
+    window.dispatchEvent(new Event("pageshow"));
+    await vi.advanceTimersByTimeAsync(5_000);
+    const nextPage = vi.fn().mockResolvedValue(undefined);
+
+    // Act
+    await claimStudioCall("call-1", nextPage);
+
+    // Assert
+    expect(nextPage).toHaveBeenCalledTimes(1);
+  });
+
   it("two tabs that see the agent stop send one nudge; the next stop gets its own", async () => {
     const send = vi.fn().mockResolvedValue(undefined);
     await Promise.all([nudgeOnce("event-1", send), nudgeOnce("event-1", send)]);

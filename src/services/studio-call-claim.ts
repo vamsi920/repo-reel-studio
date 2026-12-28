@@ -13,6 +13,8 @@
  * catch-up of the next page to open decides what becomes of the call.
  */
 
+import { isPageLeaving } from "#/utils/page-leaving";
+
 const DONE_KEY = "neodevex-studio-calls-done";
 const MAX_DONE = 300;
 /**
@@ -75,7 +77,9 @@ export async function claimStudioCall(
             reject(error);
             return;
           }
-          rememberDone(actionId);
+          // A page that is closing may have stopped half way and handed the
+          // call to the next page: it must not mark it done (BF-622).
+          if (!isPageLeaving()) rememberDone(actionId);
           resolve();
           await new Promise((done) => {
             setTimeout(done, LINGER_MS);
