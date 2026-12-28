@@ -54,12 +54,20 @@ import {
   handleOnboardingControlAction,
 } from "#/services/onboarding-control";
 import { dispatchLiveModernizationCall } from "#/services/modernization-missed-calls";
-import { handleSynthControlAction } from "#/services/synth-control";
-import { handleTestControlAction } from "#/services/test-control";
+import {
+  handleSynthControlAction,
+  replayMissedSynthCommands,
+} from "#/services/synth-control";
+import {
+  handleTestControlAction,
+  replayMissedTestCommands,
+} from "#/services/test-control";
 import {
   createBotResultPoster,
   handleBotControlAction,
+  replayMissedBotCommands,
 } from "#/services/bot-control";
+import { dispatchAfterMissedCalls } from "#/services/studio-live-dispatch";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { ConversationStateUpdateEventStats } from "#/types/agent-server/core/events/conversation-state-event";
 import type {
@@ -194,6 +202,12 @@ const ConversationWebSocketContext = createContext<
  * `ImageContent` entries for inline images), so concatenating the `text`
  * fields gives us back the exact prompt we sent.
  */
+/** The loaded events of this conversation; none while the store holds another's. */
+function studioHistory(conversationId: string) {
+  const { events, loadedConversationId } = useEventStore.getState();
+  return loadedConversationId === conversationId ? events : [];
+}
+
 function extractMessageEventText(
   event: import("#/types/agent-server/core/events/message-event").MessageEvent,
 ): string {
@@ -986,27 +1000,34 @@ export function ConversationWebSocketProvider({
           // Neo Synth: the synthetic-data agent driving its studio (schema
           // import, model, rules, scenarios; generation runs in the browser).
           if (conversationId && isSynthControlActionEvent(event)) {
-            void handleSynthControlAction(event.action, {
+            const synthContext = {
               postResult: createConversationResultPoster(conversationId),
               conversationId,
-              actionId: String(event.id),
-              actionAt: event.timestamp,
               runInWorkspace: createWorkspaceRunner(
                 conversationId,
                 conversationUrl,
                 sessionApiKey,
               ),
-            });
+            };
+            void dispatchAfterMissedCalls(
+              event,
+              studioHistory(conversationId),
+              (earlier) => replayMissedSynthCommands(earlier, synthContext),
+              () =>
+                handleSynthControlAction(event.action, {
+                  ...synthContext,
+                  actionId: String(event.id),
+                  actionAt: event.timestamp,
+                }),
+            );
           }
 
           // Neo Test: the testing agent driving its studio (stack, plan,
           // gates; the studio runs the harness and parses the results).
           if (conversationId && isTestControlActionEvent(event)) {
-            void handleTestControlAction(event.action, {
+            const testContext = {
               postResult: createConversationResultPoster(conversationId),
               conversationId,
-              actionId: String(event.id),
-              actionAt: event.timestamp,
               runInWorkspace: createWorkspaceRunner(
                 conversationId,
                 conversationUrl,
@@ -1017,19 +1038,39 @@ export function ConversationWebSocketProvider({
                 sessionApiKey: sessionApiKey ?? null,
                 workingDir: null,
               },
-            });
+            };
+            void dispatchAfterMissedCalls(
+              event,
+              studioHistory(conversationId),
+              (earlier) => replayMissedTestCommands(earlier, testContext),
+              () =>
+                handleTestControlAction(event.action, {
+                  ...testContext,
+                  actionId: String(event.id),
+                  actionAt: event.timestamp,
+                }),
+            );
           }
 
           // Neo Bots: a bot operating the rest of the product (module
           // actions, teammates, decisions, missions). Permissions, autonomy
           // and budget are enforced by the dispatcher, not by the prompt.
           if (conversationId && isBotControlActionEvent(event)) {
-            void handleBotControlAction(event.action, {
+            const botContext = {
               postResult: createBotResultPoster(conversationId),
               conversationId,
-              actionId: String(event.id),
-              actionAt: event.timestamp,
-            });
+            };
+            void dispatchAfterMissedCalls(
+              event,
+              studioHistory(conversationId),
+              (earlier) => replayMissedBotCommands(earlier, botContext),
+              () =>
+                handleBotControlAction(event.action, {
+                  ...botContext,
+                  actionId: String(event.id),
+                  actionAt: event.timestamp,
+                }),
+            );
           }
 
           // Same client-tool pattern, but the work is a network call: launch

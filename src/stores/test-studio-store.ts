@@ -1,5 +1,9 @@
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware";
 import type { TestProjectStatus } from "#/constants/test-control";
 import type {
   GateRule,
@@ -15,6 +19,7 @@ import {
   reloadOnOtherTabWrite,
 } from "./studio-persisted-card";
 import { safeLocalStorage } from "#/utils/safe-local-storage";
+import { keepFinishedWork } from "#/stores/test-studio-merge";
 
 /**
  * Neo Test studio state.
@@ -246,6 +251,14 @@ interface TestStudioActions {
   setSchedule: (projectId: string, schedule: Schedule | null) => void;
   setKt: (projectId: string, kt: Partial<TestKtState>) => void;
   markActionHandled: (projectId: string, actionId: string) => boolean;
+  /** Hands a call back to the next catch-up: it was not answered after all. */
+  releaseActionHandled: (projectId: string, actionId: string) => void;
+  /** Removes a run that never started and hands its call back. */
+  dropUnstartedRun: (
+    projectId: string,
+    runId: string,
+    actionId?: string,
+  ) => void;
   reset: () => void;
 }
 
@@ -305,6 +318,28 @@ export function latestReport(
 }
 
 export const TEST_STUDIO_STORAGE_KEY = "openhands-test-studio";
+
+/**
+ * Saves never undo a finished run another tab recorded (see
+ * `keepFinishedWork`); when a save had to put one back, this tab reloads the
+ * saved copy so it shows it too.
+ */
+const finishedWorkGuardedStorage: StateStorage = {
+  getItem: safeLocalStorage.getItem,
+  removeItem: safeLocalStorage.removeItem,
+  setItem: (name, value) => {
+    const saved = safeLocalStorage.getItem(name);
+    const { value: merged, changed } = keepFinishedWork(
+      typeof saved === "string" ? saved : null,
+      value,
+    );
+    safeLocalStorage.setItem(name, merged);
+    if (changed)
+      queueMicrotask(() => {
+        void useTestStudioStore.persist?.rehydrate();
+      });
+  },
+};
 
 export const useTestStudioStore = create<TestStudioStore>()(
   persist(
@@ -499,13 +534,31 @@ export const useTestStudioStore = create<TestStudioStore>()(
           return true;
         },
 
+        releaseActionHandled: (projectId, actionId) =>
+          patchProject(projectId, (p) => ({
+            ...p,
+            handledActionIds: (p.handledActionIds ?? []).filter(
+              (id) => id !== actionId,
+            ),
+          })),
+
+        dropUnstartedRun: (projectId, runId, actionId) =>
+          patchProject(projectId, (p) => ({
+            ...p,
+            status: p.status === "running" ? "ready" : p.status,
+            runs: p.runs.filter((r) => r.id !== runId),
+            handledActionIds: actionId
+              ? (p.handledActionIds ?? []).filter((id) => id !== actionId)
+              : p.handledActionIds,
+          })),
+
         reset: () => set({ ...EMPTY_STATE }),
       };
     },
     {
       name: TEST_STUDIO_STORAGE_KEY,
       version: 2,
-      storage: createJSONStorage(() => safeLocalStorage),
+      storage: createJSONStorage(() => finishedWorkGuardedStorage),
       // v2: `kt` on every project.
       migrate: (persisted, version) => {
         const state = persisted as TestStudioState;

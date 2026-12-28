@@ -79,6 +79,7 @@ import {
 } from "./bot-modules";
 import { ACCESS_MODULE, accessLabel } from "./bot-access";
 import { SELF_MODULE, selfReadout } from "./bot-self";
+import { isLiveCallPending } from "#/services/studio-live-dispatch";
 import {
   NO_PROJECT_REPLY_MAX_AGE_MS,
   isFreshAction,
@@ -1714,7 +1715,8 @@ export async function replayMissedBotCommands(
   for (const event of events) {
     if (!isBotControlActionEvent(event)) continue;
     const id = String(event.id);
-    if (handled.has(id)) continue;
+    // A live call waiting for this catch-up is answered by its own path.
+    if (handled.has(id) || isLiveCallPending(id)) continue;
     const { command } = event.action;
     const store = useBotsStore.getState();
     // A stale mood is not worth replaying; a missed log line still belongs

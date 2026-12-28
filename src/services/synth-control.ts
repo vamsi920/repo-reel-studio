@@ -90,6 +90,7 @@ import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { claimStudioCall } from "#/services/studio-call-claim";
+import { isLiveCallPending } from "#/services/studio-live-dispatch";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
   NO_PROJECT_REPLY_MAX_AGE_MS,
@@ -1095,7 +1096,8 @@ export async function replayMissedSynthCommands(
   for (const event of events) {
     if (!isSynthControlActionEvent(event)) continue;
     const id = String(event.id);
-    if (handled.has(id)) continue;
+    // A live call waiting for this catch-up is answered by its own path.
+    if (handled.has(id) || isLiveCallPending(id)) continue;
     const command = event.action.command;
     if (command === "log") {
       store.markActionHandled(project.id, id);

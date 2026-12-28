@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   COMMAND_SHAPES,
   RECEIPT_NEXT_STEP,
@@ -17,6 +17,7 @@ import {
   workIsLeft,
 } from "#/services/test-control";
 import { TEST_RESULT_PREFIX } from "#/constants/test-control";
+import { dispatchAfterMissedCalls } from "#/services/studio-live-dispatch";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
 import { isTestReceiptEvent } from "#/utils/test-receipt";
 import { useTestStudioStore } from "#/stores/test-studio-store";
@@ -1870,5 +1871,270 @@ describe("retries asked for by the agent", () => {
     const { report } = useTestStudioStore.getState().projects[id].runs[0];
     expect(report?.counts.flaky).toBe(1);
     expect(report?.flaky[0].name).toBe("Vitest");
+  });
+});
+
+// Calls made before the page's socket opened arrive through the history;
+// a live call after them used to run first (seen on the local stack).
+describe("a live call after calls the page missed", () => {
+  const event = (id: string, command: string, payload?: object) =>
+    ({
+      kind: "ActionEvent",
+      id,
+      timestamp: new Date().toISOString(),
+      source: "agent",
+      tool_name: "test_control",
+      tool_call_id: `tc-${id}`,
+      action: action(command, payload as Record<string, unknown>),
+    }) as never;
+
+  it("is answered after them, so set_plan is not refused for a missing stack", async () => {
+    const projectId = seedProject();
+    const postResult = vi.fn();
+    const context = { postResult, conversationId: CONVERSATION };
+    const describeCall = event("m1", "describe");
+    const stackCall = event("m2", "record_stack", STACK);
+    const planCall = event("m3", "set_plan", PLAN);
+    const history = [describeCall, stackCall, planCall];
+
+    await dispatchAfterMissedCalls(
+      planCall,
+      history,
+      (earlier) => replayMissedTestCommands(earlier, context),
+      () =>
+        handleTestControlAction(action("set_plan", PLAN), {
+          ...context,
+          actionId: "m3",
+          actionAt: new Date().toISOString(),
+        }),
+    );
+
+    const receipts = postResult.mock.calls.map((c) =>
+      parseReceipt(c[0] as string),
+    );
+    expect(receipts.map((r) => [r.action_id, r.status])).toEqual([
+      ["m1", "ok"],
+      ["m2", "ok"],
+      ["m3", "ok"],
+    ]);
+    expect(
+      useTestStudioStore.getState().projects[projectId].plan.length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("is left alone by the page's own catch-up while it waits its turn", async () => {
+    const projectId = seedProject();
+    const postResult = vi.fn();
+    const context = { postResult, conversationId: CONVERSATION };
+    const stackCall = event("p1", "record_stack", STACK);
+    const planCall = event("p2", "set_plan", PLAN);
+    const runCall = event("p3", "run", {});
+    const history = [stackCall, planCall, runCall];
+    let releaseCatchUp!: () => void;
+    const catchUpGate = new Promise<void>((resolve) => {
+      releaseCatchUp = resolve;
+    });
+    const live = vi.fn(async () => {});
+
+    const waiting = dispatchAfterMissedCalls(
+      runCall,
+      history,
+      async (earlier) => {
+        await catchUpGate;
+        return replayMissedTestCommands(earlier, context);
+      },
+      live,
+    );
+    // The page's timer runs its catch-up over everything it loaded.
+    await replayMissedTestCommands(history, context);
+    releaseCatchUp();
+    await waiting;
+
+    const receipts = postResult.mock.calls.map((c) =>
+      parseReceipt(c[0] as string),
+    );
+    expect(receipts.filter((r) => r.action_id === "p3")).toEqual([]);
+    expect(live).toHaveBeenCalledTimes(1);
+    expect(
+      useTestStudioStore.getState().projects[projectId].handledActionIds,
+    ).not.toContain("p3");
+  });
+
+  it("still gets its receipt when the catch-up fails", async () => {
+    seedProject();
+    const postResult = vi.fn();
+    await dispatchAfterMissedCalls(
+      event("n1", "describe"),
+      [],
+      () => Promise.reject(new Error("history unavailable")),
+      () =>
+        handleTestControlAction(action("record_stack", STACK), {
+          postResult,
+          conversationId: CONVERSATION,
+          actionId: "n1",
+          actionAt: new Date().toISOString(),
+        }),
+    );
+    expect(parseReceipt(postResult.mock.calls[0][0] as string)).toMatchObject({
+      status: "ok",
+      action_id: "n1",
+    });
+  });
+});
+
+// A reload a moment after run/prove started cut the studio's install
+// requests off; the run was recorded as install_failed and the agent was told
+// the folder was not writable or not a git checkout (seen on the local stack).
+describe("the page going away while a run or proof starts", () => {
+  afterEach(() => {
+    window.dispatchEvent(new Event("pageshow"));
+  });
+
+  /** Fails every command from the `failFrom`-th one on, as the page leaves. */
+  function leavingWorkspace(failFrom: number) {
+    const { run: inner } = fakeWorkspace();
+    let count = 0;
+    const run: RunInWorkspace = async (command) => {
+      count += 1;
+      if (count >= failFrom) {
+        window.dispatchEvent(new Event("beforeunload"));
+        throw new TypeError("Failed to fetch");
+      }
+      return inner(command);
+    };
+    return run;
+  }
+
+  async function plannedProject() {
+    const projectId = seedProject();
+    await dispatch("record_stack", STACK);
+    await dispatch("set_plan", PLAN);
+    return projectId;
+  }
+
+  async function call(
+    command: string,
+    payload: Record<string, unknown>,
+    actionId: string,
+    runInWorkspace: RunInWorkspace,
+  ) {
+    const postResult = vi.fn();
+    await handleTestControlAction(action(command, payload), {
+      postResult,
+      conversationId: CONVERSATION,
+      actionId,
+      runInWorkspace,
+      poll: POLL,
+    });
+    return postResult;
+  }
+
+  it("does not report install_failed for a run; the next page runs it", async () => {
+    const projectId = await plannedProject();
+
+    const posted = await call("run", {}, "run-1", leavingWorkspace(1));
+
+    expect(posted).not.toHaveBeenCalled();
+    const project = useTestStudioStore.getState().projects[projectId];
+    expect(project.runs).toEqual([]);
+    expect(project.status).not.toBe("running");
+
+    window.dispatchEvent(new Event("pageshow"));
+    const nextPage = vi.fn();
+    const { run: workspace } = fakeWorkspace({ junit: GREEN });
+    await replayMissedTestCommands(
+      [
+        {
+          kind: "ActionEvent",
+          id: "run-1",
+          timestamp: new Date().toISOString(),
+          source: "agent",
+          tool_name: "test_control",
+          tool_call_id: "tc-run-1",
+          action: action("run", {}),
+        },
+      ] as never[],
+      {
+        postResult: nextPage,
+        conversationId: CONVERSATION,
+        runInWorkspace: workspace,
+        poll: POLL,
+      },
+    );
+    await vi.waitFor(() => expect(nextPage).toHaveBeenCalledTimes(1));
+    expect(parseReceipt(nextPage.mock.calls[0][0] as string)).toMatchObject({
+      status: "ok",
+      action_id: "run-1",
+    });
+  });
+
+  it("answers a missed run that is minutes old with studio_was_away", async () => {
+    await plannedProject();
+    const postResult = vi.fn();
+    await replayMissedTestCommands(
+      [
+        {
+          kind: "ActionEvent",
+          id: "old-run",
+          timestamp: new Date(Date.now() - 5 * 60_000).toISOString(),
+          source: "agent",
+          tool_name: "test_control",
+          tool_call_id: "tc-old-run",
+          action: action("run", {}),
+        },
+      ] as never[],
+      { postResult, conversationId: CONVERSATION },
+    );
+    expect(parseReceipt(postResult.mock.calls[0][0] as string)).toMatchObject({
+      reason: "studio_was_away",
+    });
+  });
+
+  it("keeps a run whose start request was sent, for the next page to follow", async () => {
+    const projectId = await plannedProject();
+    // install (1 mkdir + harness write chunks) and plan succeed; the start
+    // request is the one cut off.
+    const { run: inner, commands } = fakeWorkspace();
+    const run: RunInWorkspace = async (command) => {
+      if (command.includes("nohup node .neotest/run.mjs")) {
+        window.dispatchEvent(new Event("beforeunload"));
+        throw new TypeError("Failed to fetch");
+      }
+      return inner(command);
+    };
+
+    const posted = await call("run", {}, "run-2", run);
+
+    expect(posted).not.toHaveBeenCalled();
+    expect(commands.length).toBeGreaterThan(0);
+    const [kept] = useTestStudioStore.getState().projects[projectId].runs;
+    expect(kept).toMatchObject({ status: "running", actionId: "run-2" });
+  });
+
+  it("does not report install_failed for a proof; the call goes back to the next page", async () => {
+    const projectId = await plannedProject();
+
+    const posted = await call(
+      "prove",
+      { file: "src/a.ts", suite_id: "unit" },
+      "prove-1",
+      leavingWorkspace(1),
+    );
+
+    expect(posted).not.toHaveBeenCalled();
+    const project = useTestStudioStore.getState().projects[projectId];
+    expect(project.proof).toBeNull();
+    expect(project.handledActionIds).not.toContain("prove-1");
+  });
+
+  it("still reports a real install failure while the page stays", async () => {
+    await plannedProject();
+    const run: RunInWorkspace = async () => ({ exit_code: 1, stdout: "" });
+
+    const posted = await call("run", {}, "run-3", run);
+
+    expect(parseReceipt(posted.mock.calls[0][0] as string)).toMatchObject({
+      reason: "install_failed",
+    });
   });
 });

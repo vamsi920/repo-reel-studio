@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_LOG_ENTRIES,
   MAX_RUNS,
@@ -223,5 +223,53 @@ describe("test studio store", () => {
       status: "answered",
       selected: ["a"],
     });
+  });
+});
+
+// Two tabs: one finished the run and saved it; the other still held the run
+// as running and saved over it (seen live, 2026-12-27).
+describe("a tab with a stale copy", () => {
+  beforeEach(() => {
+    useTestStudioStore.getState().reset();
+  });
+
+  it("cannot save a finished run back to running, and catches up itself", async () => {
+    const store = useTestStudioStore.getState();
+    const project = store.createProject({
+      name: "shop",
+      source: { kind: "folder", name: "/work/shop" },
+    });
+    store.addRun(project.id, {
+      ...run("r1", false),
+      status: "running",
+      finishedAt: undefined,
+    });
+    store.setStatus(project.id, "running");
+    // The other tab finishes the run and saves its copy.
+    const saved = JSON.parse(localStorage.getItem(TEST_STUDIO_STORAGE_KEY)!);
+    saved.state.projects[project.id].runs[0] = run("r1");
+    saved.state.projects[project.id].status = "ready";
+    saved.state.projects[project.id].handledActionIds = ["call-run"];
+    localStorage.setItem(TEST_STUDIO_STORAGE_KEY, JSON.stringify(saved));
+
+    // This tab, still stale, saves after an unrelated change.
+    useTestStudioStore.getState().appendLog(project.id, {
+      id: "l1",
+      level: "info",
+      text: "neotest describe",
+      at: "2026-10-30T10:02:00Z",
+    });
+
+    const after = JSON.parse(localStorage.getItem(TEST_STUDIO_STORAGE_KEY)!)
+      .state.projects[project.id];
+    expect(after.runs[0].status).toBe("done");
+    expect(after.status).toBe("ready");
+    expect(after.handledActionIds).toContain("call-run");
+    expect(after.log.map((l: { id: string }) => l.id)).toContain("l1");
+    await vi.waitFor(() =>
+      expect(
+        useTestStudioStore.getState().projects[project.id].runs[0].status,
+      ).toBe("done"),
+    );
   });
 });

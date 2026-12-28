@@ -107,8 +107,10 @@ import type { RunInWorkspace } from "#/lib/modernization/replay-harness";
 import { scanForSecrets } from "#/lib/environment/discovery-guard";
 import { handsTurnToUser } from "#/lib/studio/turn-handoff";
 import { claimStudioCall } from "#/services/studio-call-claim";
+import { isPageLeaving } from "#/utils/page-leaving";
 import { isRunnableSuite } from "#/lib/testing/command";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
+import { isLiveCallPending } from "#/services/studio-live-dispatch";
 import {
   ACTIVE_FALLBACK_MAX_AGE_MS,
   NO_PROJECT_REPLY_MAX_AGE_MS,
@@ -531,7 +533,9 @@ export type RunOutcome =
         | "already_running"
         | "harness_stopped"
         | "stopped_by_user"
-        | "timeout";
+        | "timeout"
+        /** The page went away while the run was starting; nothing is told. */
+        | "page_left";
       detail?: string;
     };
 
@@ -627,9 +631,21 @@ export async function executeRun(
       store.setStatus(projectId, "ready");
       return { ok: false, reason, detail };
     };
-    if (!(await installHarness(run))) return notStarted("install_failed");
+    // The page going away cuts these requests off: that is not a broken
+    // workspace. Nothing ran, so the run is dropped and its call handed back
+    // to the next page's catch-up, which says so truthfully.
+    const pageLeft = (): RunOutcome => {
+      useTestStudioStore
+        .getState()
+        .dropUnstartedRun(projectId, runId, options.actionId);
+      return { ok: false, reason: "page_left" };
+    };
+    if (!(await installHarness(run)))
+      return isPageLeaving() ? pageLeft() : notStarted("install_failed");
     if (!(await writePlan(run, project.plan)))
-      return notStarted("install_failed", "plan");
+      return isPageLeaving()
+        ? pageLeft()
+        : notStarted("install_failed", "plan");
     const only = options.suiteIds?.length ? wanted : undefined;
     store.appendLog(projectId, {
       id: newTestId("log"),
@@ -643,6 +659,10 @@ export async function executeRun(
         error: error instanceof Error ? error.message : String(error),
       }),
     );
+    // The start may have reached the workspace: the run stays recorded as
+    // running, and the next page follows it (or finds it gone) and answers.
+    if (!started.ok && isPageLeaving())
+      return { ok: false, reason: "page_left" };
     if (!started.ok) return notStarted("start_failed", started.error);
     return followRun(projectId, runId, {
       runInWorkspace: run,
@@ -839,6 +859,8 @@ const RUN_REFUSAL_GUIDANCE: Record<
     "The user stopped this run. Do not start it again unasked: ask what to change (ask_choice), or continue with the suites they want.",
   timeout:
     "No suite finished in time. Give each suite a timeout_sec, make the slow one smaller, then run again.",
+  page_left:
+    "The studio page was closed or reloaded while the run was starting. Call describe, then run again.",
 };
 
 /** What the agent is told about a run it asked for. */
@@ -1038,7 +1060,9 @@ export type ProofOutcome =
         | "timeout"
         | "harness_stopped"
         | "already_proving"
-        | "install_failed";
+        | "install_failed"
+        /** The page went away while the proof was starting. */
+        | "page_left";
       detail?: string;
     };
 
@@ -1076,10 +1100,15 @@ export async function executeProof(
     startedAt,
     actionId: options.actionId,
   });
+  // Set when the page went away after the start request was sent: the
+  // proof stays recorded so the next page follows it.
+  let keepForNextPage = false;
   return followJob(runId, async () => {
     try {
       if (!(await installHarness(run)) || !(await writePlan(run, project.plan)))
-        return { ok: false, reason: "install_failed" };
+        return isPageLeaving()
+          ? leaveProofToNextPage(projectId, options.actionId)
+          : { ok: false, reason: "install_failed" };
       store.appendLog(projectId, {
         id: newTestId("log"),
         level: "info",
@@ -1096,6 +1125,10 @@ export async function executeProof(
         ok: false,
         error: error instanceof Error ? error.message : String(error),
       }));
+      if (!started.ok && isPageLeaving()) {
+        keepForNextPage = true;
+        return { ok: false, reason: "page_left" };
+      }
       if (!started.ok)
         return { ok: false, reason: "start_failed", detail: started.error };
       return await followProof(projectId, runId, {
@@ -1104,9 +1137,20 @@ export async function executeProof(
         poll: options.poll,
       });
     } finally {
-      useTestStudioStore.getState().setProof(projectId, null);
+      if (!keepForNextPage)
+        useTestStudioStore.getState().setProof(projectId, null);
     }
   });
+}
+
+/** Nothing started: the call goes back to the next page's catch-up. */
+function leaveProofToNextPage(
+  projectId: string,
+  actionId: string | undefined,
+): ProofOutcome {
+  if (actionId)
+    useTestStudioStore.getState().releaseActionHandled(projectId, actionId);
+  return { ok: false, reason: "page_left" };
 }
 
 /** Watches a started proof to its end and adds it to the latest report. */
@@ -1456,8 +1500,10 @@ export async function stopActiveRun(
 
 /**
  * Catch-up for commands the studio never saw while the tab was away. `run`
- * and `prove` are answered with a rejection (re-running them unasked would
- * start long jobs the agent did not request now); `log` is just marked.
+ * and `prove` made in the last two minutes are run (the page simply was not
+ * listening yet); older ones are answered with a rejection (re-running them
+ * unasked would start long jobs the agent did not request now); `log` is
+ * just marked.
  */
 export async function replayMissedTestCommands(
   events: readonly OpenHandsEvent[],
@@ -1501,13 +1547,27 @@ export async function replayMissedTestCommands(
   for (const event of events) {
     if (!isTestControlActionEvent(event)) continue;
     const id = String(event.id);
-    if (handled.has(id)) continue;
+    // A live call waiting for this catch-up is answered by its own path.
+    if (handled.has(id) || isLiveCallPending(id)) continue;
     const command = event.action.command;
     if (command === "log") {
       store.markActionHandled(project.id, id);
       continue;
     }
     if (command === "run" || command === "prove") {
+      // Made seconds ago, before this page was listening (the agent's first
+      // calls often beat the socket, and a page reloaded while a run was
+      // starting hands its call back): the agent is waiting for exactly this
+      // job, so run it. Not awaited, so later calls are not held for minutes.
+      if (isJustMissed(event.timestamp, now)) {
+        void handleTestControlAction(event.action, {
+          ...context,
+          actionId: id,
+          actionAt: event.timestamp,
+        });
+        replayed.push(id);
+        continue;
+      }
       if (store.markActionHandled(project.id, id)) {
         postReceipt(late({ ...context, actionId: id }, event), {
           status: "rejected",
@@ -1525,6 +1585,22 @@ export async function replayMissedTestCommands(
     replayed.push(id);
   }
   return replayed;
+}
+
+/**
+ * A missed run/prove younger than this is run on catch-up; an older one is
+ * answered "studio_was_away", because starting a long job the agent asked for
+ * minutes ago, unasked now, could clash with what it did since.
+ */
+export const MISSED_JOB_RUN_MAX_AGE_MS = 2 * 60_000;
+
+function isJustMissed(timestamp: string | undefined, now: number): boolean {
+  const at = Date.parse(timestamp ?? "");
+  return (
+    Number.isFinite(at) &&
+    now - at >= -60_000 &&
+    now - at < MISSED_JOB_RUN_MAX_AGE_MS
+  );
 }
 
 /** Files changed in the last commit plus the working tree, for test focus. */
@@ -2236,6 +2312,8 @@ async function answerTestControlAction(
         now: context.now,
         poll: context.poll,
       });
+      // The next page answers it (catch-up or the run's follower).
+      if (!outcome.ok && outcome.reason === "page_left") return;
       postReceipt(context, runReceiptPayload(outcome));
       return;
     }
@@ -2260,6 +2338,7 @@ async function answerTestControlAction(
         now: context.now,
         poll: context.poll,
       });
+      if (!outcome.ok && outcome.reason === "page_left") return;
       postReceipt(context, proofReceiptPayload(outcome, { file, suiteId }));
       return;
     }
