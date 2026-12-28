@@ -17,6 +17,19 @@
       "tests": ["modernize"]
     },
     {
+      "comment": "Neo Synth (synthetic data studio)",
+      "sources": [
+        "src/routes/synth*.tsx",
+        "src/components/features/synth/**",
+        "src/services/synth-*.ts",
+        "src/services/studio-call-queue.ts",
+        "src/stores/synth-studio-store.ts",
+        "src/lib/synth/**",
+        "src/utils/synth-receipt.ts"
+      ],
+      "tests": ["synth"]
+    },
+    {
       "comment": "Neo Test (testing studio)",
       "sources": [
         "src/routes/testing*.tsx",

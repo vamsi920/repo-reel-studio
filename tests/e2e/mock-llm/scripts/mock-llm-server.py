@@ -11,6 +11,7 @@ text reply. Extend TRAJECTORY to test richer scenarios (multi-turn, errors, etc)
 """
 
 import json
+import re
 import os
 import sys
 import threading
@@ -223,7 +224,7 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             self._send_error(status, error_type, str(exc))
             return
 
-        raw = response.raw_response.model_dump()
+        raw = _fill_from_history(response.raw_response.model_dump(), body)
 
         if body.get("stream"):
             stream_options = body.get("stream_options") or {}
@@ -423,6 +424,49 @@ class MockLLMHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format, *args):
         print(f"[mock-llm] {args[0]}", file=sys.stderr, flush=True)
+
+
+_LAST_PLACEHOLDER = re.compile(r"\{\{last:([A-Za-z0-9_]+)\}\}")
+
+
+def _fill_from_history(raw: dict, body: dict) -> dict:
+    """Replace ``{{last:<key>}}`` in scripted tool arguments.
+
+    A scripted agent cannot know ids the app makes up at run time (a Synth
+    run id, for one). ``{{last:run_id}}`` becomes the newest ``"run_id":
+    "<value>"`` found in the request's messages, as a real model would read
+    it from the receipt above.
+    """
+    try:
+        calls = raw["choices"][0]["message"].get("tool_calls") or []
+    except (KeyError, IndexError, TypeError):
+        return raw
+    if not calls:
+        return raw
+    # Only what the conversation said back (user and tool messages), never
+    # the system prompt, whose examples would match too.
+    history = json.dumps(
+        [
+            m
+            for m in body.get("messages") or []
+            if isinstance(m, dict) and m.get("role") in ("user", "tool")
+        ]
+    )
+
+    def lookup(match: re.Match) -> str:
+        key = match.group(1)
+        # Receipts arrive as JSON text inside a JSON message: quotes escaped.
+        found = re.findall(
+            r'\\*"' + re.escape(key) + r'\\*"\s*:\s*\\*"([^"\\]+)', history
+        )
+        return found[-1] if found else match.group(0)
+
+    for call in calls:
+        fn = call.get("function") or {}
+        args = fn.get("arguments")
+        if isinstance(args, str) and "{{last:" in args:
+            fn["arguments"] = _LAST_PLACEHOLDER.sub(lookup, args)
+    return raw
 
 
 def _parse_trajectory_turns(raw_turns: list[dict]) -> list[Message | Exception]:
