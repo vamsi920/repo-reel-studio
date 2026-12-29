@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createRunStopper } from "../../scripts/automation-run-stopper.mjs";
 
@@ -23,6 +24,11 @@ interface World {
 }
 
 const NOW = Date.parse("2026-12-29T04:14:00Z");
+
+// The agent-server image's /bin/sh is dash, which is stricter than bash
+// (its kill builtin refuses `kill -TERM -- -<pgid>`). Run the commands in it
+// whenever it is installed (Linux CI, macOS), so a bash-only form fails here.
+const SHELL = existsSync("/bin/dash") ? "/bin/dash" : "sh";
 
 async function stopsOf(world: World, stopper?: { tick: () => Promise<void> }) {
   const stopped: string[] = [];
@@ -48,7 +54,7 @@ async function stopsOf(world: World, stopper?: { tick: () => Promise<void> }) {
     ) {
       // The agent-server runs it in a shell: so does this test, for real.
       const { command } = JSON.parse(String(init.body));
-      const ran = spawnSync("sh", ["-c", command], { encoding: "utf8" });
+      const ran = spawnSync(SHELL, ["-c", command], { encoding: "utf8" });
       commands.push(ran.stdout);
       return reply({ exit_code: ran.status, stdout: ran.stdout });
     }
@@ -162,14 +168,17 @@ describe("createRunStopper", () => {
     const live = "11111111-2222-4333-8444-555555555555";
     // Like the agent-server: each command in its own process group.
     const setup = (runId: string) =>
-      spawn("sh", ["-c", `sleep 30; : /tmp/automation-${runId}.tar.gz`], {
+      spawn("sh", ["-c", `sleep 120; : /tmp/automation-${runId}.tar.gz`], {
         detached: true,
         stdio: "ignore",
       });
+    // "still running" after a few seconds, so a miss fails as an assertion
+    // instead of as a test timeout.
     const exited = (child: ReturnType<typeof spawn>) =>
       new Promise<string | null>((done) => {
         if (child.exitCode !== null || child.signalCode) done(child.signalCode);
         child.on("exit", (_code, signal) => done(signal));
+        setTimeout(() => done("still running"), 5000);
       });
     const doomed = setup(cancelled);
     const alsoDoomed = setup(alsoCancelled);

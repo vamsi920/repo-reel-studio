@@ -143,7 +143,10 @@ export function createRunStopper({
    * command line. Agent-server 1.42.1 has no endpoint to stop a command, so
    * this goes through its shell, in one command per tick, using only `ps`
    * (the image has no pgrep or awk). Each path is assembled from variables so
-   * this command's own line never contains it.
+   * this command's own line never contains it. The image's /bin/sh is dash:
+   * its kill refuses `kill -TERM -- -<pgid>` (bash accepts it), so the group
+   * is signalled with the POSIX form `kill -s TERM -- -<pgid>`, which both
+   * shells accept.
    * @param {string[]} runIds plain UUIDs
    * @returns {Promise<Set<string>>} the runs whose setup was stopped
    */
@@ -152,7 +155,7 @@ export function createRunStopper({
       `a=/tmp/automation-; list=$(ps -A -o pid= -o pgid= -o args=)`,
       `for r in ${runIds.join(" ")}; do t="$a$r.tar.gz"`,
       `printf '%s\n' "$list" | while read -r pid pgid args; do`,
-      `case "$args" in *"$t"*) if [ "$pid" = "$pgid" ]; then kill -TERM -- "-$pgid" 2>/dev/null && echo "stopped $r"; fi;; esac`,
+      `case "$args" in *"$t"*) if [ "$pid" = "$pgid" ]; then kill -s TERM -- "-$pgid" 2>/dev/null && echo "stopped $r"; fi;; esac`,
       `done; done; true`,
     ].join("\n");
     const res = await fetchImpl(`${agentUrl}/api/bash/execute_bash_command`, {
