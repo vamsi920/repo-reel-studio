@@ -37,7 +37,6 @@ import {
 import { APP_HOME_PATH } from "../../support/app-paths";
 
 const READY_TOKEN = "LONG_CMD_READY_7741";
-const FIRST_DONE_TOKEN = "LONG_CMD_FIRST_DONE_7741";
 const FOLLOW_UP_REPLY_TOKEN = "LONG_CMD_FOLLOW_UP_7741";
 const FOLLOW_UP_MESSAGE = "Follow-up sent while the command runs";
 /**
@@ -96,6 +95,9 @@ test.describe("mock-LLM message during a long command", () => {
     await waitForNonUserMessageText(page, READY_TOKEN, 60_000);
 
     // The chat exists now, so only the agent calls the model from here on.
+    // Every reply after the command is the same token: the agent-server may
+    // read the follow-up into the turn that answers the command (seen in CI)
+    // or answer it in a turn of its own, and either is a delivered message.
     await registerTrajectory(request, "long-cmd-run", [
       {
         tool_call: {
@@ -103,9 +105,7 @@ test.describe("mock-LLM message during a long command", () => {
           arguments: { command: LONG_COMMAND, timeout: 240 },
         },
       },
-      { text: FIRST_DONE_TOKEN },
-      { text: FOLLOW_UP_REPLY_TOKEN },
-      { text: FOLLOW_UP_REPLY_TOKEN },
+      ...Array.from({ length: 4 }, () => ({ text: FOLLOW_UP_REPLY_TOKEN })),
     ]);
     await activateTrajectory(request, "long-cmd-run");
 

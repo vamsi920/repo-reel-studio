@@ -247,15 +247,17 @@ jobs:
           $PW_CMD &
           PW_PID=$!
 
-          # Wait for tests to complete. Playwright's globalTimeout is 1500s
-          # (25 min) in CI; we add 60s buffer for webServer startup/teardown.
+          # Wait for tests to complete. Playwright's globalTimeout is 2100s
+          # (35 min) in CI; we add 60s buffer for webServer startup/teardown.
+          # The suite took 23-24.5 min before the 4-minute long-command chat
+          # spec was added, so the old 25-min cap cut it off on 2026-12-29.
           # Keep this in step with playwright.mock-llm.config.ts and inside
           # the job's timeout-minutes.
           # The custom DoneMarkerReporter writes .tests-done only after ALL
           # tests finish (pass or fail), before webServer teardown begins.
           # .results.json is flushed after every single test, so even if we
           # hit the deadline mid-suite the report script still has data.
-          deadline=$((SECONDS + 1560))
+          deadline=$((SECONDS + 2160))
           while [ "$SECONDS" -lt "$deadline" ]; do
             if ! kill -0 "$PW_PID" 2>/dev/null; then
               break
