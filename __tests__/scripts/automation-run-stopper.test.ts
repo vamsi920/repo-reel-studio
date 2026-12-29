@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawn, spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { createRunStopper } from "../../scripts/automation-run-stopper.mjs";
 
@@ -6,22 +7,51 @@ interface World {
   /** Working conversations: id -> the run they work for. */
   working: Record<string, { automation: string; run: string }>;
   /** Runs per automation; one that is missing was deleted. */
-  runs: Record<string, { id: string; status: string; error_detail?: string }[]>;
+  runs: Record<
+    string,
+    {
+      id: string;
+      status: string;
+      error_detail?: string;
+      bash_command_id?: string;
+      completed_at?: string;
+    }[]
+  >;
   /** User messages per conversation (default: the automation's own prompt). */
   userMessages?: Record<string, number>;
   state?: Record<string, unknown>;
 }
 
-async function stoppedBy(world: World) {
+const NOW = Date.parse("2026-12-29T04:14:00Z");
+
+async function stopsOf(world: World, stopper?: { tick: () => Promise<void> }) {
   const stopped: string[] = [];
+  const commands: string[] = [];
   const errors: string[] = [];
-  const fetchImpl = async (url: string, init: { method?: string } = {}) => {
+  const fetchImpl = async (
+    url: string,
+    init: { method?: string; body?: unknown } = {},
+  ) => {
     const reply = (data: unknown, status = 200) => ({
       ok: status < 400,
       status,
       text: async () => JSON.stringify(data),
     });
     const { pathname, searchParams } = new URL(url);
+    if (pathname === "/api/automation/v1")
+      return reply({
+        automations: Object.keys(world.runs).map((id) => ({ id })),
+      });
+    if (
+      init.method === "POST" &&
+      pathname === "/api/bash/execute_bash_command"
+    ) {
+      // The agent-server runs it in a shell: so does this test, for real.
+      const { command } = JSON.parse(String(init.body));
+      const ran = spawnSync("sh", ["-c", command], { encoding: "utf8" });
+      commands.push(ran.stdout);
+      return reply({ exit_code: ran.status, stdout: ran.stdout });
+    }
     if (init.method === "POST") {
       stopped.push(/conversations\/([^/]+)\/interrupt$/.exec(pathname)![1]);
       return reply({ success: true });
@@ -52,16 +82,22 @@ async function stoppedBy(world: World) {
       ? reply({ runs: world.runs[automation] })
       : reply({ detail: "Automation not found" }, 404);
   };
-  await createRunStopper({
+  const made = createRunStopper({
     automationUrl: "http://auto",
     agentUrl: "http://agent",
     key: "k",
     state: world.state ?? {},
     fetchImpl: fetchImpl as unknown as typeof fetch,
     log: { log: () => {}, error: (m: string) => errors.push(m) },
-  }).tick();
+    now: () => NOW,
+  });
+  await (stopper ?? made).tick();
   expect(errors).toEqual([]);
-  return stopped;
+  return { stopped, commands, stopper: stopper ?? made };
+}
+
+async function stoppedBy(world: World) {
+  return (await stopsOf(world)).stopped;
 }
 
 describe("createRunStopper", () => {
@@ -116,5 +152,110 @@ describe("createRunStopper", () => {
         state: { resumedRuns: { late: { resumedAt: "now" } } },
       }),
     ).toEqual([]);
+  });
+
+  // Seen live 2026-12-28: a run cancelled by its hourly limit kept setting up,
+  // started its agent four seconds after the cancel and did the whole job.
+  it("stops the setup commands of cancelled runs in one command, and leaves other runs' commands alone", async () => {
+    const cancelled = "0d1093e9-8cc3-4a71-a236-75330426387d";
+    const alsoCancelled = "55555555-6666-4777-8888-999999999999";
+    const live = "11111111-2222-4333-8444-555555555555";
+    // Like the agent-server: each command in its own process group.
+    const setup = (runId: string) =>
+      spawn("sh", ["-c", `sleep 30; : /tmp/automation-${runId}.tar.gz`], {
+        detached: true,
+        stdio: "ignore",
+      });
+    const exited = (child: ReturnType<typeof spawn>) =>
+      new Promise<string | null>((done) => {
+        if (child.exitCode !== null || child.signalCode) done(child.signalCode);
+        child.on("exit", (_code, signal) => done(signal));
+      });
+    const doomed = setup(cancelled);
+    const alsoDoomed = setup(alsoCancelled);
+    const spared = setup(live);
+    const world: World = {
+      working: {},
+      runs: {
+        a: [
+          { id: live, status: "RUNNING" },
+          {
+            id: cancelled,
+            status: "CANCELLED",
+            completed_at: "2026-12-29T04:13:41Z",
+          },
+          {
+            id: alsoCancelled,
+            status: "CANCELLED",
+            completed_at: "2026-12-29T04:13:50Z",
+          },
+        ],
+      },
+    };
+    try {
+      const first = await stopsOf(world);
+      expect(first.commands).toHaveLength(1);
+      expect(await exited(doomed)).toBe("SIGTERM");
+      expect(await exited(alsoDoomed)).toBe("SIGTERM");
+      expect(spared.exitCode).toBeNull();
+      // Stopped once: the next tick does not look for it again.
+      await first.stopper.tick();
+      expect(first.commands).toHaveLength(1);
+    } finally {
+      spared.kill("SIGKILL");
+      doomed.kill("SIGKILL");
+      alsoDoomed.kill("SIGKILL");
+    }
+  });
+
+  it("keeps looking for a setup command that has not started yet, but not for long", async () => {
+    const runs = (completedAt: string) => ({
+      a: [
+        {
+          id: "22222222-3333-4444-8555-666666666666",
+          status: "CANCELLED",
+          completed_at: completedAt,
+        },
+      ],
+    });
+    const recent = await stopsOf({
+      working: {},
+      runs: runs("2026-12-29T04:13:30Z"),
+    });
+    await recent.stopper.tick();
+    expect(recent.commands).toHaveLength(2);
+    const old = await stopsOf({
+      working: {},
+      runs: runs("2026-12-29T04:00:00Z"),
+    });
+    await old.stopper.tick();
+    expect(old.commands).toHaveLength(1);
+  });
+
+  it("never puts a run id that is not a plain UUID into the shell, nor a finished or old run's", async () => {
+    const { commands } = await stopsOf({
+      working: {},
+      runs: {
+        a: [
+          {
+            id: "x; rm -rf ~",
+            status: "CANCELLED",
+            completed_at: "2026-12-29T04:13:41Z",
+          },
+          {
+            id: "33333333-4444-4555-8666-777777777777",
+            status: "FAILED",
+            error_detail: "exit_code=1",
+            completed_at: "2026-12-29T04:13:41Z",
+          },
+          {
+            id: "44444444-5555-4666-8777-888888888888",
+            status: "CANCELLED",
+            completed_at: "2026-12-28T20:00:00Z",
+          },
+        ],
+      },
+    });
+    expect(commands).toEqual([]);
   });
 });
