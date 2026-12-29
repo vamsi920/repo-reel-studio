@@ -24,6 +24,7 @@ import {
   BOT_RESULT_PREFIX,
 } from "#/constants/bot-control";
 import { isBotReceiptEvent } from "#/utils/bot-receipt";
+import { useModelRoutingStore } from "#/stores/model-routing-store";
 import {
   BOTS_STORAGE_KEY,
   activeMission,
@@ -277,6 +278,39 @@ describe("bot_control dispatcher", () => {
     ["autonomous", "risky", false],
   ] as const)("needsApproval(%s, %s) is %s", (autonomy, effect, expected) => {
     expect(needsApproval(autonomy, effect)).toBe(expected);
+  });
+
+  it("the same held request sent again while its card is open reuses that card", async () => {
+    const id = seedBot({ autonomy: "ask_first" });
+    const task = { role: "tester", title: "check", task: "Run the check." };
+
+    const [first] = await dispatch("delegate", task);
+    const [again] = await dispatch("delegate", { ...task });
+    const [other] = await dispatch("delegate", { ...task, title: "other" });
+
+    const open = botOf(id).decisions.filter((d) => d.status === "open");
+    expect(open).toHaveLength(2);
+    expect(again).toMatchObject({
+      status: "pending_user",
+      decision_id: first.decision_id,
+      already_waiting: true,
+    });
+    expect(other.decision_id).not.toBe(first.decision_id);
+  });
+
+  it("the same question asked again while its card is open reuses that card", async () => {
+    const id = seedBot({ autonomy: "ask_first" });
+    const question = { title: "Which branch?", options: ["main", "dev"] };
+
+    const [first] = await dispatch("ask", question);
+    const [again] = await dispatch("ask", question);
+
+    expect(botOf(id).decisions).toHaveLength(1);
+    expect(again).toMatchObject({
+      status: "pending_user",
+      decision_id: first.decision_id,
+      already_waiting: true,
+    });
   });
 
   it("ask_first holds a change behind an approval card and runs nothing", async () => {
@@ -936,6 +970,62 @@ describe("bot_control dispatcher", () => {
     expect(removed).toBe(true);
     expect(automationApi.deleteAutomation).toHaveBeenCalledWith("auto-9");
     expect(botOf(id).schedules).toEqual([]);
+  });
+
+  it("a schedule runs on the bot's team model, and on the active profile when that model is gone", async () => {
+    useModelRoutingStore.setState({
+      profiles: [{ name: "haiku", model: "anthropic/claude-haiku-5-5" }],
+    } as never);
+    const id = seedBot({ autonomy: "autonomous", teamModel: "haiku" });
+    const request = { name: "Nightly", prompt: "Run it", cron: "0 2 * * *" };
+
+    await createBotSchedule(id, request);
+    useBotsStore.getState().updateBot(id, { teamModel: "deleted-profile" });
+    await createBotSchedule(id, request);
+
+    const [first, second] = automationApi.createAutomationDraft.mock.calls;
+    expect(first[0]).toMatchObject({ model: "haiku" });
+    expect(second[0]).not.toHaveProperty("model");
+  });
+
+  it("a schedule whose automation was already deleted in Automations can still be removed", async () => {
+    const id = seedBot({ autonomy: "autonomous" });
+    await createBotSchedule(id, {
+      name: "Nightly",
+      prompt: "Run the suite",
+      cron: "0 2 * * *",
+    });
+    const [schedule] = botOf(id).schedules;
+    automationApi.deleteAutomation.mockRejectedValueOnce(
+      Object.assign(new Error("Request failed with status code 404"), {
+        response: { status: 404 },
+      }),
+    );
+
+    const removed = await removeBotSchedule(id, schedule.id);
+
+    expect(removed).toBe(true);
+    expect(botOf(id).schedules).toEqual([]);
+  });
+
+  it("a schedule is kept when deleting its automation fails for another reason", async () => {
+    const id = seedBot({ autonomy: "autonomous" });
+    await createBotSchedule(id, {
+      name: "Nightly",
+      prompt: "Run the suite",
+      cron: "0 2 * * *",
+    });
+    const [schedule] = botOf(id).schedules;
+    automationApi.deleteAutomation.mockRejectedValueOnce(
+      Object.assign(new Error("Request failed with status code 503"), {
+        response: { status: 503 },
+      }),
+    );
+
+    const removed = await removeBotSchedule(id, schedule.id);
+
+    expect(removed).toBe(false);
+    expect(botOf(id).schedules).toHaveLength(1);
   });
 
   it("replay runs a change that is seconds old: the page of a new chat listens a little late", async () => {

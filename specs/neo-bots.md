@@ -98,7 +98,9 @@ state and never opens a second live socket.
 `schedule` (risky) creates a NeoDevX automation, cron or GitHub event, whose
 prompt carries the bot's identity and mission. The deck can set up a
 starter's suggested schedule and remove a schedule (which deletes the
-automation).
+automation; one already deleted in Automations is simply forgotten). A
+schedule's runs use the bot's team model when it names a saved profile, else
+the active profile.
 
 ## NB-013 Launch page
 

@@ -21,6 +21,7 @@ import { LAYER_TO_KIND } from "#/lib/neo-brain/types";
 import { learn } from "#/services/neo-brain";
 import { COMMAND_SHAPES } from "#/lib/bots/command-shapes";
 import {
+  AUTO_MODEL,
   BOT_MODULES,
   BOT_MOODS,
   MAX_METRIC_READINGS,
@@ -53,6 +54,7 @@ import { persistedStudioCard } from "#/stores/studio-persisted-card";
 import { claimStudioCall } from "#/services/studio-call-claim";
 import { queueStudioCall } from "#/services/studio-call-queue";
 import { modelChoice, teammateModel } from "./bot-model";
+import { useModelRoutingStore } from "#/stores/model-routing-store";
 import AutomationService from "#/api/automation-service/automation-service.api";
 import useMetricsStore from "#/stores/metrics-store";
 import { isBotControlActionEvent } from "#/types/agent-server/type-guards";
@@ -578,6 +580,20 @@ async function runDelegate(
 
 /* ── Schedules ─────────────────────────────────────────────────────────── */
 
+/**
+ * A scheduled run is a session the bot starts, so it uses the bot's team
+ * model (NB-014). Before, every run used the active profile, so a bot set to a
+ * small model for cost ran its schedules on whatever the user chats with.
+ * Auto, or a profile that no longer exists, leaves the active profile.
+ */
+function scheduleModel(bot: BotRecord): string | undefined {
+  if (bot.teamModel === AUTO_MODEL) return undefined;
+  const { profiles } = useModelRoutingStore.getState();
+  return profiles.some((profile) => profile.name === bot.teamModel)
+    ? bot.teamModel
+    : undefined;
+}
+
 async function runSchedule(
   bot: BotRecord,
   payload: Record<string, unknown>,
@@ -616,6 +632,7 @@ async function runSchedule(
           }
         : undefined,
       repository: home || undefined,
+      model: scheduleModel(bot),
     });
   } catch (error) {
     return {
@@ -812,6 +829,23 @@ async function gate(
     return refuseOverBudget(bot, command, context);
   if (!needsApproval(bot.autonomy, effect)) {
     return runHeld(bot, command, payload, context);
+  }
+  // The bot often sends a held request again because the "held" receipt
+  // reaches it after its turn ended. Seen live: two cards for one teammate
+  // job, and approving both would start the job twice.
+  const sameRequest = JSON.stringify({ command, payload });
+  const waiting = openDecisions(bot).find(
+    (d) => d.pending && JSON.stringify(d.pending) === sameRequest,
+  );
+  if (waiting) {
+    return {
+      status: "pending_user",
+      decision_id: waiting.id,
+      held: command,
+      already_waiting: true,
+      guidance:
+        "This exact request is already waiting for the user's approval. Do not send it again: the result arrives as a receipt.",
+    };
   }
   const { title, detail, factsFirst } = describeHeld(bot, command, payload);
   const decision: BotDecision = {
@@ -1497,6 +1531,24 @@ async function answerBotControlAction(
         });
         return;
       }
+      // Asked again before the first receipt reached the bot: one card.
+      const labels = JSON.stringify(options.map((option) => option.label));
+      const asked = openDecisions(bot).find(
+        (d) =>
+          d.kind === "question" &&
+          d.title === clip(title, 160) &&
+          JSON.stringify(d.options.map((option) => option.label)) === labels,
+      );
+      if (asked) {
+        post({
+          status: "pending_user",
+          decision_id: asked.id,
+          already_waiting: true,
+          guidance:
+            "This question is already on the deck. Do not ask it again: the user's choice arrives as a receipt.",
+        });
+        return;
+      }
       const decision: BotDecision = {
         id: newBotId("dec"),
         botId: bot.id,
@@ -1591,8 +1643,13 @@ export async function removeBotSchedule(
   try {
     if (schedule.automationId)
       await AutomationService.deleteAutomation(schedule.automationId);
-  } catch {
-    return false;
+  } catch (error) {
+    // Deleted in Automations already: the schedule is gone, so forget it.
+    // Before, the deck kept a row that only ever answered "could not remove".
+    const status =
+      (error as { response?: { status?: number } })?.response?.status ??
+      (error as { status?: number })?.status;
+    if (status !== 404) return false;
   }
   useBotsStore.getState().removeSchedule(botId, scheduleId);
   return true;

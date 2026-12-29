@@ -1064,6 +1064,8 @@ export interface AutomationRequest {
   cron?: string;
   github?: { event: string; repository: string; match?: string };
   repository?: string;
+  /** Saved profile the runs use; without it they use the active profile. */
+  model?: string;
 }
 
 export type AutomationCreated =
@@ -1137,6 +1139,7 @@ export async function createBotAutomation(
     prompt,
     trigger,
     enabled: true,
+    ...(request.model ? { model: request.model } : {}),
     ...(repository
       ? {
           repos: [
