@@ -10403,6 +10403,23 @@
     "uk": "Надсилання...",
     "ca": "Enviant..."
   },
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": {
+    "en": "Delivered. Neo reads it when the current step finishes.",
+    "ja": "送信済みです。Neo は現在のステップが終わると読みます。",
+    "zh-CN": "已送达。Neo 会在当前步骤完成后阅读。",
+    "zh-TW": "已送達。Neo 會在目前步驟完成後閱讀。",
+    "ko-KR": "전달됨. Neo가 현재 단계를 마치면 읽습니다.",
+    "no": "Levert. Neo leser den når det nåværende trinnet er ferdig.",
+    "it": "Consegnato. Neo lo leggerà al termine del passaggio in corso.",
+    "pt": "Entregue. O Neo vai ler quando a etapa atual terminar.",
+    "es": "Entregado. Neo lo leerá cuando termine el paso actual.",
+    "ar": "تم التسليم. سيقرؤها Neo عند انتهاء الخطوة الحالية.",
+    "fr": "Livré. Neo le lira à la fin de l'étape en cours.",
+    "tr": "İletildi. Neo mevcut adım bitince okuyacak.",
+    "de": "Zugestellt. Neo liest sie, sobald der aktuelle Schritt fertig ist.",
+    "uk": "Доставлено. Neo прочитає, коли поточний крок завершиться.",
+    "ca": "Lliurat. Neo el llegirà quan acabi el pas actual."
+  },
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": {
     "en": "Failed to send",
     "ja": "送信に失敗しました",

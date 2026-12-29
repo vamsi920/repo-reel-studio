@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Proporciona un objetivo, por ejemplo /goal <objective>",
   "GOAL$START_FAILED": "No se pudo iniciar el ciclo de objetivo",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Enviando...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Entregado. Neo lo leerá cuando termine el paso actual.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Error al enviar",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Ramificar desde aquí",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Reintentar",

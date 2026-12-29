@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "目標を入力してください（例: /goal <objective>）",
   "GOAL$START_FAILED": "ゴールループの開始に失敗しました",
   "CHAT_INTERFACE$MESSAGE_SENDING": "送信中...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "送信済みです。Neo は現在のステップが終わると読みます。",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "送信に失敗しました",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "ここから分岐",
   "CHAT_INTERFACE$MESSAGE_RETRY": "再試行",

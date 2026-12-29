@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PENDING_MESSAGE_TIMEOUT_MS,
+  setPendingConversationBusy,
   useOptimisticUserMessageStore,
 } from "#/stores/optimistic-user-message-store";
 
@@ -13,6 +14,7 @@ describe("optimistic-user-message-store", () => {
   });
 
   afterEach(() => {
+    setPendingConversationBusy(CONVO, false);
     vi.useRealTimers();
   });
 
@@ -394,5 +396,55 @@ describe("optimistic-user-message-store", () => {
       ["real-convo", "hello"],
       ["other-convo", "untouched"],
     ]);
+  });
+  // The runtime echoes a message only after the step it arrived during: a
+  // message sent while a long command runs was delivered, not lost.
+  it("keeps a delivered message waiting while the agent is busy instead of timing it out", () => {
+    const store = useOptimisticUserMessageStore.getState();
+    const id = store.enqueuePendingMessage({
+      conversationId: CONVO,
+      text: "during a long command",
+    });
+    store.markPendingMessageDispatched(id);
+    setPendingConversationBusy(CONVO, true);
+
+    vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS * 3);
+
+    const [entry] = useOptimisticUserMessageStore.getState().pendingMessages;
+    expect(entry.status).toBe("sending");
+  });
+
+  it("times a delivered message out once the agent is no longer busy", () => {
+    const store = useOptimisticUserMessageStore.getState();
+    const id = store.enqueuePendingMessage({
+      conversationId: CONVO,
+      text: "never echoed",
+    });
+    store.markPendingMessageDispatched(id);
+    setPendingConversationBusy(CONVO, true);
+    vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS);
+
+    setPendingConversationBusy(CONVO, false);
+    vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS);
+
+    const [entry] = useOptimisticUserMessageStore.getState().pendingMessages;
+    expect(entry.status).toBe("error");
+  });
+
+  it("a late echo clears a delivered message that had timed out, leaving no Retry", () => {
+    const store = useOptimisticUserMessageStore.getState();
+    const id = store.enqueuePendingMessage({
+      conversationId: CONVO,
+      text: "late",
+    });
+    store.markPendingMessageDispatched(id);
+    vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS);
+
+    const consumed = store.consumeMatchingPendingMessage(CONVO, "late");
+
+    expect(consumed?.id).toBe(id);
+    expect(
+      useOptimisticUserMessageStore.getState().pendingMessages,
+    ).toHaveLength(0);
   });
 });

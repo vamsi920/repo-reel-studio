@@ -129,6 +129,28 @@ const initialState: OptimisticUserMessageState = {
 const generatePendingId = (): string =>
   `pending-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
+// Conversations whose agent is in the middle of a step. The runtime holds a
+// conversation's lock for the whole of a tool call, so a message handed to it
+// while a long command runs is only echoed back once that command ends, which
+// can be minutes later. Such a message was delivered, not lost: the watchdog
+// must not call it failed (a Retry would send it a second time).
+const busyConversations = new Set<string>();
+
+/**
+ * Tell the pending-message watchdog whether this conversation's agent is in
+ * the middle of a step. Called by the chat as the agent state changes.
+ */
+export const setPendingConversationBusy = (
+  conversationId: string,
+  busy: boolean,
+) => {
+  if (busy) busyConversations.add(conversationId);
+  else busyConversations.delete(conversationId);
+};
+
+export const isPendingConversationBusy = (conversationId: string) =>
+  busyConversations.has(conversationId);
+
 // One live watchdog per pending id. Re-arming (retry) replaces the previous
 // timer so an attempt always gets the full `PENDING_MESSAGE_TIMEOUT_MS`
 // instead of inheriting whatever was left on the first send's clock.
@@ -146,9 +168,15 @@ const armWatchdog = (id: string) => {
       watchdogTimers.delete(id);
       const store = useOptimisticUserMessageStore.getState();
       const current = store.pendingMessages.find((m) => m.id === id);
-      if (current?.status === "sending") {
-        store.markPendingMessageError(id, "Send timed out");
+      if (current?.status !== "sending") return;
+      // Handed to the server while its agent is busy: the echo comes when
+      // the current step ends. Keep waiting instead of offering a Retry
+      // that would deliver the message twice.
+      if (current.dispatched && busyConversations.has(current.conversationId)) {
+        armWatchdog(id);
+        return;
       }
+      store.markPendingMessageError(id, "Send timed out");
     }, PENDING_MESSAGE_TIMEOUT_MS),
   );
 };
@@ -251,15 +279,24 @@ export const useOptimisticUserMessageStore = create<OptimisticUserMessageStore>(
       // `consumed` afterward incorrectly type-errors as `never`.
       let consumed = null as PendingUserMessage | null;
       set((state) => {
-        const sending = state.pendingMessages
-          .map((m, i) => ({ m, i }))
-          .filter(
-            ({ m }) =>
-              m.status === "sending" && m.conversationId === conversationId,
-          );
-        if (sending.length === 0) return state;
+        const indexed = state.pendingMessages.map((m, i) => ({ m, i }));
+        const sending = indexed.filter(
+          ({ m }) =>
+            m.status === "sending" && m.conversationId === conversationId,
+        );
         const exact = sending.find(({ m }) => m.content === content);
-        const target = exact ?? sending[0];
+        // A message that reached the server but timed out waiting for its
+        // echo was delivered after all: its late echo clears the failed
+        // bubble, so the user is not left a Retry that sends it twice.
+        const lateDelivered = indexed.find(
+          ({ m }) =>
+            m.status === "error" &&
+            m.dispatched === true &&
+            m.conversationId === conversationId &&
+            m.content === content,
+        );
+        const target = exact ?? lateDelivered ?? sending[0];
+        if (!target) return state;
         consumed = target.m;
         return {
           pendingMessages: [

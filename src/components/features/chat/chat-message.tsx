@@ -37,6 +37,8 @@ interface ChatMessageProps {
   onRetry?: () => void;
   onDismiss?: () => void;
   onStop?: () => void;
+  /** Replaces "Sending..." under a pending message (e.g. delivered, waiting). */
+  sendingLabel?: string;
 }
 
 export function ChatMessage({
@@ -49,6 +51,7 @@ export function ChatMessage({
   onRetry,
   onDismiss,
   onStop,
+  sendingLabel,
 }: React.PropsWithChildren<ChatMessageProps>) {
   const { t } = useTranslation("openhands");
   const [isHovering, setIsHovering] = React.useState(false);
@@ -314,7 +317,7 @@ export function ChatMessage({
             duration={1}
             spread={2}
           >
-            {t(I18nKey.CHAT_INTERFACE$MESSAGE_SENDING)}
+            {sendingLabel ?? t(I18nKey.CHAT_INTERFACE$MESSAGE_SENDING)}
           </TextShimmer>
         </div>
       </div>

@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Bitte gib ein Ziel an, z. B. /goal <objective>",
   "GOAL$START_FAILED": "Die Ziel-Schleife konnte nicht gestartet werden",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Wird gesendet...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Zugestellt. Neo liest sie, sobald der aktuelle Schritt fertig ist.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Senden fehlgeschlagen",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Ab hier verzweigen",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Wiederholen",

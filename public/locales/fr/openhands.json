@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Veuillez fournir un objectif, par ex. /goal <objective>",
   "GOAL$START_FAILED": "Échec du démarrage de la boucle d'objectif",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Envoi en cours...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Livré. Neo le lira à la fin de l'étape en cours.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Échec de l'envoi",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Créer une branche ici",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Réessayer",

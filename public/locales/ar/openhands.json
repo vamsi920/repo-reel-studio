@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "يرجى تقديم هدف، مثل /goal <objective>",
   "GOAL$START_FAILED": "فشل بدء حلقة الهدف",
   "CHAT_INTERFACE$MESSAGE_SENDING": "جاري الإرسال...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "تم التسليم. سيقرؤها Neo عند انتهاء الخطوة الحالية.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "فشل الإرسال",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "تفريع من هنا",
   "CHAT_INTERFACE$MESSAGE_RETRY": "إعادة المحاولة",

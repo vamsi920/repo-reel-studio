@@ -1,7 +1,13 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
 import { I18nKey } from "#/i18n/declaration";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  setPendingConversationBusy,
+  useOptimisticUserMessageStore,
+} from "#/stores/optimistic-user-message-store";
+import { useAgentState } from "#/hooks/use-agent-state";
+import { useConversationWebSocket } from "#/contexts/conversation-websocket-context";
+import { AgentState } from "#/types/agent-state";
 import { useConversationStore } from "#/stores/conversation-store";
 import { useSendMessage } from "#/hooks/use-send-message";
 import { createChatMessage } from "#/services/chat-service";
@@ -44,6 +50,21 @@ export function PendingUserMessages() {
     (state) => state.restoreMessageToInputIfEmpty,
   );
   const { send } = useSendMessage();
+  const { curAgentState } = useAgentState();
+  const connectionState = useConversationWebSocket()?.connectionState;
+  // With the socket down the "running" state may be stale and the message
+  // may never have arrived: then the watchdog must still offer a Retry.
+  const agentBusy =
+    curAgentState === AgentState.RUNNING && connectionState !== "CLOSED";
+
+  // While the agent is inside a step the runtime holds the conversation, so
+  // a message handed to it now is echoed only when that step ends, which
+  // can be minutes for a long command. The watchdog must not call it failed.
+  React.useEffect(() => {
+    if (!conversationId) return undefined;
+    setPendingConversationBusy(conversationId, agentBusy);
+    return () => setPendingConversationBusy(conversationId, false);
+  }, [conversationId, agentBusy]);
 
   const visibleMessages = React.useMemo(
     () =>
@@ -141,6 +162,11 @@ export function PendingUserMessages() {
           onStop={
             message.status === "sending" && !message.dispatched
               ? () => handleStop(message.id, message.text)
+              : undefined
+          }
+          sendingLabel={
+            message.status === "sending" && message.dispatched && agentBusy
+              ? t(I18nKey.CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP)
               : undefined
           }
         >

@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Вкажіть ціль, наприклад /goal <objective>",
   "GOAL$START_FAILED": "Не вдалося запустити цикл цілі",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Надсилання...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Доставлено. Neo прочитає, коли поточний крок завершиться.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Не вдалося надіслати",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Відгалузити звідси",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Повторити",

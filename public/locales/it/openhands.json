@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Inserisci un obiettivo, ad es. /goal <objective>",
   "GOAL$START_FAILED": "Impossibile avviare il ciclo dell'obiettivo",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Invio in corso...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Consegnato. Neo lo leggerà al termine del passaggio in corso.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Invio non riuscito",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Dirama da qui",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Riprova",

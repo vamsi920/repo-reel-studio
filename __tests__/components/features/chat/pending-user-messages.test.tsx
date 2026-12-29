@@ -1,11 +1,16 @@
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { act, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "test-utils";
 import { PendingUserMessages } from "#/components/features/chat/pending-user-messages";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  PENDING_MESSAGE_TIMEOUT_MS,
+  useOptimisticUserMessageStore,
+} from "#/stores/optimistic-user-message-store";
 import { useConversationStore } from "#/stores/conversation-store";
+import { useConversationStateStore } from "#/stores/conversation-state-store";
+import { ExecutionStatus } from "#/types/agent-server/core/base/common";
 
 const ACTIVE_CONVO = "conv-active";
 
@@ -31,10 +36,12 @@ describe("PendingUserMessages", () => {
 
   afterEach(() => {
     useOptimisticUserMessageStore.setState({ pendingMessages: [] });
+    useConversationStateStore.setState({ execution_status: null });
+    vi.useRealTimers();
   });
 
   it("renders nothing when the queue is empty", () => {
-    const { container } = render(<PendingUserMessages />);
+    const { container } = renderWithProviders(<PendingUserMessages />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -96,21 +103,19 @@ describe("PendingUserMessages", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("user-message")).not.toBeInTheDocument();
     });
-    expect(useOptimisticUserMessageStore.getState().pendingMessages).toHaveLength(
-      0,
-    );
+    expect(
+      useOptimisticUserMessageStore.getState().pendingMessages,
+    ).toHaveLength(0);
     expect(useConversationStore.getState().messageRestoreIfEmpty).toEqual(
       expect.objectContaining({ text: "cancel me" }),
     );
   });
 
   it("hides the stop button once the send has actually reached the server", () => {
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "already dispatched",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "already dispatched",
+    });
     useOptimisticUserMessageStore.getState().markPendingMessageDispatched(id);
 
     renderWithProviders(<PendingUserMessages />);
@@ -128,12 +133,10 @@ describe("PendingUserMessages", () => {
 
   it("marks the message dispatched (hiding Stop) once a retry send resolves", async () => {
     mockSend.mockResolvedValueOnce({ queued: false });
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "retry me",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "retry me",
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -144,8 +147,7 @@ describe("PendingUserMessages", () => {
     await user.click(screen.getByTestId("chat-message-retry"));
 
     await waitFor(() => {
-      const [entry] =
-        useOptimisticUserMessageStore.getState().pendingMessages;
+      const [entry] = useOptimisticUserMessageStore.getState().pendingMessages;
       expect(entry.dispatched).toBe(true);
     });
     expect(screen.queryByTestId("chat-message-stop")).not.toBeInTheDocument();
@@ -163,12 +165,10 @@ describe("PendingUserMessages", () => {
   });
 
   it("shows an error state with a retry link when the message is in 'error'", () => {
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "broken message",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "broken message",
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -183,12 +183,10 @@ describe("PendingUserMessages", () => {
   });
 
   it("removes a failed message when dismiss is clicked", async () => {
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "dismiss me",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "dismiss me",
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -201,19 +199,17 @@ describe("PendingUserMessages", () => {
     await waitFor(() => {
       expect(screen.queryByTestId("user-message")).not.toBeInTheDocument();
     });
-    expect(useOptimisticUserMessageStore.getState().pendingMessages).toHaveLength(
-      0,
-    );
+    expect(
+      useOptimisticUserMessageStore.getState().pendingMessages,
+    ).toHaveLength(0);
   });
 
   it("re-sends and flips back to 'sending' when retry is clicked", async () => {
     mockSend.mockResolvedValueOnce({ queued: false });
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "retry me",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "retry me",
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -232,8 +228,7 @@ describe("PendingUserMessages", () => {
     );
 
     await waitFor(() => {
-      const [entry] =
-        useOptimisticUserMessageStore.getState().pendingMessages;
+      const [entry] = useOptimisticUserMessageStore.getState().pendingMessages;
       expect(entry.status).toBe("sending");
       expect(entry.errorMessage).toBeUndefined();
     });
@@ -241,14 +236,12 @@ describe("PendingUserMessages", () => {
 
   it("retries with the server-bound content, not the bubble text", async () => {
     mockSend.mockResolvedValueOnce({ queued: false });
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "look at this",
-        content: "look at this\n\nFiles uploaded: notes.txt",
-        fileUrls: ["notes.txt"],
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "look at this",
+      content: "look at this\n\nFiles uploaded: notes.txt",
+      fileUrls: ["notes.txt"],
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -270,12 +263,10 @@ describe("PendingUserMessages", () => {
 
   it("flips back to 'error' if the retry attempt also fails", async () => {
     mockSend.mockRejectedValueOnce(new Error("still broken"));
-    const id = useOptimisticUserMessageStore
-      .getState()
-      .enqueuePendingMessage({
-        conversationId: ACTIVE_CONVO,
-        text: "retry me",
-      });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "retry me",
+    });
     useOptimisticUserMessageStore
       .getState()
       .markPendingMessageError(id, "Server unavailable");
@@ -286,10 +277,33 @@ describe("PendingUserMessages", () => {
     await user.click(screen.getByTestId("chat-message-retry"));
 
     await waitFor(() => {
-      const [entry] =
-        useOptimisticUserMessageStore.getState().pendingMessages;
+      const [entry] = useOptimisticUserMessageStore.getState().pendingMessages;
       expect(entry.status).toBe("error");
       expect(entry.errorMessage).toBe("still broken");
     });
+  });
+  // A message sent while the agent runs a long command is echoed only when
+  // that command ends. It used to turn into "Send timed out" + Retry after
+  // 150 s, and Retry delivered it a second time.
+  it("says a delivered message waits for the current step and never times it out while the agent works", () => {
+    vi.useFakeTimers();
+    useConversationStateStore.setState({
+      execution_status: ExecutionStatus.RUNNING,
+    });
+    const id = useOptimisticUserMessageStore.getState().enqueuePendingMessage({
+      conversationId: ACTIVE_CONVO,
+      text: "also do step four",
+    });
+    useOptimisticUserMessageStore.getState().markPendingMessageDispatched(id);
+
+    renderWithProviders(<PendingUserMessages />);
+    act(() => {
+      vi.advanceTimersByTime(PENDING_MESSAGE_TIMEOUT_MS * 2);
+    });
+
+    expect(screen.getByTestId("chat-message-sending")).toHaveTextContent(
+      "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP",
+    );
+    expect(screen.queryByTestId("chat-message-retry")).toBeNull();
   });
 });

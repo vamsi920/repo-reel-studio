@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "목표를 입력하세요. 예: /goal <objective>",
   "GOAL$START_FAILED": "목표 루프를 시작하지 못했습니다",
   "CHAT_INTERFACE$MESSAGE_SENDING": "보내는 중...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "전달됨. Neo가 현재 단계를 마치면 읽습니다.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "보내기 실패",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "여기서 분기",
   "CHAT_INTERFACE$MESSAGE_RETRY": "다시 시도",

@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Lütfen bir hedef girin, örn. /goal <objective>",
   "GOAL$START_FAILED": "Hedef döngüsü başlatılamadı",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Gönderiliyor...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "İletildi. Neo mevcut adım bitince okuyacak.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Gönderilemedi",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Buradan dallandır",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Yeniden dene",

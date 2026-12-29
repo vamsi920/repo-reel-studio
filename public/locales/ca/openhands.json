@@ -611,6 +611,7 @@
   "GOAL$OBJECTIVE_REQUIRED": "Proporciona un objectiu, p. ex. /goal <objective>",
   "GOAL$START_FAILED": "No s'ha pogut iniciar el cicle d'objectiu",
   "CHAT_INTERFACE$MESSAGE_SENDING": "Enviant...",
+  "CHAT_INTERFACE$MESSAGE_WAITING_FOR_STEP": "Lliurat. Neo el llegirà quan acabi el pas actual.",
   "CHAT_INTERFACE$MESSAGE_SEND_FAILED": "Error en enviar",
   "CHAT_INTERFACE$BRANCH_FROM_HERE": "Ramifica des d'aquí",
   "CHAT_INTERFACE$MESSAGE_RETRY": "Torna-ho a provar",
