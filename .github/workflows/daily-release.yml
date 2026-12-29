@@ -49,14 +49,25 @@ jobs:
         id: plan
         run: node scripts/release/plan-release.mjs "${{ steps.green.outputs.sha }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # The server goes first: a new site may call an endpoint only it has.
+  # The agent server goes first: a new site may call an endpoint only it has.
   servers:
     needs: plan
-    if: needs.plan.outputs.agent_server == 'true' || needs.plan.outputs.deepwiki == 'true'
+    if: needs.plan.outputs.agent_server == 'true'
     uses: ./.github/workflows/fly-deploy.yml
     with:
-      agent_server: ${{ needs.plan.outputs.agent_server == 'true' }}
-      deepwiki: ${{ needs.plan.outputs.deepwiki == 'true' }}
+      agent_server: true
+      ref: ${{ needs.plan.outputs.sha }}
+    secrets: inherit
+
+  # DeepWiki deploys on its own: a failed DeepWiki build (2026-12-28: PyPI
+  # quarantined one of its packages) must not hold back the site and the
+  # agent server. The old DeepWiki keeps running until the next release.
+  deepwiki:
+    needs: plan
+    if: needs.plan.outputs.deepwiki == 'true'
+    uses: ./.github/workflows/fly-deploy.yml
+    with:
+      deepwiki: true
       ref: ${{ needs.plan.outputs.sha }}
     secrets: inherit
 

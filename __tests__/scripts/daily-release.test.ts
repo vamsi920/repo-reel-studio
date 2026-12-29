@@ -104,6 +104,27 @@ describe("release workflows", () => {
     expect(vercel.buildCommand).toContain("release.txt");
   });
 
+  it("ships the site and the agent server even when DeepWiki fails", () => {
+    const { jobs } = parse(read(".github/workflows/daily-release.yml"));
+
+    expect(jobs.site.needs).not.toContain("deepwiki");
+    expect(jobs.servers.with.deepwiki).toBeUndefined();
+    expect(jobs.deepwiki.with).toMatchObject({ deepwiki: true });
+    expect(jobs.deepwiki.with.agent_server).toBeUndefined();
+  });
+
+  it("installs adalflow from a pinned commit, not from quarantined PyPI", () => {
+    const lock = read("vendor/deepwiki-open/api/poetry.lock");
+    const entry = lock.slice(
+      lock.indexOf('name = "adalflow"'),
+      lock.indexOf("[[package]]", lock.indexOf('name = "adalflow"')),
+    );
+
+    expect(entry).toContain('type = "git"');
+    expect(entry).toMatch(/resolved_reference = "[0-9a-f]{40}"/);
+    expect(entry).toContain('version = "1.1.3"');
+  });
+
   it("keeps the security headers of the previous host", () => {
     const vercel = JSON.parse(read("vercel.json"));
     const csp = vercel.headers[0].headers.find(

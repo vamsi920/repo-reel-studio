@@ -14,7 +14,12 @@ uvicorn = { extras = ["standard"], version = ">=0.21.1" }
 pydantic = ">=2.0.0"
 google-generativeai = ">=0.3.0"
 tiktoken = ">=0.5.0"
-adalflow = ">=0.1.0"
+# PyPI quarantined adalflow on 2026-12-25 (releases 1.1.5-1.1.13 carried a
+# credential stealer), so no release can be downloaded from PyPI. Install the
+# same 1.1.3 we always ran from its GitHub tag, pinned to the full commit so a
+# moved tag cannot change what we install. Go back to PyPI once the project is
+# released from quarantine with a clean version.
+adalflow = { git = "https://github.com/SylphAI-Inc/AdalFlow.git", rev = "11dc73a4dc5224c1319b0085b416d0d0730e8587", subdirectory = "adalflow" }
 numpy = ">=1.24.0"
 faiss-cpu = ">=1.7.4"
 langid = ">=1.1.6"
