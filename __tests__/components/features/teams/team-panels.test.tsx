@@ -1,8 +1,9 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "test-utils";
 
+import { CreateTeamModal } from "#/components/features/teams/create-team-modal";
 import { InviteMembersModal } from "#/components/features/teams/invite-members-modal";
 import { MyInvitesPanel } from "#/components/features/teams/my-invites-panel";
 import { TeamInvitationsPanel } from "#/components/features/teams/team-invitations-panel";
@@ -50,6 +51,8 @@ const repo = vi.hoisted(() => ({
   renameTeam: vi.fn(),
   deleteTeam: vi.fn(),
   transferOwnership: vi.fn(),
+  createTeam: vi.fn(),
+  listMyTeams: vi.fn(),
 }));
 
 vi.mock("#/lib/data-platform/repositories/team-repository", () => ({
@@ -502,5 +505,87 @@ describe("TeamSettingsPanel", () => {
     expect(screen.queryByTestId("delete-team-button")).toBeNull();
     expect(screen.queryByTestId("leave-team-button")).toBeNull();
     expect(screen.queryByTestId("team-name-input")).toBeNull();
+  });
+});
+
+// @spec BF-750 — a team is created once, however the request around it fails
+describe("CreateTeamModal", () => {
+  const PERSONAL = {
+    id: "personal-1",
+    name: "Personal",
+    isPersonal: true,
+    role: "owner" as const,
+    memberCount: 1,
+    createdAt: "2026-11-01T10:00:00Z",
+  };
+
+  async function submitName(name: string) {
+    const user = userEvent.setup();
+    renderWithProviders(<CreateTeamModal onClose={() => {}} />);
+    await user.type(screen.getByTestId("create-team-name"), name);
+    await user.click(screen.getByTestId("create-team-submit"));
+    return user;
+  }
+
+  it("opens the team it already made when only the switch failed, instead of making a second one", async () => {
+    repo.listMyTeams.mockResolvedValue([PERSONAL]);
+    repo.createTeam.mockResolvedValue("team-new");
+    repo.setActiveTeam
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(undefined);
+
+    const user = await submitName("Ops");
+    await screen.findByRole("alert");
+    await user.click(screen.getByTestId("create-team-submit"));
+
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(repo.createTeam).toHaveBeenCalledTimes(1);
+    expect(repo.setActiveTeam).toHaveBeenLastCalledWith("team-new");
+  });
+
+  it("adopts a team the server made although its answer was lost", async () => {
+    repo.listMyTeams
+      .mockResolvedValueOnce([PERSONAL])
+      .mockResolvedValue([
+        PERSONAL,
+        { ...PERSONAL, id: "team-x", name: "Ops", isPersonal: false },
+      ]);
+    repo.createTeam.mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await submitName("Ops");
+
+    await waitFor(() =>
+      expect(repo.setActiveTeam).toHaveBeenCalledWith("team-x"),
+    );
+    expect(repo.createTeam).toHaveBeenCalledTimes(1);
+  });
+});
+
+// @spec BF-751 — a double-clicked team action is sent once
+describe("team actions sent twice in a row", () => {
+  it("renames once", async () => {
+    const user = userEvent.setup();
+    repo.listMembers.mockResolvedValue([member(ME, "owner", "me@x.com")]);
+    repo.renameTeam.mockImplementation(
+      () => new Promise((resolve) => setTimeout(resolve, 20)),
+    );
+    renderWithProviders(
+      <TeamSettingsPanel
+        team={team()}
+        currentUserId={ME}
+        personalTeamId="personal-1"
+      />,
+    );
+    const input = screen.getByTestId("team-name-input");
+    await user.clear(input);
+    await user.type(input, "Platform B");
+
+    const form = input.closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+
+    await waitFor(() => expect(repo.renameTeam).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(repo.renameTeam).toHaveBeenCalledTimes(1);
   });
 });

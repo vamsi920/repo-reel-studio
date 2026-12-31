@@ -138,15 +138,30 @@ export function useTeamMutation<TArgs, TResult>(
 ) {
   const queryClient = useQueryClient();
   const { t } = useTranslation("openhands");
-  return useMutation({
+  // isPending only flips after a render, so a double click sent the write
+  // twice (two "Team renamed" audit rows). A ref drops the second call.
+  const inFlight = React.useRef(false);
+  const mutation = useMutation({
     mutationFn,
     meta: { disableToast: true },
     onError: (error) => {
       if (!options.quiet) displayErrorToast(t(teamErrorMessageKey(error)));
     },
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: TEAM_QUERY_KEYS.all }),
+    onSettled: () => {
+      inFlight.current = false;
+      return queryClient.invalidateQueries({ queryKey: TEAM_QUERY_KEYS.all });
+    },
   });
+  const { mutate: send } = mutation;
+  const mutate = React.useCallback<typeof send>(
+    (args, mutateOptions) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      send(args, mutateOptions);
+    },
+    [send],
+  );
+  return { ...mutation, mutate };
 }
 
 /**

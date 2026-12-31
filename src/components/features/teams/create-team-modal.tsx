@@ -15,27 +15,57 @@ interface CreateTeamModalProps {
   onClose: () => void;
 }
 
+/**
+ * Creates the team, or finds it when the server made it but its answer was
+ * lost (connection dropped after the insert). Without this a retry made a
+ * second team with the same name.
+ */
+async function createOnce(name: string): Promise<string> {
+  const before = new Set(
+    (await teamRepository.listMyTeams()).map((item) => item.id),
+  );
+  try {
+    return await teamRepository.createTeam(name);
+  } catch (error) {
+    const after = await teamRepository.listMyTeams().catch(() => []);
+    const made = after.find(
+      (item) => !item.isPersonal && !before.has(item.id) && item.name === name,
+    );
+    if (made) return made.id;
+    throw error;
+  }
+}
+
 /** Creates a team and moves the app into it. */
 export function CreateTeamModal({ onClose }: CreateTeamModalProps) {
   const { t } = useTranslation("openhands");
   const [name, setName] = React.useState("");
   const [isBusy, setIsBusy] = React.useState(false);
   const [errorKey, setErrorKey] = React.useState<I18nKey | null>(null);
+  // Set synchronously so a second submit in the same tick is dropped.
+  const inFlight = React.useRef(false);
+  // The team this dialog already made. A retry after a failed switch opens
+  // it instead of creating a second team with the same name.
+  const createdTeamId = React.useRef<string | null>(null);
 
   const trimmed = name.trim().replace(/\s+/g, " ");
   const isValid = trimmed.length >= NAME_MIN && trimmed.length <= NAME_MAX;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!isValid || isBusy) return;
+    if (!isValid || isBusy || inFlight.current) return;
+    inFlight.current = true;
     setIsBusy(true);
     setErrorKey(null);
     try {
-      const teamId = await teamRepository.createTeam(trimmed);
-      await switchActiveTeam(teamId);
+      if (!createdTeamId.current) {
+        createdTeamId.current = await createOnce(trimmed);
+      }
+      await switchActiveTeam(createdTeamId.current);
     } catch (error) {
       setErrorKey(teamErrorMessageKey(error));
       setIsBusy(false);
+      inFlight.current = false;
     }
   };
 
