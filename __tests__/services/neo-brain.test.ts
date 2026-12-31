@@ -220,6 +220,48 @@ describe("Neo Brain end to end", () => {
     expect(listPending(SHOP)).toEqual([]);
   });
 
+  // Seen live 2026-12-31: approving in one tab, then any write from another
+  // open tab (a chat, or Consolidate now) put the approved correction back in
+  // the review queue and in BRAIN.md's "waiting for review" count.
+  it("keeps an approval made in another tab of the same browser", async () => {
+    replayConversation(SHOP, "conv-1", [
+      userEvent("No, the payments service lives in services/billing."),
+    ]);
+    const [item] = listPending(SHOP);
+    const otherTab = JSON.parse(localStorage.getItem("neodevex-neo-brain")!);
+    otherTab.state.pending[SHOP] = [];
+    const written = JSON.stringify(otherTab);
+    localStorage.setItem("neodevex-neo-brain", written);
+    window.dispatchEvent(
+      new StorageEvent("storage", {
+        key: "neodevex-neo-brain",
+        newValue: written,
+      }),
+    );
+    await Promise.resolve();
+
+    consolidateWorkspace(SHOP, { force: true });
+
+    expect(listPending(SHOP)).toEqual([]);
+    const saved = JSON.parse(localStorage.getItem("neodevex-neo-brain")!);
+    expect(saved.state.pending[SHOP]).toEqual([]);
+    expect(item.needsReview).toBe(true);
+  });
+
+  it("drops a review item whose statement is already learned", () => {
+    replayConversation(SHOP, "conv-1", [
+      userEvent("No, the payments service lives in services/billing."),
+    ]);
+    const [item] = listPending(SHOP);
+    approvePending(SHOP, item.id);
+    // A browser that already has the duplicate from before the fix.
+    useNeoBrainStore.getState().addPending(SHOP, item);
+
+    consolidateWorkspace(SHOP);
+
+    expect(listPending(SHOP)).toEqual([]);
+  });
+
   it("keeps what the user said even when it is worded with a maybe", () => {
     replayConversation(SHOP, "conv-1", [
       userEvent("Always validate input that could be empty."),

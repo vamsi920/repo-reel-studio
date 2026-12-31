@@ -5,6 +5,17 @@
 
   "mappings": [
     {
+      "comment": "Neo Brain (per-project learning loop, Usage > Brain)",
+      "sources": [
+        "src/lib/neo-brain/**",
+        "src/services/neo-brain.ts",
+        "src/stores/neo-brain-store.ts",
+        "src/hooks/use-neo-brain.ts",
+        "src/components/features/neo-brain/**"
+      ],
+      "tests": ["conversations"]
+    },
+    {
       "comment": "Neo ME (application modernization studio)",
       "sources": [
         "src/routes/modernize*.tsx",

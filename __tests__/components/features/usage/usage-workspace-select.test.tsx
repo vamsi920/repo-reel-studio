@@ -12,6 +12,8 @@ import { computeWorkspaceId } from "#/lib/workspace-memory";
 import { makeRecord } from "#/lib/workspace-memory/test-fixtures";
 import useRealUsageStore from "#/stores/real-usage-store";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
+import { useNeoBrainStore } from "#/stores/neo-brain-store";
+import { extractLearnings } from "#/lib/neo-brain/corrections";
 import { useUsageWorkspaceOptions } from "#/components/features/usage/usage-workspace-select";
 
 const teams = vi.hoisted(() => ({
@@ -66,6 +68,7 @@ beforeEach(() => {
   useRealUsageStore.setState({ eventsByWorkspace: {} });
   useWorkspaceMemoryStore.setState({ samplesByWorkspace: {} });
   teams.listWorkspaces.mockResolvedValue([]);
+  useNeoBrainStore.getState().reset();
 });
 
 describe("useUsageWorkspaceOptions", () => {
@@ -196,5 +199,19 @@ describe("useUsageWorkspaceOptions", () => {
     });
 
     expect(labels().ws_mixed).toBe(I18nKey.USAGE$UNKNOWN_WORKSPACE);
+  });
+
+  // Break/fix 2026-12-31: a project whose only brain content was a correction
+  // waiting for review was missing from the picker, so it could not be
+  // approved or dismissed on Usage > Brain.
+  it("lists a workspace whose only brain content is waiting for review", () => {
+    source("conv-review", "acme/app");
+    const [learning] = extractLearnings(
+      "No, the helpers folder is lib in this project.",
+      { workspaceId: "ws_review", conversationId: "conv-review" },
+    );
+    useNeoBrainStore.getState().addPending("ws_review", learning);
+
+    expect(labels()).toMatchObject({ ws_review: "acme/app" });
   });
 });

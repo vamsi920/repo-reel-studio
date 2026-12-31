@@ -13,6 +13,7 @@ import {
   listKnownWorkspaceIds,
 } from "#/lib/workspace-memory";
 
+import { useNeoBrainStore } from "#/stores/neo-brain-store";
 import useRealUsageStore from "#/stores/real-usage-store";
 import useWorkspaceMemoryStore from "#/stores/workspace-memory-store";
 
@@ -46,6 +47,9 @@ function sourceNameOf(workspaceId: string): string | null {
       ...(useRealUsageStore.getState().eventsByWorkspace[workspaceId] ?? []),
       ...(useWorkspaceMemoryStore.getState().samplesByWorkspace[workspaceId] ??
         []),
+      ...(useNeoBrainStore.getState().pending[workspaceId] ?? []).map(
+        (learning) => learning.candidate.provenance,
+      ),
     ].map((entry) => entry.conversationId),
   );
   const names = new Set<string>();
@@ -78,6 +82,9 @@ export function useUsageWorkspaceOptions(): {
   const { workspaces, isLoading } = useResolvedWorkspaces();
   const { data: team } = useActiveTeam();
   const { data: teamWorkspaces } = useTeamWorkspaces(team?.id);
+  // A correction waiting for review is brain content too: without it, a
+  // project with nothing else learned yet could not be picked to review it.
+  const pending = useNeoBrainStore((state) => state.pending);
 
   return React.useMemo(() => {
     const labelByWorkspaceId: Record<string, string> = {};
@@ -101,9 +108,12 @@ export function useUsageWorkspaceOptions(): {
       }
     });
 
-    const goneIds = listKnownWorkspaceIds().filter(
-      (id) => !labelByWorkspaceId[id],
+    const reviewIds = Object.keys(pending).filter(
+      (id) => (pending[id]?.length ?? 0) > 0,
     );
+    const goneIds = [
+      ...new Set([...listKnownWorkspaceIds(), ...reviewIds]),
+    ].filter((id) => !labelByWorkspaceId[id]);
     const sourceNames = Object.fromEntries(
       goneIds
         .filter((id) => !teamLabelById[id])
@@ -135,7 +145,7 @@ export function useUsageWorkspaceOptions(): {
     });
 
     return { options, labelByWorkspaceId, isLoading };
-  }, [workspaces, teamWorkspaces, backend?.id, isLoading, t]);
+  }, [workspaces, teamWorkspaces, pending, backend?.id, isLoading, t]);
 }
 
 export function selectionFromValue(value: string): UsageSelection {

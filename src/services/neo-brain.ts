@@ -314,6 +314,9 @@ export function consolidateWorkspace(
   if (!workspaceId) return none;
   const now = options.now ?? new Date();
   const store = useNeoBrainStore.getState();
+  // Cheap and always: a review item already learned (approved elsewhere, or
+  // kept by an older tab) is not waiting for anyone.
+  store.prunePending(workspaceId, activeKeys(workspaceId));
   const last = Date.parse(store.lastConsolidatedAt[workspaceId] ?? "") || 0;
   if (!options.force && now.getTime() - last < CONSOLIDATE_EVERY_MS) {
     return none;

@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import type { BrainLearning, BrainSighting } from "#/lib/neo-brain/types";
 import { safeLocalStorage } from "#/utils/safe-local-storage";
 
+import { reloadOnOtherTabWrite } from "./studio-persisted-card";
+
 const STORAGE_KEY = "neodevex-neo-brain";
 const MAX_PENDING_PER_WORKSPACE = 50;
 const MAX_SIGHTINGS_PER_WORKSPACE = 400;
@@ -30,6 +32,8 @@ interface NeoBrainState {
 interface NeoBrainActions {
   addPending: (workspaceId: string, learning: BrainLearning) => boolean;
   removePending: (workspaceId: string, id: string) => BrainLearning | null;
+  /** Drops review items whose statement is already learned. */
+  prunePending: (workspaceId: string, learnedKeys: Set<string>) => void;
   dismiss: (workspaceId: string, key: string) => void;
   recordSighting: (
     workspaceId: string,
@@ -102,6 +106,15 @@ export const useNeoBrainStore = create<NeoBrainStore>()(
           },
         }));
         return found;
+      },
+
+      prunePending: (workspaceId, learnedKeys) => {
+        const existing = get().pending[workspaceId] ?? [];
+        const kept = existing.filter((item) => !learnedKeys.has(item.key));
+        if (kept.length === existing.length) return;
+        set((state) => ({
+          pending: { ...state.pending, [workspaceId]: kept },
+        }));
       },
 
       dismiss: (workspaceId, key) =>
@@ -181,3 +194,8 @@ export const useNeoBrainStore = create<NeoBrainStore>()(
     },
   ),
 );
+
+// Another tab of the same browser wrote the store (an approval, a dismissal,
+// a chat learning): without this, this tab's older copy overwrote it on its
+// next write, and an approved correction came back to the review queue.
+reloadOnOtherTabWrite(STORAGE_KEY, useNeoBrainStore);
