@@ -705,6 +705,31 @@ describe("a tool that stops answering", () => {
     });
     expect(net.deleteConversation).toHaveBeenCalledWith("new-1");
   });
+
+  it("starts the new chat in a folder of its own, not the one the failed start made", async () => {
+    breakAcme();
+    const failedId = "bfc8ddc0-14e1-47ff-bd68-a206b26bb185";
+    const start = (workingDir: string): Record<string, unknown> => ({
+      conversation_id: failedId,
+      workspace: { kind: "LocalWorkspace", working_dir: workingDir },
+      agent_settings: { mcp_config: { acme: {}, good: {} } },
+    });
+    const defaultFolder = start(
+      "/home/u/workspace/project/bfc8ddc014e147ffbd68a206b26bb185",
+    );
+    const chosenFolder = start("/home/u/code/my-app");
+
+    expect(await dropBrokenTools(defaultFolder, failure)).toBe(true);
+    expect(await dropBrokenTools(chosenFolder, failure)).toBe(true);
+
+    const next = (defaultFolder.conversation_id as string).replace(/-/g, "");
+    expect(defaultFolder.workspace).toMatchObject({
+      working_dir: `/home/u/workspace/project/${next}`,
+    });
+    expect(chosenFolder.workspace).toMatchObject({
+      working_dir: "/home/u/code/my-app",
+    });
+  });
 });
 
 describe("setting itself up", () => {

@@ -66,6 +66,21 @@ async function startUnderNewId(
   const id = uuidv4();
   // The caller sends this same object again.
   Object.assign(payload, { conversation_id: id });
+  // A chat without a chosen folder works in a folder named after its id, and
+  // the failed start already made that folder (a git worktree of it, too):
+  // starting there again failed with a 500 of its own, so the new chat gets
+  // the folder of its new id. A folder the user chose is kept as it is.
+  const workspace = payload.workspace as { working_dir?: unknown } | undefined;
+  const oldHex = failedId.replace(/-/g, "");
+  if (
+    workspace &&
+    typeof workspace.working_dir === "string" &&
+    workspace.working_dir.replace(/\/+$/, "").endsWith(`/${oldHex}`)
+  ) {
+    workspace.working_dir = `${workspace.working_dir
+      .replace(/\/+$/, "")
+      .slice(0, -oldHex.length)}${id.replace(/-/g, "")}`;
+  }
   if (Array.isArray(context?.registered_marketplaces)) {
     context.registered_marketplaces = context.registered_marketplaces.map(
       (entry: Record<string, unknown>) =>
