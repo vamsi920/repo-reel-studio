@@ -8,6 +8,7 @@ interface QueryResult {
 const state = vi.hoisted(() => ({
   result: { data: null, error: null } as QueryResult,
   throwOnQuery: null as Error | null,
+  upsertCalls: [] as unknown[][],
 }));
 
 vi.mock("#/lib/data-platform/client", () => {
@@ -24,7 +25,10 @@ vi.mock("#/lib/data-platform/client", () => {
         ? Promise.reject(state.throwOnQuery)
         : Promise.resolve(state.result);
     obj.maybeSingle = settle;
-    obj.upsert = settle;
+    obj.upsert = (...args: unknown[]) => {
+      state.upsertCalls.push(args);
+      return settle();
+    };
     return obj;
   }
 
@@ -48,6 +52,7 @@ describe("codegraphPersistenceRepository", () => {
   beforeEach(() => {
     state.result = { data: null, error: null };
     state.throwOnQuery = null;
+    state.upsertCalls = [];
     errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
@@ -133,6 +138,17 @@ describe("codegraphPersistenceRepository", () => {
       expect(errorSpy).toHaveBeenCalledWith(
         "[codegraph-persistence] codegraph_snapshots upsert failed",
         FETCH_FAILURE,
+      );
+    });
+
+    it("leaves an existing row for the same commit alone instead of updating it", async () => {
+      // The table has an insert policy and no update policy, so updating the
+      // row a previous analysis of this commit wrote was refused (42501) on
+      // every Re-analyze. The row points at the same Storage path either way.
+      await codegraphPersistenceRepository.saveSnapshot(INPUT);
+
+      expect(state.upsertCalls[0][1]).toEqual(
+        expect.objectContaining({ ignoreDuplicates: true }),
       );
     });
 

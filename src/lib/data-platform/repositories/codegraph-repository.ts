@@ -65,7 +65,14 @@ class SupabaseCodegraphPersistenceRepository implements CodegraphPersistenceRepo
           analyzer_version: input.analyzerVersion,
           output_path: input.outputPath,
         },
-        { onConflict: "workspace_id,repository_id,commit_sha" },
+        // Insert or skip: RLS allows inserts but not updates on this table,
+        // so updating the row an earlier analysis of the same commit wrote
+        // failed with 42501 on every Re-analyze. That row already points at
+        // the same Storage path (it is derived from these three columns).
+        {
+          onConflict: "workspace_id,repository_id,commit_sha",
+          ignoreDuplicates: true,
+        },
       );
       if (error) logFailure("codegraph_snapshots upsert", error);
     } catch (error) {
