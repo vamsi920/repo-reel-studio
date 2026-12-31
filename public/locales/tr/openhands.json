@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Çalışma alanı aç ve oluştur",
   "CODEGRAPH$OPENING_WORKSPACE": "Bu depo için çalışma alanı açılıyor…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Çalışma alanı açıldı ancak henüz bu sayfaya ulaşmadı. Sayfayı yenileyin veya tekrar deneyin.",
-  "CODEGRAPH$REBUILD_FAILED": "Yeniden analiz başarısız oldu, bu yüzden bu hâlâ önceki grafik."
+  "CODEGRAPH$REBUILD_FAILED": "Yeniden analiz başarısız oldu, bu yüzden bu hâlâ önceki grafik.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "Bir araç yanıt vermiyor",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} yanıt vermiyor, bu yüzden bu sohbet mesaj alamıyor. MCP sunucuları sayfasında düzeltin, ardından mesajınızda Yeniden dene'ye basın. Hâlâ başarısız olursa yeni bir sohbet başlatın: yeni sohbetler yanıt vermeyen araçları dışarıda bırakır.",
+  "ERROR$TOOL_OPEN_MCP": "MCP sunucularını aç",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "Ajan bu mesajı alamadı."
 }

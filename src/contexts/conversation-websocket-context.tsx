@@ -35,6 +35,7 @@ import {
   isExecuteBashActionEvent,
   isExecuteBashObservationEvent,
   isDisplayableErrorEvent,
+  isServerErrorEvent,
   isPlanningFileEditorObservationEvent,
   isBrowserObservationEvent,
   isBrowserNavigateActionEvent,
@@ -68,6 +69,7 @@ import {
   replayMissedBotCommands,
 } from "#/services/bot-control";
 import { dispatchAfterMissedCalls } from "#/services/studio-live-dispatch";
+import { TOOL_UNAVAILABLE_CODE } from "#/utils/acp-error-codes";
 import { createWorkspaceRunner } from "#/lib/modernization/replay-harness";
 import { ConversationStateUpdateEventStats } from "#/types/agent-server/core/events/conversation-state-event";
 import type {
@@ -217,6 +219,57 @@ function extractMessageEventText(
     )
     .map((part) => part.text)
     .join("");
+}
+
+/** Loaded on demand: only a refused message needs it. */
+async function blockingTools(
+  conversationId: string,
+  error?: unknown,
+): Promise<string[]> {
+  const { findToolsBlockingChat, isServerFailure } =
+    await import("#/services/chat-tool-diagnosis");
+  if (error !== undefined && !isServerFailure(error)) return [];
+  return findToolsBlockingChat(conversationId).catch(() => []);
+}
+
+/** Banner naming the tools that keep a chat from taking messages. */
+function showToolUnavailable(names: readonly string[]) {
+  useErrorMessageStore.getState().setErrorMessage(
+    i18n.t(I18nKey.ERROR$TOOL_UNAVAILABLE_DETAIL, {
+      names: names.join(", "),
+    }),
+    "conversation",
+    TOOL_UNAVAILABLE_CODE,
+  );
+}
+
+/**
+ * The agent-server answers a socket message it could not take with a
+ * ServerErrorEvent, for example when a tool of the chat does not respond
+ * after a restart. The message was not delivered: fail it now (Retry, text
+ * back in reach) instead of leaving it on "Sending…", and when a tool is the
+ * reason, say which and where to fix it instead of the tool library's bare
+ * "Connection closed".
+ *
+ * @spec NB-022 — A broken tool never blocks a chat
+ */
+function explainRefusedMessage(
+  conversationId: string,
+  eventId: string | undefined,
+  raisedErrorIdRef: React.MutableRefObject<string | null>,
+) {
+  useOptimisticUserMessageStore
+    .getState()
+    .failSendingMessages(
+      conversationId,
+      i18n.t(I18nKey.CHAT_INTERFACE$MESSAGE_REFUSED),
+    );
+  void blockingTools(conversationId).then((names) => {
+    // A newer error (or a recovery) owns the banner now.
+    if (names.length === 0 || raisedErrorIdRef.current !== (eventId ?? null))
+      return;
+    showToolUnavailable(names);
+  });
 }
 
 export function ConversationWebSocketProvider({
@@ -589,6 +642,7 @@ export function ConversationWebSocketProvider({
           consumeMatchingPendingMessage(
             conversationId,
             extractMessageEventText(event),
+            { exactOnly: true },
           );
         }
       }
@@ -788,6 +842,9 @@ export function ConversationWebSocketProvider({
             });
             raisedErrorIdRef.current = errorEvent.id ?? null;
             setErrorMessage(errorEvent.detail, "conversation", errorEvent.code);
+            if (conversationId && isServerErrorEvent(event)) {
+              explainRefusedMessage(conversationId, event.id, raisedErrorIdRef);
+            }
             if (conversationId) {
               // Model routing: every LLM error feeds the profile's health
               // circuit; in Auto mode it also fails over to a healthy profile
@@ -1472,6 +1529,11 @@ export function ConversationWebSocketProvider({
               ? error.message
               : "Failed to queue message for delivery";
           setErrorMessage(errorMessage);
+          // Same refusal as on the socket (a tool of the chat does not
+          // answer), arriving as a 500 because the socket was not open yet.
+          void blockingTools(conversationId, error).then((names) => {
+            if (names.length > 0) showToolUnavailable(names);
+          });
           throw error;
         }
       }

@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Open a workspace and build",
   "CODEGRAPH$OPENING_WORKSPACE": "Opening a workspace for this repository…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "The workspace opened but has not reached this page yet. Reload the page, or try again.",
-  "CODEGRAPH$REBUILD_FAILED": "Re-analyze failed, so this is still the previous graph."
+  "CODEGRAPH$REBUILD_FAILED": "Re-analyze failed, so this is still the previous graph.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "A tool is not responding",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} is not responding, so this chat cannot take messages. Fix it on the MCP servers page, then press Retry on your message. If it still fails, start a new chat: new chats leave out tools that do not respond.",
+  "ERROR$TOOL_OPEN_MCP": "Open MCP servers",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "The agent could not take this message."
 }

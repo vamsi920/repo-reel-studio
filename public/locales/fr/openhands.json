@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Ouvrir un espace de travail et créer",
   "CODEGRAPH$OPENING_WORKSPACE": "Ouverture d'un espace de travail pour ce dépôt…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "L'espace de travail est ouvert mais n'a pas encore atteint cette page. Rechargez la page ou réessayez.",
-  "CODEGRAPH$REBUILD_FAILED": "La nouvelle analyse a échoué ; ceci est toujours le graphe précédent."
+  "CODEGRAPH$REBUILD_FAILED": "La nouvelle analyse a échoué ; ceci est toujours le graphe précédent.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "Un outil ne répond pas",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} ne répond pas, ce chat ne peut donc pas recevoir de messages. Corrigez-le sur la page des serveurs MCP, puis appuyez sur Réessayer sur votre message. Si cela échoue encore, démarrez un nouveau chat : les nouveaux chats laissent de côté les outils qui ne répondent pas.",
+  "ERROR$TOOL_OPEN_MCP": "Ouvrir les serveurs MCP",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "L'agent n'a pas pu recevoir ce message."
 }

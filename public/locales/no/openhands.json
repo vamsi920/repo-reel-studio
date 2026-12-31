@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Åpne et arbeidsområde og bygg",
   "CODEGRAPH$OPENING_WORKSPACE": "Åpner et arbeidsområde for dette repositoriet…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Arbeidsområdet ble åpnet, men har ikke nådd denne siden ennå. Last inn siden på nytt, eller prøv igjen.",
-  "CODEGRAPH$REBUILD_FAILED": "Ny analyse mislyktes, så dette er fortsatt den forrige grafen."
+  "CODEGRAPH$REBUILD_FAILED": "Ny analyse mislyktes, så dette er fortsatt den forrige grafen.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "Et verktøy svarer ikke",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} svarer ikke, så denne chatten kan ikke ta imot meldinger. Fiks det på siden for MCP-servere, og trykk deretter Prøv igjen på meldingen. Hvis det fortsatt feiler, start en ny chat: nye chatter utelater verktøy som ikke svarer.",
+  "ERROR$TOOL_OPEN_MCP": "Åpne MCP-servere",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "Agenten kunne ikke ta imot denne meldingen."
 }

@@ -7,11 +7,20 @@ import { I18nKey } from "#/i18n/declaration";
  */
 export const ACP_AUTH_REQUIRED_CODE = "ACPAuthRequired";
 const LLM_AUTH_ERROR_CODE = "LLMAuthenticationError";
+/**
+ * Set by the page (not the SDK) when the agent-server refused a chat message
+ * because one of the chat's MCP tools does not answer.
+ */
+export const TOOL_UNAVAILABLE_CODE = "NeoToolUnavailable";
+/** The MCP library's own error, sent as is when a tool's connection failed. */
+const MCP_ERROR_CODE = "McpError";
 
 /** Where the user can replace the credential that was refused. */
 const AUTH_RECOVERY_PATHS: Record<string, string> = {
   [ACP_AUTH_REQUIRED_CODE]: "/settings/agents",
   [LLM_AUTH_ERROR_CODE]: "/settings/llm",
+  [TOOL_UNAVAILABLE_CODE]: "/mcp",
+  [MCP_ERROR_CODE]: "/mcp",
 };
 
 const ACP_ERROR_HEADER_KEYS: Record<string, I18nKey> = {
@@ -32,6 +41,8 @@ const ACP_ERROR_HEADER_KEYS: Record<string, I18nKey> = {
   LLMServiceUnavailableError: I18nKey.ERROR$LLM_UNAVAILABLE_TITLE,
   LLMTimeoutError: I18nKey.ERROR$LLM_UNAVAILABLE_TITLE,
   [LLM_AUTH_ERROR_CODE]: I18nKey.ERROR$LLM_KEY_REFUSED_TITLE,
+  [TOOL_UNAVAILABLE_CODE]: I18nKey.ERROR$TOOL_UNAVAILABLE_TITLE,
+  [MCP_ERROR_CODE]: I18nKey.ERROR$TOOL_UNAVAILABLE_TITLE,
   LLMBadRequestError: I18nKey.CHAT_INTERFACE$AGENT_ERROR_MESSAGE,
   LLMContextWindowExceedError: I18nKey.CHAT_INTERFACE$AGENT_ERROR_MESSAGE,
 };
@@ -51,4 +62,13 @@ export function isLlmAuthErrorCode(code?: string | null): boolean {
 export function getAuthRecoveryPath(code?: string | null): string | null {
   if (!code) return null;
   return AUTH_RECOVERY_PATHS[code] ?? null;
+}
+
+/** Label of the button that opens the page fixing the failure. */
+export function getRecoveryLabelKey(code?: string | null): I18nKey {
+  if (code === TOOL_UNAVAILABLE_CODE || code === MCP_ERROR_CODE)
+    return I18nKey.ERROR$TOOL_OPEN_MCP;
+  return isLlmAuthErrorCode(code)
+    ? I18nKey.ERROR$LLM_OPEN_PROFILES
+    : I18nKey.ERROR$ACP_UPDATE_CREDENTIALS;
 }

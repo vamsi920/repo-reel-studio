@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Obre un espai de treball i crea",
   "CODEGRAPH$OPENING_WORKSPACE": "S'està obrint un espai de treball per a aquest repositori…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "L'espai de treball s'ha obert però encara no ha arribat a aquesta pàgina. Torna a carregar la pàgina o torna-ho a provar.",
-  "CODEGRAPH$REBUILD_FAILED": "La nova anàlisi ha fallat, així que aquest encara és el graf anterior."
+  "CODEGRAPH$REBUILD_FAILED": "La nova anàlisi ha fallat, així que aquest encara és el graf anterior.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "Una eina no respon",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} no respon, així que aquest xat no pot rebre missatges. Arregla-ho a la pàgina de servidors MCP i després prem Torna-ho a provar al teu missatge. Si encara falla, comença un xat nou: els xats nous deixen fora les eines que no responen.",
+  "ERROR$TOOL_OPEN_MCP": "Obre els servidors MCP",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "L'agent no ha pogut rebre aquest missatge."
 }

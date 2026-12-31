@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "打开工作区并构建",
   "CODEGRAPH$OPENING_WORKSPACE": "正在为此仓库打开工作区…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "工作区已打开,但尚未连接到此页面。请刷新页面或重试。",
-  "CODEGRAPH$REBUILD_FAILED": "重新分析失败,这里仍是之前的图。"
+  "CODEGRAPH$REBUILD_FAILED": "重新分析失败,这里仍是之前的图。",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "有一个工具没有响应",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} 没有响应，因此此聊天无法接收消息。请在 MCP 服务器页面修复它，然后在你的消息上点击“重试”。如果仍然失败，请新建聊天：新聊天会跳过没有响应的工具。",
+  "ERROR$TOOL_OPEN_MCP": "打开 MCP 服务器",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "代理无法接收这条消息。"
 }

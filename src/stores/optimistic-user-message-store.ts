@@ -77,6 +77,13 @@ interface OptimisticUserMessageActions {
   enqueuePendingMessage: (payload: EnqueuePendingMessagePayload) => string;
   /** Mark a pending message as failed (the API rejected it). */
   markPendingMessageError: (id: string, errorMessage?: string) => void;
+  /**
+   * The server answered a message on the socket with a ServerErrorEvent: it
+   * did not take it. Every message of that conversation still "sending" is
+   * failed at once (with Retry) instead of waiting for the watchdog, which
+   * keeps waiting while the agent looks busy.
+   */
+  failSendingMessages: (conversationId: string, errorMessage?: string) => void;
   /** Mark a pending message as sending again (used when retrying). */
   markPendingMessageSending: (id: string) => void;
   /**
@@ -102,6 +109,14 @@ interface OptimisticUserMessageActions {
   consumeMatchingPendingMessage: (
     conversationId: string,
     content: string,
+    options?: {
+      /**
+       * Never fall back to the oldest entry. For echoes read back from
+       * history: those are older messages, and the fallback let one of them
+       * clear a message just sent (then refused) without a word.
+       */
+      exactOnly?: boolean;
+    },
   ) => PendingUserMessage | null;
   /** Wipe all queued messages (e.g., when changing conversations). */
   clearPendingMessages: () => void;
@@ -228,6 +243,27 @@ export const useOptimisticUserMessageStore = create<OptimisticUserMessageStore>(
         ),
       })),
 
+    failSendingMessages: (conversationId, errorMessage) => {
+      const failed = useOptimisticUserMessageStore
+        .getState()
+        .pendingMessages.filter(
+          (message) =>
+            message.status === "sending" &&
+            message.conversationId === conversationId,
+        );
+      failed.forEach((message) => clearWatchdog(message.id));
+      if (failed.length === 0) return;
+      const ids = new Set(failed.map((message) => message.id));
+      set((state) => ({
+        pendingMessages: state.pendingMessages.map((message) =>
+          ids.has(message.id)
+            ? // Refused, so not delivered: a later echo must not count it.
+              { ...message, status: "error", errorMessage, dispatched: false }
+            : message,
+        ),
+      }));
+    },
+
     // A retry is a fresh send, so it gets a fresh watchdog: without one, a
     // retry whose echo never arrives would sit on "Sending…" forever because
     // the only timer ever scheduled was the first send's.
@@ -263,7 +299,7 @@ export const useOptimisticUserMessageStore = create<OptimisticUserMessageStore>(
       }));
     },
 
-    consumeMatchingPendingMessage: (conversationId, content) => {
+    consumeMatchingPendingMessage: (conversationId, content, options) => {
       // Single atomic `set` so the find + filter can't observe an interleaved
       // mutation from another action. We prefer an exact content match (this
       // is what makes out-of-order echoes safe: an echo of "world" will pop
@@ -295,7 +331,10 @@ export const useOptimisticUserMessageStore = create<OptimisticUserMessageStore>(
             m.conversationId === conversationId &&
             m.content === content,
         );
-        const target = exact ?? lateDelivered ?? sending[0];
+        const target =
+          exact ??
+          lateDelivered ??
+          (options?.exactOnly ? undefined : sending[0]);
         if (!target) return state;
         consumed = target.m;
         return {

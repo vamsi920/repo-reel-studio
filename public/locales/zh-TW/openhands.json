@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "開啟工作區並建立",
   "CODEGRAPH$OPENING_WORKSPACE": "正在為此儲存庫開啟工作區…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "工作區已開啟,但尚未連接到此頁面。請重新載入頁面或再試一次。",
-  "CODEGRAPH$REBUILD_FAILED": "重新分析失敗,這裡仍是先前的圖。"
+  "CODEGRAPH$REBUILD_FAILED": "重新分析失敗,這裡仍是先前的圖。",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "有一個工具沒有回應",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} 沒有回應，因此此聊天無法接收訊息。請在 MCP 伺服器頁面修復它，然後在你的訊息上按「重試」。如果仍然失敗，請開始新的聊天：新聊天會略過沒有回應的工具。",
+  "ERROR$TOOL_OPEN_MCP": "開啟 MCP 伺服器",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "代理無法接收這則訊息。"
 }

@@ -3,6 +3,7 @@ import { I18nKey } from "#/i18n/declaration";
 import {
   getAcpErrorHeaderKey,
   getAuthRecoveryPath,
+  getRecoveryLabelKey,
 } from "#/utils/acp-error-codes";
 
 describe("acp-error-codes", () => {
@@ -57,5 +58,14 @@ describe("acp-error-codes", () => {
     expect(getAcpErrorHeaderKey(undefined)).toBeNull();
     expect(getAcpErrorHeaderKey("")).toBeNull();
     expect(getAcpErrorHeaderKey("RequestError")).toBeNull();
+  });
+  it("sends a tool that does not answer to the MCP page", () => {
+    for (const code of ["NeoToolUnavailable", "McpError"]) {
+      expect(getAcpErrorHeaderKey(code)).toBe(
+        I18nKey.ERROR$TOOL_UNAVAILABLE_TITLE,
+      );
+      expect(getAuthRecoveryPath(code)).toBe("/mcp");
+      expect(getRecoveryLabelKey(code)).toBe(I18nKey.ERROR$TOOL_OPEN_MCP);
+    }
   });
 });

@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "ワークスペースを開いて作成",
   "CODEGRAPH$OPENING_WORKSPACE": "このリポジトリのワークスペースを開いています…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "ワークスペースは開きましたが、まだこのページに接続されていません。ページを再読み込みするか、もう一度お試しください。",
-  "CODEGRAPH$REBUILD_FAILED": "再分析に失敗したため、これは以前のグラフのままです。"
+  "CODEGRAPH$REBUILD_FAILED": "再分析に失敗したため、これは以前のグラフのままです。",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "ツールが応答していません",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} が応答しないため、このチャットはメッセージを受け付けられません。MCP サーバーのページで修正してから、メッセージの「再試行」を押してください。それでも失敗する場合は新しいチャットを始めてください。新しいチャットでは応答しないツールは使われません。",
+  "ERROR$TOOL_OPEN_MCP": "MCP サーバーを開く",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "エージェントはこのメッセージを受け付けられませんでした。"
 }

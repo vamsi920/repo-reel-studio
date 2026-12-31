@@ -9,7 +9,10 @@ import {
 } from "#/contexts/conversation-websocket-context";
 import { useEventStore } from "#/stores/use-event-store";
 import useMetricsStore from "#/stores/metrics-store";
-import { useOptimisticUserMessageStore } from "#/stores/optimistic-user-message-store";
+import {
+  setPendingConversationBusy,
+  useOptimisticUserMessageStore,
+} from "#/stores/optimistic-user-message-store";
 import { useBotsStore } from "#/stores/bots-store";
 import { useBrowserStore } from "#/stores/browser-store";
 import AgentServerConversationService from "#/api/conversation-service/agent-server-conversation-service.api";
@@ -61,6 +64,13 @@ vi.mock("#/hooks/use-websocket", () => ({
     }
     return { socket: wsCapture.socket, reconnect: vi.fn() };
   }),
+}));
+const toolDiagnosis = vi.hoisted(() => ({
+  blocking: [] as string[],
+}));
+vi.mock("#/services/chat-tool-diagnosis", () => ({
+  findToolsBlockingChat: vi.fn(async () => toolDiagnosis.blocking),
+  isServerFailure: () => true,
 }));
 vi.mock("#/hooks/query/use-user-conversation", () => ({
   useUserConversation: vi.fn(),
@@ -713,6 +723,71 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
       expect(useErrorMessageStore.getState().errorMessage).toBeNull();
     });
 
+    // @spec NB-022 — A broken tool never blocks a chat
+    describe("a message the server refused", () => {
+      const refusal = (id: string) => ({
+        id,
+        timestamp: new Date().toISOString(),
+        source: "environment",
+        kind: "ServerErrorEvent",
+        code: "McpError",
+        detail: "Connection closed",
+      });
+
+      const sendWhileBusy = () => {
+        const store = useOptimisticUserMessageStore.getState();
+        const id = store.enqueuePendingMessage({
+          conversationId: "conv-reconnect",
+          text: "Now echo two",
+        });
+        store.markPendingMessageDispatched(id);
+        setPendingConversationBusy("conv-reconnect", true);
+        return id;
+      };
+
+      afterEach(() => {
+        toolDiagnosis.blocking = [];
+        setPendingConversationBusy("conv-reconnect", false);
+      });
+
+      it("offers Retry at once and names the tool that keeps the chat from taking it", async () => {
+        toolDiagnosis.blocking = ["bf_echo_srv"];
+        await renderCaptured();
+        const id = sendWhileBusy();
+
+        deliver(refusal("server-error-1"));
+
+        const pending = useOptimisticUserMessageStore
+          .getState()
+          .pendingMessages.find((message) => message.id === id);
+        expect(pending?.status).toBe("error");
+        await waitFor(() =>
+          expect(useErrorMessageStore.getState().errorCode).toBe(
+            "NeoToolUnavailable",
+          ),
+        );
+        expect(useErrorMessageStore.getState().errorMessage).toBe(
+          "ERROR$TOOL_UNAVAILABLE_DETAIL",
+        );
+      });
+
+      it("keeps the server's own words when no tool is at fault", async () => {
+        await renderCaptured();
+        sendWhileBusy();
+
+        deliver(refusal("server-error-2"));
+
+        await waitFor(() =>
+          expect(
+            useOptimisticUserMessageStore.getState().pendingMessages[0]?.status,
+          ).toBe("error"),
+        );
+        expect(useErrorMessageStore.getState().errorMessage).toBe(
+          "Connection closed",
+        );
+      });
+    });
+
     it("does not re-raise a dismissed error banner when the error event is replayed", async () => {
       await renderCaptured();
 
@@ -1224,6 +1299,35 @@ describe("ConversationWebSocketProvider — conversation-scoped event store", ()
         [],
       ),
     );
+  });
+
+  it("keeps a message sent while history loads when the history holds only older messages", async () => {
+    // Arrange: the user sends right after a reload, before history arrives.
+    useOptimisticUserMessageStore.setState({
+      pendingMessages: [
+        {
+          id: "pending-new",
+          conversationId: "conv-a",
+          text: "Echo again.",
+          content: "Echo again.",
+          status: "sending",
+          imageUrls: [],
+          fileUrls: [],
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+
+    // Act: history arrives with an older, different user message.
+    renderProvider("conv-a");
+    await waitFor(() => expect(eventIds()).toEqual(["user-msg-conv-a"]));
+
+    // Assert: the new message is still there (so a refusal can offer Retry).
+    expect(
+      useOptimisticUserMessageStore
+        .getState()
+        .pendingMessages.map((message) => message.id),
+    ).toEqual(["pending-new"]);
   });
 });
 

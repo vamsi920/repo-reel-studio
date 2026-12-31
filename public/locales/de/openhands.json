@@ -5205,5 +5205,9 @@
   "CODEGRAPH$OPEN_WORKSPACE": "Arbeitsbereich öffnen und erstellen",
   "CODEGRAPH$OPENING_WORKSPACE": "Arbeitsbereich für dieses Repository wird geöffnet…",
   "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Der Arbeitsbereich wurde geöffnet, ist aber noch nicht auf dieser Seite angekommen. Lade die Seite neu oder versuche es erneut.",
-  "CODEGRAPH$REBUILD_FAILED": "Die neue Analyse ist fehlgeschlagen, daher ist dies noch der vorherige Graph."
+  "CODEGRAPH$REBUILD_FAILED": "Die neue Analyse ist fehlgeschlagen, daher ist dies noch der vorherige Graph.",
+  "ERROR$TOOL_UNAVAILABLE_TITLE": "Ein Tool antwortet nicht",
+  "ERROR$TOOL_UNAVAILABLE_DETAIL": "{{names}} antwortet nicht, daher kann dieser Chat keine Nachrichten annehmen. Beheben Sie das auf der Seite MCP-Server und klicken Sie dann bei Ihrer Nachricht auf Erneut versuchen. Wenn es weiter fehlschlägt, starten Sie einen neuen Chat: Neue Chats lassen Tools weg, die nicht antworten.",
+  "ERROR$TOOL_OPEN_MCP": "MCP-Server öffnen",
+  "CHAT_INTERFACE$MESSAGE_REFUSED": "Der Agent konnte diese Nachricht nicht annehmen."
 }
