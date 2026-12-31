@@ -241,13 +241,13 @@ function classifyCorrection(sentence: string): Classified | null {
   // "No, always use pnpm" is still the user's own instruction.
   const instruction = classifyInstruction(rest, false);
   if (instruction) return instruction;
-  if (
-    !/\b(?:is|are|was|were|lives|live|uses|use|goes|should|must|runs|belongs|means|comes|points|needs)\b/i.test(
-      rest,
-    )
-  ) {
-    return null;
-  }
+  // A claim about something needs a subject before its verb ("helper files
+  // belong in lib"); a verb up front is a one-off request ("no, run it again").
+  // Plural forms too: only "belongs" was recognised, so "files belong" was lost.
+  const claim = rest.match(
+    /\b(?:is|are|was|were|lives?|uses?|goes|go|should|must|runs?|belongs?|means?|comes?|points?|needs?|sits?)\b/i,
+  );
+  if (!claim?.index) return null;
   return {
     layer: "fact",
     subject: `fact:${subjectSlug(rest)}`,

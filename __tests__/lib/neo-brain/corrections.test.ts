@@ -73,6 +73,25 @@ describe("extractLearnings routes each correction to one layer", () => {
     ]);
   });
 
+  // Seen live 2026-12-31: "No, helper files belong in the lib folder" was
+  // dropped because only the singular verb ("belongs") was recognised.
+  it.each([
+    "No, helper files belong in the lib folder.",
+    "No, the migrations go in db/migrations.",
+    "Actually, the scripts run from the repository root.",
+  ])("holds a correction with a plural subject for review: %j", (message) => {
+    expect(learn(message)).toEqual([
+      expect.objectContaining({ layer: "fact", needsReview: true }),
+    ]);
+  });
+
+  it.each(["No, run it again.", "Actually, go back to the first version."])(
+    "does not keep a one-off request after 'no,' as a fact: %j",
+    (message) => {
+      expect(learn(message)).toEqual([]);
+    },
+  );
+
   it("treats an instruction after 'no,' as the user's own rule", () => {
     expect(learn("No, always use pnpm instead of npm here.")).toEqual([
       {
