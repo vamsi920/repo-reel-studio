@@ -582,7 +582,7 @@ describe("runAnalysis", () => {
       if (command.startsWith("node --version")) {
         return { exit_code: 0, stdout: "v20.11.0\n" };
       }
-      if (command.includes("&& node ")) {
+      if (command.includes(" --repo ")) {
         return {
           exit_code: analyzeExitCode,
           stdout: analyzeStdout,
@@ -732,7 +732,7 @@ describe("runAnalysis", () => {
       if (command.startsWith("node --version")) {
         return { exit_code: 0, stdout: "v20.11.0\n" };
       }
-      if (command.includes("&& node ")) {
+      if (command.includes(" --repo ")) {
         return {
           exit_code: 0,
           stdout: '{"__codegraph":"ready","subsystemCount":1}',
@@ -788,7 +788,7 @@ describe("runAnalysis", () => {
       if (command.startsWith("node --version")) {
         return { exit_code: 0, stdout: "v20.11.0\n" };
       }
-      if (command.includes("&& node ")) {
+      if (command.includes(" --repo ")) {
         return {
           exit_code: 0,
           stdout: '{"__codegraph":"ready","subsystemCount":1}',

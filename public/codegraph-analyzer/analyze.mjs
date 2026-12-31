@@ -20910,6 +20910,20 @@ function extractImportSpecifiers(importClause) {
   }
   return specifiers;
 }
+function requireSource(node) {
+  if (node.type !== "call_expression") return null;
+  const callee = node.childForFieldName("function");
+  if (!callee || callee.type !== "identifier" || callee.text !== "require") {
+    return null;
+  }
+  const args = node.childForFieldName("arguments");
+  if (!args) return null;
+  const parts = args.children.filter(
+    (c) => c.type !== "(" && c.type !== ")" && c.type !== ","
+  );
+  if (parts.length !== 1 || parts[0].type !== "string") return null;
+  return getStringValue(parts[0]);
+}
 var TypeScriptExtractor = class {
   languageIds = ["typescript", "javascript"];
   extractStructure(rootNode) {
@@ -20991,7 +21005,20 @@ var TypeScriptExtractor = class {
       case "lexical_declaration":
       case "variable_declaration":
         this.extractVariableDeclarations(node, functions);
+        this.extractRequireDeclarations(node, imports);
         break;
+      case "expression_statement": {
+        const expression = node.child(0);
+        const source = expression ? requireSource(expression) : null;
+        if (source !== null) {
+          imports.push({
+            source,
+            specifiers: [],
+            lineNumber: node.startPosition.row + 1
+          });
+        }
+        break;
+      }
       case "import_statement":
         this.extractImport(node, imports);
         break;
@@ -21086,6 +21113,41 @@ var TypeScriptExtractor = class {
           returnType
         });
       }
+    }
+  }
+  /**
+   * CommonJS: `const x = require("./x")` and `const { a, b } = require("x")`
+   * are imports too. Without this a plain Node.js file (no ES `import`, only
+   * anonymous callbacks) looked empty and was dropped from the graph.
+   */
+  extractRequireDeclarations(node, imports) {
+    for (let j = 0; j < node.childCount; j++) {
+      const child = node.child(j);
+      if (!child || child.type !== "variable_declarator") continue;
+      const valueNode = child.childForFieldName("value");
+      const source = valueNode ? requireSource(valueNode) : null;
+      if (source === null) continue;
+      const nameNode = child.childForFieldName("name");
+      const specifiers = [];
+      if (nameNode?.type === "identifier") {
+        specifiers.push(nameNode.text);
+      } else if (nameNode?.type === "object_pattern") {
+        for (let k = 0; k < nameNode.childCount; k++) {
+          const part = nameNode.child(k);
+          if (!part) continue;
+          if (part.type === "shorthand_property_identifier_pattern") {
+            specifiers.push(part.text);
+          } else if (part.type === "pair_pattern") {
+            const key = part.childForFieldName("key");
+            if (key) specifiers.push(key.text);
+          }
+        }
+      }
+      imports.push({
+        source,
+        specifiers,
+        lineNumber: node.startPosition.row + 1
+      });
     }
   }
   extractImport(node, imports) {
@@ -25901,7 +25963,7 @@ async function main() {
       continue;
     }
     const { structure, callGraph } = full;
-    if (structure.functions.length === 0 && structure.classes.length === 0 && structure.imports.length === 0) {
+    if (structure.functions.length === 0 && structure.classes.length === 0 && structure.imports.length === 0 && callGraph.length === 0 && content.trim() === "") {
       continue;
     }
     builder.addFileWithAnalysis(path, structure, {

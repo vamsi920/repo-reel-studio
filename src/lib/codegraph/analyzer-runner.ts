@@ -548,6 +548,65 @@ function makeHandle(
   };
 }
 
+export interface AnalyzerCommandOptions {
+  analyzerEntry: string;
+  repo: string;
+  out: string;
+  commitSha: string;
+  workspaceId: string;
+  repositoryId: string;
+  hints: string;
+  grammars: string;
+}
+
+/**
+ * The shell command that runs the analyzer for one commit.
+ *
+ * The graph is labelled with a commit, so it must describe that commit, not
+ * whatever the folder holds right now. Repository folders are shared between
+ * conversations (`repos/<owner>/<repo>`), and other jobs leave files there:
+ * a Neo ME run's untracked `new-app/` once replaced the whole graph of the
+ * repository while the header still said the original commit. When the folder
+ * is a git checkout that has the commit, the analyzer reads an exact copy of
+ * it (`git archive`, so untracked and edited files are left out) in a
+ * temporary folder named like the repository; otherwise (a plain folder, or a
+ * commit id git does not know) it reads the folder as before.
+ */
+export function buildAnalyzerCommand(options: AnalyzerCommandOptions): string {
+  const name =
+    options.repo.replace(/\/+$/, "").split("/").filter(Boolean).pop() ??
+    "repository";
+  const analyze = (repoPath: string) =>
+    [
+      `node ${quote(options.analyzerEntry)}`,
+      `--repo ${repoPath}`,
+      `--out ${quote(options.out)}`,
+      `--commit ${quote(options.commitSha)}`,
+      `--workspace ${quote(options.workspaceId)}`,
+      `--repository ${quote(options.repositoryId)}`,
+      `--hints ${quote(options.hints)}`,
+      `--grammars ${quote(options.grammars)}`,
+    ].join(" ");
+  const repo = quote(options.repo);
+  const commit = quote(`${options.commitSha}^{commit}`);
+  // Run in a subshell: `exit` must end this command only, never a shell the
+  // agent-server keeps around for other commands.
+  const script = [
+    `mkdir -p ${quote(options.out)} || exit 1;`,
+    `if git -C ${repo} cat-file -e ${commit} 2>/dev/null; then`,
+    `snap=$(mktemp -d) || exit 1;`,
+    `mkdir -p "$snap"/${quote(name)} &&`,
+    `git -C ${repo} archive --format=tar ${quote(options.commitSha)} | tar -x -C "$snap"/${quote(name)};`,
+    `rc=$?;`,
+    `if [ $rc -eq 0 ]; then ${analyze(`"$snap"/${quote(name)}`)}; rc=$?; fi;`,
+    `rm -rf "$snap";`,
+    `exit $rc;`,
+    `fi;`,
+    analyze(repo),
+  ].join(" ");
+  return `( ${script} )`;
+}
+
 export async function runAnalysis(
   options: RunAnalysisOptions,
 ): Promise<AnalysisHandle & { storageMirrored: boolean }> {
@@ -588,17 +647,16 @@ export async function runAnalysis(
   await workspace.uploadText(JSON.stringify(hints), hintsPath, "hints.json");
 
   const dir = outputDir(snapshot.localPath, snapshot.commitSha);
-  const command = [
-    `mkdir -p ${quote(dir)} &&`,
-    `node ${quote(`${analyzerDir}/${manifest.entry}`)}`,
-    `--repo ${quote(snapshot.localPath)}`,
-    `--out ${quote(dir)}`,
-    `--commit ${quote(snapshot.commitSha)}`,
-    `--workspace ${quote(workspaceId)}`,
-    `--repository ${quote(snapshot.repositoryId)}`,
-    `--hints ${quote(hintsPath)}`,
-    `--grammars ${quote(`${analyzerDir}/grammars`)}`,
-  ].join(" ");
+  const command = buildAnalyzerCommand({
+    analyzerEntry: `${analyzerDir}/${manifest.entry}`,
+    repo: snapshot.localPath,
+    out: dir,
+    commitSha: snapshot.commitSha,
+    workspaceId,
+    repositoryId: snapshot.repositoryId,
+    hints: hintsPath,
+    grammars: `${analyzerDir}/grammars`,
+  });
 
   const result = await workspace.executeCommand(
     command,

@@ -158,10 +158,17 @@ async function main(): Promise<void> {
     }
 
     const { structure, callGraph } = full;
+    // Only an empty file is noise. A script made of top-level calls
+    // (`app.listen(...)`, anonymous callbacks), a module loaded for its side
+    // effects or a file of type declarations has no function, class or
+    // import the parser counts, yet it is often the entry point of the
+    // program, and dropping it removed the only real file of a small repo.
     if (
       structure.functions.length === 0 &&
       structure.classes.length === 0 &&
-      structure.imports.length === 0
+      structure.imports.length === 0 &&
+      callGraph.length === 0 &&
+      content.trim() === ""
     ) {
       continue;
     }
