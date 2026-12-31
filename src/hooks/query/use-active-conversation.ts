@@ -46,6 +46,9 @@ export const useActiveConversation = () => {
     // the wake-up); or the title is still pending (it lands asynchronously
     // after conversation_url is already set, sometimes after the run ends).
     (query) => {
+      // A failed lookup is tried again soon: the chat page waits for a real
+      // answer before it decides the chat is missing.
+      if (query.state.status === "error") return 3000;
       const data = query.state.data;
       if (
         data &&

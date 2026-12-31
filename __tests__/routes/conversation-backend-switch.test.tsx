@@ -205,3 +205,43 @@ describe("conversation route — missing chat", () => {
     );
   });
 });
+
+describe("conversation route — lookup failed", () => {
+  // Seen live 2026-12-31: a chat running a 90 s command jumped by itself to
+  // "This chat ran in your other environment ... No saved messages yet"
+  // because a failed lookup was read as "this chat does not exist here".
+  it("stays on the chat and tries again when the lookup fails instead of calling it missing", async () => {
+    // Arrange — the first lookup fails (network or a busy server), the next works.
+    setActiveSelection({ backendId: localBackend.id });
+    archive.getArchivedConversation.mockClear();
+    archive.getArchivedConversation.mockResolvedValue({
+      conversation_id: CLOUD_CONVERSATION_ID,
+    });
+    archive.isConversationDeleted.mockReturnValue(false);
+    vi.mocked(
+      AgentServerConversationService.batchGetAppConversations,
+    ).mockRejectedValue(new Error("Network Error"));
+
+    // Act — the server cannot be reached for a while, then answers.
+    renderConversation();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1_000);
+    });
+    expect(archive.getArchivedConversation).not.toHaveBeenCalled();
+    expect(screen.getByTestId("path")).toHaveTextContent(
+      `/conversations/${CLOUD_CONVERSATION_ID}`,
+    );
+    vi.mocked(
+      AgentServerConversationService.batchGetAppConversations,
+    ).mockResolvedValue([makeConversation(CLOUD_CONVERSATION_ID)]);
+
+    // Assert — the chat opens once the server answers; it never left the route.
+    expect(
+      await screen.findByTestId("conversation-main", {}, { timeout: 8_000 }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("path")).toHaveTextContent(
+      `/conversations/${CLOUD_CONVERSATION_ID}`,
+    );
+    expect(archive.getArchivedConversation).not.toHaveBeenCalled();
+  }, 15_000);
+});

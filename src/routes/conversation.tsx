@@ -60,7 +60,11 @@ function AppContent() {
     mountedBackendId.current !== active.backend.id ||
     mountedOrgId.current !== active.orgId;
 
-  const { data: conversation, isFetched } = useActiveConversation();
+  const {
+    data: conversation,
+    isFetched,
+    isSuccess: lookupAnswered,
+  } = useActiveConversation();
   const { data: isAuthed } = useIsAuthed();
 
   // Workspace memory: learn from this conversation's grounded observations and
@@ -115,7 +119,11 @@ function AppContent() {
   }, [isTask, taskStatus, taskDetail, t, navigate, location.state]);
 
   React.useEffect(() => {
-    if (!isFetched || !isAuthed) return undefined;
+    // Only an answer from the server can say the chat is not here. A failed
+    // lookup (network blip, laptop waking up, a busy server) is retried by
+    // the query; reading it as "missing" sent a running chat to its archived
+    // copy or back to the list (seen live 2026-12-31).
+    if (!lookupAnswered || !isAuthed) return undefined;
     // The BackendSelector is in the middle of redirecting us away from
     // this route — don't toast/navigate based on a 404 that's just
     // "this id doesn't exist on the new backend".
@@ -155,7 +163,7 @@ function AppContent() {
     };
   }, [
     conversation,
-    isFetched,
+    lookupAnswered,
     isAuthed,
     navigate,
     t,
