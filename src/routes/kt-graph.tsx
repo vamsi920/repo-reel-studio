@@ -45,6 +45,13 @@ import {
 } from "#/lib/data-platform/repositories/repository-identity";
 import { codegraphPersistenceRepository } from "#/lib/data-platform/repositories/codegraph-repository";
 import { useKnowledgeRehydration } from "#/lib/knowledge/use-knowledge-rehydration";
+import { waitForWorkspaceReady } from "#/lib/knowledge/conversation-provisioning";
+import { useCreateConversation } from "#/hooks/mutation/use-create-conversation";
+
+/** How long to wait for a just-opened workspace to reach this page. */
+const SESSION_ATTACH_TIMEOUT_MS = 90_000;
+
+type SessionPhase = "idle" | "needed" | "opening" | "attaching";
 
 const MAX_SEARCH_RESULTS = 20;
 
@@ -97,6 +104,14 @@ function KtGraph() {
     : "";
   const state = useCodeGraphStore((s) => (key ? s.byKey[key] : undefined));
   const handle = useCodeGraphStore((s) => (key ? s.handles[key] : undefined));
+
+  // Building needs a live workspace with this repository checked out. When
+  // there is none (the docs were loaded from storage and their conversation
+  // is gone), the page offers to open one instead of a dead-end "failed"
+  // screen whose only button repeated the same error.
+  const { mutateAsync: createConversation } = useCreateConversation();
+  const [sessionPhase, setSessionPhase] = React.useState<SessionPhase>("idle");
+  const [sessionError, setSessionError] = React.useState<string | null>(null);
 
   const knowledgeLinks = React.useMemo(
     () =>
@@ -284,9 +299,10 @@ function KtGraph() {
           // gets the honest error then, if one is still missing.
           useCodeGraphStore.getState().reset(targetKey);
         } else {
-          useCodeGraphStore
-            .getState()
-            .setError(targetKey, t(I18nKey.CODEGRAPH$NEEDS_CONVERSATION));
+          useCodeGraphStore.getState().reset(targetKey);
+          setSessionPhase((phase) =>
+            phase === "opening" || phase === "attaching" ? phase : "needed",
+          );
         }
         settle();
         return;
@@ -372,7 +388,7 @@ function KtGraph() {
         // spinner and drop the orphaned retargeted attempt instead; the
         // failure is still recorded below via the activity feed.
         if (keepOnScreen) {
-          useCodeGraphStore.getState().endRebuild(key);
+          useCodeGraphStore.getState().endRebuild(key, reason);
           if (retargeted) useCodeGraphStore.getState().reset(targetKey);
         } else {
           useCodeGraphStore.getState().setError(targetKey, reason);
@@ -468,6 +484,50 @@ function KtGraph() {
     setColdLoadOrgError(false);
     setColdLoadRetryToken((token) => token + 1);
   }, []);
+
+  const hasLiveSession = Boolean(
+    snapshot?.localPath &&
+    knowledgeState?.conversationUrl &&
+    knowledgeState?.sessionApiKey,
+  );
+
+  const openWorkspace = React.useCallback(async () => {
+    if (!snapshot) return;
+    setSessionError(null);
+    setSessionPhase("opening");
+    try {
+      const created = await createConversation({
+        repository: {
+          name: `${snapshot.owner}/${snapshot.repo}`,
+          gitProvider: "github",
+          branch: snapshot.branch,
+        },
+        entryPoint: "kt_codegraph",
+      });
+      await waitForWorkspaceReady(created.conversation_id, created.task_id);
+      setSessionPhase("attaching");
+    } catch (error) {
+      setSessionError(error instanceof Error ? error.message : String(error));
+      setSessionPhase("needed");
+    }
+  }, [snapshot, createConversation]);
+
+  // Once the opened workspace reaches the docs entry (the Knowledge
+  // rehydration attaches it), build straight away: that is what the user
+  // asked for. If it never arrives, say so instead of spinning.
+  React.useEffect(() => {
+    if (sessionPhase !== "attaching") return undefined;
+    if (hasLiveSession) {
+      setSessionPhase("idle");
+      analyze(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setSessionError(t(I18nKey.CODEGRAPH$WORKSPACE_NOT_ATTACHED));
+      setSessionPhase("needed");
+    }, SESSION_ATTACH_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [sessionPhase, hasLiveSession, analyze, t]);
 
   // Returns whether the view actually ended up on `nodeId` -- callers that
   // chain further state off a successful drill (like search, below) need to
@@ -716,7 +776,46 @@ function KtGraph() {
         </div>
       ) : null}
 
-      {(!state || state.status === "idle") && !coldLoadOrgError ? (
+      {(!state || state.status === "idle") &&
+      !coldLoadOrgError &&
+      sessionPhase !== "idle" ? (
+        <div
+          data-testid="codegraph-needs-session"
+          role={sessionError ? "alert" : "status"}
+          className="flex flex-1 flex-col items-center justify-center gap-3 px-6"
+        >
+          <Network className="size-8 text-[var(--oh-muted)]" aria-hidden />
+          <p className="max-w-md text-center text-sm text-[var(--oh-foreground)]">
+            {t(I18nKey.CODEGRAPH$NEEDS_CONVERSATION)}
+          </p>
+          {sessionError ? (
+            <p className="max-w-xl text-center font-mono text-xs text-[var(--error-500)]">
+              {sessionError}
+            </p>
+          ) : null}
+          {sessionPhase === "needed" ? (
+            <button
+              type="button"
+              data-testid="codegraph-open-workspace"
+              onClick={() => {
+                void openWorkspace();
+              }}
+              className="rounded-md border border-[var(--primary-500)] bg-[var(--primary-bg-subtle)] px-3 py-1.5 text-sm font-medium text-[var(--primary-500)]"
+            >
+              {t(I18nKey.CODEGRAPH$OPEN_WORKSPACE)}
+            </button>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-[var(--oh-muted)]">
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+              {t(I18nKey.CODEGRAPH$OPENING_WORKSPACE)}
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {(!state || state.status === "idle") &&
+      !coldLoadOrgError &&
+      sessionPhase === "idle" ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <Network className="size-8 text-[var(--oh-muted)]" aria-hidden />
           <p className="text-sm text-[var(--oh-muted)]">
@@ -766,6 +865,32 @@ function KtGraph() {
             className="rounded-md border border-[var(--oh-border)] px-3 py-1.5 text-sm text-[var(--oh-foreground)] hover:bg-[var(--oh-interactive-hover)]"
           >
             {t(I18nKey.CODEGRAPH$REBUILD)}
+          </button>
+        </div>
+      ) : null}
+
+      {state?.status === "ready" && state.rebuildError ? (
+        <div
+          data-testid="codegraph-rebuild-failed"
+          role="alert"
+          className="mx-6 mt-3 flex items-center gap-2 rounded-md border border-[var(--error-500)] px-3 py-2 text-xs text-[var(--oh-foreground)]"
+        >
+          <AlertTriangle
+            className="size-4 shrink-0 text-[var(--error-500)]"
+            aria-hidden
+          />
+          <span className="flex-1">
+            {t(I18nKey.CODEGRAPH$REBUILD_FAILED)}{" "}
+            <span className="font-mono text-[var(--oh-muted)]">
+              {state.rebuildError}
+            </span>
+          </span>
+          <button
+            type="button"
+            onClick={() => analyze(true)}
+            className="shrink-0 rounded-md border border-[var(--oh-border)] px-2 py-1 hover:bg-[var(--oh-interactive-hover)]"
+          >
+            {t(I18nKey.CODEGRAPH$RETRY)}
           </button>
         </div>
       ) : null}

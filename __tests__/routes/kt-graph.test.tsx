@@ -75,6 +75,17 @@ vi.mock("#/lib/codegraph/workspace-identity", () => ({
   resolveHeadCommitSha: vi.fn().mockResolvedValue(null),
 }));
 
+const createConversationMock = vi.fn();
+vi.mock("#/hooks/mutation/use-create-conversation", () => ({
+  useCreateConversation: () => ({ mutateAsync: createConversationMock }),
+}));
+
+const waitForWorkspaceReadyMock = vi.fn();
+vi.mock("#/lib/knowledge/conversation-provisioning", () => ({
+  waitForWorkspaceReady: (...args: unknown[]) =>
+    waitForWorkspaceReadyMock(...args),
+}));
+
 const REPOSITORY_ID = "acme/api@main";
 const WORKSPACE_ID = "/workspace/api";
 const COMMIT = "abcdef1234567890";
@@ -433,12 +444,12 @@ describe("KtGraph search", () => {
     expect(codegraphPersistenceRepository.saveSnapshot).not.toHaveBeenCalled();
   });
 
-  it("shows the real no-session error when the user directly asks to build a graph with no live session", async () => {
+  it("offers to open a workspace, not a failed analysis, when the user asks to build with no live session", async () => {
     // Unlike the silent cold-load probe (which falls back to the empty
     // state on the same guard, see the "KtGraph cold rehydration" describe
     // block), a user explicitly clicking "Build code graph" with no live
-    // session has no Storage-mirror pointer to fall back on and must still
-    // see the honest, actionable error.
+    // session must see why and a way forward. It used to say "Graph
+    // analysis failed" with a Re-analyze button that repeated the error.
     renderWithProviders(<KtGraph />);
 
     await userEvent.click(await screen.findByTestId("codegraph-generate"));
@@ -446,7 +457,65 @@ describe("KtGraph search", () => {
     expect(
       await screen.findByText("CODEGRAPH$NEEDS_CONVERSATION"),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("codegraph-open-workspace")).toBeInTheDocument();
+    expect(screen.queryByText("CODEGRAPH$FAILED")).not.toBeInTheDocument();
     expect(runAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("opens a workspace for the repository and builds once the workspace reaches the page", async () => {
+    createConversationMock.mockResolvedValue({
+      conversation_id: "c1",
+      session_api_key: null,
+      url: null,
+    });
+    waitForWorkspaceReadyMock.mockResolvedValue({ conversation_id: "c1" });
+    vi.mocked(runAnalysis).mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<KtGraph />);
+    await userEvent.click(await screen.findByTestId("codegraph-generate"));
+
+    await userEvent.click(
+      await screen.findByTestId("codegraph-open-workspace"),
+    );
+    expect(
+      await screen.findByText("CODEGRAPH$OPENING_WORKSPACE"),
+    ).toBeInTheDocument();
+    // What the Knowledge rehydration does once the new workspace is listed.
+    act(() => {
+      const entry = useKnowledgeStore.getState().byRepositoryId[REPOSITORY_ID]!;
+      useKnowledgeStore.setState({
+        byRepositoryId: {
+          [REPOSITORY_ID]: {
+            ...entry,
+            conversationUrl: "http://localhost:18000/api/conversations/c1",
+            sessionApiKey: "session",
+          },
+        },
+      });
+    });
+
+    await waitFor(() => expect(runAnalysis).toHaveBeenCalledTimes(1));
+    expect(createConversationMock).toHaveBeenCalledTimes(1);
+    expect(createConversationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        repository: expect.objectContaining({
+          name: "acme/api",
+          branch: "main",
+        }),
+      }),
+    );
+  });
+
+  it("says why the workspace could not open and lets the user try again", async () => {
+    createConversationMock.mockRejectedValueOnce(new Error("quota reached"));
+    renderWithProviders(<KtGraph />);
+    await userEvent.click(await screen.findByTestId("codegraph-generate"));
+
+    await userEvent.click(
+      await screen.findByTestId("codegraph-open-workspace"),
+    );
+
+    expect(await screen.findByText("quota reached")).toBeInTheDocument();
+    expect(screen.getByTestId("codegraph-open-workspace")).toBeInTheDocument();
   });
 
   it("persists a snapshot pointer once the analysis's Storage mirror lands", async () => {
@@ -600,9 +669,7 @@ describe("KtGraph search", () => {
     // already valid and on screen must survive that, not be replaced by a
     // full error screen.
     await waitFor(() => {
-      expect(useCodeGraphStore.getState().byKey[oldKey]?.status).toBe(
-        "ready",
-      );
+      expect(useCodeGraphStore.getState().byKey[oldKey]?.status).toBe("ready");
       expect(useCodeGraphStore.getState().byKey[oldKey]?.rebuilding).toBe(
         false,
       );
@@ -610,7 +677,12 @@ describe("KtGraph search", () => {
     expect(screen.getByTestId("codegraph-breadcrumbs")).toHaveTextContent(
       "CODEGRAPH$SYSTEM_ROOT",
     );
-    expect(screen.queryByText("sandbox timed out")).not.toBeInTheDocument();
+    // ...but the failure is said: a failed Re-analyze used to look exactly
+    // like one that worked.
+    expect(screen.getByTestId("codegraph-rebuild-failed")).toHaveTextContent(
+      "sandbox timed out",
+    );
+    expect(screen.queryByText("CODEGRAPH$FAILED")).not.toBeInTheDocument();
     // The failed, retargeted attempt leaves no orphaned store entry and no
     // premature pin to a commit that was never actually analyzed.
     const newKey = codeGraphKey(WORKSPACE_ID, REPOSITORY_ID, HEAD);
@@ -811,9 +883,8 @@ describe("KtGraph search", () => {
         { id: "sub2", name: "Billing" },
       ],
     };
-    let sub1Promise: Promise<CodeGraphLevelPayload | null> = Promise.resolve(
-      null,
-    );
+    let sub1Promise: Promise<CodeGraphLevelPayload | null> =
+      Promise.resolve(null);
     let releaseSub1: (level: CodeGraphLevelPayload | null) => void = () => {};
     const loadLevel = vi.fn((parentId: string) => {
       if (parentId === "sub1") {
@@ -1256,7 +1327,7 @@ describe("KtGraph cold rehydration", () => {
     );
   });
 
-  it("falls back to the empty \"Build code graph\" state instead of getting stuck on \"analyzing\" when openExistingAnalysis throws", async () => {
+  it('falls back to the empty "Build code graph" state instead of getting stuck on "analyzing" when openExistingAnalysis throws', async () => {
     // `openExistingAnalysis` can throw synchronously (no live backend/session
     // and the Storage fast path missed) instead of resolving null. Before
     // this was guarded, the auto-check effect's unhandled rejection left the
@@ -1350,9 +1421,9 @@ describe("KtGraph cold rehydration", () => {
     expect(
       screen.queryByText(I18nKey.CODEGRAPH$COLD_LOAD_ERROR),
     ).not.toBeInTheDocument();
-    expect(vi.mocked(resolveOrgIdWithStatus).mock.calls.length).toBeGreaterThanOrEqual(
-      2,
-    );
+    expect(
+      vi.mocked(resolveOrgIdWithStatus).mock.calls.length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("does not fire a second concurrent cold-load lookup when the knowledge store emits a new object reference for the same repo before the first lookup settles", async () => {

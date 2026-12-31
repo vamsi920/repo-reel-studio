@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "無法確認此圖譜是否與目前的提交相符。",
   "CODEGRAPH$REDUCED": "簡化分析 — 部分檔案未被解析。",
   "CODEGRAPH$FAILED": "圖譜分析失敗",
-  "CODEGRAPH$NEEDS_CONVERSATION": "開啟此儲存庫的對話以建立程式碼圖譜 — 分析需要即時工作區工作階段。",
+  "CODEGRAPH$NEEDS_CONVERSATION": "建立程式碼圖需要在工作區中開啟此儲存庫。Neo 可以替你開啟一個;不會傳送任何內容給代理。",
   "CODEGRAPH$LAYOUT_FAILED": "無法排列此檢視畫面。請嘗試其他層級，或重新分析此儲存庫。",
   "CODEGRAPH$NO_KNOWLEDGE": "請先為此儲存庫產生 Knowledge 文件 — CodeGraph 會重複使用它們來命名子系統。",
   "SIDEBAR$SECURITY": "安全",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "最新進度只保留在此分頁中，重新整理或關閉後會遺失。請釋放空間以儲存。",
   "STORAGE_FULL$STILL_FULL": "仍未儲存：儲存空間仍然已滿。請在完成目前工作前保持此分頁開啟。",
   "STORAGE_FULL$FREE_UP": "釋放空間",
-  "STORAGE_FULL$RETRY": "重試"
+  "STORAGE_FULL$RETRY": "重試",
+  "CODEGRAPH$OPEN_WORKSPACE": "開啟工作區並建立",
+  "CODEGRAPH$OPENING_WORKSPACE": "正在為此儲存庫開啟工作區…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "工作區已開啟,但尚未連接到此頁面。請重新載入頁面或再試一次。",
+  "CODEGRAPH$REBUILD_FAILED": "重新分析失敗,這裡仍是先前的圖。"
 }

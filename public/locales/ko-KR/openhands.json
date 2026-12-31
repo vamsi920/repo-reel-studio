@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "이 그래프가 현재 커밋과 일치하는지 확인할 수 없습니다.",
   "CODEGRAPH$REDUCED": "축소된 분석 — 일부 파일이 구문 분석되지 않았습니다.",
   "CODEGRAPH$FAILED": "그래프 분석 실패",
-  "CODEGRAPH$NEEDS_CONVERSATION": "이 리포지토리의 대화를 열어 코드 그래프를 빌드하세요 — 분석에는 실시간 작업 공간 세션이 필요합니다.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "코드 그래프를 만들려면 이 저장소가 작업 공간에 열려 있어야 합니다. Neo가 대신 열 수 있으며, 에이전트에게는 아무것도 보내지 않습니다.",
   "CODEGRAPH$LAYOUT_FAILED": "이 보기의 레이아웃을 구성할 수 없습니다. 다른 레벨을 시도하거나 리포지토리를 다시 분석하세요.",
   "CODEGRAPH$NO_KNOWLEDGE": "먼저 이 리포지토리의 Knowledge 문서를 생성하세요 — CodeGraph는 이를 재사용하여 하위 시스템 이름을 지정합니다.",
   "SIDEBAR$SECURITY": "보안",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "최근 진행 상황은 이 탭에만 남아 있으며 새로 고치거나 닫으면 사라집니다. 저장하려면 공간을 확보하세요.",
   "STORAGE_FULL$STILL_FULL": "아직 저장되지 않았습니다. 저장 공간이 여전히 가득 찼습니다. 현재 작업을 마칠 때까지 이 탭을 열어 두세요.",
   "STORAGE_FULL$FREE_UP": "공간 확보",
-  "STORAGE_FULL$RETRY": "다시 시도"
+  "STORAGE_FULL$RETRY": "다시 시도",
+  "CODEGRAPH$OPEN_WORKSPACE": "작업 공간 열고 만들기",
+  "CODEGRAPH$OPENING_WORKSPACE": "이 저장소의 작업 공간을 여는 중…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "작업 공간이 열렸지만 아직 이 페이지에 연결되지 않았습니다. 페이지를 새로 고치거나 다시 시도하세요.",
+  "CODEGRAPH$REBUILD_FAILED": "다시 분석하지 못해 이전 그래프가 그대로 표시됩니다."
 }

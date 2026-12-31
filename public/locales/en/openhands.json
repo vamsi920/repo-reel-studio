@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "Could not confirm whether this graph matches the current commit.",
   "CODEGRAPH$REDUCED": "Reduced analysis — some files were not parsed.",
   "CODEGRAPH$FAILED": "Graph analysis failed",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Open this repository's conversation to build the code graph — analysis needs a live workspace session.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Building a code graph needs this repository open in a workspace. Neo can open one for you; nothing is sent to the agent.",
   "CODEGRAPH$LAYOUT_FAILED": "Could not lay out this view. Try a different level, or re-analyze the repository.",
   "CODEGRAPH$NO_KNOWLEDGE": "Generate Knowledge docs for this repository first — CodeGraph reuses them to name subsystems.",
   "SIDEBAR$SECURITY": "Security",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Your latest progress is kept in this tab only and is lost if you reload or close it. Free up space to save it.",
   "STORAGE_FULL$STILL_FULL": "Still not saved: the storage is still full. Keep this tab open while you finish your current work.",
   "STORAGE_FULL$FREE_UP": "Free up space",
-  "STORAGE_FULL$RETRY": "Try again"
+  "STORAGE_FULL$RETRY": "Try again",
+  "CODEGRAPH$OPEN_WORKSPACE": "Open a workspace and build",
+  "CODEGRAPH$OPENING_WORKSPACE": "Opening a workspace for this repository…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "The workspace opened but has not reached this page yet. Reload the page, or try again.",
+  "CODEGRAPH$REBUILD_FAILED": "Re-analyze failed, so this is still the previous graph."
 }

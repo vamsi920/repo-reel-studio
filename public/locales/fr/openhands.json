@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "Impossible de confirmer si ce graphe correspond au commit actuel.",
   "CODEGRAPH$REDUCED": "Analyse réduite — certains fichiers n'ont pas été analysés.",
   "CODEGRAPH$FAILED": "Échec de l'analyse du graphe",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Ouvrez la conversation de ce dépôt pour créer le graphe de code — l'analyse nécessite une session d'espace de travail active.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Pour créer un graphe de code, ce dépôt doit être ouvert dans un espace de travail. Neo peut en ouvrir un pour vous ; rien n'est envoyé à l'agent.",
   "CODEGRAPH$LAYOUT_FAILED": "Impossible de disposer cette vue. Essayez un autre niveau ou réanalysez le dépôt.",
   "CODEGRAPH$NO_KNOWLEDGE": "Générez d'abord les documents Knowledge pour ce dépôt — CodeGraph les réutilise pour nommer les sous-systèmes.",
   "SIDEBAR$SECURITY": "Sécurité",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Votre dernière progression n'est conservée que dans cet onglet et sera perdue si vous le rechargez ou le fermez. Libérez de l'espace pour l'enregistrer.",
   "STORAGE_FULL$STILL_FULL": "Toujours pas enregistré : le stockage est toujours plein. Gardez cet onglet ouvert pendant que vous terminez votre travail en cours.",
   "STORAGE_FULL$FREE_UP": "Libérer de l'espace",
-  "STORAGE_FULL$RETRY": "Réessayer"
+  "STORAGE_FULL$RETRY": "Réessayer",
+  "CODEGRAPH$OPEN_WORKSPACE": "Ouvrir un espace de travail et créer",
+  "CODEGRAPH$OPENING_WORKSPACE": "Ouverture d'un espace de travail pour ce dépôt…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "L'espace de travail est ouvert mais n'a pas encore atteint cette page. Rechargez la page ou réessayez.",
+  "CODEGRAPH$REBUILD_FAILED": "La nouvelle analyse a échoué ; ceci est toujours le graphe précédent."
 }

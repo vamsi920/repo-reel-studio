@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "无法确认此图谱是否与当前提交匹配。",
   "CODEGRAPH$REDUCED": "简化分析 — 部分文件未被解析。",
   "CODEGRAPH$FAILED": "图谱分析失败",
-  "CODEGRAPH$NEEDS_CONVERSATION": "打开此仓库的会话以构建代码图谱 — 分析需要实时工作区会话。",
+  "CODEGRAPH$NEEDS_CONVERSATION": "构建代码图需要在工作区中打开此仓库。Neo 可以为你打开一个;不会向代理发送任何内容。",
   "CODEGRAPH$LAYOUT_FAILED": "无法排列此视图。请尝试其他层级，或重新分析该仓库。",
   "CODEGRAPH$NO_KNOWLEDGE": "请先为此仓库生成 Knowledge 文档 — CodeGraph 会重用它们来命名子系统。",
   "SIDEBAR$SECURITY": "安全",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "最新进度只保留在此标签页中，刷新或关闭后会丢失。请释放空间以保存。",
   "STORAGE_FULL$STILL_FULL": "仍未保存：存储空间仍然已满。请在完成当前工作前保持此标签页打开。",
   "STORAGE_FULL$FREE_UP": "释放空间",
-  "STORAGE_FULL$RETRY": "重试"
+  "STORAGE_FULL$RETRY": "重试",
+  "CODEGRAPH$OPEN_WORKSPACE": "打开工作区并构建",
+  "CODEGRAPH$OPENING_WORKSPACE": "正在为此仓库打开工作区…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "工作区已打开,但尚未连接到此页面。请刷新页面或重试。",
+  "CODEGRAPH$REBUILD_FAILED": "重新分析失败,这里仍是之前的图。"
 }

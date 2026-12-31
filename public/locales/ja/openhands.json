@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "このグラフが現在のコミットと一致しているかどうかを確認できませんでした。",
   "CODEGRAPH$REDUCED": "縮小解析 — 一部のファイルは解析されませんでした。",
   "CODEGRAPH$FAILED": "グラフ解析に失敗しました",
-  "CODEGRAPH$NEEDS_CONVERSATION": "このリポジトリの会話を開いてコードグラフを構築してください — 解析にはライブのワークスペースセッションが必要です。",
+  "CODEGRAPH$NEEDS_CONVERSATION": "コードグラフを作成するには、このリポジトリをワークスペースで開く必要があります。Neo が代わりに開けます。エージェントには何も送信されません。",
   "CODEGRAPH$LAYOUT_FAILED": "この表示のレイアウトに失敗しました。別のレベルを試すか、リポジトリを再解析してください。",
   "CODEGRAPH$NO_KNOWLEDGE": "まずこのリポジトリの Knowledge ドキュメントを生成してください — CodeGraph はそれらを再利用してサブシステムに名前を付けます。",
   "SIDEBAR$SECURITY": "セキュリティ",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "最新の進行状況はこのタブにしか残っておらず、再読み込みや終了で失われます。保存するには空き容量を確保してください。",
   "STORAGE_FULL$STILL_FULL": "まだ保存されていません。ストレージは依然としていっぱいです。現在の作業が終わるまでこのタブを開いたままにしてください。",
   "STORAGE_FULL$FREE_UP": "空き容量を確保",
-  "STORAGE_FULL$RETRY": "再試行"
+  "STORAGE_FULL$RETRY": "再試行",
+  "CODEGRAPH$OPEN_WORKSPACE": "ワークスペースを開いて作成",
+  "CODEGRAPH$OPENING_WORKSPACE": "このリポジトリのワークスペースを開いています…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "ワークスペースは開きましたが、まだこのページに接続されていません。ページを再読み込みするか、もう一度お試しください。",
+  "CODEGRAPH$REBUILD_FAILED": "再分析に失敗したため、これは以前のグラフのままです。"
 }

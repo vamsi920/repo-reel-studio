@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "No se pudo confirmar si este grafo coincide con el commit actual.",
   "CODEGRAPH$REDUCED": "Análisis reducido — algunos archivos no se analizaron.",
   "CODEGRAPH$FAILED": "Error al analizar el grafo",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Abre la conversación de este repositorio para crear el grafo de código — el análisis necesita una sesión de espacio de trabajo activa.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Para crear un grafo de código, este repositorio debe estar abierto en un espacio de trabajo. Neo puede abrir uno por ti; no se envía nada al agente.",
   "CODEGRAPH$LAYOUT_FAILED": "No se pudo organizar esta vista. Prueba otro nivel o vuelve a analizar el repositorio.",
   "CODEGRAPH$NO_KNOWLEDGE": "Genera primero los documentos Knowledge de este repositorio — CodeGraph los reutiliza para nombrar los subsistemas.",
   "SIDEBAR$SECURITY": "Seguridad",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Tu último progreso solo se conserva en esta pestaña y se pierde si la recargas o la cierras. Libera espacio para guardarlo.",
   "STORAGE_FULL$STILL_FULL": "Aún no se ha guardado: el almacenamiento sigue lleno. Mantén esta pestaña abierta mientras terminas tu trabajo actual.",
   "STORAGE_FULL$FREE_UP": "Liberar espacio",
-  "STORAGE_FULL$RETRY": "Reintentar"
+  "STORAGE_FULL$RETRY": "Reintentar",
+  "CODEGRAPH$OPEN_WORKSPACE": "Abrir un espacio de trabajo y crear",
+  "CODEGRAPH$OPENING_WORKSPACE": "Abriendo un espacio de trabajo para este repositorio…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "El espacio de trabajo se abrió, pero aún no ha llegado a esta página. Recarga la página o inténtalo de nuevo.",
+  "CODEGRAPH$REBUILD_FAILED": "El nuevo análisis falló, así que este sigue siendo el grafo anterior."
 }

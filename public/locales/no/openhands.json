@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "Kunne ikke bekrefte om denne grafen stemmer med den nåværende commiten.",
   "CODEGRAPH$REDUCED": "Redusert analyse — noen filer ble ikke tolket.",
   "CODEGRAPH$FAILED": "Grafanalyse mislyktes",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Åpne denne depotets samtale for å bygge kodegrafen — analyse krever en aktiv arbeidsområdeøkt.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "For å lage en kodegraf må dette repositoriet være åpent i et arbeidsområde. Neo kan åpne et for deg; ingenting sendes til agenten.",
   "CODEGRAPH$LAYOUT_FAILED": "Kunne ikke plassere denne visningen. Prøv et annet nivå, eller analyser depotet på nytt.",
   "CODEGRAPH$NO_KNOWLEDGE": "Generer først Knowledge-dokumenter for dette depotet — CodeGraph gjenbruker dem for å navngi delsystemer.",
   "SIDEBAR$SECURITY": "Sikkerhet",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Den siste fremdriften din finnes bare i denne fanen og går tapt hvis du laster den inn på nytt eller lukker den. Frigjør plass for å lagre den.",
   "STORAGE_FULL$STILL_FULL": "Fortsatt ikke lagret: lagringen er fortsatt full. Hold denne fanen åpen mens du gjør ferdig arbeidet ditt.",
   "STORAGE_FULL$FREE_UP": "Frigjør plass",
-  "STORAGE_FULL$RETRY": "Prøv igjen"
+  "STORAGE_FULL$RETRY": "Prøv igjen",
+  "CODEGRAPH$OPEN_WORKSPACE": "Åpne et arbeidsområde og bygg",
+  "CODEGRAPH$OPENING_WORKSPACE": "Åpner et arbeidsområde for dette repositoriet…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Arbeidsområdet ble åpnet, men har ikke nådd denne siden ennå. Last inn siden på nytt, eller prøv igjen.",
+  "CODEGRAPH$REBUILD_FAILED": "Ny analyse mislyktes, så dette er fortsatt den forrige grafen."
 }

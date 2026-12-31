@@ -27,6 +27,10 @@ export interface CodeGraphState {
    * graph stays on screen (status stays "ready") while this is true, rather
    * than being torn down for a blank "analyzing" spinner. */
   rebuilding: boolean;
+  /** Why the last forced rebuild failed while the previous graph stayed on
+   * screen. Without it a failed Re-analyze looked exactly like one that
+   * worked. Cleared by the next rebuild or a successful build. */
+  rebuildError: string | null;
 
   meta: CodeGraphMeta | null;
   freshness: FreshnessResult | null;
@@ -87,7 +91,7 @@ interface CodeGraphStore {
   setError: (key: string, error: string) => void;
   setFreshness: (key: string, freshness: FreshnessResult) => void;
   beginRebuild: (key: string) => void;
-  endRebuild: (key: string) => void;
+  endRebuild: (key: string, error?: string) => void;
   pinCommit: (
     workspaceId: string,
     repositoryId: string,
@@ -126,6 +130,7 @@ function emptyState(
     progress: null,
     error: null,
     rebuilding: false,
+    rebuildError: null,
     meta: null,
     freshness: null,
     currentParentId: null,
@@ -186,6 +191,7 @@ export const useCodeGraphStore = create<CodeGraphStore>()((set) => {
         status: "ready",
         error: null,
         rebuilding: false,
+        rebuildError: null,
         meta: handle.meta,
         // The system view is always what loads first — never a deep level the
         // user did not ask for.
@@ -209,15 +215,23 @@ export const useCodeGraphStore = create<CodeGraphStore>()((set) => {
       update(key, (state) => ({ ...state, freshness })),
 
     beginRebuild: (key) =>
-      update(key, (state) => ({ ...state, rebuilding: true })),
+      update(key, (state) => ({
+        ...state,
+        rebuilding: true,
+        rebuildError: null,
+      })),
 
     // A rebuild that fails must not blank out a graph that was already valid
     // and on screen -- the whole point of `beginRebuild` keeping `status:
     // "ready"` is that the user keeps looking at real data while the rebuild
     // runs. This only clears the in-progress flag; `meta`/`levels`/`status`
     // are left exactly as they were.
-    endRebuild: (key) =>
-      update(key, (state) => ({ ...state, rebuilding: false })),
+    endRebuild: (key, error) =>
+      update(key, (state) => ({
+        ...state,
+        rebuilding: false,
+        rebuildError: error ?? null,
+      })),
 
     pinCommit: (workspaceId, repositoryId, pin) =>
       set((store) => ({

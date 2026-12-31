@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "Es konnte nicht bestätigt werden, ob dieser Graph mit dem aktuellen Commit übereinstimmt.",
   "CODEGRAPH$REDUCED": "Reduzierte Analyse — einige Dateien wurden nicht verarbeitet.",
   "CODEGRAPH$FAILED": "Graphanalyse fehlgeschlagen",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Öffnen Sie die Unterhaltung dieses Repositorys, um den Codegraphen zu erstellen — die Analyse benötigt eine aktive Workspace-Sitzung.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Für einen Code-Graphen muss dieses Repository in einem Arbeitsbereich geöffnet sein. Neo kann einen für dich öffnen; an den Agenten wird nichts gesendet.",
   "CODEGRAPH$LAYOUT_FAILED": "Diese Ansicht konnte nicht angeordnet werden. Versuchen Sie eine andere Ebene oder analysieren Sie das Repository erneut.",
   "CODEGRAPH$NO_KNOWLEDGE": "Erstellen Sie zuerst Knowledge-Dokumente für dieses Repository — CodeGraph verwendet sie, um Subsysteme zu benennen.",
   "SIDEBAR$SECURITY": "Sicherheit",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Ihr neuester Fortschritt bleibt nur in diesem Tab und geht verloren, wenn Sie ihn neu laden oder schließen. Geben Sie Speicher frei, um ihn zu sichern.",
   "STORAGE_FULL$STILL_FULL": "Noch nicht gespeichert: der Speicher ist weiterhin voll. Lassen Sie diesen Tab geöffnet, bis Ihre aktuelle Arbeit fertig ist.",
   "STORAGE_FULL$FREE_UP": "Speicher freigeben",
-  "STORAGE_FULL$RETRY": "Erneut versuchen"
+  "STORAGE_FULL$RETRY": "Erneut versuchen",
+  "CODEGRAPH$OPEN_WORKSPACE": "Arbeitsbereich öffnen und erstellen",
+  "CODEGRAPH$OPENING_WORKSPACE": "Arbeitsbereich für dieses Repository wird geöffnet…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Der Arbeitsbereich wurde geöffnet, ist aber noch nicht auf dieser Seite angekommen. Lade die Seite neu oder versuche es erneut.",
+  "CODEGRAPH$REBUILD_FAILED": "Die neue Analyse ist fehlgeschlagen, daher ist dies noch der vorherige Graph."
 }

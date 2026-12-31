@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "No s'ha pogut confirmar si aquest graf coincideix amb el commit actual.",
   "CODEGRAPH$REDUCED": "Anàlisi reduïda — alguns fitxers no s'han analitzat.",
   "CODEGRAPH$FAILED": "Ha fallat l'anàlisi del graf",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Obre la conversa d'aquest repositori per crear el graf de codi — l'anàlisi necessita una sessió d'espai de treball activa.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Per crear un graf de codi, aquest repositori ha d'estar obert en un espai de treball. Neo en pot obrir un per tu; no s'envia res a l'agent.",
   "CODEGRAPH$LAYOUT_FAILED": "No s'ha pogut organitzar aquesta vista. Prova un altre nivell o torna a analitzar el repositori.",
   "CODEGRAPH$NO_KNOWLEDGE": "Genera primer els documents Knowledge d'aquest repositori — CodeGraph els reutilitza per anomenar els subsistemes.",
   "SIDEBAR$SECURITY": "Seguretat",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "El vostre progrés més recent només es conserva en aquesta pestanya i es perd si la recarregueu o la tanqueu. Allibereu espai per desar-lo.",
   "STORAGE_FULL$STILL_FULL": "Encara no s'ha desat: l'emmagatzematge continua ple. Mantingueu aquesta pestanya oberta mentre acabeu la feina actual.",
   "STORAGE_FULL$FREE_UP": "Allibera espai",
-  "STORAGE_FULL$RETRY": "Torna-ho a provar"
+  "STORAGE_FULL$RETRY": "Torna-ho a provar",
+  "CODEGRAPH$OPEN_WORKSPACE": "Obre un espai de treball i crea",
+  "CODEGRAPH$OPENING_WORKSPACE": "S'està obrint un espai de treball per a aquest repositori…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "L'espai de treball s'ha obert però encara no ha arribat a aquesta pàgina. Torna a carregar la pàgina o torna-ho a provar.",
+  "CODEGRAPH$REBUILD_FAILED": "La nova anàlisi ha fallat, així que aquest encara és el graf anterior."
 }

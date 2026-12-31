@@ -2456,7 +2456,7 @@
   "CODEGRAPH$UNKNOWN_FRESHNESS": "Bu grafiğin geçerli commit ile eşleşip eşleşmediği doğrulanamadı.",
   "CODEGRAPH$REDUCED": "Azaltılmış analiz — bazı dosyalar ayrıştırılamadı.",
   "CODEGRAPH$FAILED": "Grafik analizi başarısız oldu",
-  "CODEGRAPH$NEEDS_CONVERSATION": "Kod grafiğini oluşturmak için bu deponun konuşmasını açın — analiz, canlı bir çalışma alanı oturumu gerektirir.",
+  "CODEGRAPH$NEEDS_CONVERSATION": "Kod grafiği oluşturmak için bu deponun bir çalışma alanında açık olması gerekir. Neo sizin için bir tane açabilir; ajana hiçbir şey gönderilmez.",
   "CODEGRAPH$LAYOUT_FAILED": "Bu görünüm düzenlenemedi. Farklı bir seviye deneyin veya depoyu yeniden analiz edin.",
   "CODEGRAPH$NO_KNOWLEDGE": "Önce bu depo için Knowledge belgelerini oluşturun — CodeGraph, alt sistemleri adlandırmak için bunları yeniden kullanır.",
   "SIDEBAR$SECURITY": "Güvenlik",
@@ -5201,5 +5201,9 @@
   "STORAGE_FULL$BODY": "Son ilerlemeniz yalnızca bu sekmede tutuluyor; sekmeyi yenilerseniz veya kapatırsanız kaybolur. Kaydetmek için yer açın.",
   "STORAGE_FULL$STILL_FULL": "Hâlâ kaydedilmedi: depolama hâlâ dolu. Mevcut işinizi bitirene kadar bu sekmeyi açık tutun.",
   "STORAGE_FULL$FREE_UP": "Yer aç",
-  "STORAGE_FULL$RETRY": "Yeniden dene"
+  "STORAGE_FULL$RETRY": "Yeniden dene",
+  "CODEGRAPH$OPEN_WORKSPACE": "Çalışma alanı aç ve oluştur",
+  "CODEGRAPH$OPENING_WORKSPACE": "Bu depo için çalışma alanı açılıyor…",
+  "CODEGRAPH$WORKSPACE_NOT_ATTACHED": "Çalışma alanı açıldı ancak henüz bu sayfaya ulaşmadı. Sayfayı yenileyin veya tekrar deneyin.",
+  "CODEGRAPH$REBUILD_FAILED": "Yeniden analiz başarısız oldu, bu yüzden bu hâlâ önceki grafik."
 }
