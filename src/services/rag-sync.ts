@@ -10,6 +10,7 @@
 import {
   RagService,
   RagServiceError,
+  SYNC_HEARTBEAT_KEY,
   type IngestDocumentPayload,
   type RagSource,
   type RagSourceKind,
@@ -411,12 +412,55 @@ export function batchDocuments(
   return batches;
 }
 
+/** How often the syncing tab refreshes its heartbeat. */
+export const SYNC_HEARTBEAT_MS = 20_000;
+/**
+ * A heartbeat older than this means the tab doing the sync is gone. Chrome
+ * runs a background tab's timers about once a minute, so leave room.
+ */
+export const SYNC_STALE_MS = 180_000;
+
+/**
+ * Whether a source that is not finished is still being worked on.
+ * The browser that started a sync does all the work, so a row left
+ * "syncing" (or "pending", before its first sync started) by a page that was
+ * closed or reloaded would otherwise say "Indexing" forever.
+ * - `live`: a tab reported in recently (this one or another one).
+ * - `interrupted`: nobody is working on it; it needs to be started again.
+ * - `null`: the source is not waiting on a sync.
+ */
+export function syncLiveness(
+  source: RagSource,
+  now: number = Date.now(),
+): "live" | "interrupted" | null {
+  if (source.status !== "syncing" && source.status !== "pending") return null;
+  const raw =
+    source.status === "syncing"
+      ? (source.config?.[SYNC_HEARTBEAT_KEY] as string | undefined)
+      : source.created_at;
+  const at = raw ? Date.parse(raw) : Number.NaN;
+  if (Number.isNaN(at)) return "interrupted";
+  // A heartbeat far in the future comes from a device whose clock is wrong;
+  // it must not lock "Re-sync" for hours.
+  return Math.abs(now - at) < SYNC_STALE_MS ? "live" : "interrupted";
+}
+
+/** The saved config without this module's own bookkeeping. */
+function userConfig(source: RagSource): Record<string, unknown> {
+  const { [SYNC_HEARTBEAT_KEY]: _beat, ...rest } = source.config ?? {};
+  return rest;
+}
+
 export async function syncSource(
   source: RagSource,
   input: SourceInput,
   onProgress?: (progress: SyncProgress) => void,
 ): Promise<SyncResult> {
-  await RagService.markSourceSyncing(source.id);
+  const config = userConfig(source);
+  await RagService.markSourceSyncing(source.id, config);
+  const heartbeat = setInterval(() => {
+    RagService.heartbeatSource(source.id, config).catch(() => undefined);
+  }, SYNC_HEARTBEAT_MS);
   try {
     onProgress?.({ phase: "reading", done: 0, total: 1 });
     const built = await buildSource(input);
@@ -456,6 +500,8 @@ export async function syncSource(
       () => undefined,
     );
     throw error;
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 

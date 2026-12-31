@@ -338,6 +338,54 @@ describe("RagSourcesTab", () => {
     expect(row).toHaveTextContent("RAG$NEVER_SYNCED");
     expect(row).not.toHaveTextContent("RAG$LAST_SYNCED");
   });
+
+  // A reload or a closed tab ends the sync (the browser does the work); the
+  // row must not say "Indexing" forever.
+  const syncingRow = (heartbeat: string | null): RagSource => ({
+    id: "src-2",
+    collection_id: "col-1",
+    org_id: "org-1",
+    kind: "github",
+    name: "acme/api",
+    config: {
+      repository: "acme/api",
+      ...(heartbeat ? { sync_heartbeat_at: heartbeat } : {}),
+    },
+    status: "syncing",
+    error: null,
+    document_count: 0,
+    chunk_count: 0,
+    last_synced_at: null,
+    created_at: "2026-12-15T12:00:00Z",
+  });
+
+  it("says a sync left behind by a closed page stopped, and lets it start again", async () => {
+    ragService.listSources.mockResolvedValue([
+      syncingRow(new Date(Date.now() - 10 * 60_000).toISOString()),
+    ]);
+
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+
+    expect(
+      await screen.findByTestId("rag-source-status-interrupted"),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("rag-sync-interrupted")).toHaveTextContent(
+      "RAG$SYNC_INTERRUPTED",
+    );
+    expect(screen.getByTestId("rag-resync")).toBeEnabled();
+  });
+
+  it("follows a sync another tab is running instead of starting a second one", async () => {
+    ragService.listSources.mockResolvedValue([
+      syncingRow(new Date().toISOString()),
+    ]);
+
+    renderWithProviders(<RagSourcesTab collection={COLLECTION} />);
+
+    expect(await screen.findByTestId("rag-sync-elsewhere")).toBeInTheDocument();
+    expect(screen.getByTestId("rag-source-status-syncing")).toBeInTheDocument();
+    expect(screen.getByTestId("rag-resync")).toBeDisabled();
+  });
 });
 
 const KEYWORD_HIT = { ...HIT, vector_rank: null, vector_similarity: null };

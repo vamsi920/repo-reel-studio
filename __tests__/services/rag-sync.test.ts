@@ -16,13 +16,16 @@ import {
   buildSource,
   inputFromSource,
   sourceConfigFor,
+  syncLiveness,
   syncSource,
+  SYNC_HEARTBEAT_MS,
 } from "#/services/rag-sync";
 import { versionHash } from "#/lib/rag/text";
 
 const ragService = vi.hoisted(() => ({
   createSource: vi.fn(),
   markSourceSyncing: vi.fn(),
+  heartbeatSource: vi.fn(),
   ingest: vi.fn(),
   finishSync: vi.fn(),
   fetchUrl: vi.fn(),
@@ -398,5 +401,74 @@ describe("addAndSyncSource", () => {
 
     expect(ragService.createSource).not.toHaveBeenCalled();
     expect(ragService.ingest.mock.calls[0][0]).toBe("src-1");
+  });
+});
+
+describe("sync heartbeat", () => {
+  it("keeps reporting in while a sync runs and stops once it ends", async () => {
+    vi.useFakeTimers();
+    try {
+      ragService.heartbeatSource.mockResolvedValue(undefined);
+      ragService.ingest.mockResolvedValue({
+        written: 1,
+        skipped: 0,
+        chunks: 1,
+      });
+      let release!: () => void;
+      ragService.finishSync.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = () => resolve({ documents: 1, chunks: 1, removed: 0 });
+          }),
+      );
+      const source = {
+        ...SOURCE,
+        config: { repository: "acme/api", sync_heartbeat_at: "old" },
+      };
+
+      const running = syncSource(source, {
+        kind: "text",
+        title: "Wifi",
+        text: "Wifi: quokka9",
+      });
+      await vi.advanceTimersByTimeAsync(SYNC_HEARTBEAT_MS * 3);
+      release();
+      await running;
+      const beats = ragService.heartbeatSource.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(SYNC_HEARTBEAT_MS * 3);
+
+      expect(ragService.markSourceSyncing).toHaveBeenCalledWith("src-1", {
+        repository: "acme/api",
+      });
+      expect(beats).toBe(3);
+      expect(ragService.heartbeatSource).toHaveBeenCalledTimes(beats);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("tells a live sync from one a closed page left behind", () => {
+    const now = Date.parse("2026-12-30T12:00:00Z");
+    const syncing = (beat?: string) => ({
+      ...SOURCE,
+      status: "syncing" as const,
+      config: beat ? { sync_heartbeat_at: beat } : {},
+    });
+
+    expect(syncLiveness(syncing("2026-12-30T11:59:30Z"), now)).toBe("live");
+    expect(syncLiveness(syncing("2026-12-30T11:50:00Z"), now)).toBe(
+      "interrupted",
+    );
+    expect(syncLiveness(syncing(), now)).toBe("interrupted");
+    expect(syncLiveness(syncing("2026-12-30T15:00:00Z"), now)).toBe(
+      "interrupted",
+    );
+    expect(
+      syncLiveness(
+        { ...SOURCE, status: "pending", created_at: "2026-12-30T10:00:00Z" },
+        now,
+      ),
+    ).toBe("interrupted");
+    expect(syncLiveness(SOURCE, now)).toBeNull();
   });
 });

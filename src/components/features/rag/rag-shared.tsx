@@ -64,7 +64,8 @@ export const SOURCE_KIND_HINT: Record<RagSourceKind, I18nKey> = {
 };
 
 /** "empty": the sync worked, but there was nothing in the source to search. */
-type SourcePillStatus = RagSourceStatus | "empty";
+/** "interrupted": the page doing the sync was closed before it finished. */
+type SourcePillStatus = RagSourceStatus | "empty" | "interrupted";
 
 const STATUS_LABEL: Record<SourcePillStatus, I18nKey> = {
   pending: I18nKey.RAG$STATUS_PENDING,
@@ -72,6 +73,7 @@ const STATUS_LABEL: Record<SourcePillStatus, I18nKey> = {
   ready: I18nKey.RAG$STATUS_READY,
   error: I18nKey.RAG$STATUS_ERROR,
   empty: I18nKey.RAG$STATUS_EMPTY,
+  interrupted: I18nKey.RAG$STATUS_INTERRUPTED,
 };
 
 const STATUS_CLASS: Record<SourcePillStatus, string> = {
@@ -80,6 +82,7 @@ const STATUS_CLASS: Record<SourcePillStatus, string> = {
   ready: "bg-emerald-500/15 text-success",
   error: "bg-red-500/15 text-danger",
   empty: "bg-amber-500/15 text-[var(--warning-500)]",
+  interrupted: "bg-amber-500/15 text-[var(--warning-500)]",
 };
 
 export function SourceKindIcon({

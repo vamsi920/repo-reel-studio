@@ -16,6 +16,7 @@ import {
   type SourceInput,
   type SyncProgress,
   type SyncResult,
+  syncLiveness,
 } from "#/services/rag-sync";
 import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { ProjectDeleteConfirm } from "#/components/shared/modals/project-delete-confirm";
@@ -471,9 +472,12 @@ function hasSynced(source: RagSource): boolean {
 
 function SourceRow({
   source,
+  now,
   onChanged,
 }: {
   source: RagSource;
+  /** Re-renders the row as a stopped heartbeat goes stale. */
+  now: number;
   onChanged: () => void;
 }) {
   const { t } = useTranslation("openhands");
@@ -509,10 +513,15 @@ function SourceRow({
     }
   };
   const resyncInput = inputFromSource(source);
-  const restingStatus =
-    source.status === "ready" && source.document_count === 0
-      ? "empty"
-      : source.status;
+  // Without local progress, "syncing" is either another tab's live sync or
+  // one a closed or reloaded page left behind: say which, so a stopped sync
+  // never reads "Indexing" forever.
+  const liveness = progress ? null : syncLiveness(source, now);
+  let restingStatus: React.ComponentProps<typeof StatusPill>["status"] =
+    source.status;
+  if (liveness === "interrupted") restingStatus = "interrupted";
+  else if (source.status === "ready" && source.document_count === 0)
+    restingStatus = "empty";
   const savedError =
     source.status === "error" && source.error && !progress
       ? errorMessage(source.error)
@@ -541,6 +550,22 @@ function SourceRow({
           : t(I18nKey.RAG$NEVER_SYNCED)}
       </p>
       {savedError ? <p className="text-xs text-danger">{savedError}</p> : null}
+      {liveness === "interrupted" ? (
+        <p
+          data-testid="rag-sync-interrupted"
+          className="text-xs text-[var(--warning-500)]"
+        >
+          {t(I18nKey.RAG$SYNC_INTERRUPTED)}
+        </p>
+      ) : null}
+      {liveness === "live" ? (
+        <p
+          data-testid="rag-sync-elsewhere"
+          className="text-xs text-[var(--text-secondary)]"
+        >
+          {t(I18nKey.RAG$SYNC_ELSEWHERE)}
+        </p>
+      ) : null}
       <ProgressLine progress={progress} />
       <ResultLine result={result} />
       {error && errorMessage(error) !== savedError ? (
@@ -552,7 +577,7 @@ function SourceRow({
             type="button"
             data-testid="rag-resync"
             className={ragSecondaryButtonClassName}
-            disabled={progress !== null}
+            disabled={progress !== null || liveness === "live"}
             onClick={() => void run(resyncInput)}
           >
             {t(I18nKey.RAG$RESYNC)}
@@ -562,7 +587,7 @@ function SourceRow({
             <button
               type="button"
               className={ragSecondaryButtonClassName}
-              disabled={progress !== null}
+              disabled={progress !== null || liveness === "live"}
               onClick={() => fileInput.current?.click()}
             >
               {t(I18nKey.RAG$ADD_FILES)}
@@ -651,14 +676,29 @@ function SourceRow({
   );
 }
 
+/** How often a sync that is not this tab's own is checked on. */
+const SOURCE_POLL_MS = 5_000;
+
 export function RagSourcesTab({ collection }: { collection: RagCollection }) {
   const { t } = useTranslation("openhands");
   const queryClient = useQueryClient();
   const [adding, setAdding] = React.useState(false);
+  const [now, setNow] = React.useState(() => Date.now());
   const sources = useQuery({
     queryKey: RAG_QUERY_KEYS.sources(collection.id),
     queryFn: () => RagService.listSources(collection.id),
+    // A sync running in another tab or on another device: follow it.
+    refetchInterval: (query) =>
+      (query.state.data ?? []).some((s) => syncLiveness(s) === "live")
+        ? SOURCE_POLL_MS
+        : false,
   });
+  const waiting = (sources.data ?? []).some((s) => syncLiveness(s) !== null);
+  React.useEffect(() => {
+    if (!waiting) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), SOURCE_POLL_MS);
+    return () => clearInterval(timer);
+  }, [waiting]);
   const refresh = () => {
     void queryClient.invalidateQueries({
       queryKey: RAG_QUERY_KEYS.sources(collection.id),
@@ -698,7 +738,12 @@ export function RagSourcesTab({ collection }: { collection: RagCollection }) {
       ) : null}
       <ul className="flex flex-col gap-2">
         {list.map((source) => (
-          <SourceRow key={source.id} source={source} onChanged={refresh} />
+          <SourceRow
+            key={source.id}
+            source={source}
+            now={now}
+            onChanged={refresh}
+          />
         ))}
       </ul>
     </div>

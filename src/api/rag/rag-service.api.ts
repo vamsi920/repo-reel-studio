@@ -13,6 +13,7 @@
  * client aborts after 8 s, and embedding a batch or generating an answer
  * takes longer than that.
  */
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured } from "#/lib/data-platform/client";
 import { stripBidiOverrides } from "#/utils/strip-bidi-overrides";
 import { resolveOrgId } from "#/lib/data-platform/repositories/repository-identity";
@@ -25,6 +26,9 @@ export type RagSourceKind =
   | "kt"
   | "memory";
 export type RagSourceStatus = "pending" | "syncing" | "ready" | "error";
+
+/** Source config key holding the time the syncing tab last reported in. */
+export const SYNC_HEARTBEAT_KEY = "sync_heartbeat_at";
 
 export interface RagCollection {
   id: string;
@@ -193,13 +197,46 @@ function client() {
   return supabase;
 }
 
+/**
+ * A signed-in user's access token, refreshed when asked to. After a laptop
+ * sleeps, the stored token can be expired before the client's own refresh
+ * timer runs, and the service then answers 401 to a user who is signed in.
+ */
+async function accessToken(refresh: boolean): Promise<string> {
+  const auth = client().auth;
+  const { data, error } = refresh
+    ? await auth.refreshSession()
+    : await auth.getSession();
+  const token = data.session?.access_token;
+  // The renewal could not reach the sign-in service (e.g. the network is not
+  // back yet after a wake): the person is still signed in.
+  if (!token && isAuthRetryableFetchError(error)) {
+    throw new RagServiceError("network_error", 0);
+  }
+  if (!token) throw new RagServiceError("unauthorized", 401);
+  return token;
+}
+
 async function callRag<T>(
   action: string,
   body: Record<string, unknown>,
 ): Promise<T> {
-  const { data } = await client().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new RagServiceError("unauthorized", 401);
+  try {
+    return await callRagWith<T>(await accessToken(false), action, body);
+  } catch (error) {
+    if (!(error instanceof RagServiceError) || error.status !== 401) {
+      throw error;
+    }
+    // Once, with a fresh token: a real sign-out still ends up here.
+    return callRagWith<T>(await accessToken(true), action, body);
+  }
+}
+
+async function callRagWith<T>(
+  token: string,
+  action: string,
+  body: Record<string, unknown>,
+): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), EDGE_TIMEOUT_MS);
   try {
@@ -375,12 +412,41 @@ export const RagService = {
     ) as RagSource;
   },
 
-  async markSourceSyncing(id: string): Promise<void> {
+  /**
+   * Marks a sync as started by this tab. The browser does the work, so the
+   * row also carries a heartbeat (`config.sync_heartbeat_at`) that the tab
+   * refreshes while it works: a row still "syncing" whose heartbeat stopped
+   * was left behind by a closed or reloaded page (see `syncLiveness`).
+   */
+  async markSourceSyncing(
+    id: string,
+    config: Record<string, unknown> = {},
+  ): Promise<void> {
     check(
       await client()
         .from("rag_sources")
-        .update({ status: "syncing", error: null })
+        .update({
+          status: "syncing",
+          error: null,
+          config: { ...config, [SYNC_HEARTBEAT_KEY]: new Date().toISOString() },
+        })
         .eq("id", id),
+    );
+  },
+
+  /** Refreshes the heartbeat of a sync this tab is still running. */
+  async heartbeatSource(
+    id: string,
+    config: Record<string, unknown> = {},
+  ): Promise<void> {
+    check(
+      await client()
+        .from("rag_sources")
+        .update({
+          config: { ...config, [SYNC_HEARTBEAT_KEY]: new Date().toISOString() },
+        })
+        .eq("id", id)
+        .eq("status", "syncing"),
     );
   },
 
