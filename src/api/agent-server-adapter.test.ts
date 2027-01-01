@@ -149,6 +149,24 @@ describe("buildStartConversationRequest", () => {
     expect(skillNames).toContain("add-javadoc");
   });
 
+  it("tells the agent-server to skip disabled skills it loads itself (user and project skills)", () => {
+    const settings = makeSettings({
+      agent_kind: "openhands",
+      llm: { model: "litellm_proxy/openai/gpt-5.5", api_key: "sk-test" },
+      agent_context: { disabled_skills: ["profile-off"] },
+    });
+    settings.disabled_skills = ["my-user-skill", "profile-off"];
+
+    const payload = buildStartConversationRequest({ settings });
+    const context = (
+      payload.agent_settings as {
+        agent_context?: { disabled_skills?: string[] };
+      }
+    ).agent_context;
+
+    expect(context?.disabled_skills).toEqual(["profile-off", "my-user-skill"]);
+  });
+
   it("excludes disabled skills from ACP conversation context", () => {
     const settings = makeSettings({
       agent_kind: "acp",

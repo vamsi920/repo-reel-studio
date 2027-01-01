@@ -994,6 +994,22 @@ function buildAgentContext(
     // because bundled skills have no clone latency. Users who previously set
     // VITE_LOAD_PUBLIC_SKILLS=false to avoid clone delays no longer need it.
     skills: mergedSkills,
+    // The filter above only reaches the skills sent in this payload. User
+    // skills (~/.openhands/skills) and the workspace's project skills are
+    // loaded by the agent-server itself, and the Skills page lists them with
+    // the same on/off toggle; without the deny-list a skill the user switched
+    // off there still loaded in every new chat. Servers that predate the
+    // field ignore it (AgentContext does not forbid extra keys).
+    disabled_skills: Array.from(
+      new Set([
+        ...(Array.isArray(existingContext.disabled_skills)
+          ? (existingContext.disabled_skills as unknown[]).filter(
+              (name): name is string => typeof name === "string",
+            )
+          : []),
+        ...disabledSkills,
+      ]),
+    ),
     load_public_skills: false,
     load_user_skills: true,
     load_project_skills: true,
