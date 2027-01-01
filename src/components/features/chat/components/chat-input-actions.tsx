@@ -216,7 +216,9 @@ export function ChatInputActions({
     : fitWithOverflow.showCodeInline;
   const showModelInline = fitWithOverflow.showModelInline;
   const showAddFileInline = true;
-  const showAgentStatusInline = actionsRowWidth >= 360;
+  // Below this width only the status words are dropped: Stop / Resume must
+  // stay reachable on a phone (BF-770).
+  const showAgentStatusLabel = actionsRowWidth >= 360;
 
   const hasOverflowItems =
     !showAddFileInline ||
@@ -485,12 +487,13 @@ export function ChatInputActions({
         ref={rightSectionRef}
         className="ml-auto flex shrink-0 items-center gap-2"
       >
-        {showAgentStatusInline && conversationId && (
+        {conversationId && (
           <AgentStatus
             handleStop={handlePauseAgent}
             handleResumeAgent={handleResumeAgentClick}
             disabled={disabled}
             isPausing={isPausing}
+            compact={!showAgentStatusLabel}
           />
         )}
         <ContextWindowMeter />

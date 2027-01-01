@@ -70,3 +70,35 @@ describe("AgentStatus - isLoading logic", () => {
     expect(shouldShownAgentLoading).toBe(false);
   });
 });
+
+// @spec BF-770 — phone: Stop/Resume reachable, panel never stuck on Loading
+describe("AgentStatus - narrow composer and unmount", () => {
+  it("keeps its control in compact mode while dropping the status words", () => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.INIT,
+    });
+
+    render(
+      <AgentStatus handleStop={vi.fn()} handleResumeAgent={vi.fn()} compact />,
+      { wrapper },
+    );
+
+    expect(screen.getByTestId("agent-loading-spinner")).toBeInTheDocument();
+    expect(document.querySelector("span.truncate")).toBeNull();
+  });
+
+  it("clears the global loading flag when it unmounts", () => {
+    vi.mocked(useAgentState).mockReturnValue({
+      curAgentState: AgentState.LOADING,
+    });
+
+    const { unmount } = renderAgentStatus();
+    expect(useConversationStore.getState().shouldShownAgentLoading).toBe(true);
+
+    unmount();
+
+    expect(useConversationStore.getState().shouldShownAgentLoading).toBe(
+      false,
+    );
+  });
+});

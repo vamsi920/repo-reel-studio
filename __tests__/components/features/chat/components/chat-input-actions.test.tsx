@@ -23,7 +23,9 @@ const useActiveConversationMock = vi.fn<
 >(() => ({ data: undefined }));
 
 vi.mock("#/components/features/controls/agent-status", () => ({
-  AgentStatus: () => <div data-testid="agent-status-stub" />,
+  AgentStatus: ({ compact }: { compact?: boolean }) => (
+    <div data-testid="agent-status-stub" data-compact={String(!!compact)} />
+  ),
 }));
 
 vi.mock("#/components/features/chat/change-agent-button", () => ({
@@ -252,6 +254,44 @@ describe("ChatInputActions", () => {
     expect(
       screen.queryByTestId("chat-input-llm-model"),
     ).not.toBeInTheDocument();
+  });
+
+  // @spec BF-770 — phone: Stop/Resume stay in a narrow composer
+  it("keeps the agent status (Stop / Resume) in a phone-width composer, icon only", async () => {
+    useActiveConversationMock.mockReturnValue({
+      data: { conversation_id: "conv-1", llm_model: "openai/gpt-4o" },
+    });
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockReturnValue({ width: 300, height: 32 } as DOMRect);
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(private readonly callback: ResizeObserverCallback) {}
+
+      observe() {
+        this.callback([], this as unknown as ResizeObserver);
+      }
+
+      unobserve() {}
+
+      disconnect() {}
+    } as unknown as typeof ResizeObserver;
+
+    try {
+      renderWithProviders(<ChatInputActions disabled={false} />, {
+        navigation: { conversationId: "conv-1" },
+      });
+
+      await waitFor(() =>
+        expect(screen.getByTestId("agent-status-stub")).toHaveAttribute(
+          "data-compact",
+          "true",
+        ),
+      );
+    } finally {
+      rectSpy.mockRestore();
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
   });
 
   it("hides the Change Agent button on a local backend", () => {

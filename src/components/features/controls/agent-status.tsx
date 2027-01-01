@@ -24,6 +24,11 @@ export interface AgentStatusProps {
   handleResumeAgent: () => void;
   disabled?: boolean;
   isPausing?: boolean;
+  /**
+   * Icon-only: hides the status words so Stop / Resume still fit a narrow
+   * composer (a phone). The words stay available as the button's title.
+   */
+  compact?: boolean;
 }
 
 export function AgentStatus({
@@ -32,6 +37,7 @@ export function AgentStatus({
   handleResumeAgent,
   disabled = false,
   isPausing = false,
+  compact = false,
 }: AgentStatusProps) {
   const { t } = useTranslation("openhands");
   const { setShouldShownAgentLoading } = useConversationStore();
@@ -96,6 +102,15 @@ export function AgentStatus({
     setShouldShownAgentLoading(!!shouldShownAgentLoading);
   }, [shouldShownAgentLoading, setShouldShownAgentLoading]);
 
+  // The flag is only true while this component can see the agent loading.
+  // Once it unmounts (the composer got too narrow, or the phone panel page
+  // replaced the chat) nothing would ever clear it, and the Files/Terminal
+  // panel would sit on "Loading..." for good (BF-770).
+  useEffect(
+    () => () => setShouldShownAgentLoading(false),
+    [setShouldShownAgentLoading],
+  );
+
   useEffect(() => {
     if (!isTransientCheckStatus) {
       setShouldRenderDoneStatus(true);
@@ -133,13 +148,16 @@ export function AgentStatus({
         className,
       )}
     >
-      <span
-        className="text-[11px] text-[var(--oh-muted)] font-normal leading-5 min-w-0 max-w-full truncate"
-        title={t(statusCode)}
-      >
-        {t(statusCode)}
-      </span>
+      {compact ? null : (
+        <span
+          className="text-[11px] text-[var(--oh-muted)] font-normal leading-5 min-w-0 max-w-full truncate"
+          title={t(statusCode)}
+        >
+          {t(statusCode)}
+        </span>
+      )}
       <div
+        title={compact ? t(statusCode) : undefined}
         className={cn(
           "box-border content-stretch flex flex-row gap-[3px] items-center justify-center overflow-clip px-0.5 py-1 relative rounded-[100px] shrink-0 size-6 transition-all duration-200 active:scale-95 bg-transparent text-[var(--oh-muted)] hover:bg-white/10 hover:text-white",
           isInteractive ? "cursor-pointer" : "cursor-default",
