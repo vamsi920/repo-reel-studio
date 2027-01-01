@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "インストールを確認する",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "スキルが有効な新しい会話の開始を提案する",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "サポートされる URL 形式",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "GitHub の tree リンク、リポジトリパス、OpenHands/extensions/skills/codereview のような短い形式などが使用できます。",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "GitHub の tree リンク、リポジトリパス、OpenHands/extensions/skills/comment-cleanup のような短い形式などが使用できます。",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "スキルの保存場所",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "<cmd>/add-skill</cmd> で追加したスキルは現在のワークスペースの <path>.agents/skills/</path> に保存されます。必要に応じて、スキルフォルダを手動でコピーすることもできます。",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "プライベート GitHub リポジトリの場合は、<cmd>/add-skill</cmd> を使う前に環境変数 <env>GITHUB_TOKEN</env> を設定してください。",

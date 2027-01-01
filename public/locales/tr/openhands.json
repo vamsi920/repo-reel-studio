@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "Kurulumu doğrular",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "Becerinin etkin olduğu yeni bir sohbet başlatmayı önerir",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "Desteklenen URL biçimleri",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "Tam GitHub tree bağlantıları, depo yolları ve OpenHands/extensions/skills/codereview gibi kısa biçimlerin tümü çalışır.",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "Tam GitHub tree bağlantıları, depo yolları ve OpenHands/extensions/skills/comment-cleanup gibi kısa biçimlerin tümü çalışır.",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "Yeteneklerin saklandığı yer",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "<cmd>/add-skill</cmd> ile eklenen yetenekler geçerli çalışma alanının <path>.agents/skills/</path> dizinine kaydedilir. İsterseniz yetenek klasörlerini manuel olarak da kopyalayabilirsiniz.",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "Özel GitHub depoları için <cmd>/add-skill</cmd> kullanmadan önce ortamınızda <env>GITHUB_TOKEN</env> ayarlayın.",

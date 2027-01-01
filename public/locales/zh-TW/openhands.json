@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "驗證安裝",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "提議開始一個已啟用該技能的新對話",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "支援的 URL 格式",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "完整的 GitHub tree 連結、儲存庫路徑以及 OpenHands/extensions/skills/codereview 等簡短形式均可使用。",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "完整的 GitHub tree 連結、儲存庫路徑以及 OpenHands/extensions/skills/comment-cleanup 等簡短形式均可使用。",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "技能儲存位置",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "透過 <cmd>/add-skill</cmd> 新增的技能會儲存到目前工作區的 <path>.agents/skills/</path>。您也可以手動將技能資料夾複製到該位置。",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "對於私有 GitHub 儲存庫，請在使用 <cmd>/add-skill</cmd> 之前設定 <env>GITHUB_TOKEN</env> 環境變數。",

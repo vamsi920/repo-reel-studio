@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "설치 확인",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "스킬이 활성화된 새 대화 시작 제안",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "지원되는 URL 형식",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "전체 GitHub tree 링크, 저장소 경로, OpenHands/extensions/skills/codereview 같은 짧은 형식 모두 사용할 수 있습니다.",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "전체 GitHub tree 링크, 저장소 경로, OpenHands/extensions/skills/comment-cleanup 같은 짧은 형식 모두 사용할 수 있습니다.",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "스킬 저장 위치",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "<cmd>/add-skill</cmd>로 추가한 스킬은 현재 워크스페이스의 <path>.agents/skills/</path>에 저장됩니다. 원하면 스킬 폴더를 수동으로 복사할 수도 있습니다.",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "비공개 GitHub 저장소의 경우 <cmd>/add-skill</cmd>을 사용하기 전에 <env>GITHUB_TOKEN</env> 환경 변수를 설정하세요.",

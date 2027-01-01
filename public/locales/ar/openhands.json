@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "التحقق من التثبيت",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "عرض بدء محادثة جديدة تكون فيها المهارة مفعّلة",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "تنسيقات URL المدعومة",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "تعمل روابط GitHub tree الكاملة ومسارات المستودعات والأشكال المختصرة مثل OpenHands/extensions/skills/codereview جميعها.",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "تعمل روابط GitHub tree الكاملة ومسارات المستودعات والأشكال المختصرة مثل OpenHands/extensions/skills/comment-cleanup جميعها.",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "مكان تخزين المهارات",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "يتم حفظ المهارات المضافة بـ <cmd>/add-skill</cmd> في <path>.agents/skills/</path> لمساحة العمل الحالية. يمكنك أيضًا نسخ مجلدات المهارات يدويًا إذا أردت.",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "بالنسبة لمستودعات GitHub الخاصة، عيّن <env>GITHUB_TOKEN</env> في بيئتك قبل استخدام <cmd>/add-skill</cmd>.",

@@ -2044,7 +2044,7 @@
   "SETTINGS$SKILLS_ADD_MODAL_STEP_4": "Installation überprüfen",
   "SETTINGS$SKILLS_ADD_MODAL_STEP_5": "Anbieten, eine neue Konversation zu starten, in der der Skill aktiv ist",
   "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS_TITLE": "Unterstützte URL-Formate",
-  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "Vollständige GitHub-Tree-Links, Repository-Pfade und Kurzformen wie OpenHands/extensions/skills/codereview funktionieren alle.",
+  "SETTINGS$SKILLS_ADD_MODAL_URL_FORMATS": "Vollständige GitHub-Tree-Links, Repository-Pfade und Kurzformen wie OpenHands/extensions/skills/comment-cleanup funktionieren alle.",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_TITLE": "Wo Skills gespeichert werden",
   "SETTINGS$SKILLS_ADD_MODAL_STORAGE_BODY": "Mit <cmd>/add-skill</cmd> hinzugefügte Skills werden in <path>.agents/skills/</path> des aktuellen Workspace gespeichert. Sie können Skill-Ordner auch manuell dorthin kopieren.",
   "SETTINGS$SKILLS_ADD_MODAL_PRIVATE_REPOS": "Für private GitHub-Repositories setzen Sie <env>GITHUB_TOKEN</env> in Ihrer Umgebung, bevor Sie <cmd>/add-skill</cmd> verwenden.",
