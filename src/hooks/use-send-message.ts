@@ -6,6 +6,7 @@ import { containsMemoryBlock } from "#/lib/workspace-memory";
 import { KT_DOCS_BLOCK_START } from "#/lib/knowledge/kt-format";
 import { useWorkspaceMemoryContext } from "#/hooks/use-workspace-memory-context";
 import { useAutoModelRouting } from "#/hooks/use-auto-model-routing";
+import { syncSavedSecretsToChat } from "#/services/chat-secret-sync";
 
 interface SendResult {
   queued: boolean; // true if message was queued for later delivery
@@ -60,6 +61,8 @@ export function useSendMessage() {
           // Never blocks the send: on any failure the turn uses the current
           // model.
           if (conversationId) {
+            // A secret saved after this chat started reaches it now.
+            await syncSavedSecretsToChat(conversationId);
             await routeTurn({
               conversationId,
               text,

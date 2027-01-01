@@ -10,6 +10,13 @@ import { getAgentServerClientOptions } from "./agent-server-client-options";
 import { CustomSecretWithoutValue } from "./secrets-service.types";
 import { withRetry } from "./with-retry";
 
+/** Lets open chats pick up a saved secret (see chat-secret-sync). */
+const changed = () =>
+  import("#/services/chat-secret-sync").then(
+    (m) => m.noteSecretsChanged(),
+    () => {},
+  );
+
 export class SecretsService {
   /**
    * List all custom secrets (names and descriptions only, no values).
@@ -68,6 +75,7 @@ export class SecretsService {
         description,
       }),
     );
+    await changed();
   }
 
   /**
@@ -113,6 +121,7 @@ export class SecretsService {
     if (name !== secretToEdit) {
       await this.deleteSecret(secretToEdit);
     }
+    await changed();
   }
 
   /**
@@ -131,6 +140,7 @@ export class SecretsService {
       await withRetry(() =>
         new SettingsClient(getAgentServerClientOptions()).deleteSecret(name),
       );
+      await changed();
     } catch (error) {
       // 404 means secret doesn't exist - treat as successful deletion.
       // Both the SDK's HttpError (status on the error itself) and
