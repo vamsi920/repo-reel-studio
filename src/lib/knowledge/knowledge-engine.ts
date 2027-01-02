@@ -102,8 +102,10 @@ const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
  * before a generation is declared unreachable. */
 const MAX_STREAM_RECONNECTS = 5;
 const RECONNECT_BACKOFF_MS = 2000;
-const STREAM_DISCONNECTED_MESSAGE =
-  "DeepWiki stopped responding — is the DeepWiki service still running? See docs/deepwiki-video-kt-integration.md.";
+/** Shown to users as-is, so plain words and no developer doc paths. */
+function disconnectedMessage(repository: string): string {
+  return `The documentation service stopped answering while building knowledge for ${repository}. Try Generate again in a few minutes; if it keeps happening, the service may be down.`;
+}
 
 /** How many silent 10-minute periods a task may spend queued ("pending")
  * behind other repositories' generations before we stop waiting. */
@@ -472,7 +474,7 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
       for (;;) {
         attempts += 1;
         if (attempts > MAX_STREAM_RECONNECTS) {
-          throw new Error(STREAM_DISCONNECTED_MESSAGE);
+          throw new Error(disconnectedMessage(this.repositoryLabel));
         }
         await delay(RECONNECT_BACKOFF_MS * attempts);
         let status: DeepWikiWikiTaskStatus;

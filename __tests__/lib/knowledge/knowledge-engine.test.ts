@@ -415,9 +415,19 @@ describe("DeepWikiKnowledgeEngine.generate", () => {
     );
     getWikiTask.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    await expect(
-      settle(new DeepWikiKnowledgeEngine().generate(snapshot)),
-    ).rejects.toThrow(/DeepWiki stopped responding/);
+    const error: Error = await settle(
+      new DeepWikiKnowledgeEngine().generate(snapshot),
+    ).then(
+      () => {
+        throw new Error("expected the generation to fail");
+      },
+      (reason: Error) => reason,
+    );
+    // Shown to users as-is: plain words and the repository, no doc paths.
+    expect(error.message).toMatch(
+      /documentation service stopped answering while building knowledge for acme\/api/,
+    );
+    expect(error.message).not.toMatch(/docs\//);
     // Every poll failed, so the stream was never re-subscribed — the
     // retries all went through the cheap status endpoint instead.
     expect(streamWikiTask).toHaveBeenCalledTimes(1);
