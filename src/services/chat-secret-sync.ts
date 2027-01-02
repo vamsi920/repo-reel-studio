@@ -3,6 +3,7 @@ import { getActiveBackend } from "#/api/backend-registry/active-store";
 import { getAgentServerClientOptions } from "#/api/agent-server-client-options";
 import { savedSecretRefs } from "#/api/agent-server-adapter";
 import { SecretsService } from "#/api/secrets-service";
+import { getSecretsVersion } from "#/api/secrets-version";
 
 /**
  * A chat is given the saved secrets that exist when it starts. A secret
@@ -20,18 +21,12 @@ const NAMES_TTL_MS = 30_000;
 const PUSH_TIMEOUT_MS = 3_000;
 
 let cachedNames: { at: number; version: number; names: string[] } | null = null;
-let version = 0;
 const pushed = new Map<string, string>();
-
-/** Called when this tab saves, renames or deletes a secret. */
-export function noteSecretsChanged(): void {
-  version += 1;
-  cachedNames = null;
-}
 
 async function savedNames(): Promise<string[]> {
   const now = Date.now();
   const cached = cachedNames;
+  const version = getSecretsVersion();
   if (cached?.version === version && now - cached.at < NAMES_TTL_MS) {
     return cached.names;
   }
@@ -39,8 +34,8 @@ async function savedNames(): Promise<string[]> {
   const names = (await SecretsService.getSecrets())
     .map((secret) => secret.name)
     .sort();
-  if (seenVersion === version) {
-    cachedNames = { at: now, version, names };
+  if (seenVersion === getSecretsVersion()) {
+    cachedNames = { at: now, version: seenVersion, names };
   }
   return names;
 }
@@ -89,6 +84,5 @@ export async function syncSavedSecretsToChat(
 /** Test seam. */
 export function resetChatSecretSync(): void {
   cachedNames = null;
-  version = 0;
   pushed.clear();
 }
