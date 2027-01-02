@@ -105,9 +105,37 @@ const RECONNECT_BACKOFF_MS = 2000;
 const STREAM_DISCONNECTED_MESSAGE =
   "DeepWiki stopped responding — is the DeepWiki service still running? See docs/deepwiki-video-kt-integration.md.";
 
+/** How many silent 10-minute periods a task may spend queued ("pending")
+ * behind other repositories' generations before we stop waiting. */
+const MAX_QUEUED_PERIODS = 6;
+
 type StreamOutcome =
   | { kind: "settled"; status: DeepWikiWikiTaskStatus | null }
-  | { kind: "disconnected"; sawProgress: boolean };
+  | { kind: "disconnected"; sawProgress: boolean }
+  | { kind: "stalled"; last: DeepWikiWikiTaskStatus | null };
+
+/** What the user would see move. DeepWiki's stream re-sends the status every
+ * second whether or not anything changed, so only a change here is progress. */
+function progressKey(status: DeepWikiWikiTaskStatus | null): string {
+  if (!status) return "";
+  return [
+    status.status,
+    status.pages_done,
+    status.pages_total,
+    [...(status.current_page_ids ?? [])].sort().join(","),
+  ].join("|");
+}
+
+function stalledMessage(
+  status: DeepWikiWikiTaskStatus | null,
+  repository: string,
+): string {
+  const where =
+    status && status.pages_total > 0
+      ? ` (stopped at page ${Math.min(status.pages_done + 1, status.pages_total)} of ${status.pages_total})`
+      : "";
+  return `Knowledge for ${repository} has made no progress for 10 minutes${where}. The documentation service looks stuck or overloaded; try Generate again later.`;
+}
 
 function isTaskStatus(value: unknown): value is DeepWikiWikiTaskStatus {
   return (
@@ -281,6 +309,8 @@ function normalizeStructure(
  * already resolved for this commit) when no GitHub credential is available.
  */
 export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
+  private repositoryLabel = "this repository";
+
   constructor(
     private options: {
       provider?: string;
@@ -295,6 +325,7 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
   ): Promise<KnowledgeRepository> {
     const target = await resolveDeepWikiRepoTarget(snapshot);
     const repoType = target.type;
+    this.repositoryLabel = `${snapshot.owner}/${snapshot.repo}`;
     const submitResult = await DeepWikiService.submitWikiTask({
       repo_url: target.repo_url,
       type: repoType,
@@ -390,9 +421,48 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
     repositoryToken?: string,
   ): Promise<DeepWikiWikiTaskStatus | null> {
     let attempts = 0;
+    let queuedPeriods = 0;
+    let lastKey = "";
     for (;;) {
-      const outcome = await this.streamUntilSettled(taskId, repositoryToken);
-      if (outcome.kind !== "disconnected") return outcome.status;
+      const outcome = await this.streamUntilSettled(
+        taskId,
+        repositoryToken,
+        lastKey,
+      );
+      if (outcome.kind === "settled") return outcome.status;
+      if (outcome.kind === "stalled") {
+        // The stream stayed up but nothing moved for the whole period. Ask
+        // once more (it may have finished a moment ago), then stop waiting:
+        // a task stuck on one page never ends by itself, and the page must
+        // not keep showing work that is not happening.
+        let status: DeepWikiWikiTaskStatus | null = outcome.last;
+        try {
+          status = await DeepWikiService.getWikiTask(taskId, repositoryToken);
+        } catch (error) {
+          if (error instanceof DeepWikiServiceError && error.status === 404) {
+            return null;
+          }
+        }
+        if (status) this.options.onProgress?.(status);
+        if (status?.status === "completed" || status?.status === "failed") {
+          return status;
+        }
+        const key = progressKey(status);
+        if (key !== progressKey(outcome.last)) {
+          lastKey = key;
+          attempts = 0;
+          continue;
+        }
+        // Queued behind other repositories: waiting is right, but not forever.
+        if (
+          status?.status === "pending" &&
+          queuedPeriods < MAX_QUEUED_PERIODS
+        ) {
+          queuedPeriods += 1;
+          continue;
+        }
+        throw new Error(stalledMessage(status, this.repositoryLabel));
+      }
       // Progress since the last drop proves DeepWiki is reachable and
       // working — a later drop is a fresh incident, not the same one.
       if (outcome.sawProgress) attempts = 0;
@@ -426,9 +496,12 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
   private streamUntilSettled(
     taskId: string,
     repositoryToken?: string,
+    previousKey = "",
   ): Promise<StreamOutcome> {
     return new Promise((resolve) => {
       let sawProgress = false;
+      let lastKey = previousKey;
+      let last: DeepWikiWikiTaskStatus | null = null;
       // Belt-and-suspenders: if the SSE connection never opens at all (e.g.
       // DeepWiki isn't running) or goes silent mid-generation, surface a
       // clear error instead of hanging forever. This resets on every real
@@ -442,7 +515,13 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
         window.clearTimeout(inactivityTimer);
         inactivityTimer = window.setTimeout(() => {
           unsubscribe();
-          resolve({ kind: "disconnected", sawProgress });
+          // Heard from DeepWiki all along, only nothing changed: stuck, not
+          // disconnected. Silence means the connection itself is gone.
+          resolve(
+            last
+              ? { kind: "stalled", last }
+              : { kind: "disconnected", sawProgress },
+          );
         }, INACTIVITY_TIMEOUT_MS);
       };
 
@@ -450,8 +529,13 @@ export class DeepWikiKnowledgeEngine implements RepositoryKnowledgeEngine {
         taskId,
         {
           onProgress: (status) => {
-            sawProgress = true;
-            armInactivityTimer();
+            last = status;
+            const key = progressKey(status);
+            if (key !== lastKey) {
+              lastKey = key;
+              sawProgress = true;
+              armInactivityTimer();
+            }
             this.options.onProgress?.(status);
           },
           onDone: (status) => {

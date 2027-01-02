@@ -269,6 +269,79 @@ describe("DeepWikiKnowledgeEngine.generate", () => {
     expect(getWikiCache).not.toHaveBeenCalled();
   });
 
+  // DeepWiki's stream re-sends the task's status every second whether or not
+  // anything changed, so a task stuck on one page kept the page "working"
+  // forever: every repeat reset the no-progress timer.
+  it("gives up with a plain message when the task sends the same status for 10 minutes", async () => {
+    const stuck = taskStatus({
+      status: "generating",
+      pages_done: 1,
+      current_page_ids: ["routing"],
+    });
+    streamWikiTask.mockImplementation((_taskId, handlers) => {
+      const timer = window.setInterval(() => handlers.onProgress(stuck), 1000);
+      return () => window.clearInterval(timer);
+    });
+    getWikiTask.mockResolvedValue(stuck);
+
+    const outcome = new DeepWikiKnowledgeEngine().generate(snapshot).then(
+      () => "finished",
+      (error: Error) => error.message,
+    );
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+
+    await expect(
+      Promise.race([outcome, Promise.resolve("still waiting")]),
+    ).resolves.toMatch(/no progress for 10 minutes/);
+    expect(getWikiCache).not.toHaveBeenCalled();
+  });
+
+  it("keeps waiting while the status really changes, even past 10 minutes", async () => {
+    let pagesDone = 0;
+    streamWikiTask.mockImplementation((_taskId, handlers) => {
+      const timer = window.setInterval(() => {
+        pagesDone += 1;
+        if (pagesDone > 15) {
+          window.clearInterval(timer);
+          handlers.onDone(completed);
+          return;
+        }
+        handlers.onProgress(
+          taskStatus({ pages_done: pagesDone, pages_total: 20 }),
+        );
+      }, 60 * 1000);
+      return () => window.clearInterval(timer);
+    });
+
+    const outcome = new DeepWikiKnowledgeEngine().generate(snapshot);
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+
+    await expect(outcome).resolves.toMatchObject({ title: "Acme API" });
+  });
+
+  it("waits while the task is queued behind other repositories", async () => {
+    const queued = taskStatus({ status: "pending", pages_total: 0 });
+    let elapsed = 0;
+    streamWikiTask.mockImplementation((_taskId, handlers) => {
+      const timer = window.setInterval(() => {
+        elapsed += 1000;
+        if (elapsed >= 30 * 60 * 1000) {
+          window.clearInterval(timer);
+          handlers.onDone(completed);
+          return;
+        }
+        handlers.onProgress(queued);
+      }, 1000);
+      return () => window.clearInterval(timer);
+    });
+    getWikiTask.mockResolvedValue(queued);
+
+    const outcome = new DeepWikiKnowledgeEngine().generate(snapshot);
+    await vi.advanceTimersByTimeAsync(40 * 60 * 1000);
+
+    await expect(outcome).resolves.toMatchObject({ title: "Acme API" });
+  });
+
   it("re-attaches to a still-running task after the stream drops", async () => {
     scriptStream(
       (h) => {

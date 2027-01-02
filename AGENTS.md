@@ -93,6 +93,8 @@ KT (knowledge transfer) docs are the per-repository architecture pages generated
 
 - **A saved generation counts only when its first page is there** (`knowledge-repository.ts`): pages are written in batches of five with position 0 last, then sections, because members cannot delete a `knowledge_generations` row. Reads skip an incomplete generation and fall back to the newest complete one for the branch; `/kt` does not list a repository that has none.
 
+- **Generation progress is a change, not an event**: DeepWiki's task stream (`/wiki/tasks/{id}/stream`) re-sends the status every second whether or not anything moved, so `DeepWikiKnowledgeEngine` (`src/lib/knowledge/knowledge-engine.ts`) counts only a change of status / pages done / pages total / current pages as progress (`progressKey`). Ten minutes with no change ends the wait with a plain "no progress for 10 minutes" error, except while the task is `pending` (queued behind other repositories), which may wait up to `MAX_QUEUED_PERIODS` periods. Before this, a task stuck on one page kept the page "working" forever. Known server gap: DeepWiki's registry has no per-task timeout, and a new Generate for the same commit joins the stuck task until the DeepWiki process restarts.
+
 ## KT Tutorial Video (Watch KT)
 
 `Watch KT` on a Knowledge page builds a long-form tutorial video (target ~11 minutes, floor 8) that looks like a senior engineer's screencast of the real repository. It replaced the 1-2 minute, 6-second-scene manifest player in 2026-10.
