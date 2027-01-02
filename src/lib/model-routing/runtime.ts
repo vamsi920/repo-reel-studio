@@ -3,6 +3,7 @@ import {
   hasStudioCallRun,
 } from "#/services/studio-call-claim";
 import { agentServerTimestampMs } from "#/utils/agent-server-timestamp";
+import { isPageLeaving } from "#/utils/page-leaving";
 import { useErrorMessageStore } from "#/stores/error-message-store";
 import { isLlmBillingExhausted } from "#/utils/llm-error-detail";
 import type { QueryClient } from "@tanstack/react-query";
@@ -275,6 +276,46 @@ export async function prepareChatTurn(
 /** Error events this tab has already fed to routing (live or reopened). */
 const handledErrorIds = new Set<string>();
 
+/**
+ * Error events this browser has finished handling, kept across reloads.
+ *
+ * The in-memory set above is gone after a reload, and so are the per-turn
+ * hops. A reload of a chat whose failover had nothing left to try handled
+ * the same error again: it counted the failure a second time (three reloads
+ * opened the circuit of a profile that failed once) and sent the chat back
+ * to a profile this turn had already given up on.
+ */
+export const ROUTING_HANDLED_ERRORS_KEY = "neodevex-routing-handled-errors";
+const MAX_REMEMBERED_ERRORS = 200;
+
+function rememberedErrors(): string[] {
+  try {
+    const saved: unknown = JSON.parse(
+      localStorage.getItem(ROUTING_HANDLED_ERRORS_KEY) ?? "[]",
+    );
+    return Array.isArray(saved) ? saved.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Records a finished decision about `eventId`. A page that is closing may
+ * have stopped half way, so the next page gets to decide again (BF-622).
+ */
+function rememberHandledError(eventId: string | null | undefined): void {
+  if (!eventId || isPageLeaving()) return;
+  try {
+    const saved = rememberedErrors().filter((id) => id !== eventId);
+    localStorage.setItem(
+      ROUTING_HANDLED_ERRORS_KEY,
+      JSON.stringify([...saved, eventId].slice(-MAX_REMEMBERED_ERRORS)),
+    );
+  } catch {
+    // Storage full or blocked: a reload may count this error once more.
+  }
+}
+
 export interface FallbackOutcome {
   kind: LlmErrorKind;
   recovered: boolean;
@@ -307,10 +348,17 @@ export async function handleLlmErrorForRouting(args: {
   }
 
   const none: FallbackOutcome = { kind, recovered: false, decision: null };
+  /** Nothing more Auto can do about this error: remember that. */
+  const settled = () => {
+    rememberHandledError(eventId);
+    return none;
+  };
+  // Manual: left open, so switching the chat to Auto and reopening it still
+  // gets the failover below (recoverReopenedConversationError).
   if (getConversationRoutingMode(conversationId) !== "auto") return none;
-  if (!isRetryableKind(kind)) return none;
+  if (!isRetryableKind(kind)) return settled();
   const turn = store.fallbackByConversation[conversationId];
-  if ((turn?.hops ?? 0) >= MAX_FALLBACK_HOPS) return none;
+  if ((turn?.hops ?? 0) >= MAX_FALLBACK_HOPS) return settled();
 
   const ctx = buildChatRoutingContext(conversationId);
   const candidates = ctx.candidates.filter(
@@ -326,7 +374,7 @@ export async function handleLlmErrorForRouting(args: {
     tried: turn?.tried ?? [],
     now: Date.now(),
   });
-  if (!next) return none;
+  if (!next) return settled();
 
   store.recordFallbackHop(conversationId, currentName ?? next.profileName);
   const decision: RoutingDecision = {
@@ -379,6 +427,7 @@ export async function handleLlmErrorForRouting(args: {
       eventId ? `failover-${eventId}` : undefined,
       failOver,
     );
+    if (resumed) rememberHandledError(eventId);
     return resumed ? { kind, recovered: true, decision } : none;
   } catch {
     return none;
@@ -425,6 +474,7 @@ export async function recoverReopenedConversationError(args: {
   // A refetch of the open chat brings back an error this tab is already
   // handling; a second pass would spend the turn's fallback hops.
   if (handledErrorIds.has(error.id)) return null;
+  if (rememberedErrors().includes(error.id)) return null;
   if (hasStudioCallRun(`failover-${error.id}`)) return null;
   return handleLlmErrorForRouting({
     conversationId,

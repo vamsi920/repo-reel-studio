@@ -305,6 +305,74 @@ describe("recoverReopenedConversationError", () => {
     ).toEqual({ hops: 1, tried: ["pro"] });
   });
 
+  it("does not count an error again after a reload, once nothing was left to try", async () => {
+    seed("auto");
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "flash");
+    // "pro" already failed this turn, so the live tab has nowhere to go.
+    useModelRoutingStore.setState({
+      fallbackByConversation: { [CONV]: { hops: 1, tried: ["pro"] } },
+    });
+    await handleLlmErrorForRouting({
+      conversationId: CONV,
+      eventId: "err-last",
+      code: "LLMServiceUnavailableError",
+      detail: "",
+    });
+    expect(switchProfile).not.toHaveBeenCalled();
+
+    // A reload: fresh module state, and the per-turn hops are not persisted.
+    vi.resetModules();
+    const fresh = await import("#/lib/model-routing/runtime");
+    const routing = await import("#/stores/model-routing-store");
+    routing.useModelRoutingStore.setState({
+      ...useModelRoutingStore.getState(),
+      fallbackByConversation: {},
+    });
+
+    const outcome = await fresh.recoverReopenedConversationError({
+      conversationId: CONV,
+      error: error({ id: "err-last" }),
+      now: NOW,
+    });
+
+    expect(outcome).toBeNull();
+    expect(resumeConversation).not.toHaveBeenCalled();
+    expect(routing.useModelRoutingStore.getState().health.flash?.failures).toBe(
+      1,
+    );
+  });
+
+  it("still fails over after a reload when the page closed in the middle", async () => {
+    seed("auto");
+    useModelRoutingStore.getState().setCurrentProfile(CONV, "pro");
+    window.dispatchEvent(new Event("pagehide"));
+    switchProfile.mockRejectedValueOnce(new Error("page closed"));
+    await handleLlmErrorForRouting({
+      conversationId: CONV,
+      eventId: "err-cut",
+      code: "LLMServiceUnavailableError",
+      detail: "",
+    });
+    window.dispatchEvent(new Event("pageshow"));
+
+    vi.resetModules();
+    const fresh = await import("#/lib/model-routing/runtime");
+    const routing = await import("#/stores/model-routing-store");
+    routing.useModelRoutingStore.setState({
+      ...useModelRoutingStore.getState(),
+      health: {},
+      fallbackByConversation: {},
+    });
+    const outcome = await fresh.recoverReopenedConversationError({
+      conversationId: CONV,
+      error: error({ id: "err-cut" }),
+      now: NOW,
+    });
+
+    expect(outcome?.recovered).toBe(true);
+    expect(resumeConversation).toHaveBeenCalledWith(CONV);
+  });
+
   it.each([
     ["manual mode", "manual" as const, error()],
     [
